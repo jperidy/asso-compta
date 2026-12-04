@@ -104,8 +104,15 @@ test('records a bill to pay, then pays it', async () => {
 	await field(/^Montant total/).fill('125,40');
 	await page.getByText('M’aider à choisir la catégorie').click();
 	await field(/^Décrivez l’achat/).fill('essence du bateau');
+	const category = field(/^Catégorie\s\(obligatoire\)/);
+	const chosen = category.locator('option:checked');
 	await button(/Carburant/).click();
-	await expect(field(/^Catégorie\s\(obligatoire\)/)).not.toHaveValue('');
+	await expect(chosen).toHaveText('Carburant');
+	// An option already picked by hand ignores later changes of its "selected" attribute
+	await category.selectOption({ label: 'Carburant' });
+	await category.selectOption('');
+	await button(/Carburant/).click();
+	await expect(chosen).toHaveText('Carburant');
 	await field('Non, elle reste à payer').check();
 	await button('Enregistrer la dépense').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');

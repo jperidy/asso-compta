@@ -49,6 +49,10 @@
 			aria-invalid={error ? true : undefined}
 			aria-describedby={describedBy}
 			onchange={(event) => (value = event.currentTarget.value)}
+			{@attach (select: HTMLSelectElement) => {
+				// The browser ignores the "selected" attribute on options the user has already picked
+				select.value = String(current);
+			}}
 		>
 			{#each options as [option, text] (option)}
 				<option value={option} selected={String(option) === String(current)}>{text}</option>
