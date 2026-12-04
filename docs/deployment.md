@@ -2,15 +2,6 @@
 
 **Aucun déploiement n’a été fait.** Les étapes ci-dessous restent à valider sur le serveur.
 
-## En local, dans un environnement proche d’o2switch
-
-```bash
-docker compose -f docker-compose.o2switch.yml up --build   # http://localhost:8080
-```
-
-AlmaLinux 8, Node 24.22.3, Apache et Passenger, mémoire limitée à 1 Go. Les limites CloudLinux
-réelles ne sont pas reproduites.
-
 ## Variables
 
 Voir `.env.example`. `BACKUP_PASSPHRASE` : 16 caractères au moins, à conserver dans le gestionnaire
@@ -31,13 +22,11 @@ qu’avec un faux serveur.** Changer de mode de stockage ne migre pas les fichie
 réinitialisation. Le serveur SMTP se configure dans l’application ; son mot de passe est chiffré
 avec `BACKUP_PASSPHRASE`, à ne donc pas changer sans le ressaisir.
 
-## À faire avant la mise en service
+## Mise en service
 
-1. Construire sur une machine compatible (glibc 2.28) et transférer le résultat.
-2. Déclarer l’application Node dans cPanel, fichier de démarrage `app.cjs`.
-3. `npx prisma migrate deploy`, puis première installation aussitôt : tant qu’aucun compte
-   n’existe, la page d’installation est ouverte à tous.
-4. Planifier la sauvegarde quotidienne : **pas encore automatisée**.
+Les procédures d’installation (serveur Linux, o2switch) sont dans le
+[README](../README.md#installation-sur-un-serveur). La sauvegarde quotidienne n’est **pas encore
+automatisée**.
 
 ## Sauvegarde et restauration
 
