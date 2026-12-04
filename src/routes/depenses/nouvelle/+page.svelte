@@ -1,0 +1,46 @@
+<script lang="ts">
+	import PaymentFields from '#lib/components/PaymentFields.svelte';
+	import PurchaseForm from '#lib/components/PurchaseForm.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
+	import FileDrop from '#lib/components/ui/FileDrop.svelte';
+	import Form from '#lib/components/ui/Form.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { browser } from '$app/env';
+	import { page } from '$app/state';
+
+	let { data } = $props();
+	let paid = $state((page.form?.values?.paid as string) ?? '');
+</script>
+
+<PageHeader title="Ajouter une dépense" />
+
+<Form upload>
+	<Card title="1. La facture">
+		<FileDrop
+			label="Fichier de la facture"
+			name="files"
+			accept="application/pdf,image/jpeg,image/png,image/webp"
+			hint="PDF ou photo, 10 Mo au plus"
+			multiple
+		/>
+	</Card>
+	<Card title="2. Les informations">
+		<PurchaseForm {...data} />
+	</Card>
+	<Card title="3. Le paiement">
+		<fieldset class="flex flex-col gap-2">
+			<legend class="font-medium">Est-elle déjà payée ? (obligatoire)</legend>
+			<label class="flex gap-2">
+				<input type="radio" name="paid" value="yes" bind:group={paid} required /> Oui, elle est payée
+			</label>
+			<label class="flex gap-2">
+				<input type="radio" name="paid" value="no" bind:group={paid} /> Non, elle reste à payer
+			</label>
+		</fieldset>
+		<div class={['payment', browser && paid !== 'yes' && 'hidden']}>
+			<PaymentFields />
+		</div>
+	</Card>
+	<Button>Enregistrer la dépense</Button>
+</Form>

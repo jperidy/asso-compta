@@ -1,0 +1,10 @@
+{
+	"extends": "$app/tsconfig",
+	"compilerOptions": {
+		"strict": true,
+		"paths": { "#lib/*": ["./src/lib/*"] },
+		"noUncheckedIndexedAccess": true,
+		"resolveJsonModule": true
+	},
+	"include": ["src", "tests", "vite.config.ts", "vitest.config.ts"]
+}

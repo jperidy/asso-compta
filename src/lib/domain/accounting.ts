@@ -1,0 +1,75 @@
+export const accounts = {
+	supplier: '401',
+	assetSupplier: '404',
+	client: '411',
+	expenseClaims: '467',
+	bank: '512',
+	cash: '53',
+	internalTransfer: '58'
+} as const;
+
+export const journals = {
+	AC: 'Achats',
+	VE: 'Ventes',
+	BQ: 'Banque',
+	CA: 'Caisse',
+	OD: 'Opérations diverses'
+} as const;
+
+export type Journal = keyof typeof journals;
+
+export interface Line {
+	accountCode: string;
+	auxCode?: string;
+	auxLabel?: string;
+	debitCents: number;
+	creditCents: number;
+}
+
+export interface Draft {
+	journal: Journal;
+	date: string;
+	label: string;
+	pieceRef: string;
+	pieceDate: string;
+	lines: Line[];
+}
+
+export interface Party {
+	accountCode: string;
+	auxCode?: string;
+	auxLabel?: string;
+}
+
+export const treasuryAccount = (method: string) =>
+	method === 'CASH' ? accounts.cash : accounts.bank;
+
+export const treasuryJournal = (method: string): 'BQ' | 'CA' => (method === 'CASH' ? 'CA' : 'BQ');
+
+export const auxiliaryCode = (prefix: 'F' | 'C', id: number) =>
+	`${prefix}${String(id).padStart(5, '0')}`;
+
+export function transfer(debit: Party, credit: Party, amountCents: number): Line[] {
+	const lines = [
+		{ ...debit, debitCents: amountCents, creditCents: 0 },
+		{ ...credit, debitCents: 0, creditCents: amountCents }
+	];
+	if (amountCents >= 0) return lines;
+	return lines.map((line) => ({
+		...line,
+		debitCents: line.creditCents ? -line.creditCents : 0,
+		creditCents: line.debitCents ? -line.debitCents : 0
+	}));
+}
+
+export function assertBalanced(lines: Line[]) {
+	const debit = lines.reduce((sum, line) => sum + line.debitCents, 0);
+	const credit = lines.reduce((sum, line) => sum + line.creditCents, 0);
+	const negative = lines.some((line) => line.debitCents < 0 || line.creditCents < 0);
+	if (lines.length < 2 || debit !== credit || debit === 0 || negative) {
+		throw new Error('Unbalanced journal entry');
+	}
+}
+
+export const reverseLines = (lines: Line[]): Line[] =>
+	lines.map((line) => ({ ...line, debitCents: line.creditCents, creditCents: line.debitCents }));

@@ -1,0 +1,38 @@
+export const paymentMethods = {
+	TRANSFER: 'Virement',
+	CARD: 'Carte bancaire',
+	DIRECT_DEBIT: 'Prélèvement',
+	CHEQUE: 'Chèque',
+	CASH: 'Espèces'
+} as const;
+
+export const contactKinds = {
+	SUPPLIER: 'Fournisseur',
+	CLIENT: 'Client',
+	BOTH: 'Client et fournisseur'
+} as const;
+
+export const salesKinds = { QUOTE: 'Devis', INVOICE: 'Facture', CREDIT_NOTE: 'Avoir' } as const;
+
+export const salesStatuses = {
+	DRAFT: 'Brouillon',
+	ISSUED: 'Émis',
+	ACCEPTED: 'Accepté',
+	REFUSED: 'Refusé',
+	INVOICED: 'Facturé',
+	PAID: 'Réglé',
+	CANCELLED: 'Annulé'
+} as const;
+
+export const roles = { ADMIN: 'Administrateur', EDITOR: 'Saisie', VIEWER: 'Lecture' } as const;
+
+export const units = [
+	'participant',
+	'séance',
+	'heure',
+	'demi-journée',
+	'journée',
+	'forfait',
+	'personne',
+	'unité'
+];

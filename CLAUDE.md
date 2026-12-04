@@ -1,0 +1,50 @@
+# asso-compta
+
+Accounting and invoicing for French non-profits not subject to VAT. SvelteKit 3, Svelte 5 runes,
+TypeScript strict, Prisma 7 on SQLite, Tailwind 4. Target: o2switch shared hosting (Passenger,
+Node 24, glibc 2.28). License AGPL-3.0-or-later.
+
+## Commands
+
+| Need                            | Command                                                     |
+| ------------------------------- | ----------------------------------------------------------- |
+| Dev server                      | `npm run dev` (reads `.env`, run `npm run db:deploy` first) |
+| Everything CI checks except E2E | `npm run verify`                                            |
+| Browser journeys + axe          | `npm run build && npm run test:e2e`                         |
+| New migration                   | `npm run db:migrate -- --name <name>`                       |
+| Dev stack with hot reload       | `docker compose up` (app 8080, mail 8025)                   |
+| Hosting-like run                | `docker compose -f docker-compose.o2switch.yml up --build`  |
+| Rebuild the chart of accounts   | `python3 -I tools/build-chart.py`                           |
+
+## Layout
+
+- `src/lib/domain/`: pure rules, no I/O, shared by server and browser
+- `src/lib/server/services/`: transactions; the only place that writes business data
+- `src/lib/server/{pdf,exports,storage,backup}/`
+- `src/lib/components/ui/`: reusable components, use them before writing markup
+- `src/routes/`: French URLs, thin: parse the form, call a service
+
+## Rules
+
+- Code and identifiers in English; user interface in French.
+- No comments, except to explain what the code cannot say.
+- Verify facts (law, accounting, library APIs) against an official source; never guess.
+  Record the source in `docs/accounting.md`.
+- Money is an integer number of cents. Accounting dates are `YYYY-MM-DD` strings.
+- Journal entries are never updated or deleted: reverse and post again.
+- Issued sales documents are immutable; cancel an invoice with a credit note.
+- Forms must work without JavaScript; JavaScript only improves them.
+- Accessibility target RGAA 4.1.2 (see `docs/accessibility.md`).
+- Lightweight dependencies only; no headless browser at runtime.
+- The repository is public material: no data from any real association, even in tests.
+
+## SvelteKit 3 differences
+
+Config lives in `vite.config.ts` (no `svelte.config.js`), `$lib` is replaced by `#lib`,
+`$app/environment` by `$app/env`, hook types come from `@sveltejs/kit/hooks`.
+
+## Definition of done
+
+1. `npm run verify` and the E2E tests pass.
+2. Review with `/review-change` (code, security, accounting, accessibility).
+3. Documentation updated in the same change.

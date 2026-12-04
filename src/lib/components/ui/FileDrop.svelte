@@ -1,0 +1,88 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import Icon from './Icon.svelte';
+
+	interface Props {
+		label: string;
+		name: string;
+		accept: string;
+		hint?: string;
+		multiple?: boolean;
+		required?: boolean;
+	}
+
+	let { label, name, accept, hint, multiple, required }: Props = $props();
+
+	const uid = $props.id();
+	let input = $state<HTMLInputElement>();
+	let over = $state(false);
+	let selected = $state.raw<{ name: string; size: number; preview: string }[]>([]);
+
+	const release = () => selected.forEach((f) => f.preview && URL.revokeObjectURL(f.preview));
+
+	function show() {
+		release();
+		selected = [...(input?.files ?? [])].map((file) => ({
+			name: file.name,
+			size: Math.max(1, Math.round(file.size / 1024)),
+			preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : ''
+		}));
+	}
+
+	function clear() {
+		input!.value = '';
+		show();
+	}
+
+	onDestroy(release);
+</script>
+
+<div class="flex min-w-0 flex-col gap-2">
+	<label for={uid} class="text-sm font-medium">
+		{label}{#if required}<span class="text-muted font-normal">&nbsp;(obligatoire)</span>{/if}
+	</label>
+	<div
+		class={[
+			'focus-within:outline-accent relative flex flex-col items-center gap-1 rounded-xl border-2 border-dashed p-6 text-center transition focus-within:outline-3',
+			over ? 'border-primary bg-primary-soft' : 'bg-surface border-slate-400'
+		]}
+	>
+		<Icon name="upload" class="text-primary size-7" />
+		<p><strong>Glissez-déposez ici</strong> ou cliquez pour parcourir</p>
+		{#if hint}<p id="{uid}-hint" class="text-muted text-sm">{hint}</p>{/if}
+		<input
+			bind:this={input}
+			id={uid}
+			type="file"
+			{name}
+			{accept}
+			{multiple}
+			{required}
+			aria-describedby={hint ? `${uid}-hint` : undefined}
+			class="absolute inset-0 cursor-pointer opacity-0"
+			onchange={show}
+			ondragenter={() => (over = true)}
+			ondragleave={() => (over = false)}
+			ondrop={() => (over = false)}
+		/>
+	</div>
+	<ul class="flex flex-col gap-2" aria-live="polite">
+		{#each selected as file (file.name)}
+			<li class="border-line flex items-center gap-3 rounded-lg border bg-white p-2">
+				{#if file.preview}
+					<img src={file.preview} alt="" class="size-14 rounded-md object-contain" />
+				{:else}
+					<Icon name="file" class="text-primary size-8" />
+				{/if}
+				<span class="min-w-0 flex-1 truncate">{file.name}</span>
+				<span class="text-muted text-sm">{file.size} Ko</span>
+				<Icon name="check" class="size-5 text-green-700" />
+			</li>
+		{/each}
+	</ul>
+	{#if selected.length}
+		<button type="button" class="text-primary self-start text-sm underline" onclick={clear}>
+			Retirer la sélection
+		</button>
+	{/if}
+</div>

@@ -1,0 +1,266 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { requiredAccess } from '#lib/server/access';
+import { login, logout, sessionUser, verifyPassword } from '#lib/server/auth';
+import { createBackup, listBackups, readBackup, restoreBackup } from '#lib/server/backup';
+import { decrypt, encrypt } from '#lib/server/crypto';
+import { db } from '#lib/server/db';
+import * as directory from '#lib/server/services/directory';
+import * as users from '#lib/server/services/users';
+import { completeSetup, isSetupComplete, organizationView } from '#lib/server/organization';
+import * as organizationForm from '#lib/server/organization-form';
+import { isMailConfigured, saveMailSettings } from '#lib/server/services/mail';
+import { s3 } from '#lib/server/storage/s3';
+import { install } from '#lib/server/setup';
+import { googleDrive } from '#lib/server/storage/google-drive';
+import { localStorage } from '#lib/server/storage';
+import { freshDatabase } from './setup';
+
+const mail = vi.hoisted(() => ({ sent: [] as { to: string; text: string }[], transport: vi.fn() }));
+vi.mock('nodemailer', () => ({
+	createTransport: (options: unknown) => {
+		mail.transport(options);
+		return {
+			sendMail: async (message: { to: string; text: string }) => void mail.sent.push(message)
+		};
+	}
+}));
+
+const form = (entries: Record<string, string>) => {
+	const data = new FormData();
+	for (const [key, value] of Object.entries(entries)) data.set(key, value);
+	return data;
+};
+const lastToken = () => /mot-de-passe\/(\w+)/.exec(mail.sent.at(-1)!.text)![1]!;
+const settings = {
+	smtpHost: 'mail',
+	smtpPort: 1025,
+	smtpSecure: false,
+	smtpUser: 'robot',
+	smtpFrom: 'compta@example.org',
+	password: 'smtp-secret'
+};
+
+let context: Awaited<ReturnType<typeof freshDatabase>>;
+beforeAll(async () => {
+	context = await freshDatabase();
+});
+afterAll(() => context.dispose());
+
+describe('authentication', () => {
+	it('opens and closes sessions', async () => {
+		const token = await login('Admin@example.org', 'correct horse battery');
+		expect((await sessionUser(token))?.role).toBe('ADMIN');
+		await logout(token);
+		expect(await sessionUser(token)).toBeNull();
+		expect(await verifyPassword('x', 'broken')).toBe(false);
+	});
+
+	it('locks after repeated failures', async () => {
+		for (let i = 0; i < 5; i++) {
+			await expect(login('admin@example.org', 'wrong')).rejects.toThrow(/incorrect/);
+		}
+		await expect(login('admin@example.org', 'correct horse battery')).rejects.toThrow(/tentatives/);
+		await db().loginAttempt.deleteMany();
+	});
+
+	it('maps paths to access levels', () => {
+		expect(requiredAccess('/connexion', 'POST')).toBe('public');
+		expect(requiredAccess('/reglages/sauvegardes', 'GET')).toBe('admin');
+		expect(requiredAccess('/depenses', 'GET')).toBe('read');
+		expect(requiredAccess('/depenses/1', 'POST')).toBe('write');
+	});
+
+	it('cannot be installed twice', async () => {
+		await expect(
+			install({ organizationName: 'x', userName: 'x', email: 'x@x.fr', password: 'x'.repeat(12) })
+		).rejects.toThrow(/déjà/);
+	});
+});
+
+describe('invitations and passwords', () => {
+	const origin = 'http://localhost';
+
+	it('refuses to invite while e-mail is not configured', async () => {
+		expect(await isMailConfigured()).toBe(false);
+		await expect(
+			users.inviteUser({ name: 'a', email: 'a@b.fr', role: 'VIEWER' }, origin)
+		).rejects.toThrow(/Configurez/);
+	});
+
+	it('invites, lets the person choose a password, then resets it', async () => {
+		await saveMailSettings(settings);
+		await saveMailSettings({ ...settings, password: '' });
+		expect(await organizationView()).not.toHaveProperty('smtpPassword');
+		await users.inviteUser({ name: 'Ana', email: 'A@b.fr', role: 'VIEWER' }, origin);
+		expect(mail.transport).toHaveBeenLastCalledWith(
+			expect.objectContaining({ auth: { user: 'robot', pass: 'smtp-secret' } })
+		);
+		await expect(login('a@b.fr', '')).rejects.toThrow(/incorrect/);
+		const token = lastToken();
+		expect(await users.tokenUser(token)).toMatchObject({ email: 'a@b.fr' });
+		await expect(users.choosePassword(token, 'short')).rejects.toThrow(/12/);
+		await users.choosePassword(token, 'first long password');
+		await expect(users.choosePassword(token, 'another password!')).rejects.toThrow(/valable/);
+		const session = await login('a@b.fr', 'first long password');
+
+		const before = mail.sent.length;
+		await users.requestPasswordReset('nobody@b.fr', origin);
+		await users.requestPasswordReset('a@b.fr', origin);
+		await users.requestPasswordReset('a@b.fr', origin);
+		expect(mail.sent).toHaveLength(before + 1);
+		await users.choosePassword(lastToken(), 'second long password');
+		expect(await sessionUser(session)).toBeNull();
+	});
+
+	it('expires links and keeps one active administrator', async () => {
+		await users.inviteUser({ name: 'Bo', email: 'bo@b.fr', role: 'ADMIN' }, origin);
+		await db().userToken.updateMany({ data: { expiresAt: new Date(0) } });
+		expect(await users.tokenUser(lastToken())).toBeNull();
+		const admin = (await users.listUsers()).find((u) => u.email === 'admin@example.org')!;
+		await expect(users.updateUser(admin.id, 'VIEWER', true)).rejects.toThrow(/administrateur/);
+		await expect(
+			users.inviteUser({ name: 'x', email: admin.email, role: 'VIEWER' }, origin)
+		).rejects.toThrow(/utilisée/);
+		const pending = (await users.listUsers()).find((u) => u.email === 'bo@b.fr')!;
+		expect(pending.pending).toBe(true);
+		await users.updateUser(pending.id, 'EDITOR', false);
+	});
+});
+
+describe('organisation setup', () => {
+	it('requires the mandatory fields and records completion', async () => {
+		await expect(organizationForm.saveIdentity(form({ name: 'A' }))).rejects.toThrow();
+		await organizationForm.saveIdentity(
+			form({ name: 'Asso', address: '1 rue', zipCode: '29000', city: 'X', email: 'a@b.fr' })
+		);
+		await organizationForm.saveDocuments(
+			form({
+				vatMention: 'TVA',
+				paymentTerms: 'Comptant',
+				quoteValidityDays: '30',
+				paymentDelayDays: '30',
+				fiscalYearStartMonth: '1'
+			})
+		);
+		await organizationForm.saveNumbering(form({ kind: 'INVOICE', year: '2027', next: '13' }));
+		await expect(organizationForm.saveLogo(form({}))).rejects.toThrow(/1 Mo/);
+		expect(await isSetupComplete()).toBe(false);
+		await completeSetup();
+		expect(await isSetupComplete()).toBe(true);
+		await organizationForm.testMail('a@b.fr');
+		await db().organization.update({
+			where: { id: 1 },
+			data: { name: 'Association de démonstration' }
+		});
+	});
+});
+
+describe('settings', () => {
+	it('adds sub-accounts and protects used ones', async () => {
+		await directory.addAccount('60614', 'Carburant des bateaux');
+		await expect(directory.addAccount('60614', 'x')).rejects.toThrow(/existe/);
+		await expect(directory.addAccount('9', 'x')).rejects.toThrow(/chiffres/);
+		await expect(directory.setAccountActive('6061', false)).rejects.toThrow(/utilisé/);
+		await directory.setAccountActive('60614', false);
+		const [first] = await directory.listCategories('EXPENSE');
+		const edit = { ...first!, newAccountLabel: '' };
+		const { id, isAsset, ...input } = edit;
+		expect(isAsset).toBe(false);
+		await expect(directory.saveCategory({ ...input, accountCode: '60614' }, id)).rejects.toThrow(
+			/désactivé/
+		);
+		await directory.saveCategory({ ...input, accountCode: '6068', label: 'Renommée' }, id);
+		await directory.saveCategory({
+			label: 'Essai',
+			kind: 'EXPENSE',
+			accountCode: '21541',
+			newAccountLabel: 'Moteurs',
+			explanation: '',
+			keywords: '',
+			topic: 'equipment'
+		});
+		expect((await directory.listAccounts()).length).toBeGreaterThan(800);
+	});
+
+	it('points every default category to an existing account', async () => {
+		const codes = new Set((await directory.listAccounts()).map((account) => account.code));
+		const missing = (await db().category.findMany()).filter((c) => !codes.has(c.accountCode));
+		expect(missing).toEqual([]);
+	});
+});
+
+describe('backups', () => {
+	it('detects a wrong key', () => {
+		const sealed = encrypt(Buffer.from('data'), 'first-secret-value');
+		expect(() => decrypt(sealed, 'other-secret-value')).toThrow(/clé/);
+		expect(() => decrypt(Buffer.from('nothing'), 'x')).toThrow(/sauvegarde/);
+	});
+
+	it('restores database and files', async () => {
+		const files = localStorage(`${context.folder}/files`);
+		const key = await files.put('a.pdf', Buffer.from('%PDF'), 'application/pdf');
+		await expect(files.get('../app.sqlite')).rejects.toThrow(/Invalid/);
+		const name = await createBackup();
+		const content = await readBackup(name);
+		await db().organization.update({ where: { id: 1 }, data: { name: 'Modifiée' } });
+		await restoreBackup(content);
+		expect((await directory.getOrganization()).name).toBe('Association de démonstration');
+		expect((await files.get(key)).toString()).toBe('%PDF');
+		expect((await listBackups()).length).toBeGreaterThanOrEqual(2);
+		await expect(readBackup('../../etc/passwd')).rejects.toThrow(/introuvable/);
+	});
+
+	it('requires a passphrase', async () => {
+		vi.stubEnv('BACKUP_PASSPHRASE', '');
+		await expect(createBackup()).rejects.toThrow(/BACKUP_PASSPHRASE/);
+		vi.unstubAllEnvs();
+	});
+});
+
+describe('Google Drive storage', () => {
+	it('authenticates, uploads and downloads', async () => {
+		const request = vi.fn(async (url: string | URL | Request) => {
+			const target = String(url);
+			if (target.includes('oauth2')) return Response.json({ access_token: 't' });
+			if (target.includes('upload')) return Response.json({ id: 'file-1' });
+			return new Response('content');
+		});
+		const settings = { clientId: 'a', clientSecret: 'b', refreshToken: 'c', folderId: 'd' };
+		const drive = googleDrive(settings, request as typeof fetch);
+		expect(await drive.put('a.pdf', Buffer.from('x'), 'application/pdf')).toBe('file-1');
+		expect((await drive.get('file-1')).toString()).toBe('content');
+		const failing = googleDrive(settings, async () => new Response(null, { status: 403 }));
+		await expect(failing.get('x')).rejects.toThrow(/403/);
+	});
+});
+
+describe('S3 storage', () => {
+	it('signs requests and creates the bucket on first use', async () => {
+		const calls: string[] = [];
+		let bucket = false;
+		const send = vi.fn(async (input: string | URL | Request) => {
+			const request = input as Request;
+			const path = new URL(request.url).pathname;
+			calls.push(`${request.method} ${path.split('/').length - 1}`);
+			expect(request.headers.get('authorization')).toMatch(/^AWS4-HMAC-SHA256/);
+			if (path === '/b') bucket = true;
+			if (!bucket) return new Response(null, { status: 404 });
+			return new Response('content');
+		});
+		const config = {
+			endpoint: 'http://s3:9000/',
+			bucket: 'b',
+			region: 'us-east-1',
+			accessKeyId: 'a',
+			secretAccessKey: 's'
+		};
+		const store = s3(config, send as typeof fetch);
+		const key = await store.put('a.pdf', Buffer.from('x'), 'application/pdf');
+		expect(key).toMatch(/\.pdf$/);
+		expect((await store.get(key)).toString()).toBe('content');
+		expect(calls).toEqual(['PUT 2', 'PUT 1', 'PUT 2', 'GET 2']);
+		const failing = s3(config, async () => new Response(null, { status: 403 }));
+		await expect(failing.get('x')).rejects.toThrow(/403/);
+		await expect(failing.put('a', Buffer.from(''), 'a/b')).rejects.toThrow(/403/);
+	});
+});

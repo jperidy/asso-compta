@@ -1,0 +1,22 @@
+name: asso-compta-o2switch
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - '127.0.0.1:${APP_PORT:-8080}:80'
+    environment:
+      DATA_DIR: /home/app/application/data
+      DATABASE_URL: file:/home/app/application/data/app.sqlite
+      STORAGE_DRIVER: local
+      ORIGIN: http://localhost:${APP_PORT:-8080}
+      BODY_SIZE_LIMIT: 50M
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-local-development-passphrase-only}
+    volumes:
+      - data:/home/app/application/data
+    mem_limit: 1g
+
+volumes:
+  data:

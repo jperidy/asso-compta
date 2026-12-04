@@ -1,0 +1,41 @@
+<script lang="ts">
+	import SaleStatus from '#lib/components/SaleStatus.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
+	import DataTable from '#lib/components/ui/DataTable.svelte';
+	import Money from '#lib/components/ui/Money.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import YearFilter from '#lib/components/YearFilter.svelte';
+	import { formatDate } from '#lib/domain/dates';
+
+	let { data } = $props();
+	const quotes = $derived(data.kind === 'QUOTE');
+	const type = $derived(quotes ? 'devis' : 'factures');
+</script>
+
+<PageHeader title={quotes ? 'Devis' : 'Factures et avoirs'}>
+	<Button href="/ventes/nouveau?type={type}">
+		{quotes ? 'Créer un devis' : 'Créer une facture'}
+	</Button>
+</PageHeader>
+
+<Card>
+	<YearFilter years={data.years} selected={data.selected}>
+		<input type="hidden" name="type" value={type} />
+	</YearFilter>
+	<DataTable
+		caption={quotes ? 'Liste des devis' : 'Liste des factures'}
+		columns={['Numéro', 'Date', 'Client et objet', 'Total', 'Statut']}
+		rows={data.sales}
+	>
+		{#snippet cells(sale)}
+			<td><a href="/ventes/{sale.id}">{sale.number ?? 'Brouillon'}</a></td>
+			<td>{formatDate(sale.issueDate)}</td>
+			<td>{sale.contact.name}<br />{sale.subject}</td>
+			<td class="text-right">
+				<Money cents={sale.kind === 'CREDIT_NOTE' ? -sale.totalCents : sale.totalCents} />
+			</td>
+			<td><SaleStatus status={sale.status} /></td>
+		{/snippet}
+	</DataTable>
+</Card>

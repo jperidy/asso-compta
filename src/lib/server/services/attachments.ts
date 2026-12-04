@@ -1,0 +1,48 @@
+import { createHash } from 'node:crypto';
+import { db } from '../db';
+import { BusinessError } from '../errors';
+import { storage } from '../storage';
+
+export const maximumFileSize = 10 * 1024 * 1024;
+
+const signatures: [mimeType: string, offset: number, bytes: string][] = [
+	['application/pdf', 0, '%PDF'],
+	['image/png', 1, 'PNG'],
+	['image/jpeg', 0, 'ÿØÿ'],
+	['image/webp', 8, 'WEBP']
+];
+
+export function detectType(content: Buffer) {
+	return signatures.find(
+		([, offset, bytes]) =>
+			content.subarray(offset, offset + bytes.length).toString('latin1') === bytes
+	)?.[0];
+}
+
+export async function attach(
+	target: { purchaseId: number } | { salesDocumentId: number },
+	file: File
+) {
+	if (file.size > maximumFileSize) throw new BusinessError('Le fichier dépasse 10 Mo.');
+	const content = Buffer.from(await file.arrayBuffer());
+	const mimeType = detectType(content);
+	if (!mimeType) throw new BusinessError('Formats acceptés : PDF, JPEG, PNG ou WebP.');
+	const fileName = file.name.replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(-120);
+	const storageKey = await storage().put(fileName, content, mimeType);
+	await db().attachment.create({
+		data: {
+			...target,
+			fileName,
+			mimeType,
+			size: content.length,
+			sha256: createHash('sha256').update(content).digest('hex'),
+			storageKey
+		}
+	});
+}
+
+export async function readAttachment(id: number) {
+	const attachment = await db().attachment.findUnique({ where: { id } });
+	if (!attachment) return null;
+	return { ...attachment, content: await storage().get(attachment.storageKey) };
+}

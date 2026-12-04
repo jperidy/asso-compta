@@ -1,0 +1,12 @@
+node_modules
+.svelte-kit
+build
+coverage
+data
+.env
+.git
+src/lib/server/generated
+test-results
+playwright-report
+
+*.license

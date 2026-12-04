@@ -1,0 +1,16 @@
+node_modules
+/.svelte-kit
+/build
+/coverage
+/data
+/test-results
+/playwright-report
+/src/lib/server/generated
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+
+minio.license
+*.license

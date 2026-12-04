@@ -1,0 +1,82 @@
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { db } from './db';
+import { BusinessError } from './errors';
+
+const derive = promisify(scrypt) as (
+	password: string,
+	salt: Buffer,
+	length: number
+) => Promise<Buffer>;
+
+export const sessionDurationMs = 12 * 60 * 60 * 1000;
+export const minimumPasswordLength = 12;
+const maximumFailures = 5;
+const lockDurationMs = 15 * 60 * 1000;
+
+export async function hashPassword(password: string) {
+	if (password.length < minimumPasswordLength) {
+		throw new BusinessError(
+			`Le mot de passe doit contenir au moins ${minimumPasswordLength} caractères.`
+		);
+	}
+	const salt = randomBytes(16);
+	const key = await derive(password, salt, 64);
+	return `${salt.toString('hex')}:${key.toString('hex')}`;
+}
+
+export async function verifyPassword(password: string, stored: string) {
+	const [salt, key] = stored.split(':');
+	if (!salt || !key) return false;
+	const expected = Buffer.from(key, 'hex');
+	const actual = await derive(password, Buffer.from(salt, 'hex'), expected.length);
+	return timingSafeEqual(actual, expected);
+}
+
+const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+
+export async function login(email: string, password: string) {
+	const key = email.trim().toLowerCase();
+	const attempt = await db().loginAttempt.findUnique({ where: { email: key } });
+	if (attempt?.lockedUntil && attempt.lockedUntil > new Date()) {
+		throw new BusinessError('Trop de tentatives. Réessayez dans quelques minutes.');
+	}
+	const user = await db().user.findUnique({ where: { email: key } });
+	if (!user?.active || !(await verifyPassword(password, user.passwordHash))) {
+		const failures = (attempt?.failures ?? 0) + 1;
+		const locked = failures >= maximumFailures;
+		const data = {
+			failures: locked ? 0 : failures,
+			lockedUntil: locked ? new Date(Date.now() + lockDurationMs) : null
+		};
+		await db().loginAttempt.upsert({
+			where: { email: key },
+			create: { email: key, ...data },
+			update: data
+		});
+		throw new BusinessError('Adresse e-mail ou mot de passe incorrect.');
+	}
+	await db().loginAttempt.deleteMany({ where: { email: key } });
+	const token = randomBytes(32).toString('hex');
+	await db().session.create({
+		data: {
+			tokenHash: digest(token),
+			userId: user.id,
+			expiresAt: new Date(Date.now() + sessionDurationMs)
+		}
+	});
+	return token;
+}
+
+export async function sessionUser(token: string) {
+	const session = await db().session.findUnique({
+		where: { tokenHash: digest(token) },
+		include: { user: true }
+	});
+	if (!session || session.expiresAt < new Date() || !session.user.active) return null;
+	const { id, email, name, role } = session.user;
+	return { id, email, name, role };
+}
+
+export const logout = (token: string) =>
+	db().session.deleteMany({ where: { tokenHash: digest(token) } });

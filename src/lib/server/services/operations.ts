@@ -1,0 +1,59 @@
+import { accounts, transfer, treasuryAccount, treasuryJournal } from '#lib/domain/accounting';
+import { db } from '../db';
+import { BusinessError } from '../errors';
+import type { PaymentMethod } from '../generated/prisma/client';
+import { nextSequence, post, reverseSource } from './ledger';
+
+export interface OperationInput {
+	date: string;
+	label: string;
+	amountCents: number;
+	method: PaymentMethod;
+}
+
+async function record(input: OperationInput, journal: 'BQ' | 'CA', debit: string, credit: string) {
+	if (input.amountCents <= 0) throw new BusinessError('Le montant doit être positif.');
+	await db().$transaction(async (tx) => {
+		const id = await nextSequence(tx, 'operation');
+		await post(
+			tx,
+			{
+				journal,
+				date: input.date,
+				label: input.label,
+				pieceRef: `OP-${String(id).padStart(5, '0')}`,
+				pieceDate: input.date,
+				lines: transfer({ accountCode: debit }, { accountCode: credit }, input.amountCents)
+			},
+			{ type: 'OPERATION', id }
+		);
+	});
+}
+
+export async function recordIncome(input: OperationInput, categoryId: number) {
+	const category = await db().category.findUniqueOrThrow({ where: { id: categoryId } });
+	if (category.kind !== 'INCOME') throw new BusinessError('Choisissez une catégorie de recette.');
+	await record(
+		input,
+		treasuryJournal(input.method),
+		treasuryAccount(input.method),
+		category.accountCode
+	);
+}
+
+export const recordCashDeposit = (input: OperationInput) =>
+	record(input, 'BQ', accounts.bank, accounts.cash);
+
+export const recordCashWithdrawal = (input: OperationInput) =>
+	record(input, 'CA', accounts.cash, accounts.bank);
+
+export const cancelOperation = (id: number) =>
+	db().$transaction((tx) => reverseSource(tx, { type: 'OPERATION', id }));
+
+export const listOperations = () =>
+	db().journalEntry.findMany({
+		where: { sourceType: 'OPERATION', reversesId: null },
+		include: { lines: true, reversedBy: true },
+		orderBy: [{ date: 'desc' }, { id: 'desc' }],
+		take: 200
+	});

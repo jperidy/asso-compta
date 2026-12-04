@@ -1,0 +1,122 @@
+import { assertBalanced, reverseLines, type Draft } from '#lib/domain/accounting';
+import { fiscalYearBounds, formatDate, isIsoDate, today } from '#lib/domain/dates';
+import { db, type Tx } from '../db';
+import { BusinessError } from '../errors';
+
+export async function fiscalYearFor(tx: Tx, date: string) {
+	if (!isIsoDate(date)) throw new BusinessError('Date invalide.');
+	const existing = await tx.fiscalYear.findFirst({
+		where: { startDate: { lte: date }, endDate: { gte: date } }
+	});
+	if (existing) {
+		if (existing.closed) {
+			throw new BusinessError(`L’exercice ${existing.label} est clôturé (${formatDate(date)}).`);
+		}
+		return existing;
+	}
+	const organization = await tx.organization.findUniqueOrThrow({ where: { id: 1 } });
+	const bounds = fiscalYearBounds(date, organization.fiscalYearStartMonth);
+	return tx.fiscalYear.create({ data: bounds });
+}
+
+export async function post(
+	tx: Tx,
+	draft: Draft,
+	source: { type: string; id: number },
+	reversesId?: number
+) {
+	assertBalanced(draft.lines);
+	const fiscalYear = await fiscalYearFor(tx, draft.date);
+	const last = await tx.journalEntry.aggregate({
+		where: { fiscalYearId: fiscalYear.id },
+		_max: { number: true }
+	});
+	const { lines, ...entry } = draft;
+	return tx.journalEntry.create({
+		data: {
+			...entry,
+			fiscalYearId: fiscalYear.id,
+			number: (last._max.number ?? 0) + 1,
+			sourceType: source.type,
+			sourceId: source.id,
+			reversesId,
+			lines: { create: lines }
+		}
+	});
+}
+
+export async function reverseSource(
+	tx: Tx,
+	source: { type: string; id: number },
+	journals?: string[]
+) {
+	const entries = await tx.journalEntry.findMany({
+		where: {
+			sourceType: source.type,
+			sourceId: source.id,
+			reversesId: null,
+			reversedBy: null,
+			...(journals && { journal: { in: journals } })
+		},
+		include: { lines: true, fiscalYear: true },
+		orderBy: { id: 'asc' }
+	});
+	for (const entry of entries) {
+		const date = entry.fiscalYear.closed ? today() : entry.date;
+		await post(
+			tx,
+			{
+				journal: entry.journal as Draft['journal'],
+				date,
+				label: `Annulation : ${entry.label}`,
+				pieceRef: entry.pieceRef,
+				pieceDate: entry.pieceDate,
+				lines: reverseLines(
+					entry.lines.map(({ accountCode, auxCode, auxLabel, debitCents, creditCents }) => ({
+						accountCode,
+						auxCode,
+						auxLabel,
+						debitCents,
+						creditCents
+					}))
+				)
+			},
+			source,
+			entry.id
+		);
+	}
+}
+
+export async function nextSequence(tx: Tx, key: string) {
+	const sequence = await tx.sequence.upsert({
+		where: { key },
+		create: { key, next: 2 },
+		update: { next: { increment: 1 } }
+	});
+	return sequence.next - 1;
+}
+
+export const listFiscalYears = () => db().fiscalYear.findMany({ orderBy: { startDate: 'desc' } });
+
+export const setFiscalYearClosed = (id: number, closed: boolean) =>
+	db().fiscalYear.update({ where: { id }, data: { closed } });
+
+// Years are only stored once something is posted to them, yet quotes and drafts need a filter too
+export async function listPeriods(now = today()) {
+	const [stored, organization, purchases, sales] = await Promise.all([
+		listFiscalYears(),
+		db().organization.findUniqueOrThrow({ where: { id: 1 } }),
+		db().purchase.findMany({ select: { invoiceDate: true }, distinct: ['invoiceDate'] }),
+		db().salesDocument.findMany({ select: { issueDate: true }, distinct: ['issueDate'] })
+	]);
+	const periods = new Map(
+		stored.map(({ label, startDate, endDate }) => [label, { label, startDate, endDate }])
+	);
+	const dates = [now, ...purchases.map((p) => p.invoiceDate), ...sales.map((s) => s.issueDate)];
+	for (const date of dates) {
+		if ([...periods.values()].some((p) => p.startDate <= date && date <= p.endDate)) continue;
+		const bounds = fiscalYearBounds(date, organization.fiscalYearStartMonth);
+		periods.set(bounds.label, bounds);
+	}
+	return [...periods.values()].sort((a, b) => b.startDate.localeCompare(a.startDate));
+}

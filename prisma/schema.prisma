@@ -1,0 +1,295 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/lib/server/generated/prisma"
+  moduleFormat = "esm"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum CategoryKind {
+  EXPENSE
+  INCOME
+}
+
+enum ContactKind {
+  SUPPLIER
+  CLIENT
+  BOTH
+}
+
+enum PaymentMethod {
+  TRANSFER
+  CARD
+  DIRECT_DEBIT
+  CHEQUE
+  CASH
+}
+
+enum SalesKind {
+  QUOTE
+  INVOICE
+  CREDIT_NOTE
+}
+
+enum SalesStatus {
+  DRAFT
+  ISSUED
+  ACCEPTED
+  REFUSED
+  INVOICED
+  PAID
+  CANCELLED
+}
+
+model Organization {
+  id                    Int       @id @default(1)
+  name                  String
+  address               String    @default("")
+  zipCode               String    @default("")
+  city                  String    @default("")
+  phone                 String    @default("")
+  email                 String    @default("")
+  siret                 String    @default("")
+  apeCode               String    @default("")
+  extraRegistration     String    @default("")
+  vatMention            String    @default("Association non soumise à la TVA.")
+  paymentTerms          String    @default("Paiement à réception de la facture.")
+  latePaymentTerms      String    @default("")
+  bankDetails           String    @default("")
+  quoteConditions       String    @default("Pour valider ce devis, merci de nous le retourner daté et signé, avec la mention « Bon pour accord ».")
+  quoteValidityDays     Int       @default(30)
+  paymentDelayDays      Int       @default(30)
+  fiscalYearStartMonth  Int       @default(1)
+  logo                  Bytes?
+  logoMimeType          String?
+  hoursPerDayHundredths Int       @default(700)
+  annualOverheadCents   Int       @default(0)
+  annualOtherCostsCents Int       @default(0)
+  equipmentValueCents   Int       @default(0)
+  equipmentYears        Int       @default(5)
+  equipmentDaysPerYear  Int       @default(100)
+  marginBasisPoints     Int       @default(1000)
+  setupCompletedAt      DateTime?
+  smtpHost              String    @default("")
+  smtpPort              Int       @default(587)
+  smtpSecure            Boolean   @default(false)
+  smtpUser              String    @default("")
+  smtpPassword          String    @default("")
+  smtpFrom              String    @default("")
+}
+
+model StaffRate {
+  id                 Int     @id @default(autoincrement())
+  name               String
+  hourlyCostCents    Int
+  billedSharePercent Int     @default(50)
+  active             Boolean @default(true)
+}
+
+model User {
+  id           Int         @id @default(autoincrement())
+  email        String      @unique
+  name         String
+  passwordHash String      @default("")
+  role         Role        @default(VIEWER)
+  active       Boolean     @default(true)
+  sessions     Session[]
+  tokens       UserToken[]
+}
+
+model UserToken {
+  tokenHash String   @id
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model Session {
+  tokenHash String   @id
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model LoginAttempt {
+  email       String    @id
+  failures    Int       @default(0)
+  lockedUntil DateTime?
+}
+
+model FiscalYear {
+  id        Int            @id @default(autoincrement())
+  label     String         @unique
+  startDate String         @unique
+  endDate   String
+  closed    Boolean        @default(false)
+  entries   JournalEntry[]
+}
+
+model Account {
+  code   String  @id
+  label  String
+  custom Boolean @default(false)
+  active Boolean @default(true)
+}
+
+model Category {
+  id          Int             @id @default(autoincrement())
+  label       String          @unique
+  kind        CategoryKind
+  accountCode String
+  explanation String          @default("")
+  keywords    String          @default("")
+  topic       String          @default("")
+  isAsset     Boolean         @default(false)
+  active      Boolean         @default(true)
+  purchases   Purchase[]
+  sales       SalesDocument[]
+  contacts    Contact[]
+}
+
+model Contact {
+  id                Int             @id @default(autoincrement())
+  name              String          @unique
+  kind              ContactKind
+  attention         String          @default("")
+  address           String          @default("")
+  zipCode           String          @default("")
+  city              String          @default("")
+  email             String          @default("")
+  phone             String          @default("")
+  siret             String          @default("")
+  iban              String          @default("")
+  notes             String          @default("")
+  defaultCategoryId Int?
+  defaultCategory   Category?       @relation(fields: [defaultCategoryId], references: [id])
+  active            Boolean         @default(true)
+  purchases         Purchase[]
+  sales             SalesDocument[]
+}
+
+model Purchase {
+  id               Int            @id @default(autoincrement())
+  number           String         @unique
+  contactId        Int?
+  contact          Contact?       @relation(fields: [contactId], references: [id])
+  claimantName     String         @default("")
+  label            String
+  supplierRef      String         @default("")
+  invoiceDate      String
+  dueDate          String?
+  amountCents      Int
+  categoryId       Int
+  category         Category       @relation(fields: [categoryId], references: [id])
+  paymentDate      String?
+  paymentMethod    PaymentMethod?
+  paymentReference String         @default("")
+  needsReview      Boolean        @default(false)
+  cancelledAt      DateTime?
+  createdAt        DateTime       @default(now())
+  attachments      Attachment[]
+}
+
+model SalesDocument {
+  id                  Int             @id @default(autoincrement())
+  kind                SalesKind
+  number              String?         @unique
+  status              SalesStatus     @default(DRAFT)
+  contactId           Int
+  contact             Contact         @relation(fields: [contactId], references: [id])
+  categoryId          Int
+  category            Category        @relation(fields: [categoryId], references: [id])
+  subject             String
+  issueDate           String
+  dueDate             String
+  activityStart  String          @default("")
+  activityEnd    String          @default("")
+  location            String          @default("")
+  participants        Int?
+  minParticipants     Int?
+  discountBasisPoints Int             @default(0)
+  totalCents          Int             @default(0)
+  notes               String          @default("")
+  costing             String?
+  issuedSnapshot      String?
+  sourceId            Int?
+  source              SalesDocument?  @relation("Derivation", fields: [sourceId], references: [id])
+  derived             SalesDocument[] @relation("Derivation")
+  paymentDate         String?
+  paymentMethod       PaymentMethod?
+  createdAt           DateTime        @default(now())
+  lines               SalesLine[]
+  attachments         Attachment[]
+}
+
+model SalesLine {
+  id                 Int           @id @default(autoincrement())
+  documentId         Int
+  document           SalesDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  position           Int
+  designation        String
+  quantityHundredths Int
+  unit               String
+  unitPriceCents     Int
+}
+
+model Attachment {
+  id              Int            @id @default(autoincrement())
+  purchaseId      Int?
+  purchase        Purchase?      @relation(fields: [purchaseId], references: [id])
+  salesDocumentId Int?
+  salesDocument   SalesDocument? @relation(fields: [salesDocumentId], references: [id])
+  fileName        String
+  mimeType        String
+  size            Int
+  sha256          String
+  storageKey      String
+  createdAt       DateTime       @default(now())
+}
+
+model JournalEntry {
+  id           Int           @id @default(autoincrement())
+  fiscalYearId Int
+  fiscalYear   FiscalYear    @relation(fields: [fiscalYearId], references: [id])
+  number       Int
+  journal      String
+  date         String
+  label        String
+  pieceRef     String
+  pieceDate    String
+  sourceType   String
+  sourceId     Int
+  reversesId   Int?          @unique
+  reverses     JournalEntry? @relation("Reversal", fields: [reversesId], references: [id])
+  reversedBy   JournalEntry? @relation("Reversal")
+  createdAt    DateTime      @default(now())
+  lines        JournalLine[]
+
+  @@unique([fiscalYearId, number])
+  @@index([sourceType, sourceId])
+}
+
+model JournalLine {
+  id          Int          @id @default(autoincrement())
+  entryId     Int
+  entry       JournalEntry @relation(fields: [entryId], references: [id])
+  accountCode String
+  auxCode     String       @default("")
+  auxLabel    String       @default("")
+  debitCents  Int          @default(0)
+  creditCents Int          @default(0)
+}
+
+model Sequence {
+  key  String @id
+  next Int
+}

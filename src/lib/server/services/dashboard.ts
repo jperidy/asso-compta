@@ -1,0 +1,60 @@
+import { addDays, today } from '#lib/domain/dates';
+import { db } from '../db';
+
+export async function dashboard(now = today()) {
+	const [toPay, toCollect, drafts, quotes, toReview, missingFiles] = await Promise.all([
+		db().purchase.findMany({
+			where: { paymentDate: null, cancelledAt: null },
+			include: { contact: true },
+			orderBy: { dueDate: 'asc' }
+		}),
+		db().salesDocument.findMany({
+			where: { kind: 'INVOICE', status: 'ISSUED' },
+			include: { contact: true },
+			orderBy: { dueDate: 'asc' }
+		}),
+		db().salesDocument.findMany({ where: { status: 'DRAFT' }, include: { contact: true } }),
+		db().salesDocument.findMany({
+			where: { kind: 'QUOTE', status: { in: ['ISSUED', 'ACCEPTED'] } },
+			include: { contact: true },
+			orderBy: { dueDate: 'asc' }
+		}),
+		db().purchase.findMany({
+			where: { needsReview: true, cancelledAt: null },
+			include: { contact: true }
+		}),
+		db().purchase.findMany({
+			where: { cancelledAt: null, attachments: { none: {} } },
+			include: { contact: true }
+		})
+	]);
+	const year = now.slice(0, 4);
+	const period = { gte: `${year}-01-01`, lte: `${year}-12-31` };
+	const [spent, billed] = await Promise.all([
+		db().purchase.aggregate({
+			where: { cancelledAt: null, invoiceDate: period },
+			_sum: { amountCents: true }
+		}),
+		db().salesDocument.aggregate({
+			where: {
+				kind: { in: ['INVOICE', 'CREDIT_NOTE'] },
+				status: { not: 'DRAFT' },
+				issueDate: period
+			},
+			_sum: { totalCents: true }
+		})
+	]);
+	return {
+		year,
+		spentCents: spent._sum.amountCents ?? 0,
+		billedCents: billed._sum.totalCents ?? 0,
+		toPay,
+		toCollect,
+		drafts,
+		quotes,
+		toReview,
+		missingFiles,
+		soon: addDays(now, 7),
+		today: now
+	};
+}

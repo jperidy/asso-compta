@@ -1,0 +1,131 @@
+<script lang="ts">
+	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
+	import DataTable from '#lib/components/ui/DataTable.svelte';
+	import Form from '#lib/components/ui/Form.svelte';
+	import Money from '#lib/components/ui/Money.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { formatDate } from '#lib/domain/dates';
+
+	let { data } = $props();
+	const admin = $derived(data.user?.role === 'ADMIN');
+	const formats = [
+		['fec', 'Fichier des écritures (FEC)'],
+		['journal', 'Journal (CSV)'],
+		['grand-livre', 'Grand livre (CSV)'],
+		['balance', 'Balance (CSV)'],
+		['resultat', 'Résultat provisoire (CSV)']
+	];
+</script>
+
+<PageHeader title="Comptabilité" />
+
+{#if !data.year}
+	<Card>
+		<p>
+			Aucune écriture pour le moment. L’exercice comptable s’ouvre tout seul à la première dépense,
+			facture validée ou recette saisie. Les devis ne produisent pas d’écriture.
+		</p>
+	</Card>
+{:else}
+	<Card>
+		<form method="GET" class="flex items-end gap-3">
+			<label class="flex flex-col gap-1">
+				<span class="font-medium">Exercice</span>
+				<select name="exercice" class="control">
+					{#each data.years as year (year.id)}
+						<option value={year.id} selected={year.id === data.year.id}>
+							{year.label}{year.closed ? ' (clôturé)' : ''}
+						</option>
+					{/each}
+				</select>
+			</label>
+			<button class="button">Afficher</button>
+		</form>
+		<p>Du {formatDate(data.year.startDate)} au {formatDate(data.year.endDate)}</p>
+	</Card>
+
+	<Card title="Envoyer au cabinet comptable">
+		<p>L’archive contient tous les fichiers et les justificatifs, numérotés comme les écritures.</p>
+		<div>
+			<Button href="/exports/telecharger?exercice={data.year.id}&format=archive" download>
+				Télécharger l’archive complète
+			</Button>
+		</div>
+		<ul class="flex flex-wrap gap-3">
+			{#each formats as [format, label] (format)}
+				<li>
+					<a href="/exports/telecharger?exercice={data.year.id}&format={format}" download>
+						{label}
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</Card>
+
+	<Card title="Résultat provisoire">
+		<p>Calculé à partir des écritures saisies. Ce n’est pas un compte de résultat clôturé.</p>
+		<dl class="grid grid-cols-3 gap-3">
+			<div>
+				<dt>Produits</dt>
+				<dd class="text-xl font-bold"><Money cents={data.statement.incomeCents} /></dd>
+			</div>
+			<div>
+				<dt>Charges</dt>
+				<dd class="text-xl font-bold"><Money cents={data.statement.expenseCents} /></dd>
+			</div>
+			<div>
+				<dt>Résultat</dt>
+				<dd class="text-xl font-bold"><Money cents={data.statement.resultCents} /></dd>
+			</div>
+		</dl>
+		<DataTable
+			caption="Charges et produits par compte"
+			columns={['Compte', 'Libellé', 'Montant']}
+			rows={[...data.statement.income, ...data.statement.expenses]}
+		>
+			{#snippet cells(row)}
+				<td>{row.accountCode}</td>
+				<td>{row.accountLabel}</td>
+				<td class="text-right"><Money cents={row.amountCents} /></td>
+			{/snippet}
+		</DataTable>
+	</Card>
+
+	<Card title="Dernières lignes d’écritures">
+		<DataTable
+			caption="Journal"
+			columns={['N°', 'Date', 'Journal', 'Compte', 'Libellé', 'Débit', 'Crédit']}
+			rows={data.entries}
+		>
+			{#snippet cells(row)}
+				<td>{row.number}</td>
+				<td>{formatDate(row.date)}</td>
+				<td>{row.journal}</td>
+				<td>{row.accountCode}</td>
+				<td>{row.label}</td>
+				<td class="text-right">
+					{#if row.debitCents}<Money cents={row.debitCents} />{/if}
+				</td>
+				<td class="text-right">
+					{#if row.creditCents}<Money cents={row.creditCents} />{/if}
+				</td>
+			{/snippet}
+		</DataTable>
+	</Card>
+
+	{#if admin}
+		<Card title="Clôture">
+			<p>Un exercice clôturé n’accepte plus d’écritures.</p>
+			<Form action="?/close">
+				<input type="hidden" name="year" value={data.year.id} />
+				<input type="hidden" name="closed" value={data.year.closed ? 'no' : 'yes'} />
+				<div>
+					<Button variant="secondary">
+						{data.year.closed ? 'Rouvrir l’exercice' : 'Clôturer l’exercice'}
+					</Button>
+				</div>
+			</Form>
+		</Card>
+	{/if}
+{/if}

@@ -1,0 +1,336 @@
+import {
+	accounts,
+	auxiliaryCode,
+	transfer,
+	treasuryAccount,
+	treasuryJournal,
+	type Party
+} from '#lib/domain/accounting';
+import { addDays, today } from '#lib/domain/dates';
+import { formatNumber, totals } from '#lib/domain/sales';
+import { db, type Tx } from '../db';
+import { BusinessError } from '../errors';
+import type { SalesKind } from '../generated/prisma/client';
+import { nextSequence, post, reverseSource } from './ledger';
+import type { Payment } from './purchases';
+
+export interface SaleLineInput {
+	designation: string;
+	quantityHundredths: number;
+	unit: string;
+	unitPriceCents: number;
+}
+
+export interface SaleInput {
+	contactId: number;
+	categoryId: number;
+	subject: string;
+	issueDate: string;
+	dueDate: string | null;
+	activityStart: string;
+	activityEnd: string;
+	location: string;
+	participants: number | null;
+	minParticipants: number | null;
+	discountBasisPoints: number;
+	notes: string;
+	lines: SaleLineInput[];
+}
+
+const prefixes = { QUOTE: 'D', INVOICE: 'F', CREDIT_NOTE: 'A' } as const;
+const source = (id: number) => ({ type: 'SALE', id });
+
+export const getSale = (id: number) =>
+	db().salesDocument.findUnique({
+		where: { id },
+		include: {
+			contact: true,
+			category: true,
+			lines: { orderBy: { position: 'asc' } },
+			attachments: true,
+			source: true,
+			derived: true
+		}
+	});
+
+export async function getCosting(id: number) {
+	const document = await db().salesDocument.findUniqueOrThrow({
+		where: { id },
+		select: { costing: true }
+	});
+	return document.costing;
+}
+
+export const listSales = (kind: SalesKind, filter: { from?: string; to?: string } = {}) =>
+	db().salesDocument.findMany({
+		where: {
+			kind: kind === 'INVOICE' ? { in: ['INVOICE', 'CREDIT_NOTE'] } : kind,
+			issueDate: { gte: filter.from, lte: filter.to }
+		},
+		include: { contact: true },
+		orderBy: [{ issueDate: 'desc' }, { id: 'desc' }]
+	});
+
+async function prepare(tx: Tx, kind: SalesKind, input: SaleInput) {
+	if (input.lines.length === 0) throw new BusinessError('Ajoutez au moins une ligne.');
+	if (input.discountBasisPoints < 0 || input.discountBasisPoints > 10000) {
+		throw new BusinessError('La remise doit être comprise entre 0 et 100 %.');
+	}
+	if (input.dueDate && input.dueDate < input.issueDate) {
+		throw new BusinessError('L’échéance ne peut pas précéder la date du document.');
+	}
+	if (input.activityEnd && (!input.activityStart || input.activityEnd < input.activityStart)) {
+		throw new BusinessError('La fin de l’activité ne peut pas précéder son début.');
+	}
+	if (input.participants && input.minParticipants && input.minParticipants > input.participants) {
+		throw new BusinessError('L’effectif minimum ne peut pas dépasser le nombre de participants.');
+	}
+	const organization = await tx.organization.findUniqueOrThrow({ where: { id: 1 } });
+	const delay = kind === 'QUOTE' ? organization.quoteValidityDays : organization.paymentDelayDays;
+	const { lines, ...data } = input;
+	return {
+		data: {
+			...data,
+			dueDate: input.dueDate ?? addDays(input.issueDate, delay),
+			totalCents: totals(lines, input.discountBasisPoints).totalCents
+		},
+		lines: lines.map((line, position) => ({ ...line, position }))
+	};
+}
+
+export async function createDraft(kind: 'QUOTE' | 'INVOICE', input: SaleInput, sourceId?: number) {
+	return db().$transaction(async (tx) => {
+		const { data, lines } = await prepare(tx, kind, input);
+		return tx.salesDocument.create({
+			data: { ...data, kind, sourceId, lines: { create: lines } }
+		});
+	});
+}
+
+async function inStatus(tx: Tx, id: number, ...statuses: string[]) {
+	const document = await tx.salesDocument.findUniqueOrThrow({
+		where: { id },
+		include: { contact: true, category: true, lines: { orderBy: { position: 'asc' } } }
+	});
+	if (!statuses.includes(document.status)) {
+		throw new BusinessError('Cette action n’est pas possible dans l’état actuel du document.');
+	}
+	return document;
+}
+
+export async function updateDraft(id: number, input: SaleInput) {
+	await db().$transaction(async (tx) => {
+		const current = await inStatus(tx, id, 'DRAFT');
+		const { data, lines } = await prepare(tx, current.kind, input);
+		await tx.salesLine.deleteMany({ where: { documentId: id } });
+		await tx.salesDocument.update({
+			where: { id },
+			data: { ...data, lines: { create: lines } }
+		});
+	});
+}
+
+export async function deleteDraft(id: number) {
+	await db().$transaction(async (tx) => {
+		const draft = await inStatus(tx, id, 'DRAFT');
+		await tx.salesDocument.delete({ where: { id } });
+		if (draft.sourceId) {
+			await tx.salesDocument.updateMany({
+				where: { id: draft.sourceId, kind: 'QUOTE', status: 'INVOICED' },
+				data: { status: 'ACCEPTED' }
+			});
+		}
+	});
+}
+
+export const saveCosting = (id: number, costing: string) =>
+	db().salesDocument.update({ where: { id }, data: { costing } });
+
+const client = (contact: { id: number; name: string }): Party => ({
+	accountCode: accounts.client,
+	auxCode: auxiliaryCode('C', contact.id),
+	auxLabel: contact.name
+});
+
+async function issueDocument(tx: Tx, id: number) {
+	const document = await inStatus(tx, id, 'DRAFT');
+	const latest = await tx.salesDocument.findFirst({
+		where: { kind: document.kind, number: { not: null } },
+		orderBy: { issueDate: 'desc' }
+	});
+	if (document.kind !== 'QUOTE' && latest && document.issueDate < latest.issueDate) {
+		throw new BusinessError(
+			'La date doit être égale ou postérieure à celle du dernier document émis (numérotation chronologique).'
+		);
+	}
+	const year = document.issueDate.slice(0, 4);
+	const sequence = await nextSequence(tx, `${document.kind}:${year}`);
+	const number = formatNumber(prefixes[document.kind], year, sequence);
+	const organization = await tx.organization.findUniqueOrThrow({ where: { id: 1 } });
+	const { name, attention, address, zipCode, city, email, siret } = document.contact;
+	const issuer = {
+		...organization,
+		logo: undefined,
+		smtpHost: undefined,
+		smtpPort: undefined,
+		smtpSecure: undefined,
+		smtpUser: undefined,
+		smtpFrom: undefined
+	};
+	await tx.salesDocument.update({
+		where: { id },
+		data: {
+			number,
+			status: 'ISSUED',
+			issuedSnapshot: JSON.stringify({
+				issuer,
+				recipient: { name, attention, address, zipCode, city, email, siret }
+			})
+		}
+	});
+	if (document.kind === 'QUOTE') return;
+	if (document.totalCents <= 0) throw new BusinessError('Le total doit être positif.');
+	const income = { accountCode: document.category.accountCode };
+	const party = client(document.contact);
+	await post(
+		tx,
+		{
+			journal: 'VE',
+			date: document.issueDate,
+			label: `${document.contact.name} - ${document.subject}`,
+			pieceRef: number,
+			pieceDate: document.issueDate,
+			lines:
+				document.kind === 'CREDIT_NOTE'
+					? transfer(income, party, document.totalCents)
+					: transfer(party, income, document.totalCents)
+		},
+		source(id)
+	);
+}
+
+export const issue = (id: number) => db().$transaction((tx) => issueDocument(tx, id));
+
+export async function answerQuote(id: number, accepted: boolean) {
+	await db().$transaction(async (tx) => {
+		const quote = await inStatus(tx, id, 'ISSUED', 'ACCEPTED', 'REFUSED');
+		if (quote.kind !== 'QUOTE') throw new BusinessError('Ce document n’est pas un devis.');
+		await tx.salesDocument.update({
+			where: { id },
+			data: { status: accepted ? 'ACCEPTED' : 'REFUSED' }
+		});
+	});
+}
+
+type Loaded = Awaited<ReturnType<typeof inStatus>>;
+
+const copyOf = (document: Loaded) => ({
+	contactId: document.contactId,
+	categoryId: document.categoryId,
+	subject: document.subject,
+	activityStart: document.activityStart,
+	activityEnd: document.activityEnd,
+	location: document.location,
+	participants: document.participants,
+	minParticipants: document.minParticipants,
+	discountBasisPoints: document.discountBasisPoints,
+	notes: document.notes,
+	totalCents: document.totalCents,
+	sourceId: document.id,
+	lines: {
+		create: document.lines.map(
+			({ position, designation, quantityHundredths, unit, unitPriceCents }) => ({
+				position,
+				designation,
+				quantityHundredths,
+				unit,
+				unitPriceCents
+			})
+		)
+	}
+});
+
+export async function invoiceFromQuote(id: number) {
+	return db().$transaction(async (tx) => {
+		const quote = await inStatus(tx, id, 'ISSUED', 'ACCEPTED');
+		if (quote.kind !== 'QUOTE') throw new BusinessError('Ce document n’est pas un devis.');
+		const organization = await tx.organization.findUniqueOrThrow({ where: { id: 1 } });
+		const issueDate = today();
+		await tx.salesDocument.update({ where: { id }, data: { status: 'INVOICED' } });
+		return tx.salesDocument.create({
+			data: {
+				...copyOf(quote),
+				kind: 'INVOICE',
+				issueDate,
+				dueDate: addDays(issueDate, organization.paymentDelayDays)
+			}
+		});
+	});
+}
+
+export async function cancelInvoice(id: number) {
+	return db().$transaction(async (tx) => {
+		const invoice = await inStatus(tx, id, 'ISSUED');
+		if (invoice.kind !== 'INVOICE')
+			throw new BusinessError('Seule une facture non réglée peut être annulée.');
+		const issueDate = today();
+		const creditNote = await tx.salesDocument.create({
+			data: { ...copyOf(invoice), kind: 'CREDIT_NOTE', issueDate, dueDate: issueDate }
+		});
+		await issueDocument(tx, creditNote.id);
+		await tx.salesDocument.update({ where: { id }, data: { status: 'CANCELLED' } });
+		return creditNote;
+	});
+}
+
+export async function payInvoice(id: number, payment: Payment) {
+	await db().$transaction(async (tx) => {
+		const invoice = await inStatus(tx, id, 'ISSUED');
+		if (invoice.kind !== 'INVOICE')
+			throw new BusinessError('Seule une facture peut être encaissée.');
+		await tx.salesDocument.update({
+			where: { id },
+			data: {
+				status: 'PAID',
+				paymentDate: payment.paymentDate,
+				paymentMethod: payment.paymentMethod
+			}
+		});
+		await post(
+			tx,
+			{
+				journal: treasuryJournal(payment.paymentMethod),
+				date: payment.paymentDate,
+				label: `Encaissement ${invoice.contact.name} - ${invoice.subject}`,
+				pieceRef: invoice.number!,
+				pieceDate: invoice.issueDate,
+				lines: transfer(
+					{ accountCode: treasuryAccount(payment.paymentMethod) },
+					client(invoice.contact),
+					invoice.totalCents
+				)
+			},
+			source(id)
+		);
+	});
+}
+
+export async function unpayInvoice(id: number) {
+	await db().$transaction(async (tx) => {
+		await inStatus(tx, id, 'PAID');
+		await reverseSource(tx, source(id), ['BQ', 'CA']);
+		await tx.salesDocument.update({
+			where: { id },
+			data: { status: 'ISSUED', paymentDate: null, paymentMethod: null }
+		});
+	});
+}
+
+export async function setSequenceStart(kind: SalesKind, year: string, next: number) {
+	const used = await db().salesDocument.count({
+		where: { kind, number: { startsWith: `${prefixes[kind]}${year}-` } }
+	});
+	if (used) throw new BusinessError('La numérotation de cette année a déjà commencé.');
+	const key = `${kind}:${year}`;
+	await db().sequence.upsert({ where: { key }, create: { key, next }, update: { next } });
+}
