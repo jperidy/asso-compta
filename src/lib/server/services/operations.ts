@@ -48,7 +48,14 @@ export const recordCashWithdrawal = (input: OperationInput) =>
 	record(input, 'CA', accounts.cash, accounts.bank);
 
 export const cancelOperation = (id: number) =>
-	db().$transaction((tx) => reverseSource(tx, { type: 'OPERATION', id }));
+	db().$transaction(async (tx) => {
+		if (await tx.bankMatch.count({ where: { operationId: id } })) {
+			throw new BusinessError(
+				'Ce mouvement est rapproché d’une opération bancaire : annulez d’abord le rapprochement.'
+			);
+		}
+		await reverseSource(tx, { type: 'OPERATION', id });
+	});
 
 export const listOperations = () =>
 	db().journalEntry.findMany({

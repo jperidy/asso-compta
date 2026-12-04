@@ -88,7 +88,20 @@
 
 <h2>À faire</h2>
 
-{#if groups.length === 0}
+{#if data.bankOpen || data.bankStale}
+	<Card title="Banque">
+		{#if data.bankOpen}
+			<p><a href="/banque/operations?etat=a-traiter">{data.bankOpen} opération(s) à traiter</a></p>
+		{/if}
+		{#if data.bankStale}
+			<p>
+				<a href="/banque">Importer un relevé</a> : le dernier date du {formatDate(data.bankStale)}.
+			</p>
+		{/if}
+	</Card>
+{/if}
+
+{#if groups.length === 0 && !data.bankOpen && !data.bankStale}
 	<Card><p>Tout est à jour. Aucune action en attente.</p></Card>
 {/if}
 

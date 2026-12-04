@@ -15,6 +15,7 @@
 		chevron: 'M6 9l6 6 6-6',
 		menu: 'M4 6h16M4 12h16M4 18h16',
 		logout: 'M15 4h4a1 1 0 011 1v14a1 1 0 01-1 1h-4M10 8l-4 4 4 4M6 12h10',
+		bank: 'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18',
 		plus: 'M12 5v14M5 12h14',
 		check: 'M5 12l5 5L20 7'
 	};

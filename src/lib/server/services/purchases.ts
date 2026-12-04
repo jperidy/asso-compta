@@ -120,6 +120,14 @@ export async function createPurchaseIn(tx: Tx, input: PurchaseInput, payment?: P
 	return purchase;
 }
 
+async function assertNotReconciled(tx: Tx, purchaseId: number) {
+	if (await tx.bankMatch.count({ where: { purchaseId } })) {
+		throw new BusinessError(
+			'Cette dépense est rapprochée d’une opération bancaire : annulez d’abord le rapprochement.'
+		);
+	}
+}
+
 async function editable(tx: Tx, id: number) {
 	const purchase = await tx.purchase.findUniqueOrThrow({ where: { id } });
 	if (purchase.cancelledAt) throw new BusinessError('Cette facture est annulée.');
@@ -139,6 +147,7 @@ export async function updatePurchase(id: number, input: PurchaseInput) {
 			'categoryId'
 		] as const;
 		const changed = accountingFields.some((field) => before[field] !== input[field]);
+		if (before.amountCents !== input.amountCents) await assertNotReconciled(tx, id);
 		if (changed) await reverseSource(tx, source(id));
 		await tx.purchase.update({
 			where: { id },
@@ -151,29 +160,35 @@ export async function updatePurchase(id: number, input: PurchaseInput) {
 	});
 }
 
-export async function payPurchase(id: number, payment: Payment) {
-	await db().$transaction(async (tx) => {
-		const purchase = await editable(tx, id);
-		if (purchase.paymentDate) throw new BusinessError('Cette facture est déjà payée.');
-		await tx.purchase.update({ where: { id }, data: payment });
-		await postPayment(tx, id);
-	});
+export const payPurchase = (id: number, payment: Payment) =>
+	db().$transaction((tx) => payPurchaseIn(tx, id, payment));
+
+export async function payPurchaseIn(tx: Tx, id: number, payment: Payment) {
+	const purchase = await editable(tx, id);
+	if (purchase.paymentDate) throw new BusinessError('Cette facture est déjà payée.');
+	await tx.purchase.update({ where: { id }, data: payment });
+	await postPayment(tx, id);
 }
 
-export async function unpayPurchase(id: number) {
-	await db().$transaction(async (tx) => {
-		await editable(tx, id);
-		await reverseSource(tx, source(id), ['BQ', 'CA']);
-		await tx.purchase.update({
-			where: { id },
-			data: { paymentDate: null, paymentMethod: null, paymentReference: '' }
-		});
+export const unpayPurchase = (id: number) =>
+	db().$transaction(async (tx) => {
+		await assertNotReconciled(tx, id);
+		await unpayPurchaseIn(tx, id);
+	});
+
+export async function unpayPurchaseIn(tx: Tx, id: number) {
+	await editable(tx, id);
+	await reverseSource(tx, source(id), ['BQ', 'CA']);
+	await tx.purchase.update({
+		where: { id },
+		data: { paymentDate: null, paymentMethod: null, paymentReference: '' }
 	});
 }
 
 export async function cancelPurchase(id: number) {
 	await db().$transaction(async (tx) => {
 		await editable(tx, id);
+		await assertNotReconciled(tx, id);
 		await reverseSource(tx, source(id));
 		await tx.purchase.update({ where: { id }, data: { cancelledAt: new Date() } });
 	});

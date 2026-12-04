@@ -27,6 +27,25 @@
 <PageHeader title="Reprise de données" />
 <SettingsNav />
 
+<Card
+	title="Historique bancaire, budget et investissements"
+	description="Fichiers CSV de reprise : postes, historique, règles, budget et plan d’investissement. Importez d’abord un relevé OFX dans « Banque ». Tous les fichiers peuvent être déposés ensemble ; les reprendre deux fois ne crée pas de doublon."
+>
+	<Form action="?/starter" upload class="flex flex-col items-start gap-3">
+		<div class="w-full">
+			<FileDrop label="Fichiers de reprise" name="starter" accept=".csv" multiple required />
+		</div>
+		<Button>Reprendre ces fichiers</Button>
+	</Form>
+	{#if form && 'results' in form}
+		<ul class="list-disc pl-5">
+			{#each form.results as result (result)}<li>{result}</li>{/each}
+		</ul>
+	{/if}
+</Card>
+
+<h2>Dépenses</h2>
+
 <Card title="1. Choisir les fichiers">
 	<p>
 		Reprend des dépenses depuis un export CSV aux colonnes Numéro, Date, Montant, Tiers, Catégories,
@@ -63,7 +82,14 @@
 			<div class="grid gap-4 sm:grid-cols-2">
 				{#each preview.groups as group, index (group.name)}
 					<input type="hidden" name="group" value={group.name} />
-					<Field label="{group.name} ({group.count})" name="category-{index}" {options} required />
+					<Field
+						label="{group.name} ({group.count})"
+						name="category-{index}"
+						{options}
+						value={data.categories.find((c) => c.label === group.name.split(' / ').at(-1))?.id ??
+							''}
+						required
+					/>
 				{/each}
 			</div>
 			<fieldset class="flex flex-col gap-1">

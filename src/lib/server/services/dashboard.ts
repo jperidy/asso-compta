@@ -1,5 +1,6 @@
 import { addDays, today } from '#lib/domain/dates';
 import { db } from '../db';
+import { countOpen } from './bank';
 
 export async function dashboard(now = today()) {
 	const [toPay, toCollect, drafts, quotes, toReview, missingFiles] = await Promise.all([
@@ -44,7 +45,10 @@ export async function dashboard(now = today()) {
 			_sum: { totalCents: true }
 		})
 	]);
+	const bank = await db().bankAccount.findFirst({ orderBy: { balanceDate: 'asc' } });
 	return {
+		bankOpen: await countOpen(),
+		bankStale: bank && bank.balanceDate < addDays(now, -31) ? bank.balanceDate : null,
 		year,
 		spentCents: spent._sum.amountCents ?? 0,
 		billedCents: billed._sum.totalCents ?? 0,

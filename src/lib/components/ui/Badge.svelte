@@ -10,4 +10,8 @@
 	};
 </script>
 
-<span class="inline-block rounded-full px-2 py-0.5 text-sm font-medium {tones[tone]}">{text}</span>
+<span
+	class="inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-sm font-medium {tones[tone]}"
+>
+	{text}
+</span>

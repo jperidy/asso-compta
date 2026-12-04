@@ -155,6 +155,7 @@ model Category {
   purchases   Purchase[]
   sales       SalesDocument[]
   contacts    Contact[]
+  bankRules   BankRule[]
 }
 
 model Contact {
@@ -197,6 +198,7 @@ model Purchase {
   cancelledAt      DateTime?
   createdAt        DateTime       @default(now())
   attachments      Attachment[]
+  bankMatch        BankMatch?
 }
 
 model SalesDocument {
@@ -229,6 +231,7 @@ model SalesDocument {
   createdAt           DateTime        @default(now())
   lines               SalesLine[]
   attachments         Attachment[]
+  bankMatch           BankMatch?
 }
 
 model SalesLine {
@@ -292,4 +295,127 @@ model JournalLine {
 model Sequence {
   key  String @id
   next Int
+}
+
+model BankAccount {
+  id           Int               @id @default(autoincrement())
+  bankId       String
+  branchId     String
+  number       String
+  name         String
+  accountCode  String
+  balanceCents Int
+  balanceDate  String
+  knownSince   String
+  // Start of the first bank statement: older operations come from a spreadsheet history
+  statementSince String @default("")
+  transactions BankTransaction[]
+
+  @@unique([bankId, branchId, number])
+}
+
+model BankTransaction {
+  id          Int         @id @default(autoincrement())
+  accountId   Int
+  account     BankAccount @relation(fields: [accountId], references: [id])
+  fitid       String
+  date        String
+  amountCents Int
+  label       String
+  reference   String      @default("")
+  posted      Boolean     @default(false)
+  ignored     Boolean     @default(false)
+  archived    Boolean     @default(false)
+  budgetLineId Int?
+  budgetLine  BudgetLine? @relation(fields: [budgetLineId], references: [id])
+  matches     BankMatch[]
+
+  @@unique([accountId, fitid])
+  @@index([date])
+}
+
+model BankMatch {
+  id              Int             @id @default(autoincrement())
+  transactionId   Int
+  transaction     BankTransaction @relation(fields: [transactionId], references: [id])
+  purchaseId      Int?            @unique
+  purchase        Purchase?       @relation(fields: [purchaseId], references: [id])
+  salesDocumentId Int?            @unique
+  salesDocument   SalesDocument?  @relation(fields: [salesDocumentId], references: [id])
+  operationId     Int?            @unique
+  paidByMatch     Boolean         @default(false)
+}
+
+model BankRule {
+  id          Int       @id @default(autoincrement())
+  pattern     String    @unique
+  categoryId  Int?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  accountCode  String      @default("")
+  budgetLineId Int?
+  budgetLine   BudgetLine? @relation(fields: [budgetLineId], references: [id])
+}
+
+enum StatementRole {
+  REVENUE
+  DIRECT_COST
+  EXTERNAL_COST
+  OTHER_INCOME
+  SUBSIDY
+  STAFF
+  DEPRECIATION
+  GRANT_RELEASE
+  FINANCIAL_INCOME
+  FINANCIAL_COST
+  EXCEPTIONAL
+  INVESTMENT
+  INVESTMENT_GRANT
+  LOAN_REPAYMENT
+  LOAN
+  OTHER_CASH
+}
+
+enum ForecastMethod {
+  REPLAY
+  BUDGET
+  ACTUAL
+}
+
+/// A line of the cash budget. Amounts are signed: positive when money comes in
+model BudgetLine {
+  id           Int               @id @default(autoincrement())
+  name         String            @unique
+  section      String
+  position     Int               @default(0)
+  role         StatementRole     @default(OTHER_CASH)
+  method       ForecastMethod    @default(REPLAY)
+  transactions BankTransaction[]
+  rules        BankRule[]
+  budgets      Budget[]
+}
+
+model Budget {
+  year        Int
+  lineId      Int
+  line        BudgetLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  amountCents Int?
+  // Figure from the accounts, for the lines that never go through the bank
+  actualCents Int?
+
+  @@id([year, lineId])
+}
+
+model InvestmentItem {
+  id                 Int     @id @default(autoincrement())
+  family             String
+  label              String
+  isAsset            Boolean @default(true)
+  year               Int
+  quarter            Int?
+  quantity           Int
+  unitPriceCents     Int
+  funding            String  @default("")
+  depreciationYears  Int     @default(5)
+  priority           Int?
+  approved           Boolean @default(true)
 }

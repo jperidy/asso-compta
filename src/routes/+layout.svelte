@@ -16,6 +16,8 @@
 		['/ventes?type=devis', 'Devis', 'quote'],
 		['/ventes?type=factures', 'Factures', 'invoice'],
 		['/operations', 'Recettes et caisse', 'wallet'],
+		['/banque', 'Banque', 'bank'],
+		['/budget', 'Budget', 'chart'],
 		['/contacts', 'Contacts', 'users'],
 		['/exports', 'Comptabilité', 'chart'],
 		...(data.user?.role === 'ADMIN' ? [['/reglages', 'Réglages', 'settings']] : []),

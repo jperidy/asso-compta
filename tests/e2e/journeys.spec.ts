@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { statement } from '../fixtures/ofx';
+import { starterCsv } from '../fixtures/starter';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -190,6 +192,75 @@ test('takes over expenses from a CSV export', async () => {
 	await accessible();
 	await button('Importer les dépenses').click();
 	await expect(page.getByRole('status').first()).toContainText('1 dépenses reprises');
+});
+
+test('imports a bank statement and books what has no invoice', async () => {
+	await page.goto('/banque');
+	await accessible();
+	await field(/^Relevé bancaire/).setInputFiles({
+		name: 'releve.ofx',
+		mimeType: 'application/x-ofx',
+		buffer: Buffer.from(
+			statement({
+				balance: '1500.00',
+				lines: [
+					['A', '20270302', '-12.50', 'FRAIS TENUE DE COMPTE'],
+					['B', '20270315', '250.00', 'REMISE CB 123'],
+					['C', '20270320', '-12.50', 'FRAIS TENUE DE COMPTE']
+				]
+			})
+		)
+	});
+	await button('Importer le relevé').click();
+	await expect(page.getByRole('status')).toContainText('3 opération(s) importée(s)');
+	await accessible();
+	await page.getByRole('link', { name: /Opérations à traiter \(3\)/ }).click();
+	await accessible();
+	await page.getByRole('link', { name: 'FRAIS TENUE DE COMPTE' }).first().click();
+	await accessible();
+	await field(/^Nature 1/).selectOption({ label: 'Dépense : Frais bancaires' });
+	await page.getByText('Retenir cette nature').click();
+	await button('Classer l’opération').click();
+	await expect(page.getByRole('status')).toContainText('Opération classée');
+	await page.goto('/banque/operations?etat=a-traiter');
+	await button('Appliquer les règles (1)').click();
+	await expect(page.getByRole('status')).toContainText('1 opération(s) classée(s)');
+	await field('État').selectOption({ label: 'Classée' });
+	await button('Filtrer').click();
+	await expect(page).toHaveURL(/etat=classee/);
+	await expect(page.getByRole('row')).toHaveCount(3);
+	await field('Libellé contient').fill('introuvable');
+	await button('Filtrer').click();
+	await expect(page.getByText('Aucune opération ne correspond.')).toBeVisible();
+	await page.goto('/banque/regles');
+	await accessible();
+});
+
+test('follows a budget from starter files', async () => {
+	await page.goto('/reglages/import');
+	await accessible();
+	await field(/^Fichiers de reprise/).setInputFiles(
+		Object.entries(starterCsv).map(([name, content]) => ({
+			name: `${name}.csv`,
+			mimeType: 'text/csv',
+			buffer: Buffer.from(content)
+		}))
+	);
+	await button('Reprendre ces fichiers').click();
+	await expect(page.getByRole('status')).toContainText('Reprise terminée');
+	await page.goto('/budget');
+	await accessible();
+	await field(/^Budget 2027, Ventes/).fill('1234');
+	await button('Enregistrer le budget').click();
+	await expect(page.getByRole('status')).toContainText('Budget enregistré');
+	await expect(field(/^Budget 2027, Ventes/)).toHaveValue('1234,00');
+	await expect(page.getByRole('row', { name: /Excédent brut/ })).toBeVisible();
+	await expect(page.getByRole('row', { name: /Résultat net/ })).toBeVisible();
+	await page.goto('/banque');
+	await accessible();
+	await page.goto('/budget/investissements?depuis=2027');
+	await accessible();
+	await expect(page.getByRole('cell', { name: /Flotte Bateau/ })).toBeVisible();
 });
 
 test('exports for the accountant and backs up', async () => {

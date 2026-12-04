@@ -2,6 +2,9 @@
 
 Gestion des factures, devis et écritures pour les associations non soumises à la TVA.
 
+- Banque : import OFX, soldes et courbe de trésorerie, rapprochement, règles de classement
+- Budget de trésorerie, comparaison avec l’année précédente, plan d’investissement
+- Reprise d’un historique tenu dans un tableur, par fichiers CSV
 - Dépenses et justificatifs, notes de frais, aide au choix de la catégorie
 - Devis, factures, avoirs, PDF, contrôle du prix minimum
 - Tableau de bord et liste « À faire »
@@ -277,6 +280,24 @@ Changer de mode de stockage ne déplace pas les fichiers existants.
 3. Réglages > E-mail : renseigner le serveur SMTP, nécessaire aux invitations et au mot de passe
    oublié.
 4. Réglages > Utilisateurs : inviter les autres personnes.
+
+Pour transférer une installation existante (par exemple du poste local vers le serveur), faire une
+sauvegarde, utiliser la même `BACKUP_PASSPHRASE` des deux côtés, puis la restaurer. Avec un stockage
+`s3` ou `google-drive`, les justificatifs ne sont pas dans la sauvegarde.
+
+Sans sauvegarde, Réglages > Reprise de données accepte des fichiers CSV séparés par `;`, reconnus à
+leurs colonnes (dates `AAAA-MM-JJ`) :
+
+| Contenu         | Colonnes                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| Postes          | Poste, Groupe, Rôle (libellé du compte de résultat), Prévision                                                |
+| Historique      | Compte, Date, Date opération, Montant, Libellé, Poste                                                         |
+| Règles          | Texte, Poste, Nature (catégorie, numéro de compte ou vide)                                                    |
+| Budget          | Année, Poste, Montant, Réalisé (chiffre des comptes, pour les amortissements)                                 |
+| Investissements | Famille, Désignation, Nature, Année, Trimestre, Quantité, Prix unitaire, Financement, Durée, Priorité, Validé |
+
+Les relevés bancaires s’importent ensuite dans le menu « Banque », au format OFX. Les banques ne
+donnent souvent accès qu’à quelques mois : prévoir un import mensuel.
 
 ## Sauvegardes et mises à jour
 

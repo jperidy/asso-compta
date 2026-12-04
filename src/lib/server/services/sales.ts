@@ -283,46 +283,54 @@ export async function cancelInvoice(id: number) {
 	});
 }
 
-export async function payInvoice(id: number, payment: Payment) {
-	await db().$transaction(async (tx) => {
-		const invoice = await inStatus(tx, id, 'ISSUED');
-		if (invoice.kind !== 'INVOICE')
-			throw new BusinessError('Seule une facture peut être encaissée.');
-		await tx.salesDocument.update({
-			where: { id },
-			data: {
-				status: 'PAID',
-				paymentDate: payment.paymentDate,
-				paymentMethod: payment.paymentMethod
-			}
-		});
-		await post(
-			tx,
-			{
-				journal: treasuryJournal(payment.paymentMethod),
-				date: payment.paymentDate,
-				label: `Encaissement ${invoice.contact.name} - ${invoice.subject}`,
-				pieceRef: invoice.number!,
-				pieceDate: invoice.issueDate,
-				lines: transfer(
-					{ accountCode: treasuryAccount(payment.paymentMethod) },
-					client(invoice.contact),
-					invoice.totalCents
-				)
-			},
-			source(id)
-		);
+export const payInvoice = (id: number, payment: Payment) =>
+	db().$transaction((tx) => payInvoiceIn(tx, id, payment));
+
+export async function payInvoiceIn(tx: Tx, id: number, payment: Payment) {
+	const invoice = await inStatus(tx, id, 'ISSUED');
+	if (invoice.kind !== 'INVOICE') throw new BusinessError('Seule une facture peut être encaissée.');
+	await tx.salesDocument.update({
+		where: { id },
+		data: {
+			status: 'PAID',
+			paymentDate: payment.paymentDate,
+			paymentMethod: payment.paymentMethod
+		}
 	});
+	await post(
+		tx,
+		{
+			journal: treasuryJournal(payment.paymentMethod),
+			date: payment.paymentDate,
+			label: `Encaissement ${invoice.contact.name} - ${invoice.subject}`,
+			pieceRef: invoice.number!,
+			pieceDate: invoice.issueDate,
+			lines: transfer(
+				{ accountCode: treasuryAccount(payment.paymentMethod) },
+				client(invoice.contact),
+				invoice.totalCents
+			)
+		},
+		source(id)
+	);
 }
 
-export async function unpayInvoice(id: number) {
-	await db().$transaction(async (tx) => {
-		await inStatus(tx, id, 'PAID');
-		await reverseSource(tx, source(id), ['BQ', 'CA']);
-		await tx.salesDocument.update({
-			where: { id },
-			data: { status: 'ISSUED', paymentDate: null, paymentMethod: null }
-		});
+export const unpayInvoice = (id: number) =>
+	db().$transaction(async (tx) => {
+		if (await tx.bankMatch.count({ where: { salesDocumentId: id } })) {
+			throw new BusinessError(
+				'Ce règlement est rapproché d’une opération bancaire : annulez d’abord le rapprochement.'
+			);
+		}
+		await unpayInvoiceIn(tx, id);
+	});
+
+export async function unpayInvoiceIn(tx: Tx, id: number) {
+	await inStatus(tx, id, 'PAID');
+	await reverseSource(tx, source(id), ['BQ', 'CA']);
+	await tx.salesDocument.update({
+		where: { id },
+		data: { status: 'ISSUED', paymentDate: null, paymentMethod: null }
 	});
 }
 

@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { decodeText } from '#lib/domain/csv';
 import { today } from '#lib/domain/dates';
 import { parseExpenseExport } from '#lib/domain/expense-import';
+import { readStarter } from '#lib/domain/starter';
+import { importStarter } from '#lib/server/services/starter';
 import { BusinessError } from '#lib/server/errors';
 import { action, files, id, parse, text } from '#lib/server/forms';
 import { listCategories } from '#lib/server/services/directory';
@@ -23,6 +25,20 @@ function analyse(content: string, reconciliation?: string) {
 }
 
 export const actions = {
+	starter: action(async (data) => {
+		const chosen = files(data, 'starter');
+		if (!chosen.length) throw new BusinessError('Choisissez au moins un fichier.');
+		const contents = await Promise.all(
+			chosen.map(async (file) => {
+				try {
+					return readStarter(decodeText(new Uint8Array(await file.arrayBuffer())));
+				} catch (error) {
+					throw new BusinessError(`${file.name} : ${(error as Error).message}`);
+				}
+			})
+		);
+		return { done: 'Reprise terminée.', results: await importStarter(contents) };
+	}),
 	analyse: action(async (data) => {
 		const content = await read(data, 'files');
 		if (!content) throw new BusinessError('Choisissez le fichier à reprendre.');

@@ -22,6 +22,38 @@ export const help: { section: string; items: { question: string; steps: string[]
 		]
 	},
 	{
+		section: 'Banque',
+		items: [
+			{
+				question: 'Je veux suivre le compte en banque',
+				steps: [
+					'Sur le site de la banque, téléchargez les opérations au format OFX, sur une période choisie.',
+					'Menu « Banque », « Importer un relevé ». À refaire chaque mois.',
+					'Ouvrez « Opérations à traiter » et acceptez d’abord les rapprochements.',
+					'Classez ensuite le reste, en retenant des règles pour les libellés qui reviennent.'
+				]
+			},
+			{
+				question: 'J’ai rapproché ou classé par erreur',
+				steps: ['Ouvrez l’opération, puis « Annuler le traitement ».']
+			}
+		]
+	},
+	{
+		section: 'Budget',
+		items: [
+			{
+				question: 'Je veux suivre et préparer le budget',
+				steps: [
+					'Menu « Budget » : comparez le réalisé, l’an passé et le budget par poste.',
+					'Saisissez les montants, dépenses en négatif, puis « Enregistrer le budget ».',
+					'Pour l’an prochain, pré-remplissez avec l’atterrissage puis ajustez.',
+					'Les achats prévus se notent dans « Plan d’investissement ».'
+				]
+			}
+		]
+	},
+	{
 		section: 'Devis et factures',
 		items: [
 			{
