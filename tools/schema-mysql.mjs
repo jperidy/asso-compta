@@ -29,6 +29,7 @@ const long = {
 	Attachment: { fileName: 'VarChar(500)', storageKey: 'VarChar(500)' },
 	JournalEntry: { label: 'VarChar(500)' },
 	JournalLine: { auxLabel: 'VarChar(500)' },
+	Funder: { patterns: 'VarChar(1000)' },
 	BankTransaction: { label: 'VarChar(500)', reference: 'VarChar(500)' }
 };
 

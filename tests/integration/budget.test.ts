@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { cashSteps, ebeSteps, resultSteps } from '#lib/domain/charts';
 import { parseOfx } from '#lib/domain/ofx';
 import { readStarter } from '#lib/domain/starter';
 import { db } from '#lib/server/db';
@@ -70,6 +71,34 @@ describe('starting from a spreadsheet', () => {
 		// Two months out of twelve have gone by
 		expect(totals.net.toDate).toBe(30000 - 2000);
 		expect(totals.cash.toDate).toBe(30000);
+	});
+
+	it('draws cascades whose steps add up to the totals', async () => {
+		const report = await budget.budgetReport();
+		const { totals } = report.statement;
+		for (const steps of [
+			resultSteps(report.values, 'forecast'),
+			ebeSteps(report.values, report.year),
+			cashSteps(report.values, totals, 'forecast', 1000, report.endCents!)
+		]) {
+			let level = 0;
+			for (const step of steps) {
+				if (!step.total) level += step.cents;
+				else if (step !== steps[0]) expect(step.cents).toBe(level);
+				if (step.total) level = step.cents;
+			}
+		}
+		expect(resultSteps(report.values, 'forecast').at(-1)!.cents).toBe(totals.net.forecast);
+		expect(report.series.at(-1)).toMatchObject({ year: 2027, forecast: true, revenueCents: 80000 });
+		expect(report.series.at(-2)).toMatchObject({ year: 2026, revenueCents: 70000, partial: true });
+	});
+
+	it('names who gave each subsidy', async () => {
+		await expect(budget.saveFunder({ name: 'Vide', patterns: ' , ' })).rejects.toThrow('mot');
+		await budget.saveFunder({ name: 'Mairie', patterns: 'commune' });
+		await expect(budget.saveFunder({ name: 'Mairie', patterns: 'x' })).rejects.toThrow('déjà');
+		const report = await budget.budgetReport();
+		expect(report.funding.totals).toHaveLength(report.series.length);
 	});
 
 	it('reads a finished year whole', async () => {

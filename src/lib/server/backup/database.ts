@@ -33,7 +33,8 @@ export const models = [
 	'bankMatch',
 	'bankRule',
 	'budget',
-	'investmentItem'
+	'investmentItem',
+	'funder'
 ] as const;
 
 // Rows may reference an earlier row of their own table

@@ -117,22 +117,3 @@ export function incomeStatement<Row extends Values & { role: Role }>(rows: Row[]
 	});
 	return { blocks, totals, revenue: sumValues(rows.filter((r) => r.role === 'REVENUE')) };
 }
-
-/** What moves the EBE from one year to the other, biggest effect first */
-export function ebeBridge<Row extends Values & { role: Role }>(rows: Row[]) {
-	const operating: Role[] = [
-		'REVENUE',
-		'DIRECT_COST',
-		'EXTERNAL_COST',
-		'OTHER_INCOME',
-		'SUBSIDY',
-		'STAFF'
-	];
-	return operating
-		.map((role) => {
-			const own = sumValues(rows.filter((row) => row.role === role));
-			return { role, label: roles[role], deltaCents: own.forecast - own.previous };
-		})
-		.filter((step) => step.deltaCents)
-		.sort((a, b) => Math.abs(b.deltaCents) - Math.abs(a.deltaCents));
-}

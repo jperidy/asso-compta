@@ -9,7 +9,8 @@ import {
 } from '#lib/domain/budget';
 import { accounts } from '#lib/domain/accounting';
 import { loanSplit } from '#lib/domain/bank';
-import { ebeBridge, incomeStatement, isNonCash, type Role } from '#lib/domain/statement';
+import { funderOf, funderWords, funding, type Subsidy } from '#lib/domain/funders';
+import { incomeStatement, isNonCash, type Role } from '#lib/domain/statement';
 import { today } from '#lib/domain/dates';
 import { db } from '../db';
 import { BusinessError } from '../errors';
@@ -81,7 +82,8 @@ async function operations() {
 }
 
 export async function budgetReport(requested?: number, estimate: Estimate = 'smoothed') {
-	const [lines, transactions, budgets, bank] = await Promise.all([
+	const [funders, lines, transactions, budgets, bank] = await Promise.all([
+		listFunders(),
 		listBudgetLines(),
 		operations(),
 		db().budget.findMany(),
@@ -166,6 +168,35 @@ export async function budgetReport(requested?: number, estimate: Estimate = 'smo
 		});
 	}
 	const statement = incomeStatement(values);
+	const releaseMissing = rows.some(
+		(r) => r.role === 'GRANT_RELEASE' && !r.forecastCents && r.previousCents
+	);
+	const nextMissing = rows.filter(
+		(r) => r.nextCents === null && r.role !== 'OTHER_CASH' && (r.previousCents || r.forecastCents)
+	).length;
+	// One point per year of history, the year shown being its forecast
+	const roleOf = new Map(lines.map((line) => [line.id, line.role]));
+	const firstYear = Math.max(Number(firstDate.slice(0, 4)), year - 5);
+	const series = Array.from({ length: year - firstYear + 1 }, (_, index) => {
+		const y = firstYear + index;
+		const sum = (role: string) =>
+			y === year
+				? rows.reduce((s, r) => (r.role === role ? s + r.forecastCents : s), 0)
+				: transactions.reduce(
+						(s, t) =>
+							t.date.startsWith(`${y}-`) && roleOf.get(t.budgetLineId ?? 0) === role
+								? s + t.amountCents
+								: s,
+						0
+					);
+		return {
+			year: y,
+			forecast: y === year && !finished,
+			partial: firstDate > `${y}-01-31`,
+			revenueCents: sum('REVENUE'),
+			staffCents: -sum('STAFF')
+		};
+	});
 	const treasuryAt = (date: string) =>
 		bank.history.find((point) => point.date === date)?.balanceCents ?? null;
 	const startCents = treasuryAt(`${year - 1}-12-31`);
@@ -175,7 +206,20 @@ export async function budgetReport(requested?: number, estimate: Estimate = 'smo
 		current && balance !== undefined
 			? balance + statement.totals.cash.forecast - statement.totals.cash.toDate
 			: treasuryAt(`${year}-12-31`);
+	const subsidies = subsidiesAmong(transactions, lines).filter((s) => s.date <= cutoff);
+	const expected = rows.reduce(
+		(s, r) => (r.role === 'SUBSIDY' || r.role === 'INVESTMENT_GRANT' ? s + r.forecastCents : s),
+		0
+	);
 	return {
+		funding: funding(
+			subsidies,
+			funders,
+			series.map((point) => point.year),
+			finished ? undefined : { year, cents: expected }
+		),
+		// The colour of a funder follows its place in the list, whatever the amounts shown
+		funderIds: funders.map((f) => f.id),
 		year,
 		estimate,
 		asOf: cutoff,
@@ -183,7 +227,21 @@ export async function budgetReport(requested?: number, estimate: Estimate = 'smo
 		rows,
 		unsorted,
 		statement,
-		bridge: ebeBridge(values),
+		values: values.map(
+			({ id, role, previous, previousToDate, budget, toDate, forecast, next }) => ({
+				id,
+				role: role as Role,
+				previous,
+				previousToDate,
+				budget,
+				toDate,
+				forecast,
+				next
+			})
+		),
+		series,
+		releaseMissing,
+		nextMissing,
 		startCents,
 		previousStartCents: treasuryAt(`${year - 2}-12-31`),
 		endCents,
@@ -200,6 +258,47 @@ export async function budgetReport(requested?: number, estimate: Estimate = 'smo
 		].sort((a, b) => b - a)
 	};
 }
+
+export const listFunders = () => db().funder.findMany({ orderBy: { id: 'asc' } });
+
+function subsidiesAmong(
+	transactions: { date: string; label: string; amountCents: number; budgetLineId: number | null }[],
+	lines: { id: number; role: Role }[]
+): Subsidy[] {
+	const roleOf = new Map(lines.map((line) => [line.id, line.role]));
+	return transactions.flatMap((t) => {
+		const role = roleOf.get(t.budgetLineId ?? 0);
+		if (role !== 'SUBSIDY' && role !== 'INVESTMENT_GRANT') return [];
+		return [{ ...t, investment: role === 'INVESTMENT_GRANT' }];
+	});
+}
+
+/** The subsidies no funder is recognised in, most recent first */
+export async function unknownSubsidies() {
+	const [funders, lines, transactions] = await Promise.all([
+		listFunders(),
+		listBudgetLines(),
+		operations()
+	]);
+	return subsidiesAmong(transactions, lines)
+		.filter((s) => !funderOf(s.label, funders))
+		.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export async function saveFunder(input: { name: string; patterns: string }, id?: number) {
+	if (!funderWords(input.patterns).length) {
+		throw new BusinessError('Indiquez au moins un mot du libellé bancaire.');
+	}
+	if (input.patterns.length > 1000) throw new BusinessError('La liste de mots est trop longue.');
+	const duplicate = await db().funder.findFirst({
+		where: { name: input.name, NOT: id ? { id } : undefined }
+	});
+	if (duplicate) throw new BusinessError('Un financeur porte déjà ce nom.');
+	if (id) await db().funder.update({ where: { id }, data: input });
+	else await db().funder.create({ data: input });
+}
+
+export const deleteFunder = (id: number) => db().funder.delete({ where: { id } });
 
 /** Starts next year's budget from this year's forecast, keeping the amounts already typed */
 export async function prefillNextBudget(year: number) {

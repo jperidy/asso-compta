@@ -45,10 +45,10 @@
 	Aller au contenu
 </a>
 
-<div class={['min-h-screen', !bare && 'lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]']}>
+<div class={['min-h-screen', !bare && 'print:block! lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]']}>
 	{#if !bare}
 		<header
-			class="border-line border-b bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0"
+			class="border-line border-b bg-white print:hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0"
 		>
 			<div class="flex items-center justify-between gap-3 px-5 py-4">
 				<p class="flex items-center gap-2 font-bold">

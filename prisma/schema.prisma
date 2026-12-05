@@ -431,3 +431,10 @@ model InvestmentItem {
   priority          Int?
   approved          Boolean @default(true)
 }
+
+/// Who gives subsidies, recognised by words of the bank label
+model Funder {
+  id       Int    @id @default(autoincrement())
+  name     String @unique
+  patterns String
+}

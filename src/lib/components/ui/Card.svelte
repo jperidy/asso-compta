@@ -11,7 +11,7 @@
 </script>
 
 <section
-	class="border-line shadow-card flex min-w-0 flex-col gap-4 rounded-2xl border bg-white p-5 sm:p-6"
+	class="border-line shadow-card flex min-w-0 flex-col gap-4 rounded-2xl border bg-white p-5 sm:p-6 print:break-inside-avoid print:shadow-none"
 >
 	{#if title}
 		<div>

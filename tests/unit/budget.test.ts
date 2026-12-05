@@ -6,8 +6,9 @@ import {
 	investmentPlan,
 	sameDayLastYear
 } from '#lib/domain/budget';
+import { ebeSteps } from '#lib/domain/charts';
 import { readStarter, starterKind } from '#lib/domain/starter';
-import { ebeBridge, incomeStatement, type Role } from '#lib/domain/statement';
+import { incomeStatement, type Role } from '#lib/domain/statement';
 import { starterCsv } from '../fixtures/starter';
 
 const amounts = {
@@ -45,11 +46,12 @@ describe('income statement', () => {
 		expect(totals.cash.forecast).toBe(0);
 	});
 
-	it('explains the change of the EBE, biggest first', () => {
-		expect(ebeBridge(rows).map((s) => [s.role, s.deltaCents])).toEqual([
-			['REVENUE', 200],
-			['DIRECT_COST', -100]
-		]);
+	it('explains the change of the EBE from one year to the next', () => {
+		const steps = ebeSteps(
+			rows.map((r, id) => ({ ...r, id: id + 1 })),
+			2027
+		);
+		expect(steps.map((s) => s.cents)).toEqual([200, 200, -100, 300]);
 	});
 });
 

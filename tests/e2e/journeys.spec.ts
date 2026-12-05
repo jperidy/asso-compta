@@ -270,6 +270,14 @@ test('follows a budget from starter files', async () => {
 	await button('Reprendre ces fichiers').click();
 	await expect(page.getByRole('status')).toContainText('Reprise terminée');
 	await page.goto('/budget');
+	await expect(
+		page.getByRole('table', { name: /Du chiffre d’affaires au résultat net/ })
+	).toBeVisible();
+	await accessible();
+	await page.setViewportSize({ width: 320, height: 700 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.getByRole('link', { name: 'Détail et saisie' }).click();
 	await accessible();
 	await button('Tout déplier').click();
 	await accessible();
@@ -281,6 +289,12 @@ test('follows a budget from starter files', async () => {
 	await expect(page.getByRole('row', { name: /^Excédent brut/ })).toBeVisible();
 	await expect(page.getByRole('row', { name: /^Résultat net/ })).toBeVisible();
 	await page.goto('/banque');
+	await accessible();
+	await page.goto('/budget/financeurs');
+	await field('Nom du nouveau financeur').fill('Mairie');
+	await field('Mots à reconnaître').fill('commune');
+	await button('Ajouter').click();
+	await expect(page.getByRole('status')).toContainText('Financeur enregistré');
 	await accessible();
 	await page.goto('/budget/natures');
 	await accessible();
