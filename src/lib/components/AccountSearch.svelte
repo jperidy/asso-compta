@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { button, fullControl } from '#lib/components/ui/styles';
 	import { normalize } from '#lib/domain/assistant';
 	import DataTable from './ui/DataTable.svelte';
 	import Form from './ui/Form.svelte';
@@ -22,7 +23,7 @@
 
 <label class="flex max-w-md flex-col gap-1.5">
 	<span class="text-sm font-medium">Chercher un numéro ou un libellé</span>
-	<input class="control" type="search" bind:value={query} />
+	<input class={fullControl} type="search" bind:value={query} />
 </label>
 <p class="text-muted text-sm" role="status">
 	{query
@@ -43,7 +44,7 @@
 				<input type="hidden" name="code" value={account.code} />
 				<input type="hidden" name="active" value={account.active ? 'no' : 'yes'} />
 				<button
-					class="button"
+					class={button}
 					aria-label="{account.active ? 'Désactiver' : 'Activer'} {account.code}"
 				>
 					{account.active ? 'Désactiver' : 'Activer'}

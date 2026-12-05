@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fullControl } from '#lib/components/ui/styles';
+	import FilterForm from './ui/FilterForm.svelte';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -10,10 +12,10 @@
 	let { years, selected, children }: Props = $props();
 </script>
 
-<form method="GET" class="flex flex-wrap items-end gap-3">
+<FilterForm>
 	<label class="flex flex-col gap-1">
 		<span class="font-medium">Exercice</span>
-		<select name="exercice" class="control">
+		<select name="exercice" class={fullControl}>
 			<option value="">Tous</option>
 			{#each years as year (year.label)}
 				<option selected={year.label === selected}>{year.label}</option>
@@ -21,5 +23,4 @@
 		</select>
 	</label>
 	{@render children?.()}
-	<button class="button">Filtrer</button>
-</form>
+</FilterForm>

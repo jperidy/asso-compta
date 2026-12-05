@@ -7,7 +7,10 @@ import { action, id, optionalId, parse, required, text } from '#lib/server/forms
 import * as budget from '#lib/server/services/budget';
 
 export const load = async ({ url }) => ({
-	...(await budget.budgetReport(Number(url.searchParams.get('annee')) || undefined)),
+	...(await budget.budgetReport(
+		Number(url.searchParams.get('annee')) || undefined,
+		url.searchParams.get('base') === 'previous' ? 'previous' : 'smoothed'
+	)),
 	previousActuals: await budget.listActuals(),
 	editing: Number(url.searchParams.get('poste')) || null
 });

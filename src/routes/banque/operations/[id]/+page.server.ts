@@ -4,11 +4,13 @@ import { plausible, suggest } from '#lib/domain/bank';
 import { parseHundredths } from '#lib/domain/money';
 import { resolveTarget, targetChoices } from '#lib/server/bank-form';
 import { BusinessError } from '#lib/server/errors';
+import { redirectWith } from '#lib/server/flash';
+import { listPath } from '#lib/server/operations-list';
 import { action, checkbox, id, optionalId, parse, text } from '#lib/server/forms';
 import * as bank from '#lib/server/services/bank';
 import { listBudgetLines } from '#lib/server/services/budget';
 
-export const load = async ({ params }) => {
+export const load = async ({ params, cookies }) => {
 	const line = await bank.getTransaction(Number(params.id) || 0);
 	if (!line) error(404, 'Opération introuvable.');
 	const open = !line.posted && !line.ignored && !line.matches.length;
@@ -19,6 +21,7 @@ export const load = async ({ params }) => {
 	return {
 		line,
 		open,
+		back: listPath(cookies),
 		suggestions: suggest(line, available).slice(0, 5),
 		available: available.sort((a, b) => b.date.localeCompare(a.date)),
 		lines: await listBudgetLines(),
@@ -29,19 +32,22 @@ export const load = async ({ params }) => {
 const lineId = (params: { id: string }) => id.parse(params.id);
 
 export const actions = {
-	budgetLine: action(async (data, { params }) => {
+	budgetLine: action(async (data, { params, cookies }) => {
 		const { budgetLine } = parse({ budgetLine: optionalId }, data);
-		await bank.setBudgetLine(lineId(params), budgetLine);
-		return { done: 'Poste de budget enregistré.' };
+		const line = await bank.setBudgetLine(lineId(params), budgetLine);
+		const done = 'Poste de budget enregistré.';
+		// An operation still to be booked stays open
+		if (!line.posted && !line.archived) return { done };
+		redirectWith(cookies, listPath(cookies), done);
 	}),
-	reconcile: action(async (data, { params }) => {
+	reconcile: action(async (data, { params, cookies }) => {
 		await bank.reconcile(
 			lineId(params),
 			data.getAll('key').map((key) => text.parse(key))
 		);
-		return { done: 'Opération rapprochée.' };
+		redirectWith(cookies, listPath(cookies), 'Opération rapprochée.');
 	}),
-	classify: action(async (data, { params }) => {
+	classify: action(async (data, { params, cookies }) => {
 		const number = lineId(params);
 		const line = await bank.getTransaction(number);
 		if (!line) error(404, 'Opération introuvable.');
@@ -66,18 +72,24 @@ export const actions = {
 		}
 		await bank.classify(number, parts);
 		if (remember) {
-			const [{ categoryId, accountCode }] = parts as [(typeof parts)[number]];
-			await bank.saveRule({
+			// The rule is only saved once the operations it would change have been seen
+			const query = new URLSearchParams({
+				apercu: '1',
 				pattern,
-				categoryId,
-				accountCode: categoryId ? '' : accountCode
+				target: String(data.get('target1') ?? ''),
+				code: String(data.get('code1') ?? '')
 			});
+			redirectWith(
+				cookies,
+				`/banque/regles/edition?${query}#apercu`,
+				'Opération classée. Vérifiez la règle avant de l’enregistrer.'
+			);
 		}
-		return { done: 'Opération classée.' };
+		redirectWith(cookies, listPath(cookies), 'Opération classée.');
 	}),
-	ignore: action(async (_, { params }) => {
+	ignore: action(async (_, { params, cookies }) => {
 		await bank.ignore(lineId(params));
-		return { done: 'Opération ignorée.' };
+		redirectWith(cookies, listPath(cookies), 'Opération ignorée.');
 	}),
 	undo: action(async (_, { params }) => {
 		await bank.undo(lineId(params));

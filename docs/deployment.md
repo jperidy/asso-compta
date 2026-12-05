@@ -30,6 +30,9 @@ automatisée**.
 
 ## Sauvegarde et restauration
 
+La sauvegarde contient les lignes de la base (et non un fichier de base de données) : elle se
+restaure dans l’application, que celle-ci utilise SQLite ou MySQL.
+
 Réglages > Sauvegardes. Les 30 dernières restent sur le serveur ; en mode Google Drive, chacune y
 est aussi envoyée. En mode local, l’archive contient les justificatifs, et il faut en télécharger
 une copie. Après la restauration d’une sauvegarde d’une version plus ancienne, redémarrer

@@ -22,7 +22,10 @@
 	const quote = $derived(sale.kind === 'QUOTE');
 </script>
 
-<PageHeader title="{salesKinds[sale.kind]} {sale.number ?? '(brouillon)'}">
+<PageHeader
+	back={[`/ventes?type=${sale.kind === 'QUOTE' ? 'devis' : 'factures'}`, 'Liste']}
+	title="{salesKinds[sale.kind]} {sale.number ?? '(brouillon)'}"
+>
 	<Button href="/ventes/{sale.id}/pdf" variant="secondary" download>
 		{draft ? 'Aperçu PDF' : 'Télécharger le PDF'}
 	</Button>

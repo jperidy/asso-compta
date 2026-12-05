@@ -4,13 +4,20 @@
 	interface Props {
 		title: string;
 		description?: string;
+		back?: [href: string, label: string];
 		children?: Snippet;
 	}
 
-	let { title, description, children }: Props = $props();
+	let { title, description, back, children }: Props = $props();
 </script>
 
 <svelte:head><title>{title} - Gestion</title></svelte:head>
+
+{#if back}
+	<nav aria-label="Retour" class="-mb-3">
+		<a href={back[0]} class="text-muted hover:text-primary-dark font-medium">← {back[1]}</a>
+	</nav>
+{/if}
 
 <div class="flex flex-wrap items-center justify-between gap-4">
 	<div>

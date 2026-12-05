@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { button, fullControl } from '#lib/components/ui/styles';
 	import { today } from '#lib/domain/dates';
 	import { units } from '#lib/domain/labels';
 	import { formatEuros, parseHundredths, toDecimalString } from '#lib/domain/money';
@@ -155,12 +156,12 @@
 					<legend class="sr-only">Ligne {index + 1}</legend>
 					<label class="flex flex-col sm:col-span-4">
 						<span class="text-sm font-medium">Désignation</span>
-						<input class="control" name="designation" bind:value={line.designation} />
+						<input class={fullControl} name="designation" bind:value={line.designation} />
 					</label>
 					<label class="flex flex-col">
 						<span>Quantité</span>
 						<input
-							class="control"
+							class={fullControl}
 							name="quantity"
 							inputmode="decimal"
 							{@attach restrict('decimal')}
@@ -169,14 +170,14 @@
 					</label>
 					<label class="flex flex-col">
 						<span>Unité</span>
-						<select class="control" name="unit" bind:value={line.unit}>
+						<select class={fullControl} name="unit" bind:value={line.unit}>
 							{#each units as unit (unit)}<option>{unit}</option>{/each}
 						</select>
 					</label>
 					<label class="flex flex-col">
 						<span>Prix unitaire (€)</span>
 						<input
-							class="control"
+							class={fullControl}
 							name="unitPrice"
 							inputmode="decimal"
 							{@attach restrict('signed')}
@@ -185,7 +186,7 @@
 					</label>
 					<button
 						type="button"
-						class="button self-end"
+						class="{button} self-end"
 						aria-label="Retirer la ligne {index + 1}"
 						onclick={() => lines.splice(index, 1)}
 					>

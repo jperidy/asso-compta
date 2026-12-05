@@ -1,3 +1,4 @@
+/* Theme tokens only: every style is a Tailwind class in the markup */
 @import 'tailwindcss';
 
 @theme {
@@ -11,54 +12,4 @@
 	--color-surface: #f6f7fb;
 	--shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
 	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-}
-
-@layer base {
-	body {
-		@apply bg-surface text-ink text-[0.9375rem] leading-relaxed antialiased;
-	}
-	:focus-visible {
-		outline: 3px solid #b45309;
-		outline-offset: 2px;
-	}
-	h2 {
-		@apply text-lg font-semibold tracking-tight;
-	}
-	main a:not([class]) {
-		@apply text-primary font-medium underline-offset-4 hover:underline;
-		text-decoration-line: underline;
-		text-decoration-color: rgb(67 56 202 / 0.35);
-	}
-	input[type='checkbox'],
-	input[type='radio'] {
-		@apply accent-primary mt-1 size-4 shrink-0;
-	}
-}
-
-@layer components {
-	.control {
-		@apply min-h-10 w-full rounded-lg border border-slate-500/80 bg-white px-3 py-2 shadow-xs transition aria-invalid:border-red-700;
-	}
-	input.control,
-	select.control {
-		@apply h-11;
-	}
-	/* Inside a grid, the label, control and help of neighbouring fields share the same rows */
-	.field {
-		display: grid;
-		grid-row: span 3;
-		grid-template-rows: subgrid;
-		row-gap: 0.375rem;
-		min-width: 0;
-		align-content: start;
-	}
-	.field > label {
-		align-self: end;
-	}
-	.control:hover {
-		@apply border-primary;
-	}
-	.button {
-		@apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2 font-medium shadow-xs transition;
-	}
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fullControl } from '#lib/components/ui/styles';
+	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
@@ -29,10 +31,10 @@
 	</Card>
 {:else}
 	<Card>
-		<form method="GET" class="flex items-end gap-3">
+		<FilterForm>
 			<label class="flex flex-col gap-1">
 				<span class="font-medium">Exercice</span>
-				<select name="exercice" class="control">
+				<select name="exercice" class={fullControl}>
 					{#each data.years as year (year.id)}
 						<option value={year.id} selected={year.id === data.year.id}>
 							{year.label}{year.closed ? ' (clôturé)' : ''}
@@ -40,8 +42,7 @@
 					{/each}
 				</select>
 			</label>
-			<button class="button">Afficher</button>
-		</form>
+		</FilterForm>
 		<p>Du {formatDate(data.year.startDate)} au {formatDate(data.year.endDate)}</p>
 	</Card>
 
@@ -64,7 +65,11 @@
 	</Card>
 
 	<Card title="Résultat provisoire">
-		<p>Calculé à partir des écritures saisies. Ce n’est pas un compte de résultat clôturé.</p>
+		<p>
+			Calculé sur les seules écritures saisies : les relevés repris comme historique n’en créent
+			aucune, ce résultat peut donc être très incomplet. Pour suivre l’année, voyez le
+			<a href="/budget">budget</a>.
+		</p>
 		<dl class="grid grid-cols-3 gap-3">
 			<div>
 				<dt>Produits</dt>

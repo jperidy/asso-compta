@@ -16,7 +16,7 @@
 	const editable = $derived(data.user?.role !== 'VIEWER' && !purchase.cancelledAt);
 </script>
 
-<PageHeader title="Dépense {purchase.number}" />
+<PageHeader back={['/depenses', 'Dépenses']} title="Dépense {purchase.number}" />
 
 {#if data.fileRejected}
 	<p role="alert" class="rounded-md border-2 border-amber-700 bg-amber-50 p-3">
@@ -53,6 +53,64 @@
 		<p>À payer.</p>
 	{/if}
 </Card>
+
+{#if !purchase.cancelledAt && purchase.paymentMethod !== 'CASH'}
+	{@const { linked, open, booked } = data.bank}
+	<Card
+		title="Opération bancaire"
+		description="L’associer prouve que la dépense a été payée, à la date de la banque."
+	>
+		{#if linked}
+			<p>
+				<a href="/banque/operations/{linked.id}">
+					{formatDate(linked.date)} - {linked.label}
+				</a>
+				- <Money cents={linked.amountCents} />
+			</p>
+			{#if editable}
+				<Confirm
+					action="?/unlink"
+					label="Dissocier l’opération"
+					explanation="Si le paiement venait de cette association, la dépense redevient « à payer »."
+				>
+					<input type="hidden" name="line" value={linked.id} />
+				</Confirm>
+			{/if}
+		{:else}
+			{#if open.length}
+				<ul class="divide-line divide-y">
+					{#each open as line (line.id)}
+						<li class="flex flex-wrap items-center justify-between gap-3 py-2">
+							<span>{formatDate(line.date)} - {line.label}</span>
+							{#if editable}
+								<Form action="?/link">
+									<input type="hidden" name="line" value={line.id} />
+									<Button
+										variant="secondary"
+										aria-label="Associer l’opération du {formatDate(line.date)}, {line.label}"
+									>
+										Associer
+									</Button>
+								</Form>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="text-muted">
+					Aucune opération à traiter de ce montant sur le compte courant. Pour un paiement groupé,
+					partez de l’opération dans <a href="/banque/operations">Banque</a>.
+				</p>
+			{/if}
+			{#each booked as line (line.id)}
+				<p class="text-sm">
+					<a href="/banque/operations/{line.id}">{formatDate(line.date)} - {line.label}</a> a le même
+					montant mais a été classée sans facture : annulez ce classement avant de l’associer.
+				</p>
+			{/each}
+		{/if}
+	</Card>
+{/if}
 
 <Card title="Justificatifs">
 	<Attachments attachments={purchase.attachments} />

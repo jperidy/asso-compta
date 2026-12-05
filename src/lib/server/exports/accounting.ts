@@ -7,6 +7,7 @@ import { incomeStatement, trialBalance } from '#lib/domain/reports';
 import { db } from '../db';
 import { getOrganization } from '../services/directory';
 import { storage } from '../storage';
+import { bankCsv } from './bank';
 
 export async function ledgerRows(fiscalYearId: number): Promise<FecRow[]> {
 	const [entries, accounts] = await Promise.all([
@@ -153,6 +154,7 @@ export async function accountantArchive(fiscalYearId: number) {
 		'grand-livre.csv': strToU8(generalLedgerCsv(rows)),
 		'balance.csv': strToU8(trialBalanceCsv(rows)),
 		'compte-de-resultat-provisoire.csv': strToU8(incomeStatementCsv(rows)),
+		'operations-bancaires.csv': strToU8(await bankCsv({ year: Number(year.endDate.slice(0, 4)) })),
 		'LISEZMOI.txt': strToU8(
 			[
 				`${organization.name} - exercice ${year.label} (${year.startDate} au ${year.endDate})`,
@@ -160,7 +162,8 @@ export async function accountantArchive(fiscalYearId: number) {
 				`Journaux : ${Object.entries(journals)
 					.map(([code, label]) => `${code} = ${label}`)
 					.join(', ')}.`,
-				'Les justificatifs sont préfixés par le numéro de pièce.'
+				'Les justificatifs sont préfixés par le numéro de pièce.',
+				'Les écritures ne couvrent que ce qui a été saisi : comparez avec les opérations bancaires.'
 			].join('\r\n')
 		),
 		...(await attachmentsFor(year.startDate, year.endDate))

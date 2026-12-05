@@ -7,7 +7,7 @@ import { roleNames, roles } from './statement';
 export const starterFiles = {
 	lines: ['Poste', 'Groupe', 'Rôle', 'Prévision'],
 	history: ['Compte', 'Date', 'Date opération', 'Montant', 'Libellé', 'Poste'],
-	rules: ['Texte', 'Poste', 'Nature'],
+	rules: ['Texte', 'Poste', 'Nature', 'Montant minimum'],
 	budgets: ['Année', 'Poste', 'Montant', 'Réalisé'],
 	investments: [
 		'Famille',
@@ -88,7 +88,8 @@ export function readStarter(content: string) {
 				rows: rows(starterFiles.rules).map((r, i) => ({
 					pattern: r.Texte || fail(i, 'texte absent'),
 					line: r.Poste,
-					nature: r.Nature
+					nature: r.Nature,
+					minCents: r['Montant minimum'] ? amount(r['Montant minimum'], i) : 0
 				}))
 			};
 		case 'budgets':

@@ -1,0 +1,123 @@
+import { db, type Tx } from '../db';
+import { BusinessError } from '../errors';
+
+type Row = Record<string, unknown>;
+
+export interface Dump {
+	migrations: string[];
+	tables: Record<string, Row[]>;
+}
+
+/** Every model, those referenced by a foreign key before those referencing them */
+export const models = [
+	'organization',
+	'staffRate',
+	'user',
+	'userToken',
+	'session',
+	'loginAttempt',
+	'fiscalYear',
+	'budgetLine',
+	'account',
+	'category',
+	'contact',
+	'purchase',
+	'salesDocument',
+	'salesLine',
+	'attachment',
+	'journalEntry',
+	'journalLine',
+	'sequence',
+	'bankAccount',
+	'bankTransaction',
+	'bankMatch',
+	'bankRule',
+	'budget',
+	'investmentItem'
+] as const;
+
+// Rows may reference an earlier row of their own table
+const selfReferencing: Partial<Record<(typeof models)[number], string>> = {
+	salesDocument: 'sourceId',
+	journalEntry: 'reversesId'
+};
+
+interface Table {
+	findMany(args?: object): Promise<Row[]>;
+	createMany(args: { data: Row[] }): Promise<unknown>;
+	deleteMany(args?: object): Promise<unknown>;
+	updateMany(args: object): Promise<unknown>;
+}
+
+const table = (tx: Tx, model: (typeof models)[number]) => tx[model] as unknown as Table;
+
+async function migrations(tx: Tx) {
+	const rows = await tx.$queryRawUnsafe<{ migration_name: string }[]>(
+		'SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY 1'
+	);
+	return rows.map((row) => row.migration_name);
+}
+
+// JSON has no binary type: the logo is the only such value
+const encode = (row: Row) =>
+	Object.fromEntries(
+		Object.entries(row).map(([key, value]) => [
+			key,
+			value instanceof Uint8Array ? { base64: Buffer.from(value).toString('base64') } : value
+		])
+	);
+
+const decode = (row: Row) =>
+	Object.fromEntries(
+		Object.entries(row).map(([key, value]) => {
+			const base64 = (value as { base64?: unknown } | null)?.base64;
+			return [key, typeof base64 === 'string' ? Buffer.from(base64, 'base64') : value];
+		})
+	);
+
+/** The same content whichever database holds it, so a backup can move from one to the other */
+export const dumpDatabase = () =>
+	db().$transaction(
+		async (tx) => {
+			const dump: Dump = { migrations: await migrations(tx), tables: {} };
+			for (const model of models) {
+				// Columns hidden by default must be part of a backup
+				const omit =
+					model === 'salesDocument'
+						? { costing: false }
+						: model === 'organization'
+							? { smtpPassword: false }
+							: undefined;
+				dump.tables[model] = (await table(tx, model).findMany(omit && { omit })).map(encode);
+			}
+			return dump;
+		},
+		{ timeout: 120000 }
+	);
+
+/** Replaces the whole content, or nothing at all */
+export const loadDatabase = (dump: Dump) =>
+	db().$transaction(
+		async (tx) => {
+			// SQLite and MySQL name their migrations alike: the latest one is the version
+			if ((await migrations(tx)).at(-1) !== dump.migrations.at(-1)) {
+				throw new BusinessError('Cette sauvegarde vient d’une autre version de l’application.');
+			}
+			for (const model of [...models].reverse()) {
+				const self = selfReferencing[model];
+				if (self) await table(tx, model).updateMany({ data: { [self]: null } });
+				await table(tx, model).deleteMany();
+			}
+			for (const model of models) {
+				const self = selfReferencing[model];
+				const rows = (dump.tables[model] ?? []).map(decode);
+				if (self) rows.sort((a, b) => Number(a.id) - Number(b.id));
+				for (let start = 0; start < rows.length; start += 500) {
+					const data = rows.slice(start, start + 500);
+					if (self) for (const row of data) await table(tx, model).createMany({ data: [row] });
+					else await table(tx, model).createMany({ data });
+				}
+			}
+		},
+		{ timeout: 600000 }
+	);

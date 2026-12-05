@@ -1,5 +1,5 @@
 export const forecastMethods = {
-	REPLAY: 'Réalisé + reste de l’an passé',
+	REPLAY: 'Réalisé + reste estimé d’après le passé',
 	BUDGET: 'Au moins le budget',
 	ACTUAL: 'Réalisé seul'
 } as const;
@@ -12,20 +12,79 @@ export const sameDayLastYear = (date: string) => {
 	return `${year}${day}`;
 };
 
+/** The past years the history covers from their first month, most recent first */
+export function comparableYears(year: number, firstDate: string, count = 1) {
+	const years = Array.from({ length: count }, (_, i) => year - 1 - i);
+	const covered = years.filter((y) => firstDate <= `${y}-01-31`);
+	// A history starting during last year is better than nothing
+	return covered.length ? covered : [year - 1];
+}
+
+export const estimates = {
+	smoothed: 'Les 3 dernières années, dates lissées (recommandé)',
+	previous: 'L’an passé seul, à la date exacte'
+} as const;
+
+export type Estimate = keyof typeof estimates;
+
+// Chosen by replaying past years: see docs/accounting.md
+const yearWeights = [5, 3, 2];
+const smoothingDays = 15;
+
+const day = (date: string) => Date.parse(date) / 86_400_000;
+
+/**
+ * What the rest of the year should bring, from what past years brought after the same date.
+ * A salary paid on the 30th one year and on the 5th the next must not change the answer: the
+ * cut-off date of a past year is averaged over the days around it, and recent years count more.
+ */
+export function expectedRemainder(
+	flows: { date: string; amountCents: number }[],
+	cutoff: string,
+	years: number[],
+	estimate: Estimate = 'smoothed'
+) {
+	const year = cutoff.slice(0, 4);
+	// The window never crosses the edges of the year: nothing remains on 31 December
+	const window =
+		estimate === 'previous'
+			? 0
+			: Math.min(
+					smoothingDays,
+					day(cutoff) - day(`${year}-01-01`),
+					day(`${year}-12-31`) - day(cutoff)
+				);
+	let total = 0;
+	let weights = 0;
+	for (const [index, past] of years.entries()) {
+		const reference = day(sameDayLastYear(`${past + 1}${cutoff.slice(4)}`));
+		const remainder = flows.reduce((sum, flow) => {
+			if (!flow.date.startsWith(`${past}-`)) return sum;
+			// The share of the nearby cut-off dates that fall before this operation
+			const after = Math.min(2 * window + 1, Math.max(0, day(flow.date) - reference + window));
+			return sum + (flow.amountCents * after) / (2 * window + 1);
+		}, 0);
+		const weight = yearWeights[index] ?? 1;
+		total += remainder * weight;
+		weights += weight;
+	}
+	return weights ? Math.round(total / weights) : 0;
+}
+
 export interface Amounts {
-	previousCents: number;
-	previousToDateCents: number;
+	/** What the rest of the year should still bring */
+	remainderCents: number;
 	actualCents: number;
 	budgetCents: number | null;
 }
 
 export function forecast(method: ForecastMethod, amounts: Amounts) {
-	const { actualCents, budgetCents, previousCents, previousToDateCents } = amounts;
+	const { actualCents, budgetCents, remainderCents } = amounts;
 	if (method === 'ACTUAL') return actualCents;
 	if (method === 'BUDGET') {
 		return Math.abs(budgetCents ?? 0) > Math.abs(actualCents) ? budgetCents! : actualCents;
 	}
-	return actualCents + previousCents - previousToDateCents;
+	return actualCents + remainderCents;
 }
 
 /** Months of the year already gone, to spread yearly figures such as depreciation */

@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { field, fullControl } from './styles';
 	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { formats, restrict, type FormatName } from '#lib/domain/validation';
 	import type { Snippet } from 'svelte';
 	import type { HTMLInputAttributes } from 'svelte/elements';
+	import SearchSelect from './SearchSelect.svelte';
 
 	interface Props extends HTMLInputAttributes {
 		label: string;
@@ -27,6 +29,8 @@
 		...rest
 	}: Props = $props();
 
+	// Longer lists get a search box
+	const searchFrom = 10;
 	const uid = $props.id();
 	const error = $derived(page.form?.errors?.[name] as string | undefined);
 	const submitted = $derived(page.form?.values?.[name] as string | undefined);
@@ -36,15 +40,26 @@
 	);
 </script>
 
-<div class="field">
+<div class={field}>
 	<label for={uid} class="text-sm font-medium">
 		{label}{#if rest.required}<span class="text-muted font-normal">&nbsp;(obligatoire)</span>{/if}
 	</label>
-	{#if options}
+	{#if options && options.length > searchFrom}
+		<SearchSelect
+			id={uid}
+			{name}
+			{options}
+			value={String(current)}
+			onpick={(option) => (value = option)}
+			required={rest.required}
+			aria-invalid={error ? true : undefined}
+			aria-describedby={describedBy}
+		/>
+	{:else if options}
 		<select
 			id={uid}
 			{name}
-			class="control"
+			class={fullControl}
 			required={rest.required}
 			aria-invalid={error ? true : undefined}
 			aria-describedby={describedBy}
@@ -62,7 +77,7 @@
 		<textarea
 			id={uid}
 			{name}
-			class="control"
+			class={fullControl}
 			rows="3"
 			aria-invalid={error ? true : undefined}
 			aria-describedby={describedBy}>{current}</textarea
@@ -76,7 +91,7 @@
 			title={format ? formats[format].message : rest.title}
 			id={uid}
 			{name}
-			class="control"
+			class={fullControl}
 			value={rest.type === 'file' ? undefined : current}
 			aria-invalid={error ? true : undefined}
 			aria-describedby={describedBy}

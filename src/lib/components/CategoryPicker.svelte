@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { button, fullControl } from '#lib/components/ui/styles';
 	import { guide, search, topics, type Suggestible, type Topic } from '#lib/domain/assistant';
 	import Field from './ui/Field.svelte';
 
@@ -39,7 +40,7 @@
 		<div class="mt-3 flex flex-col gap-3">
 			<label class="flex flex-col gap-1">
 				<span>Décrivez l’achat en quelques mots</span>
-				<input class="control" bind:value={query} placeholder="Exemple : essence du bateau" />
+				<input class={fullControl} bind:value={query} placeholder="Exemple : essence du bateau" />
 			</label>
 			<fieldset class="flex flex-col gap-1">
 				<legend>Ou répondez : de quoi s’agit-il ?</legend>
@@ -64,7 +65,7 @@
 							<li>
 								<button
 									type="button"
-									class="button w-full justify-start bg-white text-left"
+									class="{button} w-full justify-start! bg-white text-left"
 									aria-pressed={String(suggestion.id) === String(value)}
 									onclick={() => (value = suggestion.id)}
 								>

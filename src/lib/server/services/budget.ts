@@ -1,4 +1,14 @@
-import { elapsedMonths, forecast, sameDayLastYear, type ForecastMethod } from '#lib/domain/budget';
+import {
+	comparableYears,
+	elapsedMonths,
+	expectedRemainder,
+	forecast,
+	sameDayLastYear,
+	type Estimate,
+	type ForecastMethod
+} from '#lib/domain/budget';
+import { accounts } from '#lib/domain/accounting';
+import { loanSplit } from '#lib/domain/bank';
 import { ebeBridge, incomeStatement, isNonCash, type Role } from '#lib/domain/statement';
 import { today } from '#lib/domain/dates';
 import { db } from '../db';
@@ -45,13 +55,32 @@ export async function setBudget(
 	);
 }
 
+/** An operation has one line, but the interest of a loan instalment belongs to the financial costs */
 async function operations() {
-	return db().bankTransaction.findMany({
-		select: { date: true, amountCents: true, budgetLineId: true }
+	const [transactions, loanAccounts] = await Promise.all([
+		db().bankTransaction.findMany({
+			select: { date: true, amountCents: true, budgetLineId: true, label: true }
+		}),
+		db().account.findMany({ where: { code: { in: [accounts.loan, accounts.loanInterest] } } })
+	]);
+	const lineOf = (code: string) => loanAccounts.find((a) => a.code === code)?.budgetLineId ?? null;
+	const loanLine = lineOf(accounts.loan);
+	const interestLine = lineOf(accounts.loanInterest);
+	return transactions.flatMap((t) => {
+		const split =
+			loanLine && interestLine && t.budgetLineId === loanLine
+				? loanSplit(t.label, t.amountCents)
+				: null;
+		if (!split) return [t];
+		const interest = Math.sign(t.amountCents) * split.interestCents;
+		return [
+			{ ...t, amountCents: t.amountCents - interest },
+			{ ...t, amountCents: interest, budgetLineId: interestLine }
+		];
 	});
 }
 
-export async function budgetReport(requested?: number) {
+export async function budgetReport(requested?: number, estimate: Estimate = 'smoothed') {
 	const [lines, transactions, budgets, bank] = await Promise.all([
 		listBudgetLines(),
 		operations(),
@@ -71,11 +100,14 @@ export async function budgetReport(requested?: number) {
 	const months = current ? elapsedMonths(asOf) : 12;
 	const spread = (cents: number) => Math.round((cents * months) / 12);
 
+	const firstDate = transactions.reduce((min, t) => (t.date < min ? t.date : min), asOf);
+	const comparable = comparableYears(year, firstDate, estimate === 'previous' ? 1 : 3);
 	const banked = (lineId: number | null) => {
 		const own = transactions.filter((t) => t.budgetLineId === lineId);
 		const sum = (from: string, to: string) =>
 			own.reduce((s, t) => (t.date >= from && t.date <= to ? s + t.amountCents : s), 0);
 		return {
+			remainderCents: expectedRemainder(own, cutoff, comparable, estimate),
 			previousCents: sum(`${year - 1}-01-01`, `${year - 1}-12-31`),
 			previousToDateCents: sum(`${year - 1}-01-01`, previousCutoff),
 			actualCents: sum(`${year}-01-01`, cutoff),
@@ -145,6 +177,7 @@ export async function budgetReport(requested?: number) {
 			: treasuryAt(`${year}-12-31`);
 	return {
 		year,
+		estimate,
 		asOf: cutoff,
 		current,
 		rows,

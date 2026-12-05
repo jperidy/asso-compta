@@ -8,7 +8,7 @@
 	let { data } = $props();
 </script>
 
-<PageHeader title={data.contact.name} />
+<PageHeader back={['/contacts', 'Contacts']} title={data.contact.name} />
 <Card title="Informations">
 	{#key data.contact.id}
 		<ContactForm categories={data.categories} contact={data.contact} />

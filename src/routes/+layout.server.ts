@@ -1,1 +1,3 @@
-export const load = ({ locals }) => ({ user: locals.user });
+import { takeFlash } from '#lib/server/flash';
+
+export const load = ({ locals, cookies }) => ({ user: locals.user, flash: takeFlash(cookies) });

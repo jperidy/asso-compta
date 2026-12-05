@@ -6,5 +6,5 @@
 	let { data } = $props();
 </script>
 
-<PageHeader title="Nouveau contact" />
+<PageHeader back={['/contacts', 'Contacts']} title="Nouveau contact" />
 <Card><ContactForm categories={data.categories} /></Card>

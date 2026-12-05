@@ -9,7 +9,7 @@ services:
       - '127.0.0.1:${APP_PORT:-8080}:80'
     environment:
       DATA_DIR: /home/app/application/data
-      DATABASE_URL: file:/home/app/application/data/app.sqlite
+      DATABASE_URL: ${DATABASE_URL_DOCKER:-mysql://app:app@db:3306/app}
       STORAGE_DRIVER: local
       ORIGIN: http://localhost:${APP_PORT:-8080}
       BODY_SIZE_LIMIT: 50M
@@ -17,6 +17,25 @@ services:
     volumes:
       - data:/home/app/application/data
     mem_limit: 1g
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:10.6
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_bin
+    environment:
+      MARIADB_ROOT_PASSWORD: app
+      MARIADB_DATABASE: app
+      MARIADB_USER: app
+      MARIADB_PASSWORD: app
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-uapp', '-papp']
+      interval: 2s
+      retries: 60
 
 volumes:
   data:
+  database:

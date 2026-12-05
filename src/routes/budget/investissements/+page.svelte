@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { button } from '#lib/components/ui/styles';
 	import YearSelect from '#lib/components/YearSelect.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -23,6 +24,7 @@
 </script>
 
 <PageHeader
+	back={['/budget', 'Budget']}
 	title="Plan d’investissement"
 	description="Les achats prévus sur cinq ans. Ce plan ne crée aucune écriture."
 >
@@ -78,7 +80,7 @@
 			<td>
 				<div class="flex flex-wrap gap-2">
 					<a
-						class="button bg-white"
+						class="{button} bg-white"
 						href="?depuis={data.from}&modifier={row.id}#ligne"
 						aria-label="Modifier {row.label} {row.year}"
 					>

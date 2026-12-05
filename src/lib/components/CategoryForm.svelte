@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fullControl } from '#lib/components/ui/styles';
 	import { topics } from '#lib/domain/assistant';
 	import Button from './ui/Button.svelte';
 	import Field from './ui/Field.svelte';
@@ -51,7 +52,7 @@
 			</label>
 			<input
 				id="{uid}-code"
-				class="control"
+				class={fullControl}
 				name="accountCode"
 				list="{uid}-accounts"
 				autocomplete="off"

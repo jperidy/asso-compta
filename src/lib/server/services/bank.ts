@@ -1,11 +1,15 @@
 import { accounts, transfer } from '#lib/domain/accounting';
 import {
 	balanceHistory,
-	guessMethod,
+	bestRule,
+	loanSplit,
 	matchesPattern,
+	lineState,
+	guessMethod,
 	matchesSearch,
 	newLines,
 	obviousMatches,
+	plausible,
 	sumHistories,
 	type Candidate,
 	dayGap,
@@ -22,12 +26,6 @@ import { payInvoiceIn, unpayInvoiceIn } from './sales';
 const source = (id: number) => ({ type: 'BANK', id });
 
 export const historyPrefix = 'history:';
-
-// The most specific pattern wins
-export const bestRule = <Rule extends { pattern: string }>(label: string, rules: Rule[]) =>
-	[...rules]
-		.sort((a, b) => b.pattern.length - a.pattern.length)
-		.find((rule) => matchesPattern(label, rule.pattern));
 
 async function ledgerAccount(tx: Tx, savings: boolean) {
 	const used = new Set((await tx.bankAccount.findMany()).map((a) => a.accountCode));
@@ -94,7 +92,7 @@ export function importStatements(statements: Statement[]) {
 				const existing = await tx.bankTransaction.findMany({ where: { accountId: account.id } });
 				const lines = newLines(statement.lines, existing);
 				const history = existing.filter((line) => line.fitid.startsWith(historyPrefix));
-				const rules = await tx.bankRule.findMany({ where: { budgetLineId: { not: null } } });
+				const sorter = await budgetSorter(tx);
 				for (const line of lines) {
 					// A statement going further back than the previous one covers part of the history
 					const index = history.findIndex(
@@ -109,7 +107,7 @@ export function importStatements(statements: Statement[]) {
 						data: {
 							...line,
 							accountId: account.id,
-							budgetLineId: bestRule(line.label, rules)?.budgetLineId
+							...sorter(line)
 						}
 					});
 				}
@@ -160,16 +158,32 @@ const states = {
 } as const;
 
 export async function listTransactions(
-	filter: { accountId?: number; state?: LineState; search?: string } = {}
+	filter: { accountId?: number; state?: LineState; search?: string; year?: number } = {}
 ) {
+	const { year } = filter;
 	const lines = await db().bankTransaction.findMany({
-		where: { accountId: filter.accountId, ...(filter.state && states[filter.state]) },
+		where: {
+			accountId: filter.accountId,
+			date: year ? { gte: `${year}-01-01`, lte: `${year}-12-31` } : undefined,
+			...(filter.state && states[filter.state])
+		},
 		include: { account: true, matches: true, budgetLine: true },
 		orderBy: [{ date: 'desc' }, { id: 'desc' }]
 	});
-	// Filtered here: SQLite does not ignore accents
+	// Filtered here: the database does not ignore accents
 	const { search } = filter;
 	return search ? lines.filter((line) => matchesSearch(line.label, search)) : lines;
+}
+
+export async function bankYears() {
+	const { _min, _max } = await db().bankTransaction.aggregate({
+		_min: { date: true },
+		_max: { date: true }
+	});
+	if (!_min.date || !_max.date) return [];
+	const first = Number(_min.date.slice(0, 4));
+	const last = Number(_max.date.slice(0, 4));
+	return Array.from({ length: last - first + 1 }, (_, i) => last - i);
 }
 
 export const getTransaction = (id: number) =>
@@ -251,19 +265,95 @@ async function candidatesIn(tx: Tx): Promise<Candidate[]> {
 	];
 }
 
-async function untouched(tx: Tx, id: number) {
+/** The bank side of an expense: the linked operation, or those of the same amount */
+export async function operationsFor(purchase: {
+	id: number;
+	amountCents: number;
+	invoiceDate: string;
+	paymentDate: string | null;
+}) {
+	const match = await db().bankMatch.findUnique({
+		where: { purchaseId: purchase.id },
+		include: { transaction: true }
+	});
+	if (match) return { linked: match.transaction, open: [], booked: [] };
+	const same = await db().bankTransaction.findMany({
+		where: {
+			amountCents: -purchase.amountCents,
+			ignored: false,
+			matches: { none: {} },
+			account: { accountCode: accounts.bank }
+		}
+	});
+	const reference = purchase.paymentDate ?? purchase.invoiceDate;
+	same.sort((a, b) => dayGap(a.date, reference) - dayGap(b.date, reference));
+	return {
+		linked: null,
+		open: same
+			.filter((line) => !line.posted && (!line.archived || dayGap(line.date, reference) <= 90))
+			.slice(0, 8),
+		// Booked without invoice: linking them now would count the expense twice
+		booked: same.filter((line) => line.posted && dayGap(line.date, reference) <= 45)
+	};
+}
+
+type Sorting = Awaited<ReturnType<typeof budgetSorter>>;
+
+/**
+ * The most specific rule decides: the line it imposes, else the one of its nature. A booked
+ * operation uses its own nature. A choice made by hand is kept.
+ */
+async function sortByNature(tx: Tx, id: number, accountCode: string) {
+	const line = await tx.bankTransaction.findUniqueOrThrow({ where: { id } });
+	if (line.budgetSource === 'MANUAL' || (line.budgetLineId && line.budgetSource !== 'NATURE')) {
+		return;
+	}
+	const sorter: Sorting = await budgetSorter(tx);
+	const data = sorter(line, accountCode);
+	if (data.budgetLineId) await tx.bankTransaction.update({ where: { id }, data });
+}
+
+async function untouched(tx: Tx, id: number, history = false) {
 	const line = await tx.bankTransaction.findUniqueOrThrow({
 		where: { id },
 		include: { account: true, matches: true }
 	});
-	if (line.posted || line.ignored || line.archived || line.matches.length) {
+	if (line.posted || line.ignored || (line.archived && !history) || line.matches.length) {
 		throw new BusinessError('Cette opération est déjà traitée.');
 	}
 	return line;
 }
 
+/** The nature of what an operation is matched with */
+async function matchedAccount(tx: Tx, type: string, id: number) {
+	if (type === 'purchase') {
+		const found = await tx.purchase.findUniqueOrThrow({
+			where: { id },
+			include: { category: true }
+		});
+		return found.category.accountCode;
+	}
+	if (type === 'sale') {
+		const found = await tx.salesDocument.findUniqueOrThrow({
+			where: { id },
+			include: { category: true }
+		});
+		return found.category?.accountCode ?? '706';
+	}
+	const entry = await tx.journalEntry.findFirst({
+		where: { sourceType: 'OPERATION', sourceId: id, reversesId: null, reversedBy: null },
+		include: { lines: true }
+	});
+	return entry?.lines.find((line) => line.accountCode !== accounts.bank)?.accountCode ?? '';
+}
+
 async function reconcileIn(tx: Tx, id: number, keys: string[]) {
-	const line = await untouched(tx, id);
+	// Imported history books nothing, but it can still prove that an expense was paid
+	const line = await untouched(
+		tx,
+		id,
+		keys.every((key) => !key.startsWith('operation:'))
+	);
 	if (line.account.accountCode !== accounts.bank) {
 		throw new BusinessError(
 			'Les règlements de factures se rapprochent uniquement sur le compte courant principal.'
@@ -288,6 +378,7 @@ async function reconcileIn(tx: Tx, id: number, keys: string[]) {
 		} else if (type === 'sale') {
 			if (!paid) await payInvoiceIn(tx, target, payment);
 		}
+		await sortByNature(tx, id, await matchedAccount(tx, type!, target));
 		await tx.bankMatch.create({
 			data: {
 				transactionId: id,
@@ -366,6 +457,9 @@ async function classifyIn(tx: Tx, id: number, allocations: Allocation[]) {
 		source(id)
 	);
 	await tx.bankTransaction.update({ where: { id }, data: { posted: true } });
+	// The largest share tells what the operation is
+	const [main] = [...allocations].sort((a, b) => b.amountCents - a.amountCents);
+	await sortByNature(tx, id, main!.accountCode);
 }
 
 export const classify = (id: number, allocations: Allocation[]) =>
@@ -406,10 +500,17 @@ export interface RuleInput {
 	categoryId: number | null;
 	accountCode: string;
 	budgetLineId?: number | null;
+	minCents?: number;
 }
 
-export async function saveRule({ pattern, categoryId, accountCode, budgetLineId }: RuleInput) {
-	if (pattern.trim().length < 3) {
+async function checkedRule({
+	pattern,
+	categoryId,
+	accountCode,
+	budgetLineId = null,
+	minCents = 0
+}: RuleInput) {
+	if (pattern.replaceAll('*', '').trim().length < 3) {
 		throw new BusinessError('Le texte recherché doit compter au moins 3 caractères.');
 	}
 	if (categoryId && accountCode) {
@@ -421,32 +522,265 @@ export async function saveRule({ pattern, categoryId, accountCode, budgetLineId 
 	if (accountCode && !(await db().account.findUnique({ where: { code: accountCode } }))) {
 		throw new BusinessError(`Le compte ${accountCode} n’existe pas.`);
 	}
-	const data = { pattern: pattern.trim(), categoryId, accountCode, budgetLineId };
-	await db().bankRule.upsert({ where: { pattern: data.pattern }, create: data, update: data });
+	return { pattern: pattern.trim(), categoryId, accountCode, budgetLineId, minCents };
+}
+
+/** Creates a rule, replaces the one with the same text and minimum, or edits the given one */
+export async function saveRule(input: RuleInput, id?: number) {
+	const data = await checkedRule(input);
+	const where = { pattern_minCents: { pattern: data.pattern, minCents: data.minCents } };
+	if (!id) return db().bankRule.upsert({ where, create: data, update: data });
+	const twin = await db().bankRule.findUnique({ where });
+	if (twin && twin.id !== id) {
+		throw new BusinessError('Une autre règle porte déjà sur ce texte et ce montant minimum.');
+	}
+	return db().bankRule.update({ where: { id }, data });
+}
+
+/** What saving the rule would do to the operations it recognises */
+export async function previewRule(input: RuleInput, id?: number) {
+	const data = await checkedRule(input);
+	const [rules, lines, entries, budgetLines, accountsList, category] = await Promise.all([
+		listRules(),
+		db().bankTransaction.findMany({
+			include: { account: true, matches: true },
+			orderBy: [{ date: 'desc' }, { id: 'desc' }]
+		}),
+		db().journalEntry.findMany({
+			where: { sourceType: 'BANK', reversesId: null, reversedBy: null },
+			include: { lines: true, fiscalYear: true }
+		}),
+		db().budgetLine.findMany(),
+		db().account.findMany(),
+		data.categoryId ? db().category.findUnique({ where: { id: data.categoryId } }) : null
+	]);
+	// A rule with the same text and minimum is the one being replaced
+	const replaced = rules.find((r) =>
+		id ? r.id === id : r.pattern === data.pattern && r.minCents === data.minCents
+	);
+	const natureLine = (code: string) =>
+		accountsList.find((a) => a.code === code)?.budgetLineId ?? null;
+	const before = rules.map((r) => ({
+		pattern: r.pattern,
+		minCents: r.minCents,
+		budgetLineId: r.budgetLineId ?? natureLine(r.category?.accountCode ?? r.accountCode),
+		code: r.category?.accountCode ?? r.accountCode,
+		id: r.id
+	}));
+	const candidate = {
+		pattern: data.pattern,
+		minCents: data.minCents,
+		budgetLineId: data.budgetLineId ?? natureLine(category?.accountCode ?? data.accountCode),
+		code: category?.accountCode ?? data.accountCode,
+		id: 0
+	};
+	const after = [...before.filter((r) => r.id !== replaced?.id), candidate];
+	const winners = (line: (typeof lines)[number], list: typeof after) => ({
+		budget: bestRule(
+			line,
+			list.filter((r) => r.budgetLineId)
+		),
+		booking: bestRule(
+			line,
+			list.filter((r) => r.code)
+		)
+	});
+	const lineName = (lineId: number | null) =>
+		budgetLines.find((l) => l.id === lineId)?.name ?? 'Sans poste';
+	const accountName = (code: string) =>
+		`${code} ${accountsList.find((a) => a.code === code)?.label ?? ''}`.trim();
+	const booked = new Map(entries.map((e) => [e.sourceId, e]));
+	const currentYear = lines[0]?.date.slice(0, 4) ?? '';
+
+	const impacted = [];
+	const shadowed = [];
+	const orphaned = [];
+	let unchanged = 0;
+	const every = [...before, candidate];
+	for (const line of lines) {
+		// Test each pattern once per line: there are thousands of operations
+		const hits = new Set(every.filter((rule) => matchesPattern(line.label, rule.pattern)));
+		if (!hits.size) continue;
+		const old = winners(
+			line,
+			before.filter((rule) => hits.has(rule))
+		);
+		const next = winners(
+			line,
+			after.filter((rule) => hits.has(rule))
+		);
+		const matches = bestRule(line, [candidate]) !== undefined;
+		const sorts = next.budget === candidate;
+		const books = next.booking === candidate;
+		const summary = {
+			id: line.id,
+			date: line.date,
+			label: line.label,
+			amountCents: line.amountCents,
+			state: lineState(line)
+		};
+		if (!matches) {
+			if (replaced && (old.budget?.id === replaced.id || old.booking?.id === replaced.id)) {
+				orphaned.push(summary);
+			}
+			continue;
+		}
+		if (!sorts && !books) {
+			const other = (candidate.budgetLineId ? next.budget : next.booking)!;
+			shadowed.push({ ...summary, by: other.pattern });
+			continue;
+		}
+		const budget =
+			sorts && line.budgetLineId !== candidate.budgetLineId
+				? { from: lineName(line.budgetLineId), to: lineName(candidate.budgetLineId) }
+				: null;
+		// Only a booked operation has an entry to correct; invoices keep their own account
+		let nature = null;
+		let closed = false;
+		const entry = booked.get(line.id);
+		if (books && line.posted && entry && candidate.code !== line.account.accountCode) {
+			const current = entry.lines.filter((l) => l.accountCode !== line.account.accountCode);
+			const wanted = allocationsFor(candidate.code, line);
+			const codes = (list: { accountCode: string }[]) =>
+				list
+					.map((l) => l.accountCode)
+					.sort()
+					.join();
+			if (codes(current) !== codes(wanted)) {
+				closed = entry.fiscalYear.closed;
+				nature = {
+					from: current.map((l) => accountName(l.accountCode)).join(' + '),
+					to: wanted.map((l) => accountName(l.accountCode)).join(' + '),
+					code: candidate.code,
+					previous: current.length === 1 ? current[0]!.accountCode : null
+				};
+			}
+		}
+		const toBook = books && summary.state === 'a-traiter';
+		if (!budget && (!nature || closed) && !toBook) {
+			unchanged++;
+			continue;
+		}
+		// A choice that the former rules do not explain was probably made by hand
+		const manual = Boolean(
+			(budget &&
+				line.budgetLineId &&
+				line.budgetSource !== 'RULE' &&
+				old.budget?.budgetLineId !== line.budgetLineId) ||
+			(budget && line.budgetSource === 'MANUAL') ||
+			(nature && old.booking?.code !== nature.previous)
+		);
+		impacted.push({
+			...summary,
+			budget,
+			nature: nature && !closed ? { from: nature.from, to: nature.to } : null,
+			closed,
+			toBook,
+			manual,
+			changes: Boolean(budget || (nature && !closed)),
+			selected: line.date.startsWith(currentYear) && !manual
+		});
+	}
+	return {
+		impacted,
+		shadowed,
+		orphaned,
+		unchanged,
+		currentYear,
+		replacedId: replaced?.id,
+		budgetLineId: candidate.budgetLineId
+	};
+}
+
+/** Saves the rule and changes the chosen operations only */
+export async function applyRule(input: RuleInput, id: number | undefined, chosen: number[]) {
+	const preview = await previewRule(input, id);
+	const wanted = new Set(chosen);
+	const targets = preview.impacted.filter((line) => line.changes && wanted.has(line.id));
+	const rule = await saveRule(input, preview.replacedId);
+	const code = rule.categoryId
+		? (await db().category.findUniqueOrThrow({ where: { id: rule.categoryId } })).accountCode
+		: rule.accountCode;
+	let rebooked = 0;
+	await db().$transaction(
+		async (tx) => {
+			for (const target of targets) {
+				if (target.budget) {
+					await tx.bankTransaction.update({
+						where: { id: target.id },
+						data: {
+							budgetLineId: preview.budgetLineId,
+							budgetSource: rule.budgetLineId ? 'RULE' : 'NATURE'
+						}
+					});
+				}
+				if (!target.nature) continue;
+				// Entries are never rewritten: cancel, then book again
+				await reverseSource(tx, source(target.id));
+				const line = await tx.bankTransaction.update({
+					where: { id: target.id },
+					data: { posted: false }
+				});
+				await classifyIn(tx, line.id, allocationsFor(code, line));
+				rebooked++;
+			}
+		},
+		{ timeout: 120000 }
+	);
+	return { changed: targets.length, rebooked };
+}
+
+async function budgetSorter(tx: Tx) {
+	const [rules, accountsList] = await Promise.all([
+		tx.bankRule.findMany({ include: { category: true } }),
+		tx.account.findMany({ where: { budgetLineId: { not: null } } })
+	]);
+	const byAccount = new Map(accountsList.map((a) => [a.code, a.budgetLineId]));
+	const codeOf = (rule: (typeof rules)[number] | undefined) =>
+		rule?.category?.accountCode ?? rule?.accountCode ?? '';
+	const imposing = rules.filter((r) => r.budgetLineId);
+	return (line: { label: string; amountCents: number }, booked?: string) => {
+		const rule = bestRule(line, rules);
+		if (rule?.budgetLineId) return { budgetLineId: rule.budgetLineId, budgetSource: 'RULE' };
+		const nature = byAccount.get(booked ?? codeOf(rule));
+		if (nature) return { budgetLineId: nature, budgetSource: 'NATURE' };
+		const general = bestRule(line, imposing);
+		return general ? { budgetLineId: general.budgetLineId, budgetSource: 'RULE' } : {};
+	};
 }
 
 /** Sorts the operations that have no budget line yet */
 export async function assignBudgetLines() {
-	const [lines, rules] = await Promise.all([
-		db().bankTransaction.findMany({ where: { budgetLineId: null } }),
-		db().bankRule.findMany({ where: { budgetLineId: { not: null } } })
-	]);
-	const found = lines.flatMap((line) => {
-		const rule = bestRule(line.label, rules);
-		return rule ? [{ id: line.id, budgetLineId: rule.budgetLineId }] : [];
-	});
-	await db().$transaction(
-		found.map(({ id, budgetLineId }) =>
-			db().bankTransaction.update({ where: { id }, data: { budgetLineId } })
-		)
+	return db().$transaction(
+		async (tx) => {
+			const sorter = await budgetSorter(tx);
+			let count = 0;
+			for (const line of await tx.bankTransaction.findMany({ where: { budgetLineId: null } })) {
+				const data = sorter(line);
+				if (!data.budgetLineId) continue;
+				await tx.bankTransaction.update({ where: { id: line.id }, data });
+				count++;
+			}
+			return count;
+		},
+		{ timeout: 120000 }
 	);
-	return found.length;
 }
 
 export const setBudgetLine = (id: number, budgetLineId: number | null) =>
-	db().bankTransaction.update({ where: { id }, data: { budgetLineId } });
+	db().bankTransaction.update({ where: { id }, data: { budgetLineId, budgetSource: 'MANUAL' } });
 
 export const deleteRule = (id: number) => db().bankRule.delete({ where: { id } });
+
+/** The interest of a loan instalment is a charge, the capital is not */
+function allocationsFor(accountCode: string, line: { label: string; amountCents: number }) {
+	const split = accountCode === accounts.loan ? loanSplit(line.label, line.amountCents) : null;
+	if (!split) return [{ accountCode, amountCents: Math.abs(line.amountCents) }];
+	return [
+		{ accountCode, amountCents: split.capitalCents },
+		{ accountCode: accounts.loanInterest, amountCents: split.interestCents }
+	].filter((a) => a.amountCents);
+}
 
 /** Open lines a rule can book. Lines that may settle an invoice are left to reconciliation. */
 export async function ruleProposals() {
@@ -458,14 +792,15 @@ export async function ruleProposals() {
 	// Rules without a nature only sort operations into budget lines
 	const booking = rules.filter((rule) => rule.categoryId || rule.accountCode);
 	return lines.flatMap((line) => {
-		const rule = bestRule(line.label, booking);
+		const rule = bestRule(line, booking);
 		if (!rule) return [];
 		const settles =
 			line.account.accountCode === accounts.bank &&
-			available.some((c) => c.amountCents === line.amountCents);
+			available.some((c) => c.amountCents === line.amountCents && plausible(line, c));
 		const accountCode = rule.category?.accountCode ?? rule.accountCode;
 		if (settles || accountCode === line.account.accountCode) return [];
-		return [{ id: line.id, accountCode, amountCents: Math.abs(line.amountCents), rule }];
+		const allocations = allocationsFor(accountCode, line);
+		return [{ id: line.id, allocations, rule }];
 	});
 }
 
@@ -473,9 +808,7 @@ export async function applyRules() {
 	const proposals = await ruleProposals();
 	await db().$transaction(
 		async (tx) => {
-			for (const { id, accountCode, amountCents } of proposals) {
-				await classifyIn(tx, id, [{ accountCode, amountCents }]);
-			}
+			for (const { id, allocations } of proposals) await classifyIn(tx, id, allocations);
 		},
 		{ timeout: 60000 }
 	);

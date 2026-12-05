@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { buttonShape } from './styles';
 	import type { Snippet } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
@@ -13,15 +14,18 @@
 
 	const styles = {
 		primary: 'border-primary bg-primary text-white hover:bg-primary-dark',
-		secondary: 'bg-white text-primary-dark hover:border-primary hover:bg-primary-soft',
+		secondary:
+			'border-slate-300 bg-white text-primary-dark hover:border-primary hover:bg-primary-soft',
 		danger: 'border-red-300 bg-white text-red-800 hover:bg-red-50'
 	};
 </script>
 
 {#if href}
-	<a {href} class="button {styles[variant]}" data-sveltekit-reload={download || undefined}>
+	<a {href} class="{buttonShape} {styles[variant]}" data-sveltekit-reload={download || undefined}>
 		{@render children()}
 	</a>
 {:else}
-	<button type="submit" {...rest} class="button {styles[variant]}">{@render children()}</button>
+	<button type="submit" {...rest} class="{buttonShape} {styles[variant]}">
+		{@render children()}
+	</button>
 {/if}

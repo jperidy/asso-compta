@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { control } from '#lib/components/ui/styles';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
 	import SettingsNav from '#lib/components/SettingsNav.svelte';
@@ -51,7 +52,7 @@
 				<div class="flex flex-wrap items-end gap-3">
 					<Form action="?/update" class="flex flex-wrap items-center gap-4">
 						<input type="hidden" name="user" value={user.id} />
-						<select class="control w-48" name="role" aria-label="Profil de {user.name}">
+						<select class="{control} w-48" name="role" aria-label="Profil de {user.name}">
 							{#each Object.entries(roles) as [value, label] (value)}
 								<option {value} selected={value === user.role}>{label}</option>
 							{/each}

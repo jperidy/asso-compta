@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { button } from '#lib/components/ui/styles';
 	import '../app.css';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import Toasts from '#lib/components/ui/Toasts.svelte';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import { roles } from '#lib/domain/labels';
 
@@ -19,7 +21,7 @@
 		['/banque', 'Banque', 'bank'],
 		['/budget', 'Budget', 'chart'],
 		['/contacts', 'Contacts', 'users'],
-		['/exports', 'Comptabilité', 'chart'],
+		['/exports', 'Comptabilité', 'book'],
 		...(data.user?.role === 'ADMIN' ? [['/reglages', 'Réglages', 'settings']] : []),
 		['/aide', 'Aide', 'help']
 	] as [string, string, IconName][]);
@@ -33,6 +35,8 @@
 
 	const bare = $derived(!data.user || page.url.pathname === '/bienvenue');
 </script>
+
+<Toasts />
 
 <a
 	href="#content"
@@ -55,7 +59,7 @@
 				</p>
 				<button
 					type="button"
-					class="button lg:hidden"
+					class="{button} lg:hidden"
 					aria-expanded={open}
 					aria-controls="menu"
 					onclick={() => (open = !open)}
@@ -95,7 +99,7 @@
 						<strong class="block">{data.user!.name}</strong>
 						<span class="text-muted">{roles[data.user!.role]}</span>
 					</p>
-					<button class="button"><Icon name="logout" /> Se déconnecter</button>
+					<button class={button}><Icon name="logout" /> Se déconnecter</button>
 				</form>
 			</div>
 		</header>
@@ -109,22 +113,6 @@
 			bare ? 'max-w-xl' : 'max-w-6xl'
 		]}
 	>
-		{#if page.form?.message}
-			<div
-				role="alert"
-				class="rounded-xl border border-red-300 bg-red-50 p-4 font-medium text-red-900"
-			>
-				{page.form.message}
-			</div>
-		{/if}
-		{#if page.form?.done}
-			<div
-				role="status"
-				class="rounded-xl border border-green-300 bg-green-50 p-4 font-medium text-green-900"
-			>
-				{page.form.done}
-			</div>
-		{/if}
 		{@render children()}
 	</main>
 </div>

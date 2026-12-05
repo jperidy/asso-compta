@@ -33,5 +33,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	response.headers.set('referrer-policy', 'same-origin');
 	response.headers.set('x-frame-options', 'DENY');
 	response.headers.set('cache-control', 'no-store');
+	// A private tool: no search engine should list it, PDF and downloads included
+	response.headers.set('x-robots-tag', 'noindex, nofollow');
 	return response;
 };

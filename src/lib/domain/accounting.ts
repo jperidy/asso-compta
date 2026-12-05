@@ -5,7 +5,9 @@ export const accounts = {
 	expenseClaims: '467',
 	bank: '512',
 	cash: '53',
-	internalTransfer: '58'
+	internalTransfer: '58',
+	loan: '164',
+	loanInterest: '6611'
 } as const;
 
 export const journals = {

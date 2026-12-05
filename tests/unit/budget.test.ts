@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { forecast, investmentPlan, sameDayLastYear } from '#lib/domain/budget';
+import {
+	comparableYears,
+	expectedRemainder,
+	forecast,
+	investmentPlan,
+	sameDayLastYear
+} from '#lib/domain/budget';
 import { readStarter, starterKind } from '#lib/domain/starter';
 import { ebeBridge, incomeStatement, type Role } from '#lib/domain/statement';
 import { starterCsv } from '../fixtures/starter';
 
 const amounts = {
-	previousCents: -1000,
-	previousToDateCents: -400,
+	remainderCents: -600,
 	actualCents: -500,
 	budgetCents: -900
 };
@@ -49,6 +54,12 @@ describe('income statement', () => {
 });
 
 describe('budget', () => {
+	it('averages only the years the history covers', () => {
+		expect(comparableYears(2027, '2021-01-05', 3)).toEqual([2026, 2025, 2024]);
+		expect(comparableYears(2027, '2025-01-05', 3)).toEqual([2026, 2025]);
+		expect(comparableYears(2027, '2026-06-01', 3)).toEqual([2026]);
+	});
+
 	it('forecasts a year according to the method of the line', () => {
 		expect(forecast('REPLAY', amounts)).toBe(-1100);
 		expect(forecast('BUDGET', amounts)).toBe(-900);
@@ -86,5 +97,32 @@ describe('budget', () => {
 		expect(() => starterKind('a;b\n')).toThrow('non reconnu');
 		expect(() => readStarter(starterCsv.budgets.replace('1000,00', 'x'))).toThrow('Ligne 2');
 		expect(() => readStarter(starterCsv.lines.replace('Chiffre d’affaires', 'x'))).toThrow('rôle');
+	});
+});
+
+describe('what the rest of the year should bring', () => {
+	const salary = (...dates: string[]) => dates.map((date) => ({ date, amountCents: -100000 }));
+
+	it('does not jump when a past salary was paid a few days later', () => {
+		const onTime = salary('2026-11-30', '2026-12-28');
+		const late = salary('2026-12-05', '2026-12-28');
+		const exact = (flows: typeof onTime) =>
+			expectedRemainder(flows, '2027-12-04', [2026], 'previous');
+		const smoothed = (flows: typeof onTime) => expectedRemainder(flows, '2027-12-04', [2026]);
+		expect(exact(late) - exact(onTime)).toBe(-100000);
+		expect(Math.abs(smoothed(late) - smoothed(onTime))).toBeLessThan(20000);
+	});
+
+	it('gives recent years more weight', () => {
+		const flows = [
+			{ date: '2026-07-01', amountCents: 1000 },
+			{ date: '2025-07-01', amountCents: 2000 },
+			{ date: '2024-07-01', amountCents: 3000 }
+		];
+		expect(expectedRemainder(flows, '2027-03-01', [2026, 2025, 2024])).toBe(1700);
+	});
+
+	it('expects nothing once the year is over', () => {
+		expect(expectedRemainder(salary('2026-12-31'), '2027-12-31', [2026])).toBe(0);
 	});
 });

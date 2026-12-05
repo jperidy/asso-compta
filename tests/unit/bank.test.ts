@@ -4,6 +4,8 @@ import {
 	guessMethod,
 	matchesPattern,
 	matchesSearch,
+	bestRule,
+	loanSplit,
 	newLines,
 	obviousMatches,
 	suggest,
@@ -11,7 +13,7 @@ import {
 	sumHistories,
 	type Candidate
 } from '#lib/domain/bank';
-import { dateTicks, niceTicks } from '#lib/domain/chart';
+import { projectBalance, dateTicks, niceTicks } from '#lib/domain/chart';
 import { parseOfx } from '#lib/domain/ofx';
 import { statement } from '../fixtures/ofx';
 
@@ -116,6 +118,51 @@ describe('date axis', () => {
 		]);
 		expect(dateTicks(firsts, 3).map((t) => t.label)).toEqual(['2025', '2026', '2027']);
 		expect(dateTicks(firsts.slice(0, 3), 8).map((t) => t.label)).toEqual(['2025', 'févr.', 'mars']);
+	});
+});
+
+describe('rules', () => {
+	it('lets a star stand for any text, in order', () => {
+		expect(matchesPattern('REM DE 10 CHEQUE(S)', 'rem de * cheque')).toBe(true);
+		expect(matchesPattern('CHEQUE REM DE', 'rem de * cheque')).toBe(false);
+	});
+
+	it('prefers the rule whose minimum amount is reached', () => {
+		const rules = [
+			{ pattern: 'shipyard', minCents: 0 },
+			{ pattern: 'shipyard', minCents: 200000 }
+		];
+		const found = (amountCents: number) =>
+			bestRule({ label: 'CB SHIPYARD', amountCents }, rules)?.minCents;
+		expect(found(-5000)).toBe(0);
+		expect(found(-250000)).toBe(200000);
+	});
+
+	it('splits a loan instalment only when the figures add up', () => {
+		const label = 'ECHEANCE PRET DONT CAP 137,80 ASS. 0,00E INT. 1,93 COM. 0,00E';
+		expect(loanSplit(label, -13973)).toEqual({ capitalCents: 13780, interestCents: 193 });
+		expect(loanSplit(label, -14000)).toBeNull();
+	});
+});
+
+describe('projection', () => {
+	const day = (date: string, balanceCents: number) => ({ date, balanceCents });
+
+	it('adds what past years did on average until the end of the year', () => {
+		const history = [
+			day('2025-12-30', 100),
+			day('2025-12-31', 160),
+			day('2026-12-30', 500),
+			day('2026-12-31', 520),
+			day('2027-12-30', 900)
+		];
+		const { points, years } = projectBalance(history);
+		expect(years).toEqual([2026, 2025]);
+		expect(points).toEqual([day('2027-12-30', 900), day('2027-12-31', 940)]);
+	});
+
+	it('projects nothing without a past year', () => {
+		expect(projectBalance([day('2027-03-01', 1)]).points).toEqual([]);
 	});
 });
 

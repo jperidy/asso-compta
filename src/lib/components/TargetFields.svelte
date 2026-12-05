@@ -1,15 +1,31 @@
 <script lang="ts">
+	import { useMounted } from './ui/mounted.svelte';
+	import { untrack } from 'svelte';
+	import { usualAccounts } from '#lib/domain/bank';
 	import Field from './ui/Field.svelte';
 
 	interface Props {
-		categories: { id: number; label: string; kind: 'EXPENSE' | 'INCOME' }[];
+		categories: { id: number; label: string; kind: 'EXPENSE' | 'INCOME'; isAsset: boolean }[];
+		chart: { code: string; label: string }[];
 		incoming?: boolean;
+		initial?: { target: string; code: string };
 		suffix?: string;
+		/** Number in the field names, when the labels do not show it */
+		index?: string;
 		required?: boolean;
 	}
 
-	let { categories, incoming, suffix = '', required }: Props = $props();
-	let target = $state('');
+	let {
+		categories,
+		chart,
+		incoming,
+		initial,
+		suffix = '',
+		index = suffix.trim(),
+		required
+	}: Props = $props();
+	let target = $state(untrack(() => initial?.target ?? ''));
+	const mounted = useMounted();
 
 	// The categories matching the direction of the money come first
 	const first = $derived(incoming ? 'INCOME' : 'EXPENSE');
@@ -18,30 +34,27 @@
 	);
 	const options = $derived<[string, string][]>([
 		['', 'Choisir'],
-		['account:58', 'Virement entre mes comptes'],
+		['account:58', usualAccounts['58']!],
 		...ordered.map((c): [string, string] => [
 			`category:${c.id}`,
-			`${c.kind === 'INCOME' ? 'Recette' : 'Dépense'} : ${c.label}`
+			c.isAsset ? c.label : `${c.kind === 'INCOME' ? 'Recette' : 'Dépense'} : ${c.label}`
 		]),
-		['account:164', 'Emprunt : capital reçu ou remboursé'],
-		['account:6611', 'Emprunt : intérêts'],
-		['account:421', 'Salaires nets versés'],
-		['account:431', 'Cotisations sociales (URSSAF)'],
+		...['164', '6611'].map((code): [string, string] => [`account:${code}`, usualAccounts[code]!]),
 		['other:', 'Autre compte comptable…']
 	]);
 </script>
 
-<Field
-	label="Nature{suffix}"
-	name="target{suffix.trim()}"
-	{options}
-	{required}
-	bind:value={target}
-/>
-<Field
-	label="Numéro de compte{suffix}"
-	name="code{suffix.trim()}"
-	list="chart-accounts"
-	hint="Pour « Autre compte comptable »."
-	format="integer"
-/>
+<Field label="Nature{suffix}" name="target{index}" {options} {required} bind:value={target} />
+<!-- Only asked for when no usual choice fits; always there without JavaScript -->
+{#if !mounted.current || target === 'other:'}
+	<Field
+		label="Compte comptable{suffix}"
+		name="code{index}"
+		value={initial?.code ?? ''}
+		options={[
+			['', 'Chercher par numéro ou intitulé'],
+			...chart.map((a): [string, string] => [a.code, `${a.code} - ${a.label}`])
+		]}
+		hint="Un compte du plan comptable, pour « Autre compte comptable »."
+	/>
+{/if}

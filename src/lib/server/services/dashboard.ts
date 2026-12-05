@@ -3,6 +3,7 @@ import { db } from '../db';
 import { countOpen } from './bank';
 
 export async function dashboard(now = today()) {
+	const organization = await db().organization.findUnique({ where: { id: 1 } });
 	const [toPay, toCollect, drafts, quotes, toReview, missingFiles] = await Promise.all([
 		db().purchase.findMany({
 			where: { paymentDate: null, cancelledAt: null },
@@ -25,7 +26,11 @@ export async function dashboard(now = today()) {
 			include: { contact: true }
 		}),
 		db().purchase.findMany({
-			where: { cancelledAt: null, attachments: { none: {} } },
+			where: {
+				cancelledAt: null,
+				attachments: { none: {} },
+				invoiceDate: { gte: organization?.receiptsFrom ?? '' }
+			},
 			include: { contact: true }
 		})
 	]);

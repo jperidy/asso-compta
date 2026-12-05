@@ -4,6 +4,7 @@
 	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 
@@ -17,6 +18,21 @@
 	<Form action="?/documents">
 		<DocumentFields organization={data.organization} />
 		<div><Button>Enregistrer</Button></div>
+	</Form>
+</Card>
+
+<Card
+	title="Justificatifs des dépenses"
+	description="Laissez vide pour les réclamer sur toutes les dépenses."
+>
+	<Form action="?/receipts" class="flex flex-wrap items-end gap-3">
+		<Field
+			label="Les réclamer à partir du"
+			name="receiptsFrom"
+			type="date"
+			value={data.organization.receiptsFrom}
+		/>
+		<div class="pb-1.5"><Button variant="secondary">Enregistrer la date</Button></div>
 	</Form>
 </Card>
 

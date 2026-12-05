@@ -13,7 +13,7 @@
 	let paid = $state((page.form?.values?.paid as string) ?? '');
 </script>
 
-<PageHeader title="Ajouter une dépense" />
+<PageHeader back={['/depenses', 'Dépenses']} title="Ajouter une dépense" />
 
 <Form upload>
 	<Card title="1. La facture">

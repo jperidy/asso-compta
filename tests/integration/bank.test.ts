@@ -1,3 +1,5 @@
+import { setNatureLines } from '#lib/server/services/natures';
+import { bankCsv } from '#lib/server/exports/bank';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseOfx } from '#lib/domain/ofx';
 import { db } from '#lib/server/db';
@@ -157,6 +159,29 @@ describe('bank statements', () => {
 		expect(await balanceOf('512101')).toBe(50000);
 	});
 
+	it('is not held back by a paid bill of the same amount from months ago', async () => {
+		const [line] = await bank.listTransactions({ state: 'a-traiter' });
+		const old = await purchases.createPurchase(
+			{
+				contactId: supplier,
+				claimantName: '',
+				label: 'Ancien abonnement',
+				supplierRef: '',
+				invoiceDate: '2026-01-01',
+				dueDate: null,
+				amountCents: Math.abs(line!.amountCents),
+				categoryId: fuel,
+				needsReview: false
+			},
+			{ paymentDate: '2026-01-05', paymentMethod: 'DIRECT_DEBIT' }
+		);
+		await bank.saveRule({ pattern: line!.label, categoryId: fuel, accountCode: '' });
+		const proposed = (await bank.ruleProposals()).map((p) => p.id);
+		if (line!.amountCents < 0) expect(proposed).toContain(line!.id);
+		await db().bankRule.deleteMany({ where: { pattern: line!.label } });
+		await purchases.cancelPurchase(old.id);
+	});
+
 	it('splits a loan instalment and can reverse it', async () => {
 		const { id } = await lineOf('E1');
 		await expect(bank.classify(id, [{ accountCode: '164', amountCents: 1 }])).rejects.toThrow(
@@ -171,6 +196,15 @@ describe('bank statements', () => {
 		await expect(bank.ignore(id)).rejects.toThrow('déjà traitée');
 		await bank.undo(id);
 		expect(await balanceOf('164')).toBe(0);
+	});
+
+	it('links an expense to its operation from the expense side', async () => {
+		const [purchase] = await db().purchase.findMany({ where: { paymentDate: null } });
+		const before = await bank.operationsFor(purchase!);
+		expect(before.open.length).toBeGreaterThan(0);
+		await bank.reconcile(before.open[0]!.id, [`purchase:${purchase!.id}`]);
+		expect((await bank.operationsFor(purchase!)).linked?.id).toBe(before.open[0]!.id);
+		await bank.undo(before.open[0]!.id);
 	});
 
 	it('filters operations by words of the label', async () => {
@@ -191,6 +225,61 @@ describe('bank statements', () => {
 			(['a-traiter', 'rapprochee', 'classee', 'ignoree'] as const).map(count)
 		);
 		expect(parts.reduce((sum, n) => sum + n, 0)).toBe(total);
+	});
+
+	it('previews a rule, then rebooks only the chosen operations', async () => {
+		const { id } = await lineOf('E1');
+		await bank.undo(id);
+		await bank.classify(id, [{ accountCode: '6611', amountCents: 12000 }]);
+		const input = {
+			pattern: (await lineOf('E1')).label,
+			categoryId: null,
+			accountCode: '164',
+			minCents: 0
+		};
+		const rules = await db().bankRule.count();
+		const preview = await bank.previewRule(input);
+		const found = preview.impacted.find((l) => l.id === id)!;
+		expect(found).toMatchObject({ changes: true, manual: true, selected: false });
+		expect(await db().bankRule.count()).toBe(rules);
+
+		const entries = await db().journalEntry.count();
+		expect(await bank.applyRule(input, undefined, [])).toEqual({ changed: 0, rebooked: 0 });
+		expect(await db().journalEntry.count()).toBe(entries);
+		expect(await bank.applyRule(input, undefined, [id])).toEqual({ changed: 1, rebooked: 1 });
+		// The former entry is cancelled, a new one is posted
+		expect(await db().journalEntry.count()).toBe(entries + 2);
+		expect(await balanceOf('6611')).toBe(0);
+		expect(await balanceOf('164')).toBe(12000);
+		await bank.undo(id);
+		expect(await balanceOf('164')).toBe(0);
+	});
+
+	it('exports the operations with their classification', async () => {
+		const csv = await bankCsv({});
+		const rows = csv.trim().split('\r\n');
+		expect(rows).toHaveLength((await bank.listTransactions()).length + 1);
+		expect(rows[0]).toContain('Poste de budget');
+		expect(csv).toContain('À traiter');
+	});
+
+	it('gives an operation the budget line of its nature, unless chosen by hand', async () => {
+		const { id } = await lineOf('E1');
+		const line = await db().budgetLine.create({
+			data: { name: 'Banque', section: '', position: 0, role: 'EXTERNAL_COST' }
+		});
+		await db().bankTransaction.update({
+			where: { id },
+			data: { budgetLineId: null, budgetSource: '' }
+		});
+		await setNatureLines(new Map([['6611', line.id]]));
+		await bank.classify(id, [{ accountCode: '6611', amountCents: 12000 }]);
+		expect(await lineOf('E1')).toMatchObject({ budgetLineId: line.id, budgetSource: 'NATURE' });
+		await bank.undo(id);
+		await bank.setBudgetLine(id, null);
+		await bank.classify(id, [{ accountCode: '6611', amountCents: 12000 }]);
+		expect((await lineOf('E1')).budgetLineId).toBeNull();
+		await bank.undo(id);
 	});
 
 	it('refuses incomplete rules', async () => {

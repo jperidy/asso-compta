@@ -1,5 +1,4 @@
 <script lang="ts">
-	import AccountList from '#lib/components/AccountList.svelte';
 	import BankStatus from '#lib/components/BankStatus.svelte';
 	import TargetFields from '#lib/components/TargetFields.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -9,10 +8,13 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { useMounted } from '#lib/components/ui/mounted.svelte';
 	import { suggestPattern } from '#lib/domain/bank';
 	import { formatDate } from '#lib/domain/dates';
 
 	let { data } = $props();
+	const mounted = useMounted();
+	let remember = $state(false);
 
 	const incoming = $derived(data.line.amountCents > 0);
 	const links = {
@@ -23,9 +25,10 @@
 	const href = (key: string) => links[key.split(':')[0] as keyof typeof links](key);
 </script>
 
-<PageHeader title="Opération du {formatDate(data.line.date)}">
-	<Button href="/banque/operations?etat=a-traiter" variant="secondary">Opérations à traiter</Button>
-</PageHeader>
+<PageHeader
+	back={[data.back, 'Opérations bancaires']}
+	title="Opération du {formatDate(data.line.date)}"
+></PageHeader>
 
 <Card>
 	<p class="font-medium">{data.line.label}</p>
@@ -64,22 +67,6 @@
 		/>
 	{/if}
 </Card>
-
-{#if data.lines.length}
-	<Card title="Poste de budget">
-		<Form action="?/budgetLine" class="flex flex-wrap items-end gap-3">
-			<div class="min-w-72">
-				<Field
-					label="Poste"
-					name="budgetLine"
-					options={[['', 'Sans poste'], ...data.lines.map((l): [number, string] => [l.id, l.name])]}
-					value={data.line.budgetLineId ?? ''}
-				/>
-			</div>
-			<div class="pb-1.5"><Button variant="secondary">Enregistrer le poste</Button></div>
-		</Form>
-	</Card>
-{/if}
 
 {#if data.open}
 	{#if data.available.length}
@@ -133,10 +120,9 @@
 		title="Classer sans facture"
 		description="Pour les recettes, salaires, frais bancaires, emprunts ou virements entre vos comptes. Une écriture comptable est créée."
 	>
-		<AccountList chart={data.chart} />
 		<Form action="?/classify">
 			<div class="grid gap-3 sm:grid-cols-2">
-				<TargetFields categories={data.categories} {incoming} suffix=" 1" />
+				<TargetFields categories={data.categories} chart={data.chart} {incoming} index="1" />
 			</div>
 			<details>
 				<summary class="cursor-pointer font-medium">
@@ -146,17 +132,24 @@
 					<Field label="Montant de la nature 1" name="amount1" format="decimal" />
 					{#each ['2', '3'] as index (index)}
 						<div class="grid gap-3 sm:grid-cols-3">
-							<TargetFields categories={data.categories} {incoming} suffix=" {index}" />
+							<TargetFields
+								categories={data.categories}
+								chart={data.chart}
+								{incoming}
+								suffix=" {index}"
+							/>
 							<Field label="Montant {index}" name="amount{index}" format="decimal" />
 						</div>
 					{/each}
 				</div>
 			</details>
 			<label class="flex gap-2">
-				<input type="checkbox" name="remember" />
-				Retenir cette nature pour les libellés contenant le texte ci-dessous
+				<input type="checkbox" name="remember" bind:checked={remember} />
+				Créer ensuite une règle pour les libellés semblables (vous la verrez avant de l’enregistrer)
 			</label>
-			<Field label="Texte à reconnaître" name="pattern" value={suggestPattern(data.line.label)} />
+			{#if !mounted.current || remember}
+				<Field label="Texte à reconnaître" name="pattern" value={suggestPattern(data.line.label)} />
+			{/if}
 			<div><Button>Classer l’opération</Button></div>
 		</Form>
 	</Card>
@@ -166,4 +159,30 @@
 		explanation="Aucune écriture : à réserver à ce qui est déjà comptabilisé ailleurs."
 		action="?/ignore"
 	/>
+{/if}
+
+{#if data.lines.length}
+	<Card title="Poste de budget">
+		<p>
+			{data.lines.find((l) => l.id === data.line.budgetLineId)?.name ??
+				'Il viendra de la nature choisie.'}
+		</p>
+		<details>
+			<summary class="cursor-pointer font-medium">Changer de poste (exception)</summary>
+			<Form action="?/budgetLine" class="flex flex-wrap items-end gap-3">
+				<div class="min-w-72">
+					<Field
+						label="Poste"
+						name="budgetLine"
+						options={[
+							['', 'Sans poste'],
+							...data.lines.map((l): [number, string] => [l.id, l.name])
+						]}
+						value={data.line.budgetLineId ?? ''}
+					/>
+				</div>
+				<div class="pb-1.5"><Button variant="secondary">Enregistrer le poste</Button></div>
+			</Form>
+		</details>
+	</Card>
 {/if}

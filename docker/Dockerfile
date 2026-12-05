@@ -13,7 +13,7 @@ RUN source /opt/rh/gcc-toolset-13/enable && npm_config_python=/usr/bin/python3.1
 COPY . .
 RUN npm run build \
  && npm prune --omit=dev \
- && node -e "new (require('./node_modules/@prisma/adapter-better-sqlite3/node_modules/better-sqlite3'))(':memory:')"
+ && node -e "new (require('better-sqlite3'))(':memory:')"
 
 FROM base
 RUN dnf install -y epel-release \

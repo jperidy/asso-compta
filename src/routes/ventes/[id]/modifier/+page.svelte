@@ -7,7 +7,7 @@
 	let { data } = $props();
 </script>
 
-<PageHeader title="Modifier le brouillon" />
+<PageHeader back={['/ventes?type=devis', 'Devis et factures']} title="Modifier le brouillon" />
 <Form>
 	<SaleForm
 		kind={data.sale.kind === 'QUOTE' ? 'QUOTE' : 'INVOICE'}

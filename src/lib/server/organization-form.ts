@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { db } from './db';
 import { BusinessError } from './errors';
-import { checkbox, email, files, formatted, parse, required, text } from './forms';
+import { checkbox, email, files, formatted, optionalDate, parse, required, text } from './forms';
 import { formats, matches } from '#lib/domain/validation';
 import { detectType } from './services/attachments';
 import { saveMailSettings, sendMail } from './services/mail';
@@ -41,6 +41,11 @@ export async function saveIdentity(data: FormData) {
 
 export async function saveDocuments(data: FormData) {
 	await update(parse(documents, data));
+}
+
+/** Expenses dated before this are not chased for a supporting document */
+export async function saveReceipts(data: FormData) {
+	await update(parse({ receiptsFrom: optionalDate.transform((value) => value ?? '') }, data));
 }
 
 export async function saveLogo(data: FormData) {

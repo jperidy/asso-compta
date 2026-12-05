@@ -90,3 +90,73 @@ describe('starting from a spreadsheet', () => {
 		await expect(importStarter([other])).rejects.toThrow('inconnu');
 	});
 });
+
+describe('loan instalments', () => {
+	it('shows their interest with the financial costs, whatever line they are sorted on', async () => {
+		const add = (name: string, role: 'LOAN_REPAYMENT' | 'FINANCIAL_COST', position: number) =>
+			db().budgetLine.create({ data: { name, section: '', role, position } });
+		const capital = await add('Capital rendu', 'LOAN_REPAYMENT', 90);
+		const interest = await add('Intérêts payés', 'FINANCIAL_COST', 91);
+		for (const [code, budgetLineId] of [
+			['164', capital.id],
+			['6611', interest.id]
+		] as const) {
+			await db().account.upsert({
+				where: { code },
+				create: { code, label: code, budgetLineId },
+				update: { budgetLineId }
+			});
+		}
+		const { accountId } = await db().bankTransaction.findFirstOrThrow();
+		await db().bankTransaction.create({
+			data: {
+				accountId,
+				fitid: 'LOAN1',
+				date: '2027-03-01',
+				amountCents: -13973,
+				label: 'ECH PRET CAP 137,80 INT. 1,93',
+				budgetLineId: capital.id
+			}
+		});
+		const { rows } = await budget.budgetReport();
+		expect(rows.find((r) => r.id === capital.id)?.actualCents).toBe(-13780);
+		expect(rows.find((r) => r.id === interest.id)?.actualCents).toBe(-193);
+	});
+});
+
+describe('imported history', () => {
+	it('can prove an expense was paid', async () => {
+		const { createPurchase, getPurchase } = await import('#lib/server/services/purchases');
+		const { accountId } = await db().bankTransaction.findFirstOrThrow();
+		await db().bankAccount.update({ where: { id: accountId }, data: { accountCode: '512' } });
+		const old = await db().bankTransaction.create({
+			data: {
+				accountId,
+				fitid: 'OLD1',
+				date: '2027-01-15',
+				amountCents: -4200,
+				label: 'VIR VOILIER SARL',
+				archived: true
+			}
+		});
+		const { id: categoryId } = await db().category.findFirstOrThrow({
+			where: { kind: 'EXPENSE', isAsset: false }
+		});
+		const contact = await db().contact.create({ data: { name: 'Voilier SARL', kind: 'SUPPLIER' } });
+		const purchase = await createPurchase({
+			contactId: contact.id,
+			claimantName: '',
+			label: 'Cordages',
+			supplierRef: '',
+			invoiceDate: old.date,
+			dueDate: null,
+			amountCents: -old.amountCents,
+			categoryId,
+			needsReview: false
+		});
+		await bank.reconcile(old.id, [`purchase:${purchase.id}`]);
+		expect((await getPurchase(purchase.id))?.paymentDate).toBe(old.date);
+		await bank.undo(old.id);
+		expect((await getPurchase(purchase.id))?.paymentDate).toBeNull();
+	});
+});

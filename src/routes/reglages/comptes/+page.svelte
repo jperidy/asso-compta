@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { button } from '#lib/components/ui/styles';
 	import AccountSearch from '#lib/components/AccountSearch.svelte';
 	import CategoryForm from '#lib/components/CategoryForm.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
@@ -55,7 +56,7 @@
 			</td>
 			<td class="text-sm">{c.kind === 'EXPENSE' ? (topics[c.topic as Topic] ?? '') : ''}</td>
 			<td>
-				<a class="button" href="?modifier={c.id}" aria-label="Modifier {c.label}">Modifier</a>
+				<a class={button} href="?modifier={c.id}" aria-label="Modifier {c.label}">Modifier</a>
 			</td>
 		{/snippet}
 	</DataTable>

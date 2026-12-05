@@ -1,7 +1,7 @@
 # asso-compta
 
 Accounting and invoicing for French non-profits not subject to VAT. SvelteKit 3, Svelte 5 runes,
-TypeScript strict, Prisma 7 on SQLite, Tailwind 4. Target: o2switch shared hosting (Passenger,
+TypeScript strict, Prisma 7 on SQLite or MySQL/MariaDB, Tailwind 4. Target: o2switch shared hosting (Passenger,
 Node 24, glibc 2.28). License AGPL-3.0-or-later.
 
 ## Commands
@@ -11,10 +11,14 @@ Node 24, glibc 2.28). License AGPL-3.0-or-later.
 | Dev server                      | `npm run dev` (reads `.env`, run `npm run db:deploy` first) |
 | Everything CI checks except E2E | `npm run verify`                                            |
 | Browser journeys + axe          | `npm run build && npm run test:e2e`                         |
-| New migration                   | `npm run db:migrate -- --name <name>`                       |
+| New migration                   | see the `db-migration` skill (one per database)             |
 | Dev stack with hot reload       | `docker compose up` (app 8080, mail 8025)                   |
 | Hosting-like run                | `docker compose -f docker-compose.o2switch.yml up --build`  |
 | Rebuild the chart of accounts   | `python3 -I tools/build-chart.py`                           |
+
+The database is chosen by `DATABASE_URL`. `prisma/schema.prisma` is the source;
+`npm run db:generate` derives `prisma/mysql/schema.prisma` and both clients. Tests run on SQLite,
+and on MariaDB with `TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app` (`docker compose up -d db`).
 
 ## Layout
 
@@ -34,6 +38,8 @@ Node 24, glibc 2.28). License AGPL-3.0-or-later.
 - Journal entries are never updated or deleted: reverse and post again.
 - Issued sales documents are immutable; cancel an invoice with a credit note.
 - Forms must work without JavaScript; JavaScript only improves them.
+- Tailwind classes only, no hand-written CSS; shared ones live in `components/ui/styles.ts`.
+- The application is private: keep it out of search engines.
 - Accessibility target RGAA 4.1.2 (see `docs/accessibility.md`).
 - Lightweight dependencies only; no headless browser at runtime.
 - The repository is public material: no data from any real association, even in tests.

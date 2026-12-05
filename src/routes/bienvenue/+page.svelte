@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { button } from '#lib/components/ui/styles';
 	import DocumentFields from '#lib/components/organization/DocumentFields.svelte';
 	import IdentityFields from '#lib/components/organization/IdentityFields.svelte';
 	import LogoFields from '#lib/components/organization/LogoFields.svelte';
@@ -64,7 +65,7 @@
 					<NumberingFields year={data.year} />
 				{/if}
 				<div class="flex flex-wrap justify-between gap-2">
-					{#if index > 1}<a class="button" href={skip}>Passer cette étape</a>{:else}<span
+					{#if index > 1}<a class={button} href={skip}>Passer cette étape</a>{:else}<span
 						></span>{/if}
 					<Button>Enregistrer et continuer</Button>
 				</div>

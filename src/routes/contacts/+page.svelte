@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fullControl } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
@@ -19,7 +20,7 @@
 <Card>
 	<label class="flex flex-col gap-1">
 		<span class="font-medium">Rechercher un nom</span>
-		<input class="control" type="search" bind:value={query} />
+		<input class={fullControl} type="search" bind:value={query} />
 	</label>
 	<DataTable caption="Contacts" columns={['Nom', 'Type', 'Coordonnées']} rows={contacts}>
 		{#snippet cells(c)}

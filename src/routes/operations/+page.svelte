@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
@@ -75,10 +76,14 @@
 				{#if entry.reversedBy}
 					Annulée
 				{:else if write}
-					<Form action="?/cancel">
+					<Confirm
+						action="?/cancel"
+						label="Annuler"
+						context={entry.label}
+						explanation="L’écriture est contre-passée."
+					>
 						<input type="hidden" name="operation" value={entry.sourceId} />
-						<button class="button bg-white" aria-label="Annuler : {entry.label}">Annuler</button>
-					</Form>
+					</Confirm>
 				{/if}
 			</td>
 		{/snippet}

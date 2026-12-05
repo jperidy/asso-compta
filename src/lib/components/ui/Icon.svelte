@@ -17,7 +17,8 @@
 		logout: 'M15 4h4a1 1 0 011 1v14a1 1 0 01-1 1h-4M10 8l-4 4 4 4M6 12h10',
 		bank: 'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18',
 		plus: 'M12 5v14M5 12h14',
-		check: 'M5 12l5 5L20 7'
+		check: 'M5 12l5 5L20 7',
+		book: 'M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2zM4 20a2 2 0 002 1h13v-3'
 	};
 	export type IconName = keyof typeof paths;
 </script>

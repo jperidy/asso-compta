@@ -11,7 +11,7 @@ export const starterCsv = {
 		// Already in the bank statement
 		'00000000001;2027-03-11;2027-03-10;300,00;REMISE CB 1;Ventes'
 	].join('\n'),
-	rules: 'Texte;Poste;Nature\nREMISE CB;Ventes;Prestations de services\n',
+	rules: 'Texte;Poste;Nature;Montant minimum\nREMISE CB;Ventes;Prestations de services;\n',
 	budgets:
 		'Année;Poste;Montant;Réalisé\n2027;Ventes;1000,00;\n' +
 		'2027;Amortissements;-120,00;\n2026;Amortissements;;-100,00\n',

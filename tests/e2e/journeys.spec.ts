@@ -18,6 +18,12 @@ async function accessible() {
 const button = (name: string | RegExp) => page.getByRole('button', { name });
 const field = (name: string | RegExp) => page.getByLabel(name);
 
+// Long lists are searched: type, then pick
+async function choose(name: string | RegExp, option: string) {
+	await field(name).fill(option);
+	await page.getByRole('option', { name: option, exact: true }).click();
+}
+
 test.beforeAll(async ({ browser }) => {
 	page = await (await browser.newContext()).newPage();
 	// The tests must not depend on the public geocoding service
@@ -55,6 +61,12 @@ test('installs the association', async () => {
 	await field(/^Confirmez/).fill(password);
 	await button('Créer l’association').click();
 	await expect(page).toHaveURL(/bienvenue/);
+});
+
+test('asks search engines to stay away', async () => {
+	const response = await page.request.get('/connexion');
+	expect(response.headers()['x-robots-tag']).toBe('noindex, nofollow');
+	expect(await response.text()).toContain('<meta name="robots" content="noindex, nofollow"');
 });
 
 test('walks through the mandatory setup', async () => {
@@ -107,14 +119,11 @@ test('records a bill to pay, then pays it', async () => {
 	await page.getByText('M’aider à choisir la catégorie').click();
 	await field(/^Décrivez l’achat/).fill('essence du bateau');
 	const category = field(/^Catégorie\s\(obligatoire\)/);
-	const chosen = category.locator('option:checked');
 	await button(/Carburant/).click();
-	await expect(chosen).toHaveText('Carburant');
-	// An option already picked by hand ignores later changes of its "selected" attribute
-	await category.selectOption({ label: 'Carburant' });
-	await category.selectOption('');
+	await expect(category).toHaveValue('Carburant');
+	await choose(/^Catégorie\s\(obligatoire\)/, 'Assurances');
 	await button(/Carburant/).click();
-	await expect(chosen).toHaveText('Carburant');
+	await expect(category).toHaveValue('Carburant');
 	await field('Non, elle reste à payer').check();
 	await button('Enregistrer la dépense').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
@@ -188,7 +197,7 @@ test('takes over expenses from a CSV export', async () => {
 		buffer: Buffer.from(csv)
 	});
 	await button('Analyser').click();
-	await field(/^Frais \/ bureau/).selectOption({ label: 'Fournitures administratives' });
+	await choose(/^Frais \/ bureau/, 'Fournitures administratives');
 	await accessible();
 	await button('Importer les dépenses').click();
 	await expect(page.getByRole('status').first()).toContainText('1 dépenses reprises');
@@ -213,26 +222,38 @@ test('imports a bank statement and books what has no invoice', async () => {
 	});
 	await button('Importer le relevé').click();
 	await expect(page.getByRole('status')).toContainText('3 opération(s) importée(s)');
+	await button('Fermer le message').click();
+	await expect(button('Fermer le message')).toBeHidden();
 	await accessible();
 	await page.getByRole('link', { name: /Opérations à traiter \(3\)/ }).click();
 	await accessible();
 	await page.getByRole('link', { name: 'FRAIS TENUE DE COMPTE' }).first().click();
 	await accessible();
-	await field(/^Nature 1/).selectOption({ label: 'Dépense : Frais bancaires' });
-	await page.getByText('Retenir cette nature').click();
+	await choose(/^Nature(?! [0-9])/, 'Dépense : Frais bancaires');
+	await field(/Créer ensuite une règle/).check();
 	await button('Classer l’opération').click();
 	await expect(page.getByRole('status')).toContainText('Opération classée');
+	await expect(page.getByRole('heading', { name: 'Opérations concernées' })).toBeVisible();
+	await accessible();
+	await button('Enregistrer la règle et modifier les opérations cochées').click();
+	await expect(page.getByRole('status')).toContainText('Règle enregistrée');
 	await page.goto('/banque/operations?etat=a-traiter');
 	await button('Appliquer les règles (1)').click();
 	await expect(page.getByRole('status')).toContainText('1 opération(s) classée(s)');
 	await field('État').selectOption({ label: 'Classée' });
-	await button('Filtrer').click();
 	await expect(page).toHaveURL(/etat=classee/);
 	await expect(page.getByRole('row')).toHaveCount(3);
-	await field('Libellé contient').fill('introuvable');
-	await button('Filtrer').click();
+	await field('Libellé contient').pressSequentially('introuvable');
 	await expect(page.getByText('Aucune opération ne correspond.')).toBeVisible();
+	await page.goto('/banque/operations');
+	const exported = page.waitForEvent('download');
+	await page.getByRole('link', { name: /^Exporter ces opérations/ }).click();
+	expect((await exported).suggestedFilename()).toMatch(/^operations-bancaires-.*\.csv$/);
 	await page.goto('/banque/regles');
+	await accessible();
+	await page.getByRole('row').nth(1).getByRole('link').click();
+	await expect(page).toHaveURL(/regles\/edition\?regle=/);
+	await expect(page.getByRole('heading', { name: /^Modifier la règle/ })).toBeVisible();
 	await accessible();
 });
 
@@ -250,13 +271,18 @@ test('follows a budget from starter files', async () => {
 	await expect(page.getByRole('status')).toContainText('Reprise terminée');
 	await page.goto('/budget');
 	await accessible();
+	await button('Tout déplier').click();
+	await accessible();
 	await field(/^Budget 2027, Ventes/).fill('1234');
 	await button('Enregistrer le budget').click();
 	await expect(page.getByRole('status')).toContainText('Budget enregistré');
+	await page.getByRole('button', { name: 'Chiffre d’affaires' }).click();
 	await expect(field(/^Budget 2027, Ventes/)).toHaveValue('1234,00');
-	await expect(page.getByRole('row', { name: /Excédent brut/ })).toBeVisible();
-	await expect(page.getByRole('row', { name: /Résultat net/ })).toBeVisible();
+	await expect(page.getByRole('row', { name: /^Excédent brut/ })).toBeVisible();
+	await expect(page.getByRole('row', { name: /^Résultat net/ })).toBeVisible();
 	await page.goto('/banque');
+	await accessible();
+	await page.goto('/budget/natures');
 	await accessible();
 	await page.goto('/budget/investissements?depuis=2027');
 	await accessible();

@@ -1,4 +1,5 @@
 <script lang="ts" generics="Row">
+	import { goto } from '$app/navigation';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -7,9 +8,23 @@
 		rows: Row[];
 		empty?: string;
 		cells: Snippet<[Row]>;
+		/** Opens a row on click; its first cell must also hold a link, for the keyboard */
+		href?: (row: Row) => string;
 	}
 
-	let { caption, columns, rows, empty = 'Aucun élément pour le moment.', cells }: Props = $props();
+	function open(event: MouseEvent, row: Row) {
+		if ((event.target as HTMLElement).closest('a, button, input, label')) return;
+		if (href) goto(href(row));
+	}
+
+	let {
+		caption,
+		columns,
+		rows,
+		empty = 'Aucun élément pour le moment.',
+		cells,
+		href
+	}: Props = $props();
 </script>
 
 {#if rows.length === 0}
@@ -30,7 +45,11 @@
 			<tbody>
 				{#each rows as row, index (index)}
 					<tr
-						class="border-line hover:bg-surface border-b align-middle last:border-0 [&>td]:px-3 [&>td]:py-3"
+						class={[
+							'border-line hover:bg-surface border-b align-middle last:border-0 [&>td]:px-3 [&>td]:py-3',
+							href && 'cursor-pointer'
+						]}
+						onclick={(event) => open(event, row)}
 					>
 						{@render cells(row)}
 					</tr>

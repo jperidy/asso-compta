@@ -42,3 +42,33 @@ export function dateTicks(dates: string[], max: number) {
 		}
 	}
 }
+
+export interface Balance {
+	date: string;
+	balanceCents: number;
+}
+
+const inYear = (year: number, date: string) =>
+	`${year}${date.slice(4) === '-02-29' ? '-02-28' : date.slice(4)}`;
+
+/** Extends a daily history to 31 December with what past years did, on average, over those days */
+export function projectBalance(history: Balance[], years = 3) {
+	const last = history.at(-1);
+	if (!last) return { points: [] as Balance[], years: [] as number[] };
+	const known = new Map(history.map((point) => [point.date, point.balanceCents]));
+	const year = Number(last.date.slice(0, 4));
+	const used = Array.from({ length: years }, (_, i) => year - 1 - i).filter(
+		(y) => known.has(inYear(y, last.date)) && known.has(`${y}-12-31`)
+	);
+	const points: Balance[] = [];
+	if (!used.length) return { points, years: used };
+	for (let time = Date.parse(last.date); ; time += 86_400_000) {
+		const date = new Date(time).toISOString().slice(0, 10);
+		if (!date.startsWith(String(year))) return { points, years: used };
+		const change = used.reduce(
+			(sum, y) => sum + known.get(inYear(y, date))! - known.get(inYear(y, last.date))!,
+			0
+		);
+		points.push({ date, balanceCents: last.balanceCents + Math.round(change / used.length) });
+	}
+}

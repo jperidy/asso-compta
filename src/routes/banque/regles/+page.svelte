@@ -1,61 +1,50 @@
 <script lang="ts">
-	import AccountList from '#lib/components/AccountList.svelte';
-	import TargetFields from '#lib/components/TargetFields.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
-	import Field from '#lib/components/ui/Field.svelte';
-	import Form from '#lib/components/ui/Form.svelte';
+	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { fullControl } from '#lib/components/ui/styles';
+	import { usualAccounts } from '#lib/domain/bank';
+	import { formatEuros } from '#lib/domain/money';
 
 	let { data } = $props();
+
+	const accountName = (code: string) =>
+		code ? (usualAccounts[code] ?? `Compte ${code}`) : 'Aucune écriture';
 </script>
 
 <PageHeader
+	back={['/banque', 'Banque']}
 	title="Règles de classement"
-	description="Si le libellé d’une opération contient le texte, la nature est proposée. Rien n’est appliqué sans votre accord."
+	description="Cliquez sur une règle pour la modifier."
 >
-	<Button href="/banque/operations?etat=a-traiter" variant="secondary">Opérations à traiter</Button>
+	<Button href="/banque/regles/edition">Nouvelle règle</Button>
 </PageHeader>
 
-<Card title="Ajouter ou modifier une règle">
-	<AccountList chart={data.chart} />
-	<Form action="?/save">
-		<div class="grid gap-3 sm:grid-cols-3">
-			<Field
-				label="Texte contenu dans le libellé"
-				name="pattern"
-				hint="Sans tenir compte des majuscules ni des accents."
-				required
-			/>
-			<TargetFields categories={data.categories} />
-			<Field
-				label="Poste de budget"
-				name="budgetLine"
-				options={[['', 'Aucun'], ...data.lines.map((l): [number, string] => [l.id, l.name])]}
-			/>
-		</div>
-		<div><Button>Enregistrer la règle</Button></div>
-	</Form>
-</Card>
-
-<Card>
+<Card title="Règles existantes">
+	<FilterForm>
+		<label class="flex min-w-72 flex-col gap-1">
+			<span class="font-medium">Rechercher une règle</span>
+			<input type="search" name="q" class={fullControl} defaultValue={data.search} />
+		</label>
+	</FilterForm>
 	<DataTable
 		caption="Règles de classement"
-		columns={['Texte', 'Nature comptable', 'Poste de budget', 'Action']}
+		columns={['Texte', 'Nature', 'Poste de budget']}
 		rows={data.rules}
-		empty="Aucune règle pour le moment."
+		empty="Aucune règle ne correspond."
+		href={(rule) => `/banque/regles/edition?regle=${rule.id}`}
 	>
 		{#snippet cells(rule)}
-			<td>{rule.pattern}</td>
-			<td>{rule.category?.label ?? (rule.accountCode ? `Compte ${rule.accountCode}` : '-')}</td>
-			<td>{rule.budgetLine?.name ?? '-'}</td>
 			<td>
-				<Form action="?/remove">
-					<input type="hidden" name="rule" value={rule.id} />
-					<Button variant="danger" aria-label="Supprimer la règle {rule.pattern}">Supprimer</Button>
-				</Form>
+				<a href="/banque/regles/edition?regle={rule.id}">{rule.pattern}</a>
+				{#if rule.minCents}
+					<span class="text-muted block text-sm">à partir de {formatEuros(rule.minCents)}</span>
+				{/if}
 			</td>
+			<td>{rule.category?.label ?? accountName(rule.accountCode)}</td>
+			<td>{rule.budgetLine?.name ?? 'Automatique'}</td>
 		{/snippet}
 	</DataTable>
 </Card>

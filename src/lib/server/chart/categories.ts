@@ -182,32 +182,32 @@ export const expenseCategories: Seed[] = [
 
 export const assetCategories: Seed[] = [
 	[
-		'Matériel et machines (durable)',
+		'Immobilisation : matériel et machines',
 		'2154',
 		'equipment',
 		'bateau,moteur,remorque,machine,voile,planche',
-		'Matériel d’activité utilisé plusieurs années.'
+		'Bateau, moteur, remorque… gardé plusieurs années. Pas une réparation ni un petit achat.'
 	],
 	[
-		'Matériel de transport (durable)',
+		'Immobilisation : véhicules',
 		'2182',
 		'equipment',
 		'vehicule,voiture,camion,utilitaire',
-		'Véhicules.'
+		'Achat d’un véhicule gardé plusieurs années. Pas son carburant ni son entretien.'
 	],
 	[
-		'Informatique et bureau (durable)',
+		'Immobilisation : matériel informatique et de bureau',
 		'2183',
 		'equipment',
 		'ordinateur,imprimante,tablette,ecran',
-		'Matériel informatique et de bureau utilisé plusieurs années.'
+		'Ordinateur, imprimante… gardé plusieurs années. Pas un abonnement ni une facture de téléphone.'
 	],
 	[
-		'Mobilier (durable)',
+		'Immobilisation : mobilier',
 		'2184',
 		'equipment',
 		'meuble,table,chaise,armoire',
-		'Meubles utilisés plusieurs années.'
+		'Meubles gardés plusieurs années.'
 	]
 ];
 
@@ -232,5 +232,12 @@ export const incomeCategories: Seed[] = [
 	['Dons', '7541', 'income', 'don,donateur', 'Dons manuels.'],
 	['Mécénat', '7542', 'income', 'mecenat,mecene', 'Mécénat sans contrepartie.'],
 	['Cotisations des adhérents', '756', 'income', 'cotisation,adhesion', 'Cotisations reçues.'],
-	['Produits financiers', '768', 'income', 'interet,placement', 'Intérêts reçus.']
+	['Produits financiers', '768', 'income', 'interet,placement', 'Intérêts reçus.'],
+	[
+		'Subvention d’investissement reçue',
+		'131',
+		'income',
+		'subvention,investissement,equipement,mairie,region',
+		'Aide pour acheter du matériel durable. Pas une aide au fonctionnement.'
+	]
 ];

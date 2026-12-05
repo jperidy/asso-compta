@@ -7,7 +7,10 @@
 	let { data } = $props();
 </script>
 
-<PageHeader title={data.kind === 'QUOTE' ? 'Nouveau devis' : 'Nouvelle facture'} />
+<PageHeader
+	back={[`/ventes?type=${data.kind === 'QUOTE' ? 'devis' : 'factures'}`, 'Liste']}
+	title={data.kind === 'QUOTE' ? 'Nouveau devis' : 'Nouvelle facture'}
+/>
 <p>Vous pourrez relire le document avant de le valider.</p>
 
 <Form>

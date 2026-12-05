@@ -79,11 +79,12 @@ Dans `.env`, renseigner `BACKUP_PASSPHRASE` (16 caractères au moins), puis :
 
 ```bash
 npm ci
+npm run db:generate
 npm run db:deploy
 npm run dev
 ```
 
-L’application est sur http://localhost:5173. La base est créée dans `data/`. `npm run db:deploy` ne
+L’application est sur http://localhost:5173. `npm run db:deploy` ne
 lit pas `.env` : si vous changez `DATABASE_URL`, exportez-la aussi dans le terminal.
 
 ### Essai proche d’o2switch
@@ -94,6 +95,17 @@ docker compose -f docker-compose.o2switch.yml up --build
 
 Version construite, servie par Apache et Passenger sous AlmaLinux 8 avec 1 Go de mémoire, sur
 http://localhost:8080. Les limites réelles de l’hébergeur ne sont pas reproduites.
+
+## Choisir la base de données
+
+Au choix à l’installation, par la variable `DATABASE_URL` :
+
+- **SQLite** (`file:/chemin/app.sqlite`) : un fichier, rien à créer ;
+- **MySQL ou MariaDB** (`mysql://utilisateur:motdepasse@serveur:3306/base`) : créer d’abord la base
+  et l’utilisateur ; essayé avec MariaDB 10.6.
+
+`npm run setup` pose la question, écrit `.env` et crée les tables. On peut changer plus tard : faire
+une sauvegarde, changer `DATABASE_URL`, créer les tables, puis restaurer.
 
 ## Installation sur un serveur
 
@@ -125,13 +137,13 @@ dans `/srv/asso-compta` et appartient à un utilisateur système `asso`.
    ```
 
    Si `npm ci` échoue en compilant `better-sqlite3`, installer un compilateur C++ récent, `make` et
-   Python 3 (voir [docker/Dockerfile](docker/Dockerfile) pour AlmaLinux 8).
+   Python 3 (voir [docker/Dockerfile](docker/Dockerfile)).
 
 2. Créer `/srv/asso-compta/.env`, lisible par le seul utilisateur `asso` (`chmod 600`) :
 
    ```
    DATA_DIR=/srv/asso-compta/data
-   DATABASE_URL=file:/srv/asso-compta/data/app.sqlite
+   DATABASE_URL=mysql://UTILISATEUR:MOTDEPASSE@127.0.0.1:3306/BASE
    STORAGE_DRIVER=local
    BACKUP_PASSPHRASE=votre-phrase-secrete
    ORIGIN=https://compta.exemple.org
@@ -143,7 +155,7 @@ dans `/srv/asso-compta` et appartient à un utilisateur système `asso`.
 3. Créer la base, avec l’utilisateur `asso` :
 
    ```bash
-   DATABASE_URL=file:/srv/asso-compta/data/app.sqlite npx prisma migrate deploy
+   DATABASE_URL=mysql://UTILISATEUR:MOTDEPASSE@127.0.0.1:3306/BASE npx prisma migrate deploy
    ```
 
 4. Lancer l’application comme service, par exemple dans `/etc/systemd/system/asso-compta.service`
@@ -186,8 +198,11 @@ pour la production.
 
 ### Hébergement mutualisé o2switch (cPanel)
 
+o2switch propose [MySQL](https://faq.o2switch.fr/cpanel/bases-de-donnees/mysql/) (sa FAQ cite
+MariaDB 10.6) ; SQLite fonctionne aussi.
+
 o2switch bloque par défaut les compilateurs, et une dépendance (`better-sqlite3`) doit être
-compilée pour son système. On construit donc **sur son poste** (Docker, processeur x86_64), puis on
+compilée. On construit donc **sur son poste** (Docker, processeur x86_64), puis on
 transfère le résultat. Références : FAQ o2switch sur
 [les applications Node.js](https://faq.o2switch.fr/cpanel/logiciels/hebergement-nodejs-multi-version/)
 et sur [la connexion SSH](https://faq.o2switch.fr/guides/webmastering/connexion-ssh/).
@@ -208,7 +223,9 @@ et sur [la connexion SSH](https://faq.o2switch.fr/guides/webmastering/connexion-
 2. **Dans cPanel**, créer le sous-domaine (par exemple `compta.exemple.org`) et activer son
    certificat HTTPS.
 
-3. **Dans cPanel, « Setup Node.js App » > « Create Application »** :
+3. **Dans cPanel, « Bases de données MySQL » (inutile avec SQLite)**, créer une base, un utilisateur et lui donner
+   tous les droits sur la base. Relever les noms exacts (cPanel les préfixe de votre identifiant). Puis
+   **« Setup Node.js App » > « Create Application »** :
 
    | Champ                    | Valeur                                                   |
    | ------------------------ | -------------------------------------------------------- |
@@ -222,14 +239,14 @@ et sur [la connexion SSH](https://faq.o2switch.fr/guides/webmastering/connexion-
    Avec « Add Variable », ajouter les variables suivantes (remplacer `COMPTE` par l’identifiant
    cPanel) :
 
-   | Variable            | Valeur                                          |
-   | ------------------- | ----------------------------------------------- |
-   | `DATA_DIR`          | `/home/COMPTE/asso-compta/data`                 |
-   | `DATABASE_URL`      | `file:/home/COMPTE/asso-compta/data/app.sqlite` |
-   | `STORAGE_DRIVER`    | `local`                                         |
-   | `BACKUP_PASSPHRASE` | la phrase secrète                               |
-   | `ORIGIN`            | `https://compta.exemple.org`                    |
-   | `BODY_SIZE_LIMIT`   | `50M`                                           |
+   | Variable            | Valeur                                               |
+   | ------------------- | ---------------------------------------------------- |
+   | `DATA_DIR`          | `/home/COMPTE/asso-compta/data`                      |
+   | `DATABASE_URL`      | `mysql://UTILISATEUR:MOTDEPASSE@localhost:3306/BASE` |
+   | `STORAGE_DRIVER`    | `local`                                              |
+   | `BACKUP_PASSPHRASE` | la phrase secrète                                    |
+   | `ORIGIN`            | `https://compta.exemple.org`                         |
+   | `BODY_SIZE_LIMIT`   | `50M`                                                |
 
 4. **Ouvrir l’accès SSH** : autoriser son adresse IP avec l’outil cPanel « Autorisation SSH », puis
    transférer les archives :
@@ -246,7 +263,7 @@ et sur [la connexion SSH](https://faq.o2switch.fr/guides/webmastering/connexion-
    tar -xzf ~/app.tar.gz
    ls -ld node_modules   # doit être un lien vers ~/nodevenv/…
    tar -xzf ~/node_modules.tar.gz -C "$(readlink -f node_modules)"
-   DATABASE_URL="file:$HOME/asso-compta/data/app.sqlite" npx prisma migrate deploy
+   DATABASE_URL="mysql://UTILISATEUR:MOTDEPASSE@localhost:3306/BASE" npx prisma migrate deploy
    ```
 
    **Ne pas lancer l’installation npm** (ni depuis cPanel, ni en SSH) : elle tenterait de compiler.
@@ -261,7 +278,7 @@ et sur [la connexion SSH](https://faq.o2switch.fr/guides/webmastering/connexion-
 | Variable            | Rôle                                                                                     |
 | ------------------- | ---------------------------------------------------------------------------------------- |
 | `DATA_DIR`          | Dossier des données (justificatifs en mode local, sauvegardes)                           |
-| `DATABASE_URL`      | Fichier SQLite, sous la forme `file:/chemin/app.sqlite`                                  |
+| `DATABASE_URL`      | `file:/chemin/app.sqlite` ou `mysql://utilisateur:motdepasse@serveur:3306/base`          |
 | `STORAGE_DRIVER`    | Stockage des fichiers : `local`, `s3` ou `google-drive`                                  |
 | `S3_*`              | Adresse, compartiment, région et clés S3                                                 |
 | `GOOGLE_*`          | Accès Google Drive, voir [docs/deployment.md](docs/deployment.md)                        |
@@ -292,12 +309,21 @@ leurs colonnes (dates `AAAA-MM-JJ`) :
 | --------------- | ------------------------------------------------------------------------------------------------------------- |
 | Postes          | Poste, Groupe, Rôle (libellé du compte de résultat), Prévision                                                |
 | Historique      | Compte, Date, Date opération, Montant, Libellé, Poste                                                         |
-| Règles          | Texte, Poste, Nature (catégorie, numéro de compte ou vide)                                                    |
+| Règles          | Texte (`*` = texte libre), Poste, Nature (catégorie, compte ou vide), Montant minimum                         |
 | Budget          | Année, Poste, Montant, Réalisé (chiffre des comptes, pour les amortissements)                                 |
 | Investissements | Famille, Désignation, Nature, Année, Trimestre, Quantité, Prix unitaire, Financement, Durée, Priorité, Validé |
 
 Les relevés bancaires s’importent ensuite dans le menu « Banque », au format OFX. Les banques ne
 donnent souvent accès qu’à quelques mois : prévoir un import mensuel.
+
+## Tests
+
+```bash
+npm run verify                      # sur SQLite
+npm run build && npm run test:e2e
+docker compose up -d db             # puis les mêmes tests sur MariaDB
+TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app npm test
+```
 
 ## Sauvegardes et mises à jour
 

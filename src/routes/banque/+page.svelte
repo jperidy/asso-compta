@@ -17,6 +17,7 @@
 
 <PageHeader title="Banque" description="Soldes, relevés et trésorerie.">
 	<Button href="/banque/operations?etat=a-traiter">Opérations à traiter ({data.openCount})</Button>
+	<Button href="/banque/operations" variant="secondary">Toutes les opérations</Button>
 	<Button href="/banque/regles" variant="secondary">Règles de classement</Button>
 </PageHeader>
 
@@ -33,7 +34,7 @@
 {/if}
 
 {#if data.accounts.length}
-	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+	<div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
 		{#each data.accounts as account (account.id)}
 			<StatTile
 				label={account.name}
@@ -43,18 +44,6 @@
 			/>
 		{/each}
 	</div>
-{/if}
-
-{#if data.history.length > 1}
-	<Card title="Trésorerie" description="Total des comptes, sur la période connue pour chacun.">
-		<BalanceChart points={data.history} />
-	</Card>
-{/if}
-
-{#if data.history.length && data.history[0]!.date < `${data.history.at(-1)!.date.slice(0, 4)}-01-01`}
-	<Card title="Comparaison avec l’année précédente">
-		<YearChart points={data.history} />
-	</Card>
 {/if}
 
 <Card title="Importer un relevé">
@@ -75,25 +64,40 @@
 	</p>
 </Card>
 
+{#if data.history.length > 1}
+	<Card title="Trésorerie" description="Total des comptes, sur la période connue pour chacun.">
+		<BalanceChart points={data.history} />
+	</Card>
+{/if}
+
+{#if data.history.length && data.history[0]!.date < `${data.history.at(-1)!.date.slice(0, 4)}-01-01`}
+	<Card title="Comparaison avec l’année précédente">
+		<YearChart points={data.history} />
+	</Card>
+{/if}
+
 {#if data.accounts.length}
-	<Card title="Nom des comptes">
-		{#each data.accounts as account (account.id)}
-			<Form action="?/rename" class="flex flex-wrap items-end gap-3">
-				<input type="hidden" name="account" value={account.id} />
-				<div class="min-w-64">
-					<Field
-						label="Compte …{account.number.slice(-4)}"
-						name="name"
-						value={account.name}
-						required
-					/>
-				</div>
-				<div class="pb-1.5">
-					<Button variant="secondary" aria-label="Renommer le compte …{account.number.slice(-4)}">
-						Renommer
-					</Button>
-				</div>
-			</Form>
-		{/each}
+	<Card>
+		<details>
+			<summary class="cursor-pointer font-medium">Renommer les comptes</summary>
+			{#each data.accounts as account (account.id)}
+				<Form action="?/rename" class="flex flex-wrap items-end gap-3">
+					<input type="hidden" name="account" value={account.id} />
+					<div class="min-w-64">
+						<Field
+							label="Compte …{account.number.slice(-4)}"
+							name="name"
+							value={account.name}
+							required
+						/>
+					</div>
+					<div class="pb-1.5">
+						<Button variant="secondary" aria-label="Renommer le compte …{account.number.slice(-4)}">
+							Renommer
+						</Button>
+					</div>
+				</Form>
+			{/each}
+		</details>
 	</Card>
 {/if}

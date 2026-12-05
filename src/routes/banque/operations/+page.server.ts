@@ -1,25 +1,42 @@
 import { isLineState } from '#lib/domain/bank';
+import { paginate } from '#lib/domain/pages';
 import { action } from '#lib/server/forms';
+import { rememberList } from '#lib/server/operations-list';
 import * as bank from '#lib/server/services/bank';
 
-export const load = async ({ url }) => {
+export const load = async ({ url, cookies }) => {
+	rememberList(cookies, url.search);
 	const accountId = Number(url.searchParams.get('compte')) || undefined;
 	const requested = url.searchParams.get('etat') ?? '';
 	const state = isLineState(requested) ? requested : undefined;
-	const search = url.searchParams.get('texte')?.trim() ?? '';
-	const [overview, lines, obvious, proposals] = await Promise.all([
+	const search = url.searchParams.get('texte') ?? '';
+	const year = Number(url.searchParams.get('annee')) || undefined;
+	const [overview, lines, obvious, proposals, waiting, candidates, years] = await Promise.all([
 		bank.overview(),
-		bank.listTransactions({ accountId, state, search }),
+		bank.listTransactions({ accountId, state, search, year }),
 		bank.obvious(),
-		bank.ruleProposals()
+		bank.ruleProposals(),
+		bank.listTransactions({ state: 'a-traiter' }),
+		bank.candidates(),
+		bank.bankYears()
 	]);
+	const pages = paginate(lines, Number(url.searchParams.get('page')));
+	const line = new Map(waiting.map((l) => [l.id, l]));
+	const preview = (id: number, target: string) => {
+		const { date, label, amountCents } = line.get(id)!;
+		return { id, date, label, amountCents, target };
+	};
+	const names = new Map(candidates.map((c) => [c.key, c.name]));
 	return {
 		accounts: overview.accounts,
 		accountId,
 		state,
 		search,
-		lines,
-		obviousCount: obvious.length,
+		year,
+		years,
+		pages,
+		obvious: obvious.map((m) => preview(m.lineId, names.get(m.key)!)),
+		ruled: proposals.map((p) => preview(p.id, `Règle « ${p.rule.pattern} »`)),
 		proposals: Object.fromEntries(proposals.map((p) => [p.id, p.rule.pattern]))
 	};
 };

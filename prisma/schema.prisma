@@ -78,6 +78,8 @@ model Organization {
   equipmentYears        Int       @default(5)
   equipmentDaysPerYear  Int       @default(100)
   marginBasisPoints     Int       @default(1000)
+  // Supporting documents are only chased from this date; empty: always
+  receiptsFrom          String    @default("")
   setupCompletedAt      DateTime?
   smtpHost              String    @default("")
   smtpPort              Int       @default(587)
@@ -136,10 +138,13 @@ model FiscalYear {
 }
 
 model Account {
-  code   String  @id
-  label  String
-  custom Boolean @default(false)
-  active Boolean @default(true)
+  code         String      @id
+  label        String
+  custom       Boolean     @default(false)
+  active       Boolean     @default(true)
+  // Where operations of this nature go in the budget, unless a rule or a person decides otherwise
+  budgetLineId Int?
+  budgetLine   BudgetLine? @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
 }
 
 model Category {
@@ -213,8 +218,8 @@ model SalesDocument {
   subject             String
   issueDate           String
   dueDate             String
-  activityStart  String          @default("")
-  activityEnd    String          @default("")
+  activityStart       String          @default("")
+  activityEnd         String          @default("")
   location            String          @default("")
   participants        Int?
   minParticipants     Int?
@@ -298,37 +303,39 @@ model Sequence {
 }
 
 model BankAccount {
-  id           Int               @id @default(autoincrement())
-  bankId       String
-  branchId     String
-  number       String
-  name         String
-  accountCode  String
-  balanceCents Int
-  balanceDate  String
-  knownSince   String
+  id             Int               @id @default(autoincrement())
+  bankId         String
+  branchId       String
+  number         String
+  name           String
+  accountCode    String
+  balanceCents   Int
+  balanceDate    String
+  knownSince     String
   // Start of the first bank statement: older operations come from a spreadsheet history
-  statementSince String @default("")
-  transactions BankTransaction[]
+  statementSince String            @default("")
+  transactions   BankTransaction[]
 
   @@unique([bankId, branchId, number])
 }
 
 model BankTransaction {
-  id          Int         @id @default(autoincrement())
-  accountId   Int
-  account     BankAccount @relation(fields: [accountId], references: [id])
-  fitid       String
-  date        String
-  amountCents Int
-  label       String
-  reference   String      @default("")
-  posted      Boolean     @default(false)
-  ignored     Boolean     @default(false)
-  archived    Boolean     @default(false)
+  id           Int         @id @default(autoincrement())
+  accountId    Int
+  account      BankAccount @relation(fields: [accountId], references: [id])
+  fitid        String
+  date         String
+  amountCents  Int
+  label        String
+  reference    String      @default("")
+  posted       Boolean     @default(false)
+  ignored      Boolean     @default(false)
+  archived     Boolean     @default(false)
   budgetLineId Int?
-  budgetLine  BudgetLine? @relation(fields: [budgetLineId], references: [id])
-  matches     BankMatch[]
+  budgetLine   BudgetLine? @relation(fields: [budgetLineId], references: [id])
+  // RULE or MANUAL; empty for imported history, whose origin is unknown
+  budgetSource String      @default("")
+  matches      BankMatch[]
 
   @@unique([accountId, fitid])
   @@index([date])
@@ -347,13 +354,17 @@ model BankMatch {
 }
 
 model BankRule {
-  id          Int       @id @default(autoincrement())
-  pattern     String    @unique
-  categoryId  Int?
-  category    Category? @relation(fields: [categoryId], references: [id])
+  id           Int         @id @default(autoincrement())
+  pattern      String
+  // The rule only applies from this amount, whatever its sign
+  minCents     Int         @default(0)
+  categoryId   Int?
+  category     Category?   @relation(fields: [categoryId], references: [id])
   accountCode  String      @default("")
   budgetLineId Int?
   budgetLine   BudgetLine? @relation(fields: [budgetLineId], references: [id])
+
+  @@unique([pattern, minCents])
 }
 
 enum StatementRole {
@@ -392,6 +403,7 @@ model BudgetLine {
   transactions BankTransaction[]
   rules        BankRule[]
   budgets      Budget[]
+  accounts     Account[]
 }
 
 model Budget {
@@ -406,16 +418,16 @@ model Budget {
 }
 
 model InvestmentItem {
-  id                 Int     @id @default(autoincrement())
-  family             String
-  label              String
-  isAsset            Boolean @default(true)
-  year               Int
-  quarter            Int?
-  quantity           Int
-  unitPriceCents     Int
-  funding            String  @default("")
-  depreciationYears  Int     @default(5)
-  priority           Int?
-  approved           Boolean @default(true)
+  id                Int     @id @default(autoincrement())
+  family            String
+  label             String
+  isAsset           Boolean @default(true)
+  year              Int
+  quarter           Int?
+  quantity          Int
+  unitPriceCents    Int
+  funding           String  @default("")
+  depreciationYears Int     @default(5)
+  priority          Int?
+  approved          Boolean @default(true)
 }

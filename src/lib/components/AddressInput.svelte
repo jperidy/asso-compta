@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { field } from '#lib/components/ui/styles';
 	import { onDestroy, tick } from 'svelte';
 	import { searchAddresses, type Address } from '#lib/domain/address';
 	import Field from './ui/Field.svelte';
@@ -89,7 +90,7 @@
 
 <div
 	bind:this={root}
-	class={['field relative', classes]}
+	class={[field, 'relative', classes]}
 	oninput={(event) => search((event.target as HTMLInputElement).value)}
 	onfocusout={close}
 >

@@ -83,23 +83,71 @@ export function lineState(line: {
 	ignored: boolean;
 	archived: boolean;
 	matches: unknown[];
-}) {
+}): LineState {
 	if (line.matches.length) return 'rapprochee';
 	if (line.archived && !line.posted && !line.ignored) return 'historique';
 	if (line.posted) return 'classee';
 	return line.ignored ? 'ignoree' : 'a-traiter';
 }
 
-export const normalizeLabel = (label: string) =>
-	label
-		.normalize('NFD')
-		.replace(/\p{Diacritic}/gu, '')
-		.toUpperCase()
-		.replace(/\s+/g, ' ')
-		.trim();
+// Rules are tried against the same labels again and again
+const normalized = new Map<string, string>();
 
-export const matchesPattern = (label: string, pattern: string) =>
-	normalizeLabel(label).includes(normalizeLabel(pattern));
+export function normalizeLabel(label: string) {
+	let result = normalized.get(label);
+	if (result === undefined) {
+		result = label
+			.normalize('NFD')
+			.replace(/\p{Diacritic}/gu, '')
+			.toUpperCase()
+			.replace(/\s+/g, ' ')
+			.trim();
+		if (normalized.size > 20000) normalized.clear();
+		normalized.set(label, result);
+	}
+	return result;
+}
+
+/** A star in the pattern stands for any text */
+export function matchesPattern(label: string, pattern: string) {
+	const text = normalizeLabel(label);
+	let from = 0;
+	return pattern
+		.split('*')
+		.map(normalizeLabel)
+		.every((part) => {
+			const at = text.indexOf(part, from);
+			from = at + part.length;
+			return at >= 0;
+		});
+}
+
+export interface Rule {
+	pattern: string;
+	minCents: number;
+}
+
+/** A rule with a minimum amount beats the general one, then the most specific text wins */
+export const bestRule = <Found extends Rule>(
+	line: { label: string; amountCents: number },
+	rules: Found[]
+) =>
+	rules
+		.filter((rule) => Math.abs(line.amountCents) >= rule.minCents)
+		.sort((a, b) => b.minCents - a.minCents || b.pattern.length - a.pattern.length)
+		.find((rule) => matchesPattern(line.label, rule.pattern));
+
+const figure = (text: string) =>
+	Math.round(Number(text.replace(/\s/g, '').replace(',', '.')) * 100);
+
+/** Reads "CAP 137,80 … INT. 1,93" from a loan instalment, if both add up to its amount */
+export function loanSplit(label: string, amountCents: number) {
+	const capital = /\bCAP\.? *(\d[\d ]*,\d{2})/.exec(normalizeLabel(label))?.[1];
+	const interest = /\bINT\.? *(\d[\d ]*,\d{2})/.exec(normalizeLabel(label))?.[1];
+	if (!capital || !interest) return null;
+	const split = { capitalCents: figure(capital), interestCents: figure(interest) };
+	return split.capitalCents + split.interestCents === Math.abs(amountCents) ? split : null;
+}
 
 /** Every word searched is in the label, whatever the order, case and accents */
 export const matchesSearch = (label: string, search: string) =>
@@ -152,7 +200,9 @@ const words = (text: string) =>
 
 const mentions = (label: string, name: string) => {
 	const present = new Set(words(label));
-	return words(name).some((word) => present.has(word));
+	// Banks often glue the words of a name together
+	const glued = normalizeLabel(name).replace(/[^A-Z0-9]/g, '');
+	return words(name).some((word) => present.has(word)) || (glued.length > 4 && present.has(glued));
 };
 
 export function plausible(line: DatedAmount, candidate: Candidate) {
@@ -180,9 +230,19 @@ export function obviousMatches<Line extends DatedAmount & { id: number; label: s
 	candidates: Candidate[]
 ) {
 	const found = lines.flatMap((line) => {
-		const named = suggest(line, candidates).filter((c) => c.named);
+		const suggestions = suggest(line, candidates);
+		let named = suggestions.filter((c) => c.named);
+		// Without a name, a payment recorded on the same day is just as telling
+		if (!named.length) named = suggestions.filter((c) => c.paid && c.gap <= 1);
 		const best = named.filter((c) => c.gap === Math.min(...named.map((n) => n.gap)));
 		return best.length === 1 ? [{ lineId: line.id, key: best[0]!.key }] : [];
 	});
 	return found.filter((match) => found.filter((m) => m.key === match.key).length === 1);
 }
+
+/** Accounts offered directly as the nature of an operation */
+export const usualAccounts: Record<string, string> = {
+	'58': 'Virement entre mes comptes',
+	'164': 'Emprunt : capital reçu ou remboursé',
+	'6611': 'Emprunt : intérêts'
+};

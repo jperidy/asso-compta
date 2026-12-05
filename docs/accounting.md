@@ -31,11 +31,26 @@ the reversal is dated today.
 ## Bank statements
 
 - Importing books nothing.
+- An operation of the imported history can still be linked to an expense or an invoice: the payment
+  is then recorded at the bank date, the operation itself books nothing.
 - Reconciling an unpaid invoice records its payment at the bank date. Linking an invoice already
   paid, or a movement entered by hand, books nothing and keeps the date already recorded.
 - The first current account is 512; other accounts get 512101, 512102…
 - Transfers between own accounts go through 58 on both sides.
 - Only the main current account can settle invoices; partial payments are not supported.
+- Saving a rule shows the operations it would change; only the ticked ones change. A booked
+  operation is reversed and posted again, never edited. Matched, archived and closed-year operations
+  keep their entries. By default the latest year is ticked, without probable manual choices.
+- The treasury chart projection adds to the last balance the average change of the three previous years
+  over the same days. It is independent of the budget forecast, which works line by line.
+- The budget line of an operation comes from its nature (each account carries one). Exceptions, in
+  order: a choice made by hand on the operation, then a line imposed by a rule. Automatic is the
+  default for rules.
+- Rules accept `*` for any text and an optional minimum amount; a rule with a reached minimum wins,
+  then the longest text.
+- A rule booking to 164 splits a loan instalment into capital and interest (6611) when its label
+  carries `CAP` and `INT` figures adding up to the amount.
+- A payment recorded within a day of a single operation of the same amount counts as obvious.
 
 ## Budget and history
 
@@ -48,8 +63,18 @@ the reversal is dated today.
   typed per year, spread by elapsed months for the "to date" columns, and left out of CAF and treasury.
 - A year without a typed actual uses its budget.
 - Amounts are signed: positive when money comes in.
-- Forecast per line: actual plus what remained of the previous year (default), at least the budget,
+- A loan instalment sorted on the repayment line shows its interest on the line of account 6611,
+  when the label carries both figures.
+- Forecast per line: this year's actual plus the expected remainder (default), at least the budget,
   or actual only.
+- Expected remainder (`expectedRemainder`): what each of the three previous years brought after the
+  same date, the cut-off being averaged over ±15 days (less near the ends of the year), weighted
+  5, 3, 2 from the most recent. Without the averaging, a salary paid on the 30th one year and the
+  5th the next changes the forecast by a month of salary.
+- The choice was made by replaying past years of one association's statements at two dates a month:
+  against "previous year, exact date", the mean error on EBE fell by about 12 % and the bias nearly
+  vanished. The remaining error stays large: it comes from real differences between years, so the
+  forecast is an order of magnitude, not a promise. The previous year alone can still be selected.
 - Imported history creates no journal entry and cannot be booked.
 - The investment plan creates no entry. Its depreciation is a straight-line indication, one full
   year, per year of purchase.
@@ -61,9 +86,13 @@ None of the following has been validated by a professional.
 - The mapping of each category to an account (`src/lib/server/chart/categories.ts`).
 - Which purchases are assets: the user decides by picking the category; there is no amount threshold.
 - 467 for expense claims.
-- Booking salaries (421) and social contributions (431) from bank lines: the application records no
-  payslip, so these accounts are only debited. Using the 641 and 645 categories instead records the
-  expense when it is paid.
+- Cash accounting of pay: the application records no payslip, so net salaries and withholding tax
+  paid are booked as salaries (6411) and contributions as 645 when they leave the bank. 421, 431 and
+  4421 remain for an accountant who books the payroll.
+- Investment grants received are booked to 131; releasing them to the result (139 / 747) is left to
+  the accountant.
+- Bank fees (627) and lease payments (612) are external costs, above EBE; only interest (66) is a
+  financial cost.
 - Splitting loan instalments between 164 and 6611, entered by hand from the loan schedule.
 - The legal wording on quotes and invoices (VAT, late payment, recovery fee for professionals).
 - Electronic invoicing obligations for an association not subject to VAT.

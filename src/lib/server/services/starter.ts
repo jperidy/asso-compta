@@ -100,8 +100,10 @@ async function importRules(tx: Tx, rows: Rows<'rules'>) {
 			categoryId = categories.get(row.nature) ?? null;
 			if (!categoryId) throw new BusinessError(`Catégorie inconnue : ${row.nature}.`);
 		}
-		const data = { pattern: row.pattern, categoryId, accountCode, budgetLineId: line(row.line) };
-		await tx.bankRule.upsert({ where: { pattern: row.pattern }, create: data, update: data });
+		const { pattern, minCents } = row;
+		const data = { pattern, minCents, categoryId, accountCode, budgetLineId: line(row.line) };
+		const where = { pattern_minCents: { pattern, minCents } };
+		await tx.bankRule.upsert({ where, create: data, update: data });
 	}
 	return `${rows.length} règle(s)`;
 }

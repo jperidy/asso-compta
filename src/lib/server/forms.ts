@@ -109,6 +109,14 @@ export function action<Event extends RequestEvent, Result>(
 					values: values(data)
 				});
 			}
+			// Another change was saved at the same moment and the database refused this one
+			if ((error as { code?: string }).code === 'P2034') {
+				return fail(409, {
+					message: 'Une autre modification était en cours : recommencez.',
+					errors: {} as Record<string, string>,
+					values: values(data)
+				});
+			}
 			if (error instanceof BusinessError) {
 				return fail(400, {
 					message: error.message,

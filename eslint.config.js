@@ -5,7 +5,14 @@ import ts from 'typescript-eslint';
 
 export default ts.config(
 	{
-		ignores: ['build', '.svelte-kit', 'coverage', 'src/lib/server/generated', 'playwright-report']
+		ignores: [
+			'_data_banque/',
+			'build',
+			'.svelte-kit',
+			'coverage',
+			'src/lib/server/generated',
+			'playwright-report'
+		]
 	},
 	js.configs.recommended,
 	...ts.configs.recommended,

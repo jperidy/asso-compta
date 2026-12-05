@@ -4,6 +4,7 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
+	import Pager from '#lib/components/ui/Pager.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import YearFilter from '#lib/components/YearFilter.svelte';
 	import { formatDate } from '#lib/domain/dates';
@@ -24,7 +25,7 @@
 	<DataTable
 		caption="Liste des dépenses"
 		columns={['Pièce', 'Date', 'Fournisseur et objet', 'Catégorie', 'Montant', 'Statut']}
-		rows={data.purchases}
+		rows={data.pages.items}
 	>
 		{#snippet cells(p)}
 			<td><a href="/depenses/{p.id}">{p.number}</a></td>
@@ -40,8 +41,11 @@
 				{:else}
 					<Badge tone="warning" text="À payer" />
 				{/if}
-				{#if !p._count.attachments}<Badge text="Sans justificatif" />{/if}
+				{#if !p._count.attachments && p.invoiceDate >= data.receiptsFrom}<Badge
+						text="Sans justificatif"
+					/>{/if}
 			</td>
 		{/snippet}
 	</DataTable>
+	<Pager pages={data.pages} />
 </Card>

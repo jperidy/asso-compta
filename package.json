@@ -9,6 +9,7 @@
 	},
 	"dependencies": {
 		"@prisma/adapter-better-sqlite3": "7.10.1",
+		"@prisma/adapter-mariadb": "7.10.1",
 		"@prisma/client": "7.10.1",
 		"aws4fetch": "1.0.20",
 		"fflate": "0.8.3",
@@ -44,9 +45,9 @@
 		"vitest": "5.1.2"
 	},
 	"allowScripts": {
-		"better-sqlite3@12.11.1": true,
 		"@prisma/engines@7.10.1": true,
 		"prisma@7.10.1": true,
+		"better-sqlite3@12.11.1": true,
 		"esbuild@0.28.2": true
 	},
 	"imports": {
@@ -54,14 +55,16 @@
 	},
 	"scripts": {
 		"dev": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js dev",
-		"build": "svelte-kit sync && prisma generate && vite build",
+		"build": "svelte-kit sync && npm run db:generate && vite build",
 		"start": "node build",
-		"check": "svelte-kit sync && prisma generate && svelte-check --tsconfig ./tsconfig.json",
+		"setup": "node tools/setup.mjs",
+		"check": "svelte-kit sync && npm run db:generate && svelte-check --tsconfig ./tsconfig.json",
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test": "vitest run",
 		"test:coverage": "vitest run --coverage",
 		"test:e2e": "playwright test",
+		"db:generate": "node tools/schema-mysql.mjs && prisma generate && prisma generate --schema prisma/mysql/schema.prisma",
 		"db:migrate": "prisma migrate dev",
 		"db:deploy": "prisma migrate deploy",
 		"verify": "npm run lint && npm run check && npm run test:coverage && npm run build"

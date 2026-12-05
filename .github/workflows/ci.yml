@@ -27,8 +27,32 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx svelte-kit sync && npx prisma generate
+      - run: npx svelte-kit sync && npm run db:generate
       - run: npm run ${{ matrix.task }}
+
+  mariadb:
+    name: tests on MariaDB
+    runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: mysql://root:app@127.0.0.1:3306/app
+    services:
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MARIADB_ROOT_PASSWORD: app
+          MARIADB_DATABASE: app
+        ports:
+          - 3306:3306
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -papp" --health-interval 2s --health-retries 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx svelte-kit sync && npm run db:generate
+      - run: npm test
 
   e2e:
     name: build and end-to-end

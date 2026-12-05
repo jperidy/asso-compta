@@ -36,15 +36,20 @@
 
 	const groups = $derived(
 		[
-			{ title: 'Factures à payer', tasks: purchases(data.toPay, true) },
-			{ title: 'Factures à encaisser', tasks: sales(data.toCollect, 'Échéance le') },
+			{ title: 'Factures à payer', list: '/depenses?a-payer', tasks: purchases(data.toPay, true) },
+			{
+				title: 'Factures à encaisser',
+				list: '/ventes?type=factures',
+				tasks: sales(data.toCollect, 'Échéance le')
+			},
 			{
 				title: 'Devis en attente',
+				list: '/ventes?type=devis',
 				tasks: sales(data.quotes, 'Valable jusqu’au')
 			},
-			{ title: 'Brouillons à terminer', tasks: sales(data.drafts) },
-			{ title: 'Catégories à vérifier', tasks: purchases(data.toReview) },
-			{ title: 'Justificatifs manquants', tasks: purchases(data.missingFiles) }
+			{ title: 'Brouillons à terminer', list: '/ventes', tasks: sales(data.drafts) },
+			{ title: 'Catégories à vérifier', list: '/depenses', tasks: purchases(data.toReview) },
+			{ title: 'Justificatifs manquants', list: '/depenses', tasks: purchases(data.missingFiles) }
 		].filter((group) => group.tasks.length)
 	);
 
@@ -59,7 +64,7 @@
 	<Button href="/ventes/nouveau?type=factures" variant="secondary">Créer une facture</Button>
 </PageHeader>
 
-<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
 	<StatTile
 		label="À payer"
 		cents={total(purchases(data.toPay))}
@@ -132,7 +137,7 @@
 				{/each}
 			</ul>
 			{#if group.tasks.length > 8}<p class="text-muted text-sm">
-					Et {group.tasks.length - 8} autre(s).
+					Et {group.tasks.length - 8} autre(s). <a href={group.list}>Voir la liste complète</a>
 				</p>{/if}
 		</Card>
 	{/each}

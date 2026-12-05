@@ -1,7 +1,8 @@
 <script lang="ts">
 	import StatementTable from '#lib/components/StatementTable.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
-	import YearSelect from '#lib/components/YearSelect.svelte';
+	import FilterForm from '#lib/components/ui/FilterForm.svelte';
+	import { fullControl } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -9,7 +10,7 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import StatTile from '#lib/components/ui/StatTile.svelte';
-	import { forecastMethods } from '#lib/domain/budget';
+	import { estimates, forecastMethods } from '#lib/domain/budget';
 	import { formatDate } from '#lib/domain/dates';
 	import { formatEuros } from '#lib/domain/money';
 	import { roles } from '#lib/domain/statement';
@@ -52,6 +53,10 @@
 		]
 	});
 
+	const releaseMissing = $derived(
+		data.rows.some((r) => r.role === 'GRANT_RELEASE' && r.previousCents && !r.forecastCents)
+	);
+
 	const versus = (cents: number) => `${formatEuros(cents)} en ${data.year - 1}`;
 	const indicators = $derived([
 		{
@@ -89,16 +94,34 @@
 
 <PageHeader
 	title="Budget {data.year}"
-	description="Atterrissage au vu des opérations au {formatDate(
+	description="Atterrissage (prévision au 31/12) au vu des opérations au {formatDate(
 		data.asOf
 	)}. Recettes positives, dépenses négatives."
 >
+	<Button href="/budget/natures" variant="secondary">Postes par nature</Button>
 	<Button href="/budget/investissements" variant="secondary">Plan d’investissement</Button>
 </PageHeader>
 
-<YearSelect name="annee" years={data.years} selected={data.year} />
+<FilterForm submit="Afficher">
+	<label class="flex flex-col gap-1">
+		<span class="font-medium">Année</span>
+		<select name="annee" class={fullControl}>
+			{#each data.years as year (year)}
+				<option selected={year === data.year}>{year}</option>
+			{/each}
+		</select>
+	</label>
+	<label class="flex flex-col gap-1">
+		<span class="font-medium">Reste de l’année estimé d’après</span>
+		<select name="base" class={fullControl}>
+			{#each Object.entries(estimates) as [value, label] (value)}
+				<option {value} selected={value === data.estimate}>{label}</option>
+			{/each}
+		</select>
+	</label>
+</FilterForm>
 
-<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+<div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
 	{#each indicators as indicator (indicator.label)}
 		<StatTile
 			label={indicator.label}
@@ -108,6 +131,14 @@
 		/>
 	{/each}
 </div>
+
+{#if releaseMissing}
+	<p>
+		<Badge tone="warning" text="À vérifier" />
+		La quote-part de subventions d’investissement {data.year} est à zéro alors qu’il y en avait une l’an
+		passé : saisissez-la dans le tableau, sinon le résultat net est sous-estimé.
+	</p>
+{/if}
 
 {#if data.bridge.length}
 	<Card

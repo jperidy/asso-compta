@@ -1,3 +1,5 @@
+import { paginate } from '#lib/domain/pages';
+import { organizationView } from '#lib/server/organization';
 import { listPeriods } from '#lib/server/services/ledger';
 import { listPurchases } from '#lib/server/services/purchases';
 
@@ -10,6 +12,10 @@ export const load = async ({ url }) => {
 		years,
 		selected,
 		unpaid,
-		purchases: await listPurchases({ from: year?.startDate, to: year?.endDate, unpaid })
+		receiptsFrom: (await organizationView())?.receiptsFrom ?? '',
+		pages: paginate(
+			await listPurchases({ from: year?.startDate, to: year?.endDate, unpaid }),
+			Number(url.searchParams.get('page'))
+		)
 	};
 };

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { button } from '#lib/components/ui/styles';
 	import Field from '#lib/components/ui/Field.svelte';
 	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -43,7 +44,7 @@
 							{person.billedSharePercent} % facturé
 						</span>
 						<input type="hidden" name="staff" value={person.id} />
-						<button class="button" aria-label="Retirer {person.name}">Retirer</button>
+						<button class={button} aria-label="Retirer {person.name}">Retirer</button>
 					</Form>
 				</li>
 			{/each}

@@ -1,8 +1,9 @@
 import { error } from '@sveltejs/kit';
-import { action, files, parse, pastDate, paymentMethod, text } from '#lib/server/forms';
+import { action, files, id, parse, pastDate, paymentMethod, text } from '#lib/server/forms';
 import { BusinessError } from '#lib/server/errors';
 import { readPurchase } from '#lib/server/purchase-form';
 import { purchaseOptions } from '#lib/server/purchase-page';
+import { operationsFor, reconcile, undo } from '#lib/server/services/bank';
 import { attach } from '#lib/server/services/attachments';
 import {
 	cancelPurchase,
@@ -17,6 +18,7 @@ export const load = async ({ params, url }) => {
 	if (!purchase) error(404, 'Dépense introuvable.');
 	return {
 		purchase,
+		bank: await operationsFor(purchase),
 		fileRejected: url.searchParams.has('fichier-refuse'),
 		...(await purchaseOptions())
 	};
@@ -33,6 +35,16 @@ export const actions = {
 			parse({ paymentDate: pastDate, paymentMethod, paymentReference: text }, data)
 		);
 		return { done: 'Paiement enregistré.' };
+	}),
+	link: action(async (data, { params }) => {
+		const { line } = parse({ line: id }, data);
+		await reconcile(line, [`purchase:${Number(params.id)}`]);
+		return { done: 'Dépense justifiée par l’opération bancaire.' };
+	}),
+	unlink: action(async (data) => {
+		const { line } = parse({ line: id }, data);
+		await undo(line);
+		return { done: 'Association annulée.' };
 	}),
 	unpay: action(async (_, { params }) => {
 		await unpayPurchase(Number(params.id));
