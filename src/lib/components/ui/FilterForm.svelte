@@ -35,8 +35,7 @@
 <form
 	method="GET"
 	class="flex flex-wrap items-end gap-3"
-	data-sveltekit-keepfocus
-	data-sveltekit-noscroll
+	data-sveltekit-reset="false"
 	data-sveltekit-replacestate
 	{@attach auto}
 >
