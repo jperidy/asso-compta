@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { fullControl } from '#lib/components/ui/styles';
+	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import BankStatus from '#lib/components/BankStatus.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
@@ -117,10 +118,12 @@
 				{/each}
 			</select>
 		</label>
-		<label class="flex flex-col gap-1">
-			<span class="font-medium">Libellé contient</span>
-			<input type="search" name="texte" class={fullControl} defaultValue={data.search} />
-		</label>
+		<SearchField
+			label="Libellé contient"
+			name="texte"
+			placeholder="Mot du libellé, ex. loyer"
+			value={data.search}
+		/>
 	</FilterForm>
 	<p>
 		<a href="/banque/operations/export{page.url.search}" download data-sveltekit-reload>

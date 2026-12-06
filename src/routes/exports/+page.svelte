@@ -120,6 +120,12 @@
 	</Card>
 
 	{#if admin}
+		<Card title="Régularisations de clôture">
+			<p>Produits constatés d’avance et bons cadeaux non utilisés, avant la clôture.</p>
+			<Button href="/exports/regularisations?exercice={data.year.id}" variant="secondary">
+				Préparer les régularisations
+			</Button>
+		</Card>
 		<Card title="Clôture">
 			<p>Un exercice clôturé n’accepte plus d’écritures.</p>
 			<Form action="?/close">

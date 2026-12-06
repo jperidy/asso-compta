@@ -4,6 +4,8 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
+	import SearchField from '#lib/components/ui/SearchField.svelte';
+	import { fullControl } from '#lib/components/ui/styles';
 	import Pager from '#lib/components/ui/Pager.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import YearFilter from '#lib/components/YearFilter.svelte';
@@ -18,6 +20,22 @@
 
 <Card>
 	<YearFilter years={data.years} selected={data.selected}>
+		<SearchField
+			label="Rechercher"
+			placeholder="Fournisseur, objet, numéro de pièce…"
+			value={data.search}
+		/>
+		<label class="flex flex-col gap-1">
+			<span class="font-medium">Catégorie</span>
+			<select name="categorie" class={fullControl}>
+				<option value="">Toutes</option>
+				{#each data.categories as category (category.id)}
+					<option value={category.id} selected={category.id === data.categoryId}>
+						{category.label}
+					</option>
+				{/each}
+			</select>
+		</label>
 		<label class="flex gap-2 py-2">
 			<input type="checkbox" name="a-payer" checked={data.unpaid} /> Seulement à payer
 		</label>
@@ -26,6 +44,7 @@
 		caption="Liste des dépenses"
 		columns={['Pièce', 'Date', 'Fournisseur et objet', 'Catégorie', 'Montant', 'Statut']}
 		rows={data.pages.items}
+		empty="Aucune dépense ne correspond."
 	>
 		{#snippet cells(p)}
 			<td><a href="/depenses/{p.id}">{p.number}</a></td>

@@ -12,6 +12,7 @@
 	import { useMounted } from '#lib/components/ui/mounted.svelte';
 	import { suggestPattern } from '#lib/domain/bank';
 	import { formatDate } from '#lib/domain/dates';
+	import { receiptMethods } from '#lib/domain/labels';
 
 	let { data } = $props();
 	const mounted = useMounted();
@@ -51,14 +52,33 @@
 						<a href="/ventes/{match.salesDocument.id}">
 							{match.salesDocument.number} - {match.salesDocument.contact.name}
 						</a>
-					{:else}
+					{:else if !data.line.payments.length}
 						<a href="/operations">Mouvement saisi dans « Recettes et caisse »</a>
 					{/if}
 				</li>
 			{/each}
 		</ul>
 	{/if}
-	{#if data.line.archived}
+	{#if data.line.payments.length}
+		<p class="font-medium">Encaissements rapprochés de cette opération :</p>
+		<ul class="list-disc pl-5">
+			{#each data.line.payments as payment (payment.id)}
+				<li>
+					{formatDate(payment.date)} : <Money cents={payment.amountCents} />
+					{receiptMethods[payment.method]}
+					{#if payment.document}
+						<a href="/ventes/{payment.document.id}">{payment.document.contact.name}</a>
+					{/if}
+					{payment.invoiceRef}
+				</li>
+			{/each}
+		</ul>
+		<Confirm
+			label="Annuler le rapprochement"
+			explanation="Les encaissements redeviennent disponibles pour une autre opération."
+			action="?/undo"
+		/>
+	{:else if data.line.archived}
 		<p class="text-muted">Opération reprise de l’historique : elle ne se comptabilise pas.</p>
 	{:else if !data.open}
 		<Confirm

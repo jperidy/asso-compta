@@ -1,0 +1,109 @@
+import { matchCredits, type BankCredit, type OpenPayment } from '#lib/domain/payment-matching';
+import type { ReceiptMethodCode } from '#lib/domain/sales-import';
+import { db, type Tx } from '../db';
+import { BusinessError } from '../errors';
+
+const matchable = ['CARD', 'CHEQUE', 'TRANSFER'] as const;
+
+const openCredit = {
+	amountCents: { gt: 0 },
+	ignored: false,
+	posted: false,
+	matches: { none: {} },
+	account: { accountCode: '512' }
+} as const;
+
+async function load(tx: Tx) {
+	const [lines, payments] = await Promise.all([
+		tx.bankTransaction.findMany({ where: openCredit, orderBy: { date: 'asc' } }),
+		tx.salesPayment.findMany({
+			where: { transactionId: null, method: { in: [...matchable] } },
+			include: { document: { select: { externalRef: true, contact: { select: { name: true } } } } },
+			orderBy: { date: 'asc' }
+		})
+	]);
+	const credits: BankCredit[] = lines.map(({ id, date, amountCents, label }) => ({
+		id,
+		date,
+		amountCents,
+		label
+	}));
+	const open: OpenPayment[] = payments.map((payment) => ({
+		id: payment.id,
+		date: payment.date,
+		amountCents: payment.amountCents,
+		method: payment.method as ReceiptMethodCode,
+		invoiceRef: payment.invoiceRef
+	}));
+	return { lines, payments, credits, open, matching: matchCredits(credits, open) };
+}
+
+export async function proposals() {
+	const { lines, payments, matching } = await db().$transaction(load);
+	const line = new Map(lines.map((item) => [item.id, item]));
+	const payment = new Map(payments.map((item) => [item.id, item]));
+	const describe = (ids: number[]) =>
+		ids.map((id) => {
+			const item = payment.get(id)!;
+			return {
+				id,
+				date: item.date,
+				amountCents: item.amountCents,
+				method: item.method,
+				invoiceRef: item.invoiceRef,
+				customer: item.document?.contact.name ?? ''
+			};
+		});
+	return {
+		autoCount: matching.auto.length,
+		ambiguous: matching.ambiguous.map((item) => ({
+			line: line.get(item.creditId)!,
+			options: item.options.map(describe)
+		})),
+		unmatched: matching.unmatched.map((id) => line.get(id)!),
+		unlinkedPayments: payments.length
+	};
+}
+
+async function link(
+	tx: Tx,
+	transactionId: number,
+	paymentIds: number[],
+	source: 'AUTO' | 'MANUAL'
+) {
+	await tx.bankMatch.create({ data: { transactionId } });
+	await tx.salesPayment.updateMany({
+		where: { id: { in: paymentIds } },
+		data: { transactionId, linkSource: source }
+	});
+}
+
+export const linkAutomatically = () =>
+	db().$transaction(
+		async (tx) => {
+			const { matching } = await load(tx);
+			for (const item of matching.auto) await link(tx, item.creditId, item.paymentIds, 'AUTO');
+			return matching.auto.length;
+		},
+		{ timeout: 60000 }
+	);
+
+export const linkChosen = (transactionId: number, paymentIds: number[]) =>
+	db().$transaction(async (tx) => {
+		const line = await tx.bankTransaction.findFirst({
+			where: { id: transactionId, ...openCredit }
+		});
+		if (!line) throw new BusinessError('Cette opération est déjà traitée.');
+		const payments = await tx.salesPayment.findMany({
+			where: { id: { in: paymentIds }, transactionId: null }
+		});
+		if (!payments.length || payments.length !== new Set(paymentIds).size) {
+			throw new BusinessError('Ces paiements ne sont plus disponibles.');
+		}
+		if (payments.reduce((sum, payment) => sum + payment.amountCents, 0) !== line.amountCents) {
+			throw new BusinessError(
+				'Le total des paiements ne correspond pas au montant de l’opération.'
+			);
+		}
+		await link(tx, transactionId, paymentIds, 'MANUAL');
+	});

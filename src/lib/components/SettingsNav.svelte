@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { isEnabled } from '#lib/domain/modules';
 
-	const links = [
+	const all = [
 		['/reglages', 'Association'],
 		['/reglages/documents', 'Devis et factures'],
 		['/reglages/prix', 'Contrôle du prix'],
@@ -9,9 +10,14 @@
 		['/reglages/utilisateurs', 'Utilisateurs'],
 		['/reglages/email', 'E-mail'],
 		['/reglages/import', 'Reprise de données'],
+		['/reglages/ventes-externes', 'Ventes externes'],
+		['/reglages/modules', 'Modules'],
 		['/reglages/sauvegardes', 'Sauvegardes'],
 		['/reglages/controles', 'Contrôles']
 	];
+	const links = $derived(
+		all.filter(([href]) => isEnabled(href!, (page.data.disabledModules as string[]) ?? []))
+	);
 </script>
 
 <nav aria-label="Réglages">

@@ -4,6 +4,8 @@
 	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
+	import FilterForm from '#lib/components/ui/FilterForm.svelte';
+	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -61,10 +63,18 @@
 {/if}
 
 <Card title="Dernières opérations">
+	<FilterForm>
+		<SearchField
+			label="Rechercher"
+			placeholder="Mot du libellé, ex. cotisation"
+			value={data.search}
+		/>
+	</FilterForm>
 	<DataTable
 		caption="Recettes et mouvements"
 		columns={['Date', 'Libellé', 'Montant', 'Action']}
 		rows={data.operations}
+		empty="Aucune opération ne correspond."
 	>
 		{#snippet cells(entry)}
 			<td>{formatDate(entry.date)}</td>

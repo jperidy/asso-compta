@@ -2,9 +2,9 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
+	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { fullControl } from '#lib/components/ui/styles';
 	import { usualAccounts } from '#lib/domain/bank';
 	import { formatEuros } from '#lib/domain/money';
 
@@ -24,10 +24,11 @@
 
 <Card title="Règles existantes">
 	<FilterForm>
-		<label class="flex min-w-72 flex-col gap-1">
-			<span class="font-medium">Rechercher une règle</span>
-			<input type="search" name="q" class={fullControl} defaultValue={data.search} />
-		</label>
+		<SearchField
+			label="Rechercher une règle"
+			placeholder="Texte du libellé, ex. EDF"
+			value={data.search}
+		/>
 	</FilterForm>
 	<DataTable
 		caption="Règles de classement"

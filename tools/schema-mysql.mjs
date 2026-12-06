@@ -22,10 +22,12 @@ const long = {
 		subject: 'VarChar(500)',
 		location: 'VarChar(500)',
 		notes: 'VarChar(2000)',
+		externalInvoiceRefs: 'VarChar(1000)',
 		costing: 'MediumText',
 		issuedSnapshot: 'MediumText'
 	},
 	SalesLine: { designation: 'VarChar(2000)' },
+	ImportBatch: { fileNames: 'VarChar(1000)' },
 	Attachment: { fileName: 'VarChar(500)', storageKey: 'VarChar(500)' },
 	JournalEntry: { label: 'VarChar(500)' },
 	JournalLine: { auxLabel: 'VarChar(500)' },

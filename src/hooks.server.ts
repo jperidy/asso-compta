@@ -5,7 +5,8 @@ import { sessionUser } from '#lib/server/auth';
 import { isInstalled } from '#lib/server/setup';
 import { sessionCookie } from '#lib/server/session';
 import { requiredAccess } from '#lib/server/access';
-import { isSetupComplete } from '#lib/server/organization';
+import { disabledModules, isSetupComplete } from '#lib/server/organization';
+import { isEnabled } from '#lib/domain/modules';
 
 export const handle: Handle = async ({ event, resolve }) => {
 	if (building) return resolve(event);
@@ -27,6 +28,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 			if (!(await isSetupComplete())) redirect(303, '/bienvenue');
 		}
 	}
+
+	if (!isEnabled(path, await disabledModules()))
+		error(404, 'Cette partie de l’application est désactivée.');
 
 	const response = await resolve(event);
 	response.headers.set('x-content-type-options', 'nosniff');

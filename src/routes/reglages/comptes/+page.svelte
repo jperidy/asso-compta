@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { button } from '#lib/components/ui/styles';
+	import { button, fullControl } from '#lib/components/ui/styles';
 	import AccountSearch from '#lib/components/AccountSearch.svelte';
 	import CategoryForm from '#lib/components/CategoryForm.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
@@ -7,12 +7,14 @@
 	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import FilterForm from '#lib/components/ui/FilterForm.svelte';
+	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { topics, type Topic } from '#lib/domain/assistant';
 
 	let { data } = $props();
-	const edited = $derived(data.categories.find((c) => c.id === data.editing));
+	const edited = $derived(data.allCategories.find((c) => c.id === data.editing));
 	const labels = $derived(new Map(data.accounts.map((a) => [a.code, a.label])));
 </script>
 
@@ -37,10 +39,26 @@
 {/if}
 
 <Card title="Catégories">
+	<FilterForm>
+		<SearchField
+			label="Rechercher"
+			placeholder="Nom, numéro de compte, mot-clé…"
+			value={data.search}
+		/>
+		<label class="flex flex-col gap-1">
+			<span class="font-medium">Type</span>
+			<select name="type" class={fullControl}>
+				<option value="">Tous</option>
+				<option value="EXPENSE" selected={data.kind === 'EXPENSE'}>Dépenses</option>
+				<option value="INCOME" selected={data.kind === 'INCOME'}>Recettes</option>
+			</select>
+		</label>
+	</FilterForm>
 	<DataTable
 		caption="Catégories"
 		columns={['Catégorie', 'Type', 'Compte', 'Rubrique d’aide', '']}
 		rows={data.categories}
+		empty="Aucune catégorie ne correspond."
 	>
 		{#snippet cells(c)}
 			<td>

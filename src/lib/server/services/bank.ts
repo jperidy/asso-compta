@@ -197,7 +197,8 @@ export const getTransaction = (id: number) =>
 					purchase: { include: { contact: true } },
 					salesDocument: { include: { contact: true } }
 				}
-			}
+			},
+			payments: { include: { document: { include: { contact: true } } }, orderBy: { date: 'asc' } }
 		}
 	});
 
@@ -218,6 +219,7 @@ async function candidatesIn(tx: Tx): Promise<Candidate[]> {
 			where: {
 				kind: 'INVOICE',
 				status: { in: ['ISSUED', 'PAID'] },
+				externalSystem: '',
 				bankMatch: null,
 				OR: [{ paymentMethod: null }, { paymentMethod: { not: 'CASH' } }]
 			},
@@ -560,6 +562,10 @@ async function undoIn(tx: Tx, id: number) {
 		if (match.purchaseId) await unpayPurchaseIn(tx, match.purchaseId);
 		if (match.salesDocumentId) await unpayInvoiceIn(tx, match.salesDocumentId);
 	}
+	await tx.salesPayment.updateMany({
+		where: { transactionId: id },
+		data: { transactionId: null, linkSource: '' }
+	});
 	if (line.posted) await reverseSource(tx, source(id));
 	await tx.bankTransaction.update({ where: { id }, data: { posted: false, ignored: false } });
 }

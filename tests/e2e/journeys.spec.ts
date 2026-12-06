@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { statement } from '../fixtures/ofx';
+import { ouiresaInvoices, ouiresaOrders, ouiresaPayments } from '../fixtures/ouiresa';
 import { starterCsv } from '../fixtures/starter';
 
 test.describe.configure({ mode: 'serial' });
@@ -275,6 +276,83 @@ test('takes over expenses from a CSV export', async () => {
 	await expect(page.getByRole('status').first()).toContainText('1 dépenses reprises');
 });
 
+test('takes over sales from an outside tool', async () => {
+	await page.goto('/reglages/ventes-externes');
+	await accessible();
+	const sales = [
+		'Commande;Date;Client;Email;Libellé;Quantité;Prix unitaire;Compte;Type;Début;Fin;Factures',
+		'C1;05/01/2026;Alice Martin;;Stage;1;160;706;stage;;;F1'
+	].join('\r\n');
+	const payments = [
+		'Commande;Facture;Date;Mode;Détail;Montant;Référence',
+		'C1;F1;05/01/2026;Carte bancaire;;160;'
+	].join('\r\n');
+	await field('Outil de vente').selectOption('standard');
+	await field(/^Nom de l’outil/).fill('Billetterie');
+	await field(/^Commandes/).setInputFiles({
+		name: 'commandes.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(sales)
+	});
+	await field(/^Paiements/).setInputFiles({
+		name: 'paiements.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(payments)
+	});
+	await button('Analyser').click();
+	await expect(page.getByText('1 commandes pour')).toBeVisible();
+	await accessible();
+	await button('Importer les ventes').click();
+	await expect(page.getByRole('status').first()).toContainText('1 ventes reprises');
+});
+
+test('takes over sales with the OuiRésa connector', async () => {
+	await page.goto('/reglages/ventes-externes');
+	const csv = (name: string, content: string) => ({
+		name,
+		mimeType: 'text/csv',
+		buffer: Buffer.from(content)
+	});
+	await field('Outil de vente').selectOption('ouiresa');
+	await field('OuiRésa : export des commandes').setInputFiles(csv('commandes.csv', ouiresaOrders));
+	await field('OuiRésa : journal des factures').setInputFiles(csv('factures.csv', ouiresaInvoices));
+	await field('OuiRésa : journal des paiements').setInputFiles(
+		csv('paiements.csv', ouiresaPayments)
+	);
+	await button('Analyser').click();
+	await expect(page.getByText('2 commandes pour')).toBeVisible();
+	for (const code of ['70615000', '70670000', '70620000']) {
+		await choose(new RegExp(`^${code}`), '706 Ventes de prestations de services');
+	}
+	await accessible();
+	await button('Importer les ventes').click();
+	await expect(page.getByRole('status').first()).toContainText('2 ventes reprises');
+});
+
+test('reports revenue, matching, cut-off and modules', async () => {
+	for (const path of [
+		'/ventes/chiffre-affaires',
+		'/banque/encaissements',
+		'/exports/regularisations',
+		'/reglages/modules'
+	]) {
+		await page.goto(path);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		await accessible();
+	}
+	await field('Banque').uncheck();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('enregistr');
+	const hidden = await page.goto('/banque/encaissements');
+	expect(hidden?.status()).toBe(404);
+	await page.goto('/reglages/modules');
+	await field('Banque').check();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('enregistr');
+	const back = await page.goto('/banque/encaissements');
+	expect(back?.status()).toBe(200);
+});
+
 test('imports a bank statement and books what has no invoice', async () => {
 	await page.goto('/banque');
 	await accessible();
@@ -438,6 +516,21 @@ test('the data check finds nothing wrong after the journeys', async () => {
 	await accessible();
 	await page.goto('/');
 	await expect(page.getByRole('heading', { name: 'Contrôle des données' })).toHaveCount(0);
+});
+
+test('filters the lists with a hint in the search boxes', async () => {
+	await page.goto('/depenses');
+	const search = field('Rechercher');
+	await expect(search).toHaveAttribute('placeholder', /Fournisseur/);
+	await search.fill('zzz-introuvable');
+	await expect(page.getByText('Aucune dépense ne correspond.')).toBeVisible();
+	await search.fill('Station');
+	await expect(page.getByRole('link', { name: /^20\d\d-\d{4}$/ }).first()).toBeVisible();
+	await accessible();
+	for (const path of ['/contacts', '/ventes?type=devis', '/ventes/produits', '/operations']) {
+		await page.goto(path);
+		await expect(field('Rechercher').first()).toHaveAttribute('placeholder', /.+/);
+	}
 });
 
 test('invites only once e-mail is configured', async () => {

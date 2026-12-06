@@ -1,0 +1,58 @@
+export interface AppModule {
+	id: string;
+	label: string;
+	description: string;
+	/** Pages that belong to the module */
+	paths: string[];
+}
+
+/** Optional parts: everything else is the core (expenses, sales, contacts, accounting, settings) */
+export const modules: AppModule[] = [
+	{
+		id: 'banque',
+		label: 'Banque',
+		description: 'Relevés, rapprochement, règles de classement et rapprochement des encaissements.',
+		paths: ['/banque']
+	},
+	{
+		id: 'budget',
+		label: 'Budget',
+		description: 'Budget de trésorerie, synthèse, financeurs et plan d’investissement.',
+		paths: ['/budget']
+	},
+	{
+		id: 'ventes-externes',
+		label: 'Ventes d’un outil externe',
+		description: 'Reprise des commandes et paiements d’un outil de billetterie ou de réservation.',
+		paths: ['/reglages/ventes-externes']
+	},
+	{
+		id: 'regularisations',
+		label: 'Régularisations de clôture',
+		description: 'Produits constatés d’avance et bons cadeaux non utilisés.',
+		paths: ['/exports/regularisations']
+	}
+];
+
+export const parseDisabled = (value: string) =>
+	value
+		.split(',')
+		.map((id) => id.trim())
+		.filter((id) => modules.some((module) => module.id === id));
+
+export const serializeDisabled = (ids: string[]) =>
+	modules
+		.filter((module) => ids.includes(module.id))
+		.map((module) => module.id)
+		.join(',');
+
+export function moduleOf(path: string) {
+	return modules.find((module) =>
+		module.paths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+	);
+}
+
+export const isEnabled = (path: string, disabled: string[]) => {
+	const module = moduleOf(path);
+	return !module || !disabled.includes(module.id);
+};

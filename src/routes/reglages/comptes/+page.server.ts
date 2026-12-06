@@ -1,14 +1,27 @@
 import { z } from 'zod';
+import { matchesText } from '#lib/domain/search';
 import { topics } from '#lib/domain/assistant';
 import { db } from '#lib/server/db';
 import { action, checkbox, optionalId, parse, required, text } from '#lib/server/forms';
 import * as directory from '#lib/server/services/directory';
 
-export const load = async ({ url }) => ({
-	editing: Number(url.searchParams.get('modifier')) || null,
-	categories: await db().category.findMany({ orderBy: [{ kind: 'asc' }, { label: 'asc' }] }),
-	accounts: await directory.listAccounts()
-});
+export const load = async ({ url }) => {
+	const search = url.searchParams.get('q') ?? '';
+	const kind = url.searchParams.get('type') ?? '';
+	const categories = await db().category.findMany({ orderBy: [{ kind: 'asc' }, { label: 'asc' }] });
+	return {
+		editing: Number(url.searchParams.get('modifier')) || null,
+		allCategories: categories,
+		categories: categories.filter(
+			(c) =>
+				(!kind || c.kind === kind) &&
+				matchesText(search, c.label, c.accountCode, c.keywords, c.explanation)
+		),
+		search,
+		kind,
+		accounts: await directory.listAccounts()
+	};
+};
 
 export const actions = {
 	addAccount: action(async (data) => {

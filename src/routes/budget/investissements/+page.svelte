@@ -6,6 +6,9 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
+	import FilterForm from '#lib/components/ui/FilterForm.svelte';
+	import SearchField from '#lib/components/ui/SearchField.svelte';
+	import { matchesText } from '#lib/domain/search';
 	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -61,11 +64,21 @@
 </Card>
 
 <Card title="Achats prévus">
+	<FilterForm>
+		<input type="hidden" name="depuis" value={data.from} />
+		<SearchField
+			label="Rechercher"
+			placeholder="Famille, désignation, financement…"
+			value={data.search}
+		/>
+	</FilterForm>
 	<DataTable
 		caption="Achats prévus"
 		columns={['Année', 'Famille et désignation', 'Quantité', 'Montant', 'Financement', 'Actions']}
-		rows={data.items.filter((i) => i.year >= data.from)}
-		empty="Aucun achat prévu."
+		rows={data.items.filter(
+			(i) => i.year >= data.from && matchesText(data.search, i.family, i.label, i.funding)
+		)}
+		empty="Aucun achat prévu ne correspond."
 	>
 		{#snippet cells(row)}
 			<td>{row.year}{row.quarter ? ` T${row.quarter}` : ''}</td>

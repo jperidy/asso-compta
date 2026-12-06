@@ -32,6 +32,8 @@ export interface CheckData {
 		discountBasisPoints: number;
 		lines: { quantityHundredths: number; unitPriceCents: number }[];
 		matched: boolean;
+		external: boolean;
+		receivedCents: number;
 	}[];
 }
 
@@ -145,7 +147,11 @@ export function checkIntegrity(data: CheckData): Finding[] {
 	const receivable = netBySource(data.entries, 'SALE', (code) => code.startsWith('411'));
 	const wrongInvoices = data.sales.filter((sale) => {
 		if (sale.kind !== 'INVOICE' || !['ISSUED', 'PAID'].includes(sale.status)) return false;
-		const expected = sale.status === 'PAID' ? 0 : sale.totalCents;
+		const expected = sale.external
+			? sale.totalCents - sale.receivedCents
+			: sale.status === 'PAID'
+				? 0
+				: sale.totalCents;
 		return -(receivable.get(sale.id) ?? 0) !== expected;
 	});
 

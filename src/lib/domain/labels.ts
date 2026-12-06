@@ -6,6 +6,12 @@ export const paymentMethods = {
 	CASH: 'Espèces'
 } as const;
 
+export const receiptMethods = {
+	...paymentMethods,
+	HOLIDAY_VOUCHER: 'Chèque vacances',
+	OTHER: 'Autre'
+} as const;
+
 export const contactKinds = {
 	SUPPLIER: 'Fournisseur',
 	CLIENT: 'Client',

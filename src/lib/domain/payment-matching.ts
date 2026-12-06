@@ -1,0 +1,217 @@
+import type { ReceiptMethodCode } from './sales-import';
+
+export interface BankCredit {
+	id: number;
+	date: string;
+	amountCents: number;
+	label: string;
+}
+
+export interface OpenPayment {
+	id: number;
+	date: string;
+	amountCents: number;
+	method: ReceiptMethodCode;
+	invoiceRef: string;
+}
+
+export interface Remittance {
+	method: ReceiptMethodCode;
+	/** Number of payments the bank states, when it states one */
+	count: number | null;
+	/** How many days before the bank line a payment may have been taken */
+	daysBefore: number;
+}
+
+const rules: { pattern: RegExp; method: ReceiptMethodCode; daysBefore: number }[] = [
+	{ pattern: /REMISE CB.*?NB0*(\d+)/i, method: 'CARD', daysBefore: 10 },
+	{ pattern: /REMISE CB/i, method: 'CARD', daysBefore: 10 },
+	{ pattern: /REM(?:ISE)? DE (\d+) CH[EÈ]Q/i, method: 'CHEQUE', daysBefore: 45 },
+	{ pattern: /^VIR/i, method: 'TRANSFER', daysBefore: 60 }
+];
+
+export function classifyCredit(label: string): Remittance | null {
+	for (const rule of rules) {
+		const match = rule.pattern.exec(label);
+		if (match) {
+			return {
+				method: rule.method,
+				count: match[1] ? Number(match[1]) : null,
+				daysBefore: rule.daysBefore
+			};
+		}
+	}
+	return null;
+}
+
+const dayNumber = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
+
+const normalise = (text: string) => text.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+
+/** Subsets of `count` payments adding up to `target`, found within a budget of steps */
+export function subsetsWithSum(
+	amounts: number[],
+	count: number,
+	target: number,
+	limit = 6,
+	budget = 400_000
+) {
+	const order = amounts.map((_, index) => index).sort((a, b) => amounts[b]! - amounts[a]!);
+	const found: number[][] = [];
+	let steps = 0;
+	const walk = (from: number, left: number, remaining: number, chosen: number[]) => {
+		if (found.length >= limit || steps++ > budget) return;
+		if (remaining === 0) {
+			if (left === 0) found.push([...chosen]);
+			return;
+		}
+		if (order.length - from < remaining || left < 0) return;
+		if (amounts[order[from]!]! * remaining < left) return;
+		chosen.push(order[from]!);
+		walk(from + 1, left - amounts[order[from]!]!, remaining - 1, chosen);
+		chosen.pop();
+		walk(from + 1, left, remaining, chosen);
+	};
+	walk(0, target, count, []);
+	return found;
+}
+
+export interface Matching {
+	auto: { creditId: number; paymentIds: number[] }[];
+	ambiguous: { creditId: number; options: number[][] }[];
+	unmatched: number[];
+}
+
+interface Kind {
+	key: string;
+	amountCents: number;
+	/** Oldest first: banks remit what was taken first */
+	members: OpenPayment[];
+}
+
+type Choice = [kind: Kind, count: number][];
+
+/** Payments of the same amount and method are interchangeable: only how many of each counts */
+function kindsOf(payments: OpenPayment[]) {
+	const kinds = new Map<string, Kind>();
+	for (const payment of [...payments].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)) {
+		const key = `${payment.method}|${payment.amountCents}|${payment.method === 'TRANSFER' ? payment.invoiceRef : ''}`;
+		const kind = kinds.get(key) ?? { key, amountCents: payment.amountCents, members: [] };
+		kind.members.push(payment);
+		kinds.set(key, kind);
+	}
+	return [...kinds.values()];
+}
+
+function choicesFor(
+	pool: Kind[],
+	free: (kind: Kind) => number,
+	count: number,
+	target: number,
+	limit = 8,
+	budget = 300_000
+) {
+	const kinds = [...pool].sort((a, b) => b.amountCents - a.amountCents);
+	const found: Choice[] = [];
+	let steps = 0;
+	const walk = (from: number, left: number, remaining: number, chosen: Choice) => {
+		if (found.length >= limit || steps++ > budget) return;
+		if (remaining === 0) {
+			if (left === 0) found.push([...chosen]);
+			return;
+		}
+		const kind = kinds[from];
+		if (!kind || left < 0) return;
+		if (kind.amountCents * remaining < left) return;
+		for (let take = Math.min(free(kind), remaining); take >= 0; take--) {
+			if (take) chosen.push([kind, take]);
+			walk(from + 1, left - take * kind.amountCents, remaining - take, chosen);
+			if (take) chosen.pop();
+		}
+	};
+	walk(0, target, count, []);
+	return found;
+}
+
+/** Links the bank lines whose payments can only be one group, then the others around them */
+export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Matching {
+	const queue = credits
+		.map((credit) => ({ credit, remittance: classifyCredit(credit.label) }))
+		.filter(
+			(item): item is { credit: BankCredit; remittance: Remittance } => item.remittance !== null
+		);
+	const kinds = kindsOf(payments);
+	const used = new Map<string, number>();
+	const free = (kind: Kind) => kind.members.length - (used.get(kind.key) ?? 0);
+
+	const options = (credit: BankCredit, remittance: Remittance) => {
+		const day = dayNumber(credit.date);
+		const reachable = (kind: Kind) =>
+			kind.members.some(
+				(payment) =>
+					payment.method === remittance.method &&
+					dayNumber(payment.date) <= day + 1 &&
+					dayNumber(payment.date) >= day - remittance.daysBefore
+			);
+		const pool = kinds.filter(reachable);
+		if (remittance.method === 'TRANSFER') {
+			const label = normalise(credit.label);
+			const sameAmount = pool.filter((kind) => kind.amountCents === credit.amountCents);
+			const cited = sameAmount.filter((kind) => {
+				const reference = kind.members[0]!.invoiceRef;
+				return reference && label.includes(normalise(reference));
+			});
+			return (cited.length ? cited : sameAmount)
+				.filter((kind) => free(kind) > 0)
+				.map((kind): Choice => [[kind, 1]]);
+		}
+		const counts = remittance.count ? [remittance.count] : [1, 2, 3];
+		return counts.flatMap((count) => choicesFor(pool, free, count, credit.amountCents));
+	};
+
+	const take = (choice: Choice) => {
+		const ids: number[] = [];
+		for (const [kind, count] of choice) {
+			const already = used.get(kind.key) ?? 0;
+			ids.push(...kind.members.slice(already, already + count).map((payment) => payment.id));
+			used.set(kind.key, already + count);
+		}
+		return ids;
+	};
+
+	const auto: Matching['auto'] = [];
+	const done = new Set<number>();
+	let progress = true;
+	while (progress) {
+		progress = false;
+		for (const { credit, remittance } of queue) {
+			if (done.has(credit.id)) continue;
+			const feasible = options(credit, remittance);
+			if (feasible.length !== 1) continue;
+			auto.push({ creditId: credit.id, paymentIds: take(feasible[0]!) });
+			done.add(credit.id);
+			progress = true;
+		}
+	}
+	const ambiguous: Matching['ambiguous'] = [];
+	const unmatched: number[] = [];
+	for (const { credit, remittance } of queue) {
+		if (done.has(credit.id)) continue;
+		const feasible = options(credit, remittance);
+		if (!feasible.length) {
+			unmatched.push(credit.id);
+			continue;
+		}
+		ambiguous.push({
+			creditId: credit.id,
+			options: feasible.map((choice) =>
+				choice.flatMap(([kind, count]) =>
+					kind.members
+						.slice(used.get(kind.key) ?? 0, (used.get(kind.key) ?? 0) + count)
+						.map((payment) => payment.id)
+				)
+			)
+		});
+	}
+	return { auto, ambiguous, unmatched };
+}

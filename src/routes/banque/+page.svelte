@@ -19,6 +19,7 @@
 	<Button href="/banque/operations?etat=a-traiter">Opérations à traiter ({data.openCount})</Button>
 	<Button href="/banque/operations" variant="secondary">Toutes les opérations</Button>
 	<Button href="/banque/regles" variant="secondary">Règles de classement</Button>
+	<Button href="/banque/encaissements" variant="secondary">Encaissements</Button>
 </PageHeader>
 
 {#if last && last < data.staleBefore}

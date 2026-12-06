@@ -5,6 +5,9 @@
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import SearchField from '#lib/components/ui/SearchField.svelte';
+	import { fullControl } from '#lib/components/ui/styles';
+	import { salesStatuses } from '#lib/domain/labels';
 	import YearFilter from '#lib/components/YearFilter.svelte';
 	import { formatDate } from '#lib/domain/dates';
 
@@ -14,7 +17,12 @@
 </script>
 
 <PageHeader title={quotes ? 'Devis' : 'Factures et avoirs'}>
-	{#if quotes}<Button href="/ventes/produits" variant="secondary">Produits</Button>{/if}
+	{#if quotes}<Button href="/ventes/produits" variant="secondary">Produits</Button>{:else}<Button
+			href="/ventes/chiffre-affaires"
+			variant="secondary"
+		>
+			Chiffre d’affaires
+		</Button>{/if}
 	<Button href="/ventes/nouveau?type={type}">
 		{quotes ? 'Créer un devis' : 'Créer une facture'}
 	</Button>
@@ -23,11 +31,22 @@
 <Card>
 	<YearFilter years={data.years} selected={data.selected}>
 		<input type="hidden" name="type" value={type} />
+		<SearchField label="Rechercher" placeholder="Client, objet, numéro…" value={data.search} />
+		<label class="flex flex-col gap-1">
+			<span class="font-medium">Statut</span>
+			<select name="statut" class={fullControl}>
+				<option value="">Tous</option>
+				{#each Object.entries(salesStatuses) as [value, label] (value)}
+					<option {value} selected={value === data.status}>{label}</option>
+				{/each}
+			</select>
+		</label>
 	</YearFilter>
 	<DataTable
 		caption={quotes ? 'Liste des devis' : 'Liste des factures'}
 		columns={['Numéro', 'Date', 'Client et objet', 'Total', 'Statut']}
 		rows={data.sales}
+		empty="Aucun document ne correspond."
 	>
 		{#snippet cells(sale)}
 			<td><a href="/ventes/{sale.id}">{sale.number ?? 'Brouillon'}</a></td>

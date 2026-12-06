@@ -8,13 +8,20 @@ import {
 	paymentMethod,
 	required
 } from '#lib/server/forms';
+import { matchesText } from '#lib/domain/search';
 import { listCategories } from '#lib/server/services/directory';
 import * as operations from '#lib/server/services/operations';
 
-export const load = async () => ({
-	categories: await listCategories('INCOME'),
-	operations: await operations.listOperations()
-});
+export const load = async ({ url }) => {
+	const search = url.searchParams.get('q') ?? '';
+	return {
+		search,
+		categories: await listCategories('INCOME'),
+		operations: (await operations.listOperations()).filter((entry) =>
+			matchesText(search, entry.label)
+		)
+	};
+};
 
 const positive = hundredths.refine((value) => value > 0, 'Le montant doit être positif.');
 const shape = { date: pastDate, label: required, amount: positive };

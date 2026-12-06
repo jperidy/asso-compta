@@ -159,6 +159,42 @@
 				</table>
 			</div>
 		{/if}
+		{#if data.ordered.invoices > 0}
+			<div>
+				<table class="w-full max-w-2xl text-sm sm:text-base">
+					<caption class="text-left font-semibold">
+						Commandé en {data.year} et reste à encaisser
+					</caption>
+					<tbody>
+						<tr class="border-line border-b">
+							<th scope="row" class="text-left font-normal">Chiffre d’affaires commandé</th>
+							<td class="text-right tabular-nums">{formatEuros(data.ordered.orderedCents)}</td>
+						</tr>
+						<tr class="border-line border-b">
+							<th scope="row" class="text-left font-normal">dont déjà encaissé</th>
+							<td class="text-right tabular-nums">{formatEuros(data.ordered.receivedCents)}</td>
+						</tr>
+						<tr class="border-line border-b">
+							<th scope="row" class="text-left font-semibold">Reste à encaisser</th>
+							<td class="text-right font-semibold tabular-nums">
+								{formatEuros(data.ordered.remainingCents)}
+							</td>
+						</tr>
+						<tr class="border-line border-b">
+							<th scope="row" class="text-left font-normal">
+								Commandé pour un service après le 31 décembre {data.year}
+							</th>
+							<td class="text-right tabular-nums">{formatEuros(data.ordered.nextYearCents)}</td>
+						</tr>
+					</tbody>
+				</table>
+				<p class="text-muted mt-1 text-sm">
+					Factures de l’application et commandes reprises d’un outil externe ; les ventes qui n’y
+					figurent pas sont absentes. La part pour un service après le 31 décembre se rattache à
+					l’exercice suivant (<a href="/exports/regularisations">régularisations de clôture</a>).
+				</p>
+			</div>
+		{/if}
 	</Card>
 
 	{#if data.funding.totals.some(Boolean)}

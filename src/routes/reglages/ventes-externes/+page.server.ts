@@ -1,0 +1,112 @@
+import { z } from 'zod';
+import { connectors } from '#lib/domain/connectors';
+import { decodeText } from '#lib/domain/csv';
+import { parseSalesExchange, suggestAccount, summarise } from '#lib/domain/sales-import';
+import { BusinessError } from '#lib/server/errors';
+import { action, files, parse, text } from '#lib/server/forms';
+import {
+	alreadyImported,
+	importSales,
+	revenueAccounts,
+	savedAccounts
+} from '#lib/server/services/sales-import';
+
+export const load = async () => ({
+	accounts: await revenueAccounts(),
+	connectors: connectors.map(({ id, label, system, files }) => ({ id, label, system, files }))
+});
+
+const read = async (data: FormData, name: string) => {
+	const [file] = files(data, name);
+	return file ? decodeText(new Uint8Array(await file.arrayBuffer())) : '';
+};
+
+function analyse(salesContent: string, paymentsContent: string) {
+	try {
+		return parseSalesExchange(salesContent, paymentsContent);
+	} catch (error) {
+		throw new BusinessError((error as Error).message);
+	}
+}
+
+const system = z.string().trim().min(1, 'Indiquez le nom de l’outil de vente.').max(100);
+
+export const actions = {
+	analyse: action(async (data) => {
+		const connector = connectors.find((item) => item.id === data.get('connector'));
+		if (!connector) throw new BusinessError('Choisissez l’outil de vente.');
+		const name = connector.system || parse({ system }, data).system;
+		const contents: Record<string, string> = {};
+		for (const file of connector.files) {
+			contents[file.key] = await read(data, `${connector.id}-${file.key}`);
+			if (file.required && !contents[file.key]) {
+				throw new BusinessError(`Choisissez le fichier « ${file.label} ».`);
+			}
+		}
+		let converted;
+		try {
+			converted = connector.convert(contents);
+		} catch (error) {
+			throw new BusinessError((error as Error).message);
+		}
+		const exchange = analyse(converted.sales, converted.payments);
+		if (!exchange.sales.length) throw new BusinessError('Le fichier ne contient aucune commande.');
+		const summary = summarise(exchange);
+		const chart = new Set((await revenueAccounts()).map((account) => account.code));
+		const saved = await savedAccounts(name);
+		return {
+			preview: {
+				system: name,
+				salesContent: converted.sales,
+				paymentsContent: converted.payments,
+				salesCount: exchange.sales.length,
+				paymentsCount: exchange.payments.length,
+				salesCents: summary.salesCents,
+				paymentsCents: summary.paymentsCents,
+				alreadyImported: await alreadyImported(
+					name,
+					exchange.sales.map((sale) => sale.reference)
+				),
+				unpaid: summary.unpaid.length,
+				overpaid: summary.overpaid.map((sale) => sale.reference).slice(0, 20),
+				orphans: summary.orphanPayments.length,
+				methods: summary.methods,
+				warnings: converted.warnings,
+				rejected: exchange.rejected.slice(0, 30),
+				rejectedCount: exchange.rejected.length,
+				accounts: summary.accounts.map((use) => ({
+					...use,
+					suggestion: saved.get(use.code) ?? suggestAccount(use.code, chart)
+				})),
+				fileNames: connector.files
+					.map((file) => files(data, `${connector.id}-${file.key}`)[0]?.name)
+					.filter(Boolean)
+					.join(', ')
+			}
+		};
+	}),
+	confirm: action(async (data) => {
+		const input = parse(
+			{
+				system,
+				salesContent: z.string().min(1).max(8_000_000),
+				paymentsContent: z.string().max(8_000_000),
+				fileNames: text
+			},
+			data
+		);
+		const exchange = analyse(input.salesContent, input.paymentsContent);
+		const accounts: Record<string, string> = {};
+		for (const [index, code] of data.getAll('code').entries()) {
+			accounts[String(code)] = String(data.get(`account-${index}`) ?? '');
+		}
+		const result = await importSales(exchange.sales, exchange.payments, {
+			system: input.system,
+			fileNames: input.fileNames,
+			accounts
+		});
+		return {
+			done: `${result.created} ventes reprises (${result.skipped} déjà présentes), ${result.paymentsAdded} paiements ajoutés (${result.paymentsSkipped} déjà présents).`
+		};
+	})
+};

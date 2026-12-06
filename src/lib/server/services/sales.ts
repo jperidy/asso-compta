@@ -114,6 +114,11 @@ async function inStatus(tx: Tx, id: number, ...statuses: string[]) {
 		where: { id },
 		include: { contact: true, category: true, lines: { orderBy: { position: 'asc' } } }
 	});
+	if (document.externalSystem) {
+		throw new BusinessError(
+			`Cette vente vient de ${document.externalSystem} : elle se modifie dans cet outil.`
+		);
+	}
 	if (!statuses.includes(document.status)) {
 		throw new BusinessError('Cette action n’est pas possible dans l’état actuel du document.');
 	}

@@ -81,6 +81,8 @@ model Organization {
   marginBasisPoints     Int       @default(1000)
   // Supporting documents are only chased from this date; empty: always
   receiptsFrom          String    @default("")
+  // Modules switched off, by name, separated by commas; none by default
+  disabledModules       String    @default("")
   setupCompletedAt      DateTime?
   smtpHost              String    @default("")
   smtpPort              Int       @default(587)
@@ -127,6 +129,16 @@ model LoginAttempt {
   email       String    @id
   failures    Int       @default(0)
   lockedUntil DateTime?
+}
+
+enum ReceiptMethod {
+  TRANSFER
+  CARD
+  DIRECT_DEBIT
+  CHEQUE
+  CASH
+  HOLIDAY_VOUCHER
+  OTHER
 }
 
 model FiscalYear {
@@ -238,6 +250,15 @@ model SalesDocument {
   lines               SalesLine[]
   attachments         Attachment[]
   bankMatch           BankMatch?
+  // Sales entered by an outside selling tool: its name, the order reference and its invoice numbers
+  externalSystem      String          @default("")
+  externalRef         String?
+  externalInvoiceRefs String          @default("") @db.VarChar(1000)
+  batchId             Int?
+  batch               ImportBatch?    @relation(fields: [batchId], references: [id])
+  payments            SalesPayment[]
+
+  @@unique([externalSystem, externalRef])
 }
 
 model SalesLine {
@@ -249,6 +270,57 @@ model SalesLine {
   quantityHundredths Int
   unit               String
   unitPriceCents     Int
+  // Day the service starts, when it is later than the sale: needed at year end
+  serviceStart       String        @default("")
+  serviceEnd         String        @default("")
+  accountCode        String        @default("")
+  productType        String        @default("")
+}
+
+/// One file import from a selling tool, kept to refuse a second import of the same data
+model ImportBatch {
+  id            Int             @id @default(autoincrement())
+  system        String
+  fileNames     String @db.VarChar(1000)
+  importedAt    DateTime        @default(now())
+  documentCount Int
+  paymentCount  Int
+  totalCents    Int
+  documents     SalesDocument[]
+  payments      SalesPayment[]
+}
+
+/// The account of this application that stands for a code of an outside tool's chart
+model ExternalAccountMap {
+  system      String
+  sourceCode  String
+  accountCode String
+
+  @@id([system, sourceCode])
+}
+
+/// Money received for a sale; several payments can arrive in one bank line
+model SalesPayment {
+  id             Int              @id @default(autoincrement())
+  documentId     Int?
+  document       SalesDocument?   @relation(fields: [documentId], references: [id])
+  date           String
+  method         ReceiptMethod
+  methodDetail   String           @default("")
+  amountCents    Int
+  invoiceRef     String           @default("")
+  externalSystem String           @default("")
+  externalKey    String?
+  transactionId  Int?
+  transaction    BankTransaction? @relation(fields: [transactionId], references: [id])
+  // AUTO, PROPOSED or MANUAL
+  linkSource     String           @default("")
+  batchId        Int?
+  batch          ImportBatch?     @relation(fields: [batchId], references: [id])
+
+  @@unique([externalSystem, externalKey])
+  @@index([date])
+  @@index([transactionId])
 }
 
 model Attachment {
@@ -321,22 +393,23 @@ model BankAccount {
 }
 
 model BankTransaction {
-  id           Int         @id @default(autoincrement())
+  id           Int            @id @default(autoincrement())
   accountId    Int
-  account      BankAccount @relation(fields: [accountId], references: [id])
+  account      BankAccount    @relation(fields: [accountId], references: [id])
   fitid        String
   date         String
   amountCents  Int
   label        String @db.VarChar(500)
-  reference    String      @default("") @db.VarChar(500)
-  posted       Boolean     @default(false)
-  ignored      Boolean     @default(false)
-  archived     Boolean     @default(false)
+  reference    String         @default("") @db.VarChar(500)
+  posted       Boolean        @default(false)
+  ignored      Boolean        @default(false)
+  archived     Boolean        @default(false)
   budgetLineId Int?
-  budgetLine   BudgetLine? @relation(fields: [budgetLineId], references: [id])
+  budgetLine   BudgetLine?    @relation(fields: [budgetLineId], references: [id])
   // RULE or MANUAL; empty for imported history, whose origin is unknown
-  budgetSource String      @default("")
+  budgetSource String         @default("")
   matches      BankMatch[]
+  payments     SalesPayment[]
 
   @@unique([accountId, fitid])
   @@index([date])

@@ -89,6 +89,28 @@ the reversal is dated today.
 - The investment plan creates no entry. Its depreciation is a straight-line indication, one full
   year, per year of purchase.
 
+## Sales from an outside tool
+
+An imported order is an invoice dated on the order date. Its entry (journal VE) debits 411 and
+credits the revenue accounts chosen for each code of the tool, so revenue follows the order, not the
+payment. Each payment tied to an order is booked the way a local invoice payment is, on its own
+date: debit 512 (53 for cash), credit 411, so that a part payment leaves 411 open and an overpayment
+leaves it in credit. A payment with no order yet books nothing until its order arrives. All
+methods go to 512 or 53 for now, whatever the real delay (cheques to deposit, holiday vouchers
+reimbursed weeks later): refining this belongs with the bank matching. External sales are not
+offered to match a bank line as invoices. Each line keeps the day its service starts, which year-end
+cut-off needs (prepaid income, 487; advances and unused gift vouchers, 419); the import posts none
+of that. Sources read: the ANC non-profit collection (règlement 2018-06) and the PCG for account 487.
+
+Matching a payment with a bank line posts nothing: the payment already debited 512, the link only
+records which line holds the money. Linking is automatic only when a single combination fits
+(same method and amount are interchangeable, oldest first); otherwise the user chooses.
+
+Year-end cut-off (Exports > Régularisations de clôture) proposes, from the line service dates and the
+gift-voucher products, the share of revenue that belongs to the next year (credit 487 or 419 against
+the revenue account). Each kind is one miscellaneous-operations entry (OD) on the last day of the
+year, reversed the next day; cancelling it reverses both. The revenue report is before these entries.
+
 ## To be confirmed by an accountant
 
 None of the following has been validated by a professional.
@@ -106,6 +128,8 @@ None of the following has been validated by a professional.
 - Splitting loan instalments between 164 and 6611, entered by hand from the loan schedule.
 - The legal wording on quotes and invoices (VAT, late payment, recovery fee for professionals).
 - Electronic invoicing obligations for an association not subject to VAT.
+- Prepaid income (487), advances (419), gift vouchers sold and not used, orders not yet paid for a
+  service of the next year.
 
 ## Not covered
 

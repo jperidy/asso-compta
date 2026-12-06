@@ -6,8 +6,12 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import StatTile from '#lib/components/ui/StatTile.svelte';
 	import { formatDate } from '#lib/domain/dates';
+	import { isEnabled } from '#lib/domain/modules';
 
 	let { data } = $props();
+	const bankOn = $derived(isEnabled('/banque', data.disabledModules));
+	const bankOpen = $derived(bankOn ? data.bankOpen : 0);
+	const bankStale = $derived(bankOn ? data.bankStale : null);
 
 	interface Task {
 		href: string;
@@ -102,20 +106,20 @@
 	</Card>
 {/if}
 
-{#if data.bankOpen || data.bankStale}
+{#if bankOpen || bankStale}
 	<Card title="Banque">
-		{#if data.bankOpen}
-			<p><a href="/banque/operations?etat=a-traiter">{data.bankOpen} opération(s) à traiter</a></p>
+		{#if bankOpen}
+			<p><a href="/banque/operations?etat=a-traiter">{bankOpen} opération(s) à traiter</a></p>
 		{/if}
-		{#if data.bankStale}
+		{#if bankStale}
 			<p>
-				<a href="/banque">Importer un relevé</a> : le dernier date du {formatDate(data.bankStale)}.
+				<a href="/banque">Importer un relevé</a> : le dernier date du {formatDate(bankStale)}.
 			</p>
 		{/if}
 	</Card>
 {/if}
 
-{#if groups.length === 0 && !data.bankOpen && !data.bankStale && !data.integrityErrors}
+{#if groups.length === 0 && !bankOpen && !bankStale && !data.integrityErrors}
 	<Card><p>Tout est à jour. Aucune action en attente.</p></Card>
 {/if}
 

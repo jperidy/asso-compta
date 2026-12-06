@@ -1,0 +1,168 @@
+<script lang="ts">
+	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
+	import Form from '#lib/components/ui/Form.svelte';
+	import Money from '#lib/components/ui/Money.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { formatDate } from '#lib/domain/dates';
+	import DataTable from '#lib/components/ui/DataTable.svelte';
+	import { gapAlertCents } from '#lib/domain/collection-checks';
+	import { receiptMethods } from '#lib/domain/labels';
+
+	let { data, form } = $props();
+</script>
+
+<PageHeader
+	title="Encaissements et banque"
+	back={['/banque', 'Banque']}
+	description="Rapproche les remises de cartes, de chèques et les virements des paiements des ventes importées."
+/>
+
+{#if form && 'done' in form}<p role="status">{form.done}</p>{/if}
+
+<Card title="Rapprochement automatique">
+	<p>
+		{data.proposals.autoCount} opérations ont un seul groupe de paiements possible.
+		{data.proposals.ambiguous.length} demandent votre choix,
+		{data.proposals.unmatched.length} n’ont pas de correspondance. {data.proposals.unlinkedPayments}
+		paiements ne sont rapprochés d’aucune opération.
+	</p>
+	<Form action="?/auto">
+		<div><Button disabled={!data.proposals.autoCount}>Rapprocher automatiquement</Button></div>
+	</Form>
+</Card>
+
+{#if data.proposals.ambiguous.length}
+	<Card
+		title="À choisir"
+		description="Plusieurs groupes de paiements donnent le même total : choisissez le bon."
+	>
+		{#each data.proposals.ambiguous as item (item.line.id)}
+			<Form action="?/choose">
+				<input type="hidden" name="line" value={item.line.id} />
+				<fieldset class="flex flex-col gap-2">
+					<legend class="font-medium">
+						{formatDate(item.line.date)} : {item.line.label}
+						(<Money cents={item.line.amountCents} />)
+					</legend>
+					{#each item.options as option, index (index)}
+						<label class="flex gap-2">
+							<input
+								type="radio"
+								name="option"
+								value={option.map((payment) => payment.id).join(',')}
+								required
+							/>
+							<span>
+								{#each option as payment (payment.id)}
+									{formatDate(payment.date)}
+									<Money cents={payment.amountCents} />
+									{payment.customer}{payment.invoiceRef ? ` (${payment.invoiceRef})` : ''}
+									;
+								{/each}
+							</span>
+						</label>
+					{/each}
+				</fieldset>
+				<div><Button variant="secondary">Rapprocher</Button></div>
+			</Form>
+		{/each}
+	</Card>
+{/if}
+
+{#if data.proposals.unmatched.length}
+	<Card
+		title="Sans correspondance"
+		description="Remises ou virements dont aucun groupe de paiements ne donne le total, souvent des ventes saisies hors de l’outil."
+	>
+		<ul class="list-disc pl-5">
+			{#each data.proposals.unmatched as line (line.id)}
+				<li>
+					<a href="/banque/operations/{line.id}">{formatDate(line.date)}</a> : {line.label}
+					(<Money cents={line.amountCents} />)
+				</li>
+			{/each}
+		</ul>
+		<p class="text-muted">Modes concernés : {Object.values(receiptMethods).join(', ')}.</p>
+	</Card>
+{/if}
+
+<h2>Contrôles</h2>
+
+<Card
+	title="Écart mensuel entre les ventes et la banque"
+	description="Pour les cartes et les chèques : ce que l’outil de vente a encaissé, ce que la banque a reçu, et l’écart cumulé. Un écart qui s’installe signale un oubli."
+>
+	<DataTable
+		caption="Écart mensuel entre paiements et banque"
+		columns={['Mois', 'Mode', 'Paiements', 'Banque', 'Écart cumulé']}
+		rows={data.checks.gaps}
+		empty="Aucun paiement ni remise sur la période."
+	>
+		{#snippet cells(row)}
+			<td>{row.month}</td>
+			<td>{receiptMethods[row.method]}</td>
+			<td class="text-right"><Money cents={row.paymentsCents} /></td>
+			<td class="text-right"><Money cents={row.bankCents} /></td>
+			<td
+				class={[
+					'text-right',
+					Math.abs(row.cumulativeCents) > gapAlertCents && 'font-bold text-red-700'
+				]}
+			>
+				<Money cents={row.cumulativeCents} />
+				{#if Math.abs(row.cumulativeCents) > gapAlertCents}(à vérifier){/if}
+			</td>
+		{/snippet}
+	</DataTable>
+</Card>
+
+<Card
+	title="Paiements absents de la banque"
+	description="Cartes (10 jours), chèques (30 jours) et virements (45 jours) saisis dans l’outil de vente mais retrouvés sur aucune opération bancaire."
+>
+	<p>
+		{data.checks.overdueCount} paiements pour <Money cents={data.checks.overdueCents} />.
+	</p>
+	<DataTable
+		caption="Paiements absents de la banque"
+		columns={['Date', 'Mode', 'Client', 'Référence', 'Montant']}
+		rows={data.checks.overdue}
+		empty="Aucun paiement en retard."
+	>
+		{#snippet cells(row)}
+			<td>{formatDate(row.date)}</td>
+			<td>{receiptMethods[row.method]}</td>
+			<td>{row.customer}</td>
+			<td>{row.reference}</td>
+			<td class="text-right"><Money cents={row.amountCents} /></td>
+		{/snippet}
+	</DataTable>
+</Card>
+
+<Card
+	title="Factures peut-être saisies deux fois"
+	description="Une vente importée de l’outil externe et une facture faite ici pour le même client, à une date et un montant voisins."
+>
+	<DataTable
+		caption="Factures possiblement en double"
+		columns={['Outil externe', 'Facture ici', 'Client', 'Montants']}
+		rows={data.checks.duplicates}
+		empty="Aucun doublon probable."
+	>
+		{#snippet cells(row)}
+			<td>
+				<a href="/ventes/{row.external.id}">{row.external.reference}</a> du {formatDate(
+					row.external.date
+				)}
+			</td>
+			<td>
+				<a href="/ventes/{row.local.id}">{row.local.reference}</a> du {formatDate(row.local.date)}
+			</td>
+			<td>{row.local.contactName}</td>
+			<td>
+				<Money cents={row.external.totalCents} /> et <Money cents={row.local.totalCents} />
+			</td>
+		{/snippet}
+	</DataTable>
+</Card>

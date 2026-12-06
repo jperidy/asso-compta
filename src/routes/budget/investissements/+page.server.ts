@@ -18,6 +18,7 @@ export const load = async ({ url }) => {
 	const current = Number(today().slice(0, 4));
 	const from = Number(url.searchParams.get('depuis')) || current;
 	return {
+		search: url.searchParams.get('q') ?? '',
 		items,
 		from,
 		years: [...new Set([current, ...items.map((i) => i.year)])].sort(),

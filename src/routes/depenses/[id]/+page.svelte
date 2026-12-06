@@ -145,6 +145,7 @@
 							type="search"
 							name="recherche"
 							class={fullControl}
+							placeholder="Ex. nom du fournisseur ou 120,50"
 							defaultValue={data.search}
 							aria-describedby="operation-help"
 						/>

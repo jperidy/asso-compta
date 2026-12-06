@@ -6,25 +6,28 @@
 	import Toasts from '#lib/components/ui/Toasts.svelte';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import { roles } from '#lib/domain/labels';
+	import { isEnabled } from '#lib/domain/modules';
 
 	let { data, children } = $props();
 
 	let open = $state(false);
 	afterNavigate(() => (open = false));
 
-	const links = $derived([
-		['/', 'Tableau de bord', 'home'],
-		['/depenses', 'Dépenses', 'receipt'],
-		['/ventes?type=devis', 'Devis', 'quote'],
-		['/ventes?type=factures', 'Factures', 'invoice'],
-		['/operations', 'Recettes et caisse', 'wallet'],
-		['/banque', 'Banque', 'bank'],
-		['/budget', 'Budget', 'chart'],
-		['/contacts', 'Contacts', 'users'],
-		['/exports', 'Comptabilité', 'book'],
-		...(data.user?.role === 'ADMIN' ? [['/reglages', 'Réglages', 'settings']] : []),
-		['/aide', 'Aide', 'help']
-	] as [string, string, IconName][]);
+	const links = $derived(
+		[
+			['/', 'Tableau de bord', 'home'],
+			['/depenses', 'Dépenses', 'receipt'],
+			['/ventes?type=devis', 'Devis', 'quote'],
+			['/ventes?type=factures', 'Factures', 'invoice'],
+			['/operations', 'Recettes et caisse', 'wallet'],
+			['/banque', 'Banque', 'bank'],
+			['/budget', 'Budget', 'chart'],
+			['/contacts', 'Contacts', 'users'],
+			['/exports', 'Comptabilité', 'book'],
+			...(data.user?.role === 'ADMIN' ? [['/reglages', 'Réglages', 'settings']] : []),
+			['/aide', 'Aide', 'help']
+		].filter(([href]) => isEnabled(href!, data.disabledModules)) as [string, string, IconName][]
+	);
 
 	const current = (href: string) => {
 		const [path, query] = href.split('?');

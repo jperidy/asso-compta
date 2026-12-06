@@ -15,6 +15,7 @@ import { today } from '#lib/domain/dates';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import { overview } from './bank';
+import { orderedRevenue } from './revenue';
 
 export const listBudgetLines = () =>
 	db().budgetLine.findMany({ orderBy: [{ position: 'asc' }, { id: 'asc' }] });
@@ -235,6 +236,7 @@ export async function budgetReport(requested?: number, estimate: Estimate = 'smo
 		funderIds: funders.map((f) => f.id),
 		year,
 		estimate,
+		ordered: await orderedRevenue(year),
 		asOf: cutoff,
 		current,
 		rows,

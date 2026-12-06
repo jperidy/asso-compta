@@ -39,6 +39,24 @@
   ajuster > Enregistrer.
 - **Reprise d’un tableur** : Banque > importer un relevé > Réglages > Reprise de données > déposer
   les fichiers CSV.
+- **Ventes d’un outil externe** : Réglages > Ventes externes > choisir l’outil (OuiRésa ou format
+  standard) > déposer ses fichiers > Analyser > lire les points à vérifier et les totaux > choisir un
+  compte de l’application pour chaque code comptable du fichier (retenu pour les imports suivants) >
+  Importer. Chaque commande devient une facture non modifiable ici ; reprendre les mêmes fichiers ne
+  crée aucun doublon, et un paiement arrivé plus tard complète la commande. Pour un autre outil : mettre
+  ses données au format standard (commandes avec lignes, paiements), ou ajouter un connecteur dans
+  `src/lib/domain/connectors/`.
+- **Chiffre d’affaires par produit** : Ventes > Chiffre d’affaires : répartition par type de produit,
+  compte, mois, meilleurs produits et encaissements par mode ; export CSV. Il se lit avant les
+  régularisations de clôture.
+- **Rapprocher les encaissements** : Banque > Encaissements : les paiements repris d’un outil externe
+  sont reliés aux crédits du relevé (automatique si une seule solution, sinon à choisir) ; la même
+  page contrôle les écarts mensuels, les paiements absents de la banque et les factures en double.
+  Annuler un lien : détail de l’opération > Annuler le rapprochement.
+- **Régularisations de clôture** : Exports > Régularisations de clôture : vérifier les propositions
+  (produits constatés d’avance, bons cadeaux), enregistrer ; l’écriture est extournée le lendemain.
+- **Modules** : Réglages > Modules : désactiver Banque, Budget, Ventes externes ou Régularisations ;
+  menus et pages disparaissent, les données restent.
 - **Cabinet comptable** : Comptabilité > exercice > Télécharger l’archive complète (écritures, opérations
   bancaires classées et justificatifs).
 
@@ -50,3 +68,11 @@
 Réglages, Contrôles (administrateurs). Le tableau de bord signale les anomalies. Chaque anomalie est
 expliquée avec ses numéros techniques ; le rapport est affiché tel qu'il serait envoyé, puis envoyé au
 mainteneur (si `MAINTAINER_EMAIL` et l'e-mail sont configurés) ou téléchargé.
+
+## Chercher dans les listes
+
+Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ
+« Rechercher » (tous les mots saisis doivent apparaître, sans tenir compte des accents ni des majuscules)
+avec un exemple en grisé. Dépenses : catégorie ; devis et factures : statut ; contacts : client ou
+fournisseur ; produits : proposés ou masqués ; catégories : dépense ou recette. Les filtres passent par
+l'adresse de la page, ils marchent sans JavaScript.

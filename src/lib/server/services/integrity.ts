@@ -41,6 +41,8 @@ async function load(): Promise<CheckData> {
 				totalCents: true,
 				discountBasisPoints: true,
 				lines: { select: { quantityHundredths: true, unitPriceCents: true } },
+				externalSystem: true,
+				payments: { select: { amountCents: true } },
 				bankMatch: { select: { id: true } }
 			}
 		})
@@ -56,7 +58,12 @@ async function load(): Promise<CheckData> {
 			cancelled: p.cancelledAt !== null,
 			matched: p.bankMatch !== null
 		})),
-		sales: sales.map(({ bankMatch, ...sale }) => ({ ...sale, matched: bankMatch !== null }))
+		sales: sales.map(({ bankMatch, externalSystem, payments, ...sale }) => ({
+			...sale,
+			matched: bankMatch !== null,
+			external: externalSystem !== '',
+			receivedCents: payments.reduce((sum, payment) => sum + payment.amountCents, 0)
+		}))
 	};
 }
 
