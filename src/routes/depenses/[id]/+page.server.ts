@@ -16,9 +16,11 @@ import {
 export const load = async ({ params, url }) => {
 	const purchase = await getPurchase(Number(params.id));
 	if (!purchase) error(404, 'Dépense introuvable.');
+	const search = url.searchParams.get('recherche') ?? '';
 	return {
 		purchase,
-		bank: await operationsFor(purchase),
+		bank: await operationsFor(purchase, search),
+		search,
 		fileRejected: url.searchParams.has('fichier-refuse'),
 		...(await purchaseOptions())
 	};
@@ -38,7 +40,7 @@ export const actions = {
 	}),
 	link: action(async (data, { params }) => {
 		const { line } = parse({ line: id }, data);
-		await reconcile(line, [`purchase:${Number(params.id)}`]);
+		await reconcile(line, [`purchase:${Number(params.id)}`], true);
 		return { done: 'Dépense justifiée par l’opération bancaire.' };
 	}),
 	unlink: action(async (data) => {

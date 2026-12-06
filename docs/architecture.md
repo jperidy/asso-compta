@@ -27,3 +27,25 @@ Address suggestions use the Géoplateforme geocoder
 (https://data.geopf.fr/geocodage, https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage):
 no key, 50 requests per second per IP, Licence Ouverte 2.0. What the user types in an address field
 is sent to it. The fields stay usable by hand when it is unreachable.
+
+## Access
+
+Three roles: administrator (everything, including the settings), editor (records and prepares
+documents) and viewer (read only). Cost estimates of quotes (`canEstimateCosts`) are open to the
+first two: the hourly staff costs they rest on reach the browser of an editor, though the page that
+lists them in the settings stays administrator-only. Changing one's e-mail address asks for the
+current password, as the address receives the reset links.
+
+## Data check
+
+`src/lib/domain/integrity.ts` runs read-only checks on the books: unbalanced or out-of-year entries,
+reversals that are not the exact opposite of the entry they cancel, supplier and client balances that
+disagree with the paid state of a purchase or invoice, sale totals that differ from their lines, entries
+whose source no longer exists, accounts missing from the chart, gaps in entry and document numbering,
+bank matches on unpaid documents. Administrators see the result in Réglages, Contrôles, and a card on the
+dashboard when an error exists.
+
+The report sent to the maintainer holds only check codes, counts and technical numbers (never a name, a
+label or an amount) plus the application version, database kind and Node version. It is sent only when an
+administrator clicks the button after reading the preview, to the address in `MAINTAINER_EMAIL`, through
+the association's own mail settings. Without those two, the report can be downloaded and passed on by hand.

@@ -14,6 +14,7 @@
 </script>
 
 <PageHeader title={quotes ? 'Devis' : 'Factures et avoirs'}>
+	{#if quotes}<Button href="/ventes/produits" variant="secondary">Produits</Button>{/if}
 	<Button href="/ventes/nouveau?type={type}">
 		{quotes ? 'Créer un devis' : 'Créer une facture'}
 	</Button>

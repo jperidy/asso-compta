@@ -213,15 +213,95 @@ export function plausible(line: DatedAmount, candidate: Candidate) {
 		: candidate.date <= addDays(line.date, 7);
 }
 
+/** A payment may differ from its invoice by a few cents (rounding, currency conversion) */
+export const gapToleranceCents = 10;
+
 export function suggest(line: DatedAmount & { label: string }, candidates: Candidate[]) {
+	return (
+		candidates
+			.filter((c) => plausible(line, c))
+			.map((candidate) => ({
+				...candidate,
+				named: mentions(line.label, candidate.name),
+				gap: dayGap(line.date, candidate.date),
+				difference: line.amountCents - candidate.amountCents
+			}))
+			// A different amount is only believable when the label names the supplier
+			.filter((c) => c.difference === 0 || (c.named && Math.abs(c.difference) <= gapToleranceCents))
+			.sort(
+				(a, b) =>
+					Number(b.difference === 0) - Number(a.difference === 0) ||
+					Number(b.named) - Number(a.named) ||
+					a.gap - b.gap
+			)
+	);
+}
+
+/** Several invoices of a supplier named in the label that add up to the operation */
+export function groupings(line: DatedAmount & { label: string }, candidates: Candidate[]) {
+	const pool = candidates
+		.filter(
+			(c) =>
+				plausible(line, c) &&
+				mentions(line.label, c.name) &&
+				Math.sign(c.amountCents) === Math.sign(line.amountCents)
+		)
+		.sort((a, b) => dayGap(line.date, a.date) - dayGap(line.date, b.date))
+		.slice(0, 12);
+	const found: { items: Candidate[]; difference: number }[] = [];
+	const walk = (from: number, items: Candidate[], sum: number) => {
+		const difference = line.amountCents - sum;
+		if (items.length >= 2 && Math.abs(difference) <= gapToleranceCents) {
+			found.push({ items, difference });
+		}
+		if (items.length === 4) return;
+		for (let i = from; i < pool.length; i++) {
+			walk(i + 1, [...items, pool[i]!], sum + pool[i]!.amountCents);
+		}
+	};
+	walk(0, [], 0);
+	return found
+		.sort(
+			(a, b) => Math.abs(a.difference) - Math.abs(b.difference) || a.items.length - b.items.length
+		)
+		.slice(0, 5);
+}
+
+/** Every candidate in the direction of the line, the likeliest first: for a choice made by hand */
+export function rankCandidates(line: DatedAmount & { label: string }, candidates: Candidate[]) {
 	return candidates
-		.filter((c) => c.amountCents === line.amountCents && plausible(line, c))
+		.filter((c) => Math.sign(c.amountCents) === Math.sign(line.amountCents))
 		.map((candidate) => ({
 			...candidate,
 			named: mentions(line.label, candidate.name),
-			gap: dayGap(line.date, candidate.date)
+			gap: dayGap(line.date, candidate.date),
+			difference: line.amountCents - candidate.amountCents
 		}))
-		.sort((a, b) => Number(b.named) - Number(a.named) || a.gap - b.gap);
+		.sort(
+			(a, b) =>
+				Number(b.named) - Number(a.named) ||
+				Math.abs(a.difference) - Math.abs(b.difference) ||
+				a.gap - b.gap
+		);
+}
+
+export interface Hint {
+	kind: 'exact' | 'near' | 'group';
+	text: string;
+}
+
+/** What the list says about an operation that something may settle */
+export function hintFor(
+	line: DatedAmount & { label: string },
+	candidates: Candidate[]
+): Hint | null {
+	const [best] = suggest(line, candidates);
+	if (best) {
+		const kind = best.difference === 0 ? 'exact' : 'near';
+		return { kind, text: best.name };
+	}
+	const [group] = groupings(line, candidates);
+	return group ? { kind: 'group', text: group.items.map((item) => item.name).join(' + ') } : null;
 }
 
 /** Suggestions safe enough to be accepted in bulk: one named candidate that no other line wants */
@@ -230,7 +310,7 @@ export function obviousMatches<Line extends DatedAmount & { id: number; label: s
 	candidates: Candidate[]
 ) {
 	const found = lines.flatMap((line) => {
-		const suggestions = suggest(line, candidates);
+		const suggestions = suggest(line, candidates).filter((c) => c.difference === 0);
 		let named = suggestions.filter((c) => c.named);
 		// Without a name, a payment recorded on the same day is just as telling
 		if (!named.length) named = suggestions.filter((c) => c.paid && c.gap <= 1);

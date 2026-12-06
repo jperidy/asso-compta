@@ -1,0 +1,296 @@
+import { totals } from './sales';
+
+export interface CheckEntry {
+	id: number;
+	fiscalYearId: number;
+	number: number;
+	journal: string;
+	date: string;
+	sourceType: string;
+	sourceId: number;
+	reversesId: number | null;
+	lines: { accountCode: string; debitCents: number; creditCents: number }[];
+}
+
+export interface CheckData {
+	years: { id: number; label: string; startDate: string; endDate: string }[];
+	accountCodes: string[];
+	entries: CheckEntry[];
+	purchases: {
+		id: number;
+		amountCents: number;
+		paid: boolean;
+		cancelled: boolean;
+		matched: boolean;
+	}[];
+	sales: {
+		id: number;
+		kind: string;
+		status: string;
+		number: string | null;
+		totalCents: number;
+		discountBasisPoints: number;
+		lines: { quantityHundredths: number; unitPriceCents: number }[];
+		matched: boolean;
+	}[];
+}
+
+export interface Finding {
+	code: string;
+	severity: 'error' | 'warning';
+	title: string;
+	advice: string;
+	count: number;
+	/** Technical references only (numbers, identifiers): no name, label or amount of the association */
+	refs: string[];
+}
+
+const shown = 15;
+const suppliers = ['401', '404', '467'];
+
+function finding(
+	code: string,
+	severity: Finding['severity'],
+	title: string,
+	advice: string,
+	refs: string[]
+): Finding[] {
+	if (!refs.length) return [];
+	return [{ code, severity, title, advice, count: refs.length, refs: refs.slice(0, shown) }];
+}
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+function netBySource(entries: CheckEntry[], type: string, accounts: (code: string) => boolean) {
+	const net = new Map<number, number>();
+	for (const entry of entries) {
+		if (entry.sourceType !== type) continue;
+		const cents = sum(
+			entry.lines
+				.filter((line) => accounts(line.accountCode))
+				.map((line) => line.creditCents - line.debitCents)
+		);
+		net.set(entry.sourceId, (net.get(entry.sourceId) ?? 0) + cents);
+	}
+	return net;
+}
+
+export function checkIntegrity(data: CheckData): Finding[] {
+	const year = (id: number) => data.years.find((y) => y.id === id)?.label ?? `#${id}`;
+	const entryRef = (entry: CheckEntry) => `écriture ${year(entry.fiscalYearId)}-${entry.number}`;
+	const byId = new Map(data.entries.map((entry) => [entry.id, entry]));
+	const known = new Set(data.accountCodes);
+
+	const unbalanced = data.entries.filter((entry) => {
+		const debit = sum(entry.lines.map((line) => line.debitCents));
+		const credit = sum(entry.lines.map((line) => line.creditCents));
+		const negative = entry.lines.some((line) => line.debitCents < 0 || line.creditCents < 0);
+		return entry.lines.length < 2 || debit !== credit || debit === 0 || negative;
+	});
+
+	const outsideYear = data.entries.filter((entry) => {
+		const y = data.years.find((candidate) => candidate.id === entry.fiscalYearId);
+		return !y || entry.date < y.startDate || entry.date > y.endDate;
+	});
+
+	const gaps = data.years.flatMap((y) => {
+		const numbers = new Set(
+			data.entries.filter((e) => e.fiscalYearId === y.id).map((e) => e.number)
+		);
+		const missing = Array.from({ length: Math.max(0, ...numbers) }, (_, i) => i + 1).filter(
+			(n) => !numbers.has(n)
+		);
+		return missing.map((n) => `exercice ${y.label}, numéro ${n}`);
+	});
+
+	const unknownAccounts = [
+		...new Set(
+			data.entries.flatMap((entry) =>
+				entry.lines.filter((line) => !known.has(line.accountCode)).map((line) => line.accountCode)
+			)
+		)
+	];
+
+	const badReversals = data.entries.filter((entry) => {
+		const original = entry.reversesId === null ? undefined : byId.get(entry.reversesId);
+		if (entry.reversesId === null) return false;
+		if (!original) return true;
+		const signature = (lines: CheckEntry['lines'], swap: boolean) =>
+			lines
+				.map(
+					(l) =>
+						`${l.accountCode}:${swap ? l.creditCents : l.debitCents}:${swap ? l.debitCents : l.creditCents}`
+				)
+				.sort()
+				.join('|');
+		return signature(entry.lines, false) !== signature(original.lines, true);
+	});
+
+	const purchaseIds = new Set(data.purchases.map((p) => p.id));
+	const saleIds = new Set(data.sales.map((s) => s.id));
+	const orphans = data.entries.filter(
+		(entry) =>
+			(entry.sourceType === 'PURCHASE' && !purchaseIds.has(entry.sourceId)) ||
+			(entry.sourceType === 'SALE' && !saleIds.has(entry.sourceId))
+	);
+
+	const owed = netBySource(data.entries, 'PURCHASE', (code) =>
+		suppliers.some((prefix) => code.startsWith(prefix))
+	);
+	const wrongPurchases = data.purchases.filter((purchase) => {
+		const expected = purchase.cancelled || purchase.paid ? 0 : purchase.amountCents;
+		return (owed.get(purchase.id) ?? 0) !== expected;
+	});
+
+	const receivable = netBySource(data.entries, 'SALE', (code) => code.startsWith('411'));
+	const wrongInvoices = data.sales.filter((sale) => {
+		if (sale.kind !== 'INVOICE' || !['ISSUED', 'PAID'].includes(sale.status)) return false;
+		const expected = sale.status === 'PAID' ? 0 : sale.totalCents;
+		return -(receivable.get(sale.id) ?? 0) !== expected;
+	});
+
+	const wrongTotals = data.sales.filter(
+		(sale) => totals(sale.lines, sale.discountBasisPoints).totalCents !== sale.totalCents
+	);
+
+	const numberGaps = new Map<string, number[]>();
+	for (const sale of data.sales) {
+		const match = /^([A-Z]*)(\d{4})-(\d+)$/.exec(sale.number ?? '');
+		if (!match) continue;
+		const key = `${sale.kind} ${match[2]}`;
+		numberGaps.set(key, [...(numberGaps.get(key) ?? []), Number(match[3])]);
+	}
+	const missingNumbers = [...numberGaps].flatMap(([key, numbers]) => {
+		const present = new Set(numbers);
+		const low = Math.min(...numbers);
+		const missing = Array.from(
+			{ length: Math.max(...numbers) - low + 1 },
+			(_, i) => low + i
+		).filter((n) => !present.has(n));
+		return missing.map((n) => `${key}, numéro ${n}`);
+	});
+
+	const staleMatches = [
+		...data.purchases
+			.filter((p) => p.matched && !p.paid && !p.cancelled)
+			.map((p) => `dépense ${p.id}`),
+		...data.sales
+			.filter((s) => s.matched && s.kind === 'INVOICE' && s.status !== 'PAID')
+			.map((s) => `facture ${s.id}`)
+	];
+
+	return [
+		...finding(
+			'entry-unbalanced',
+			'error',
+			'Écritures déséquilibrées',
+			'Le total des débits ne correspond pas à celui des crédits. Les comptes et exports sont faux.',
+			unbalanced.map(entryRef)
+		),
+		...finding(
+			'reversal-mismatch',
+			'error',
+			'Annulations qui ne reprennent pas l’écriture d’origine',
+			'Une écriture d’annulation devrait être exactement l’inverse de l’écriture annulée.',
+			badReversals.map(entryRef)
+		),
+		...finding(
+			'purchase-ledger',
+			'error',
+			'Dépenses dont la comptabilité ne correspond pas à l’état de paiement',
+			'Le solde fournisseur de ces dépenses ne correspond pas à « payée » ou « à payer ».',
+			wrongPurchases.map((p) => `dépense ${p.id}`)
+		),
+		...finding(
+			'invoice-ledger',
+			'error',
+			'Factures dont la comptabilité ne correspond pas à l’état de paiement',
+			'Le solde client de ces factures ne correspond pas à « payée » ou « à encaisser ».',
+			wrongInvoices.map((s) => `facture ${s.id}`)
+		),
+		...finding(
+			'sale-total',
+			'error',
+			'Totaux de devis ou factures qui ne correspondent pas aux lignes',
+			'Le total enregistré diffère du calcul à partir des lignes et de la remise.',
+			wrongTotals.map((s) => `${s.kind === 'QUOTE' ? 'devis' : 'facture'} ${s.id}`)
+		),
+		...finding(
+			'orphan-entry',
+			'error',
+			'Écritures liées à une pièce qui n’existe plus',
+			'La dépense ou la vente d’origine est introuvable.',
+			orphans.map(entryRef)
+		),
+		...finding(
+			'entry-date',
+			'error',
+			'Écritures hors de leur exercice',
+			'La date de l’écriture n’appartient pas à l’exercice dans lequel elle est rangée.',
+			outsideYear.map(entryRef)
+		),
+		...finding(
+			'unknown-account',
+			'error',
+			'Comptes utilisés mais absents du plan comptable',
+			'Ces comptes figurent dans des écritures sans exister dans la liste des comptes.',
+			unknownAccounts.map((code) => `compte ${code}`)
+		),
+		...finding(
+			'stale-match',
+			'warning',
+			'Rapprochements bancaires sur des pièces non payées',
+			'Une opération bancaire est associée à une pièce qui n’est pas marquée payée.',
+			staleMatches
+		),
+		...finding(
+			'entry-numbering',
+			'warning',
+			'Trous dans la numérotation des écritures',
+			'Une numérotation continue est attendue sur chaque exercice.',
+			gaps
+		),
+		...finding(
+			'document-numbering',
+			'warning',
+			'Trous dans la numérotation des devis ou factures',
+			'La numérotation des documents émis doit être continue (un trou est normal si la suite a été réglée à la main).',
+			missingNumbers
+		)
+	];
+}
+
+export interface ReportMeta {
+	version: string;
+	database: string;
+	node: string;
+	date: string;
+	entries: number;
+}
+
+export function formatReport(findings: Finding[], meta: ReportMeta, note = '') {
+	const lines = [
+		'Rapport de contrôle des données',
+		'',
+		`Application : ${meta.version}`,
+		`Base de données : ${meta.database}`,
+		`Node : ${meta.node}`,
+		`Date : ${meta.date}`,
+		`Écritures contrôlées : ${meta.entries}`,
+		''
+	];
+	if (note.trim()) lines.push('Message de l’utilisateur :', note.trim(), '');
+	if (!findings.length) lines.push('Aucune anomalie détectée.');
+	for (const f of findings) {
+		lines.push(
+			`[${f.severity === 'error' ? 'ERREUR' : 'ATTENTION'}] ${f.code} : ${f.title} (${f.count})`,
+			...f.refs.map((ref) => `  - ${ref}`),
+			...(f.count > f.refs.length ? [`  … et ${f.count - f.refs.length} autre(s)`] : []),
+			''
+		);
+	}
+	lines.push(
+		'Ce rapport ne contient ni nom, ni libellé, ni montant : seulement des numéros techniques.'
+	);
+	return lines.join('\n');
+}

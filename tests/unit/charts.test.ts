@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { funderOf, funding } from '#lib/domain/funders';
-import { change, compare, resultWord, waterfall } from '#lib/domain/charts';
+import { change, compare, hundred, resultWord, waterfall } from '#lib/domain/charts';
 
 describe('waterfall', () => {
 	it('places each change where the previous step ended, below zero included', () => {
@@ -69,5 +69,37 @@ describe('funding', () => {
 		expect(result.investment).toEqual([0, 200]);
 		expect(result.expected).toEqual([0, 150]);
 		expect(result.totals).toEqual([100, 400]);
+	});
+});
+
+describe('hundred', () => {
+	const point = {
+		year: 2025,
+		forecast: false,
+		partial: false,
+		unclassifiedCents: -1000,
+		roleSums: {
+			REVENUE: 8000,
+			SUBSIDY: 2000,
+			STAFF: -5000,
+			DIRECT_COST: -1000,
+			EXTERNAL_COST: -2000
+		}
+	};
+
+	it('shares the income out and adds up to 100 €', () => {
+		const result = hundred(point)!;
+		expect(result.incomeCents).toBe(10_000);
+		expect(result.values).toEqual([5000, 1000, 2000, 1000, 1000]);
+		expect(result.values.reduce((a, b) => a + b, 0)).toBe(10_000);
+	});
+
+	it('shows a deficit as a negative remainder', () => {
+		const result = hundred({ ...point, roleSums: { ...point.roleSums, STAFF: -9000 } })!;
+		expect(result.values.at(-1)).toBeLessThan(0);
+	});
+
+	it('has nothing to share without income', () => {
+		expect(hundred({ ...point, roleSums: { STAFF: -100 } })).toBeNull();
 	});
 });

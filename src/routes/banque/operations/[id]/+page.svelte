@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CandidatePicker from '#lib/components/CandidatePicker.svelte';
 	import BankStatus from '#lib/components/BankStatus.svelte';
 	import TargetFields from '#lib/components/TargetFields.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -68,12 +69,18 @@
 	{/if}
 </Card>
 
-{#if data.open}
-	{#if data.available.length}
+{#if data.open || data.booked}
+	{#if data.choices.length}
 		<Card
 			title="Rapprocher avec une facture ou un mouvement déjà saisi"
 			description="À faire en priorité, pour ne pas compter deux fois."
 		>
+			{#if data.booked}
+				<p role="note">
+					Cette opération a été classée sans facture. La rapprocher annule ce classement et le
+					remplace par le paiement de la facture.
+				</p>
+			{/if}
 			{#if data.suggestions.length}
 				<ul class="flex flex-col gap-2">
 					{#each data.suggestions as suggestion (suggestion.key)}
@@ -83,6 +90,10 @@
 								<span class="text-muted block text-sm">
 									{suggestion.paid ? 'Payée ou saisie le' : 'À régler, datée du'}
 									{formatDate(suggestion.date)}
+									{#if suggestion.difference}
+										- facture de <Money cents={suggestion.amountCents} />, écart de
+										<Money cents={Math.abs(suggestion.difference)} /> enregistré à part
+									{/if}
 								</span>
 							</span>
 							<Form action="?/reconcile">
@@ -95,27 +106,47 @@
 			{:else}
 				<p class="text-muted">Aucun élément du même montant.</p>
 			{/if}
-			<details>
-				<summary class="cursor-pointer font-medium">Regrouper plusieurs éléments</summary>
-				<Form action="?/reconcile" class="mt-3 flex flex-col items-start gap-2">
-					<fieldset class="flex max-h-80 w-full flex-col gap-2 overflow-y-auto">
-						<legend>Leur total doit être égal au montant de l’opération</legend>
-						{#each data.available as candidate (candidate.key)}
-							<label class="flex gap-2">
-								<input type="checkbox" name="key" value={candidate.key} />
-								<span>
-									{formatDate(candidate.date)} - {candidate.name} -
-									<Money cents={candidate.amountCents} />
-								</span>
-							</label>
-						{/each}
-					</fieldset>
-					<Button>Rapprocher la sélection</Button>
-				</Form>
+			{#if data.groupings.length}
+				<h3 class="font-medium">Paiement groupé possible</h3>
+				<ul class="flex flex-col gap-2">
+					{#each data.groupings as grouping (grouping.items.map((i) => i.key).join())}
+						<li class="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-2">
+							<span>
+								{#each grouping.items as item, index (item.key)}
+									{index ? ' + ' : ''}<a href={href(item.key)}>{item.name}</a>
+									(<Money cents={item.amountCents} />)
+								{/each}
+								{#if grouping.difference}
+									<span class="text-muted block text-sm">
+										Écart de <Money cents={Math.abs(grouping.difference)} /> enregistré à part
+									</span>
+								{/if}
+							</span>
+							<Form action="?/reconcile">
+								{#each grouping.items as item (item.key)}
+									<input type="hidden" name="key" value={item.key} />
+								{/each}
+								<Button aria-label="Rapprocher avec ces {grouping.items.length} éléments">
+									Rapprocher les {grouping.items.length}
+								</Button>
+							</Form>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<details open={!data.suggestions.length && !data.groupings.length}>
+				<summary class="cursor-pointer font-medium">
+					Choisir moi-même une ou plusieurs factures ({data.choices.length})
+				</summary>
+				<div class="mt-3">
+					<CandidatePicker choices={data.choices} amountCents={data.line.amountCents} {href} />
+				</div>
 			</details>
 		</Card>
 	{/if}
+{/if}
 
+{#if data.open}
 	<Card
 		title="Classer sans facture"
 		description="Pour les recettes, salaires, frais bancaires, emprunts ou virements entre vos comptes. Une écriture comptable est créée."

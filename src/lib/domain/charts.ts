@@ -130,3 +130,41 @@ export function compare(cents: number, previousCents: number, previousYear: numb
 
 export const resultWord = (cents: number) =>
 	cents > 0 ? 'excédent' : cents < 0 ? 'déficit' : 'équilibre';
+
+export interface YearRoles {
+	year: number;
+	forecast: boolean;
+	partial: boolean;
+	roleSums: Partial<Record<Role, number>>;
+	unclassifiedCents: number;
+}
+
+export const hundredParts = [
+	'Salaires et charges',
+	'Achats et coûts directs',
+	'Autres charges externes',
+	'Dépenses non classées',
+	'Ce qu’il reste (EBE)'
+] as const;
+
+/** Where 100 € of income go: each amount is the number of cents out of 10 000 */
+export function hundred(point: YearRoles) {
+	const own = (role: Role) => point.roleSums[role] ?? 0;
+	const incomeCents = own('REVENUE') + own('SUBSIDY') + own('OTHER_INCOME');
+	if (incomeCents <= 0) return null;
+	const share = (cents: number) => Math.round((-cents / incomeCents) * 10_000);
+	const spent = [
+		share(own('STAFF')),
+		share(own('DIRECT_COST')),
+		share(own('EXTERNAL_COST')),
+		share(point.unclassifiedCents)
+	];
+	const left = 10_000 - spent.reduce((sum, cents) => sum + cents, 0);
+	return {
+		year: point.year,
+		forecast: point.forecast,
+		partial: point.partial,
+		incomeCents,
+		values: [...spent, left]
+	};
+}

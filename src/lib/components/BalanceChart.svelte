@@ -2,6 +2,7 @@
 	import { dateTicks, niceTicks } from '#lib/domain/chart';
 	import { formatDate } from '#lib/domain/dates';
 	import { formatEuros } from '#lib/domain/money';
+	import ChartTip from './ui/ChartTip.svelte';
 
 	let { points }: { points: { date: string; balanceCents: number }[] } = $props();
 
@@ -60,48 +61,58 @@
 	tabindex="0"
 	onkeydown={move}
 >
-	<svg
-		viewBox="0 0 {width} {height}"
-		class="w-full touch-pan-y"
-		aria-hidden="true"
-		onpointermove={point}
-		onpointerleave={() => (active = null)}
-	>
-		{#each ticks as tick (tick)}
-			<line x1={left} x2={width} y1={y(tick)} y2={y(tick)} class="stroke-line" />
-			<text x={left - 8} y={y(tick) + 4} text-anchor="end" class="fill-muted text-xs">
-				{compact.format(tick)}
-			</text>
-		{/each}
-		{#each months as month (month.index)}
-			<line
-				x1={x(month.index)}
-				x2={x(month.index)}
-				y1={height - bottom}
-				y2={height - bottom + 4}
-				class="stroke-muted"
+	<ChartTip>
+		<svg
+			viewBox="0 0 {width} {height}"
+			class="w-full touch-pan-y"
+			aria-hidden="true"
+			onpointermove={point}
+			onpointerleave={() => (active = null)}
+		>
+			{#each ticks as tick (tick)}
+				<line x1={left} x2={width} y1={y(tick)} y2={y(tick)} class="stroke-line" />
+				<text x={left - 8} y={y(tick) + 4} text-anchor="end" class="fill-muted text-xs">
+					{compact.format(tick)}
+				</text>
+			{/each}
+			{#each months as month (month.index)}
+				<line
+					x1={x(month.index)}
+					x2={x(month.index)}
+					y1={height - bottom}
+					y2={height - bottom + 4}
+					class="stroke-muted"
+				/>
+				<text
+					x={x(month.index)}
+					y={height - 6}
+					text-anchor={x(month.index) > width - 28 ? 'end' : 'middle'}
+					class="fill-muted text-xs"
+				>
+					{month.label}
+				</text>
+			{/each}
+			<path d={path} fill="none" class="stroke-primary" stroke-width="2" stroke-linejoin="round" />
+			{#if active !== null}
+				<line x1={x(active)} x2={x(active)} y1={top} y2={height - bottom} class="stroke-muted" />
+			{/if}
+			<circle
+				cx={x(active ?? points.length - 1)}
+				cy={y(values[active ?? points.length - 1]!)}
+				r="4"
+				class="fill-primary stroke-white"
+				stroke-width="2"
 			/>
-			<text
-				x={x(month.index)}
-				y={height - 6}
-				text-anchor={x(month.index) > width - 28 ? 'end' : 'middle'}
-				class="fill-muted text-xs"
-			>
-				{month.label}
-			</text>
-		{/each}
-		<path d={path} fill="none" class="stroke-primary" stroke-width="2" stroke-linejoin="round" />
-		{#if active !== null}
-			<line x1={x(active)} x2={x(active)} y1={top} y2={height - bottom} class="stroke-muted" />
-		{/if}
-		<circle
-			cx={x(active ?? points.length - 1)}
-			cy={y(values[active ?? points.length - 1]!)}
-			r="4"
-			class="fill-primary stroke-white"
-			stroke-width="2"
-		/>
-	</svg>
+			<rect
+				x={left}
+				y={top}
+				width={Math.max(0, width - left)}
+				height={height - top - bottom}
+				class="fill-transparent"
+				data-tip={`${formatDate(shown.date)}\n${formatEuros(shown.balanceCents)}`}
+			/>
+		</svg>
+	</ChartTip>
 </div>
 <details>
 	<summary class="cursor-pointer font-medium">Voir les soldes en tableau</summary>

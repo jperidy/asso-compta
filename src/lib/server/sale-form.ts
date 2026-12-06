@@ -13,10 +13,11 @@ import {
 } from './forms';
 import { organizationView } from './organization';
 import { resolveContact } from './purchase-form';
-import type { SaleInput, SaleLineInput } from './services/sales';
+import type { SaleDetails, SaleInput, SaleLineInput } from './services/sales';
 import { listCategories, listContacts } from './services/directory';
 
-export function readLines(data: FormData): SaleLineInput[] {
+/** Blank rows are dropped, so each line remembers the row it came from */
+export function readLineRows(data: FormData): (SaleLineInput & { row: number })[] {
 	const column = (name: string) => data.getAll(name).map(String);
 	const [designations, quantities, units, prices] = [
 		column('designation'),
@@ -42,6 +43,7 @@ export function readLines(data: FormData): SaleLineInput[] {
 		}
 		return [
 			{
+				row: index,
 				designation: designation.trim(),
 				quantityHundredths,
 				unit: units[index] ?? '',
@@ -51,32 +53,46 @@ export function readLines(data: FormData): SaleLineInput[] {
 	});
 }
 
-export async function readSale(data: FormData): Promise<SaleInput> {
-	const { newContact, contactId, discount, ...input } = parse(
-		{
-			contactId: optionalId,
-			newContact: text,
-			categoryId: id,
-			subject: required,
-			issueDate: date,
-			dueDate: optionalDate,
-			activityStart: optionalDate,
-			activityEnd: optionalDate,
-			location: text,
-			participants: optionalCount,
-			minParticipants: optionalCount,
-			discount: optionalHundredths,
-			notes: text
-		},
-		data
-	);
+export const withoutRow = (line: SaleLineInput): SaleLineInput => ({
+	designation: line.designation,
+	quantityHundredths: line.quantityHundredths,
+	unit: line.unit,
+	unitPriceCents: line.unitPriceCents
+});
+
+export const readLines = (data: FormData): SaleLineInput[] => readLineRows(data).map(withoutRow);
+
+const detailShape = {
+	contactId: optionalId,
+	newContact: text,
+	categoryId: id,
+	subject: required,
+	issueDate: date,
+	dueDate: optionalDate,
+	activityStart: optionalDate,
+	activityEnd: optionalDate,
+	location: text,
+	participants: optionalCount,
+	minParticipants: optionalCount,
+	notes: text
+};
+
+export async function readSaleDetails(data: FormData): Promise<SaleDetails> {
+	const { newContact, contactId, ...input } = parse(detailShape, data);
 	const client = await resolveContact(contactId, newContact, 'CLIENT', data);
 	if (!client) throw new BusinessError('Choisissez ou créez le client.');
 	return {
 		...input,
 		activityStart: input.activityStart ?? '',
 		activityEnd: input.activityEnd ?? '',
-		contactId: client,
+		contactId: client
+	};
+}
+
+export async function readSale(data: FormData): Promise<SaleInput> {
+	const { discount } = parse({ discount: optionalHundredths }, data);
+	return {
+		...(await readSaleDetails(data)),
 		discountBasisPoints: discount,
 		lines: readLines(data)
 	};

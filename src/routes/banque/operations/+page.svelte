@@ -3,6 +3,7 @@
 	import { fullControl } from '#lib/components/ui/styles';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import BankStatus from '#lib/components/BankStatus.svelte';
+	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
@@ -14,6 +15,11 @@
 	import { formatDate } from '#lib/domain/dates';
 
 	let { data } = $props();
+	const hintLabels = {
+		exact: 'Proposition de rapprochement',
+		near: 'Proposition à vérifier (écart de quelques centimes)',
+		group: 'Paiement groupé possible'
+	} as const;
 	const batches = $derived(
 		[
 			{
@@ -57,6 +63,26 @@
 				<Button variant={batch.variant}>{batch.label} ({batch.lines.length})</Button>
 			</Form>
 		{/each}
+	</Card>
+{/if}
+
+{#if data.toCheck.length}
+	<Card
+		title="Propositions de rapprochement à vérifier"
+		description="Ces opérations peuvent régler une facture, mais pas assez sûrement pour un traitement groupé : montant à quelques centimes près, plusieurs factures à la fois, ou plusieurs candidats. Ouvrez l’opération pour choisir."
+	>
+		<ul class="divide-line divide-y text-sm">
+			{#each data.toCheck as line (line.id)}
+				{@const hint = data.hints[line.id]!}
+				<li class="flex flex-wrap justify-between gap-2 py-1">
+					<span>
+						<a href="/banque/operations/{line.id}">{formatDate(line.date)} - {line.label}</a>
+						<span class="text-muted block">{hintLabels[hint.kind]} : {hint.text}</span>
+					</span>
+					<Money cents={line.amountCents} />
+				</li>
+			{/each}
+		</ul>
 	</Card>
 {/if}
 
@@ -114,6 +140,15 @@
 			<td>{line.account.name}</td>
 			<td>
 				<BankStatus {line} />
+				{#if data.hints[line.id]}
+					{@const hint = data.hints[line.id]!}
+					<span class="mt-1 block">
+						<Badge tone="info" text={hint.kind === 'group' ? 'Paiement groupé ?' : 'Proposition'} />
+					</span>
+					<a href="/banque/operations/{line.id}" class="block text-sm">
+						{hintLabels[hint.kind]} : {hint.text}
+					</a>
+				{/if}
 				{#if data.proposals[line.id]}
 					<span class="text-muted block text-sm">Règle « {data.proposals[line.id]} »</span>
 				{/if}

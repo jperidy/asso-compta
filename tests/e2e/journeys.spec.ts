@@ -16,7 +16,8 @@ async function accessible() {
 }
 
 const button = (name: string | RegExp) => page.getByRole('button', { name });
-const field = (name: string | RegExp) => page.getByLabel(name);
+const field = (name: string | RegExp, options?: { exact?: boolean }) =>
+	page.getByLabel(name, options);
 
 // Long lists are searched: type, then pick
 async function choose(name: string | RegExp, option: string) {
@@ -140,6 +141,30 @@ test('records a bill to pay, then pays it', async () => {
 	await expect(page.getByRole('status')).toContainText('Paiement enregistré');
 });
 
+test('keeps a catalogue of products', async () => {
+	await page.goto('/ventes/produits');
+	await accessible();
+	await page.getByRole('link', { name: 'Ajouter un produit' }).click();
+	await field(/^Nom du produit/).fill('Initiation voile');
+	await field(/^Prix unitaire/).fill('22');
+	await accessible();
+	await button('Ajouter au catalogue').click();
+	await expect(page.getByRole('status')).toContainText('Produit ajouté');
+	await page.getByRole('link', { name: 'Initiation voile' }).click();
+	await field(/^Prix unitaire/).fill('24');
+	await button('Enregistrer').click();
+	await expect(page.getByRole('table')).toContainText('24,00');
+	await page.getByRole('link', { name: 'Initiation voile' }).click();
+	await page.getByText('Supprimer le produit').first().click();
+	await button(/Confirmer : supprimer le produit/i).click();
+	await expect(page.getByRole('status')).toContainText('Produit supprimé');
+	await page.goto('/ventes/produits/nouveau');
+	await field(/^Nom du produit/).fill('Initiation voile');
+	await field(/^Prix unitaire/).fill('24');
+	await button('Ajouter au catalogue').click();
+	await expect(page.getByRole('status')).toContainText('Produit ajouté');
+});
+
 test('turns a quote into a paid invoice', async () => {
 	await page.goto('/ventes/nouveau?type=devis');
 	await accessible();
@@ -153,21 +178,37 @@ test('turns a quote into a paid invoice', async () => {
 	await participants.pressSequentially('dsf12x');
 	await expect(participants).toHaveValue('12');
 	await field(/^Début de l’activité/).fill('2027-06-12');
-	await field('Désignation').first().fill('Initiation');
-	await field('Quantité').first().fill('10');
-	await field('Prix unitaire (€)').first().fill('22');
-	await expect(page.getByText('Total 220,00').first()).toBeVisible();
 	const preview = page.getByRole('complementary', { name: 'Aperçu du document' });
 	await expect(preview).toContainText('Objet : Journée voile');
 	await expect(preview).toContainText('École des Mouettes');
 	await expect(preview).toContainText('29000 Quimper');
 	await expect(preview).toContainText('Date de l’activité : 12/06/2027');
 	await accessible();
-	await expect(page.getByRole('heading', { name: /couvre-t-il les frais/ })).toBeVisible();
+	await button('Continuer').click();
+
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Estimons vos coûts');
+	await accessible();
 	await field(/^Carburant \(/).fill('500');
+	await button('Enregistrer et continuer').click();
+
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posons les produits');
+	await accessible();
+	await button('Ajouter un produit du catalogue').click();
+	const catalogue = page.getByRole('dialog', { name: 'Ajouter un produit du catalogue' });
+	await accessible();
+	await catalogue.getByRole('button', { name: 'Ajouter Initiation voile au devis' }).click();
+	await expect(page.getByRole('status').first()).toContainText('ajouté au devis');
+	await expect(field('Désignation').first()).toHaveValue('Initiation voile');
+	await field('Quantité').first().fill('10');
+	await expect(page.getByText('Total 240,00').first()).toBeVisible();
+	await field('Prix unitaire (€)').first().fill('22');
+	await expect(page.getByText('Total 220,00').first()).toBeVisible();
+	await button('Enregistrer et continuer').click();
+
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contrôlons le prix');
 	await expect(page.getByText('Le montant ne couvre même pas les coûts.')).toBeVisible();
 	await accessible();
-	await button('Enregistrer et relire').click();
+	await button('Enregistrer et relire le devis').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('brouillon');
 	await accessible();
 	await button('Valider et numéroter').click();
@@ -182,6 +223,37 @@ test('turns a quote into a paid invoice', async () => {
 	await button('Enregistrer le règlement').click();
 	await expect(page.getByRole('status').first()).toContainText('Règlement enregistré');
 	await accessible();
+});
+
+test('edits the profile', async () => {
+	await page.goto('/profil');
+	await accessible();
+	await field(/^Nom et prénom/).fill('Alex Martin');
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('Profil enregistré');
+	await expect(page.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
+	await expect(page.getByText('Alex Martin').first()).toBeVisible();
+	await field(/^Adresse e-mail/).fill('nouvelle@example.org');
+	await button('Enregistrer').click();
+	await expect(page.getByRole('alert')).toContainText('mot de passe');
+	await field('Votre mot de passe').fill(password);
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status').first()).toContainText('Profil enregistré');
+	await field('Mot de passe actuel').fill('wrong password here');
+	await field('Mot de passe (obligatoire)', { exact: true }).fill('another long password');
+	await field(/^Confirmez/).fill('another long password');
+	await button('Changer le mot de passe').click();
+	await expect(page.getByRole('alert')).toContainText('incorrect');
+	await field('Mot de passe actuel').fill(password);
+	await field('Mot de passe (obligatoire)', { exact: true }).fill('another long password');
+	await field(/^Confirmez/).fill('another long password');
+	await button('Changer le mot de passe').click();
+	await expect(page.getByRole('status')).toContainText('Mot de passe modifié');
+	await field('Mot de passe actuel').fill('another long password');
+	await field('Mot de passe (obligatoire)', { exact: true }).fill(password);
+	await field(/^Confirmez/).fill(password);
+	await button('Changer le mot de passe').click();
+	await expect(page.getByRole('status')).toContainText('Mot de passe modifié');
 });
 
 test('takes over expenses from a CSV export', async () => {
@@ -232,7 +304,7 @@ test('imports a bank statement and books what has no invoice', async () => {
 	await choose(/^Nature(?! [0-9])/, 'Dépense : Frais bancaires');
 	await field(/Créer ensuite une règle/).check();
 	await button('Classer l’opération').click();
-	await expect(page.getByRole('status')).toContainText('Opération classée');
+	await expect(page.getByRole('status').filter({ hasText: 'Opération classée' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Opérations concernées' })).toBeVisible();
 	await accessible();
 	await button('Enregistrer la règle et modifier les opérations cochées').click();
@@ -274,6 +346,19 @@ test('follows a budget from starter files', async () => {
 		page.getByRole('table', { name: /Du chiffre d’affaires au résultat net/ })
 	).toBeVisible();
 	await accessible();
+	await expect(page.getByRole('heading', { name: /Pour 100 € gagnés/ })).toBeVisible();
+	await page.getByRole('heading', { name: /Pour 100 € gagnés/ }).scrollIntoViewIfNeeded();
+	const bars = page.locator('[data-tip*="sur 100 €"]').first();
+	await bars.hover();
+	await expect(page.getByRole('tooltip')).toContainText('Ce qu’il reste');
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('tooltip')).toHaveCount(0);
+	await page
+		.getByRole('table', { name: /Du chiffre d’affaires au résultat net/ })
+		.getByRole('row')
+		.nth(1)
+		.hover();
+	await expect(page.getByRole('tooltip')).not.toContainText('\\n');
 	await page.setViewportSize({ width: 320, height: 700 });
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 	await page.setViewportSize({ width: 1280, height: 720 });
@@ -320,6 +405,8 @@ test('is accessible on the remaining pages', async () => {
 		'/depenses',
 		'/ventes?type=devis',
 		'/ventes?type=factures',
+		'/ventes/produits',
+		'/profil',
 		'/operations',
 		'/contacts',
 		'/contacts/nouveau',
@@ -343,6 +430,14 @@ test('is accessible on the remaining pages', async () => {
 		);
 		expect(overflow, path).toBeLessThanOrEqual(0);
 	}
+});
+
+test('the data check finds nothing wrong after the journeys', async () => {
+	await page.goto('/reglages/controles');
+	await expect(page.getByRole('heading', { name: 'Tout est cohérent' })).toBeVisible();
+	await accessible();
+	await page.goto('/');
+	await expect(page.getByRole('heading', { name: 'Contrôle des données' })).toHaveCount(0);
 });
 
 test('invites only once e-mail is configured', async () => {

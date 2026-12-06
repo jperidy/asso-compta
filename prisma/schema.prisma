@@ -438,3 +438,12 @@ model Funder {
   name     String @unique
   patterns String
 }
+
+/// A priced item offered on quotes; a quote copies it, so later price changes never alter it
+model Product {
+  id             Int     @id @default(autoincrement())
+  name           String  @unique
+  unit           String
+  unitPriceCents Int
+  active         Boolean @default(true)
+}

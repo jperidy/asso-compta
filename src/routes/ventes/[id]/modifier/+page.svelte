@@ -7,14 +7,17 @@
 	let { data } = $props();
 </script>
 
-<PageHeader back={['/ventes?type=devis', 'Devis et factures']} title="Modifier le brouillon" />
+<PageHeader
+	back={['/ventes?type=devis', 'Devis et factures']}
+	title={data.sale.kind === 'QUOTE' ? 'Client et prestation' : 'Modifier le brouillon'}
+/>
 <Form>
 	<SaleForm
 		kind={data.sale.kind === 'QUOTE' ? 'QUOTE' : 'INVOICE'}
 		contacts={data.contacts}
 		categories={data.categories}
 		issuer={data.issuer}
-		costing={data.costing}
+		scope={data.sale.kind === 'QUOTE' ? 'details' : 'full'}
 		sale={data.sale}
 	/>
 	<Button>Enregistrer et relire</Button>

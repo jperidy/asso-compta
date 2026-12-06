@@ -189,3 +189,24 @@ describe('imported history', () => {
 		expect((await getPurchase(purchase.id))?.paymentDate).toBeNull();
 	});
 });
+
+describe('spending without a budget line', () => {
+	it('leaves out ignored and incoming operations, and expects more for the year in progress', async () => {
+		const { accountId } = await db().bankTransaction.findFirstOrThrow();
+		const add = (fitid: string, date: string, amountCents: number, ignored = false) =>
+			db().bankTransaction.create({
+				data: { accountId, fitid, date, amountCents, label: fitid, ignored }
+			});
+		await add('U1', '2026-05-01', -30000);
+		await add('U2', '2026-06-01', -99900, true);
+		await add('U3', '2026-07-01', 5000);
+		const before = (await budget.budgetReport()).series;
+		expect(before.find((p) => p.year === 2026)?.unclassifiedCents).toBe(-30000);
+		const current = before.find((p) => p.year === 2027)!;
+		const toDate = -4200;
+		expect(current.unclassifiedCents).toBeLessThanOrEqual(toDate);
+		expect((await budget.budgetReport(2026)).series.find((p) => p.year === 2026)).toMatchObject({
+			unclassifiedCents: -30000
+		});
+	});
+});

@@ -8,6 +8,7 @@ import {
 	guessMethod,
 	matchesSearch,
 	newLines,
+	gapToleranceCents,
 	obviousMatches,
 	plausible,
 	sumHistories,
@@ -265,35 +266,54 @@ async function candidatesIn(tx: Tx): Promise<Candidate[]> {
 	];
 }
 
-/** The bank side of an expense: the linked operation, or those of the same amount */
-export async function operationsFor(purchase: {
-	id: number;
-	amountCents: number;
-	invoiceDate: string;
-	paymentDate: string | null;
-}) {
+/** The bank side of an expense: the linked operation, those close to its amount, or a search */
+export async function operationsFor(
+	purchase: {
+		id: number;
+		amountCents: number;
+		invoiceDate: string;
+		paymentDate: string | null;
+	},
+	search = ''
+) {
 	const match = await db().bankMatch.findUnique({
 		where: { purchaseId: purchase.id },
 		include: { transaction: true }
 	});
-	if (match) return { linked: match.transaction, open: [], booked: [] };
-	const same = await db().bankTransaction.findMany({
+	if (match) return { linked: match.transaction, open: [], booked: [], choices: [] };
+	const reference = purchase.paymentDate ?? purchase.invoiceDate;
+	const all = await db().bankTransaction.findMany({
 		where: {
-			amountCents: -purchase.amountCents,
+			amountCents: { lt: 0 },
 			ignored: false,
 			matches: { none: {} },
 			account: { accountCode: accounts.bank }
 		}
 	});
-	const reference = purchase.paymentDate ?? purchase.invoiceDate;
-	same.sort((a, b) => dayGap(a.date, reference) - dayGap(b.date, reference));
+	const close = all
+		.filter((line) => Math.abs(line.amountCents + purchase.amountCents) <= gapToleranceCents)
+		.sort((a, b) => dayGap(a.date, reference) - dayGap(b.date, reference));
+	const digits = search.trim().replace(',', '.');
+	const wanted = all
+		.filter(
+			(line) =>
+				matchesSearch(line.label, search) ||
+				(digits !== '' && (Math.abs(line.amountCents) / 100).toFixed(2).includes(digits))
+		)
+		.sort((a, b) => dayGap(a.date, reference) - dayGap(b.date, reference));
+	const shown = search.trim()
+		? wanted
+		: all.sort((a, b) => dayGap(a.date, reference) - dayGap(b.date, reference));
 	return {
 		linked: null,
-		open: same
+		open: close
 			.filter((line) => !line.posted && (!line.archived || dayGap(line.date, reference) <= 90))
 			.slice(0, 8),
-		// Booked without invoice: linking them now would count the expense twice
-		booked: same.filter((line) => line.posted && dayGap(line.date, reference) <= 45)
+		booked: close.filter((line) => line.posted && dayGap(line.date, reference) <= 45),
+		choices: shown.slice(0, 30).map((line) => ({
+			...line,
+			difference: line.amountCents + purchase.amountCents
+		}))
 	};
 }
 
@@ -347,7 +367,37 @@ async function matchedAccount(tx: Tx, type: string, id: number) {
 	return entry?.lines.find((line) => line.accountCode !== accounts.bank)?.accountCode ?? '';
 }
 
-async function reconcileIn(tx: Tx, id: number, keys: string[]) {
+// Own bank accounts, loans: the other half of such a booking lives elsewhere
+const keptBookings = ['51', '58', '16'];
+
+/** Only an ordinary expense or income booking is replaced by an invoice */
+async function assertReplaceable(tx: Tx, id: number) {
+	const entry = await tx.journalEntry.findFirst({
+		where: { sourceType: 'BANK', sourceId: id, reversesId: null, reversedBy: null },
+		include: { lines: true }
+	});
+	const touched = entry?.lines.some(
+		(l) => l.accountCode !== accounts.bank && keptBookings.some((p) => l.accountCode.startsWith(p))
+	);
+	if (touched) {
+		throw new BusinessError(
+			'Cette opération est un virement entre comptes ou un mouvement d’emprunt : annulez son classement depuis la Banque si c’est une erreur, puis recommencez.'
+		);
+	}
+}
+
+/** A line already booked without invoice can be reconciled instead: its booking is cancelled */
+async function reconcileIn(tx: Tx, id: number, keys: string[], replaceBooking = false) {
+	if (replaceBooking) {
+		const current = await tx.bankTransaction.findUniqueOrThrow({
+			where: { id },
+			include: { matches: true }
+		});
+		if (current.posted && !current.ignored && !current.matches.length) {
+			await assertReplaceable(tx, id);
+			await undoIn(tx, id);
+		}
+	}
 	// Imported history books nothing, but it can still prove that an expense was paid
 	const line = await untouched(
 		tx,
@@ -364,7 +414,8 @@ async function reconcileIn(tx: Tx, id: number, keys: string[]) {
 	if (!chosen.length || chosen.some((c) => !c)) {
 		throw new BusinessError('Choisissez des éléments à rapprocher encore disponibles.');
 	}
-	if (chosen.reduce((sum, c) => sum + c!.amountCents, 0) !== line.amountCents) {
+	const gap = line.amountCents - chosen.reduce((sum, c) => sum + c!.amountCents, 0);
+	if (Math.abs(gap) > gapToleranceCents) {
 		throw new BusinessError(
 			'Le total des éléments choisis ne correspond pas au montant de l’opération.'
 		);
@@ -389,10 +440,36 @@ async function reconcileIn(tx: Tx, id: number, keys: string[]) {
 			}
 		});
 	}
+	// Imported history and invoices already paid book nothing: their cents stay where they were
+	const paidNow = (chosen as Candidate[]).some((c) => !c.paid);
+	if (gap && paidNow && !line.archived) await bookGap(tx, line, gap);
 }
 
-export const reconcile = (id: number, keys: string[]) =>
-	db().$transaction((tx) => reconcileIn(tx, id, keys));
+/** The bank moved a few cents more or less than the invoices: the difference is booked apart */
+async function bookGap(tx: Tx, line: { id: number; date: string; label: string }, gap: number) {
+	const bank = { accountCode: accounts.bank };
+	const amount = Math.abs(gap);
+	const lines =
+		gap > 0
+			? transfer(bank, { accountCode: accounts.gapIncome }, amount)
+			: transfer({ accountCode: accounts.gapExpense }, bank, amount);
+	await post(
+		tx,
+		{
+			journal: 'BQ',
+			date: line.date,
+			label: `Écart de règlement : ${line.label}`,
+			pieceRef: `BQ-${String(line.id).padStart(5, '0')}`,
+			pieceDate: line.date,
+			lines
+		},
+		source(line.id)
+	);
+	await tx.bankTransaction.update({ where: { id: line.id }, data: { posted: true } });
+}
+
+export const reconcile = (id: number, keys: string[], replaceBooking = false) =>
+	db().$transaction((tx) => reconcileIn(tx, id, keys, replaceBooking));
 
 export async function obvious() {
 	const [lines, available] = await Promise.all([
@@ -472,22 +549,22 @@ export async function ignore(id: number) {
 	});
 }
 
-export async function undo(id: number) {
-	await db().$transaction(async (tx) => {
-		const line = await tx.bankTransaction.findUniqueOrThrow({
-			where: { id },
-			include: { matches: true }
-		});
-		for (const match of line.matches) {
-			await tx.bankMatch.delete({ where: { id: match.id } });
-			if (!match.paidByMatch) continue;
-			if (match.purchaseId) await unpayPurchaseIn(tx, match.purchaseId);
-			if (match.salesDocumentId) await unpayInvoiceIn(tx, match.salesDocumentId);
-		}
-		if (line.posted) await reverseSource(tx, source(id));
-		await tx.bankTransaction.update({ where: { id }, data: { posted: false, ignored: false } });
+async function undoIn(tx: Tx, id: number) {
+	const line = await tx.bankTransaction.findUniqueOrThrow({
+		where: { id },
+		include: { matches: true }
 	});
+	for (const match of line.matches) {
+		await tx.bankMatch.delete({ where: { id: match.id } });
+		if (!match.paidByMatch) continue;
+		if (match.purchaseId) await unpayPurchaseIn(tx, match.purchaseId);
+		if (match.salesDocumentId) await unpayInvoiceIn(tx, match.salesDocumentId);
+	}
+	if (line.posted) await reverseSource(tx, source(id));
+	await tx.bankTransaction.update({ where: { id }, data: { posted: false, ignored: false } });
 }
+
+export const undo = (id: number) => db().$transaction((tx) => undoIn(tx, id));
 
 export const listRules = () =>
 	db().bankRule.findMany({

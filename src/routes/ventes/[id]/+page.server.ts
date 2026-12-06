@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { canEstimateCosts } from '#lib/server/access';
 import { costingData, readCosting } from '#lib/server/costing-page';
 import { BusinessError } from '#lib/server/errors';
 import { action, files, parse, pastDate, paymentMethod } from '#lib/server/forms';
@@ -18,7 +19,7 @@ import {
 export const load = async ({ params, locals }) => {
 	const sale = await getSale(Number(params.id));
 	if (!sale) error(404, 'Document introuvable.');
-	const internal = locals.user?.role === 'ADMIN' && sale.kind === 'QUOTE';
+	const internal = canEstimateCosts(locals.user?.role) && sale.kind === 'QUOTE';
 	return {
 		sale: { ...sale, issuedSnapshot: null },
 		costing: internal ? await costingData(sale.id) : null
@@ -60,7 +61,8 @@ export const actions = {
 		redirect(303, `/ventes/${creditNote.id}`);
 	}),
 	costing: action(async (data, { params, locals }) => {
-		if (locals.user?.role !== 'ADMIN') error(403, 'Réservé aux administrateurs.');
+		if (!canEstimateCosts(locals.user?.role))
+			error(403, 'Profil sans accès à l’estimation des coûts.');
 		await saveCosting(Number(params.id), await readCosting(data));
 		return { done: 'Prix minimum recalculé.' };
 	}),

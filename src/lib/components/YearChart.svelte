@@ -2,6 +2,7 @@
 	import { niceTicks, projectBalance, type Balance } from '#lib/domain/chart';
 	import { formatDate } from '#lib/domain/dates';
 	import { formatEuros } from '#lib/domain/money';
+	import ChartTip from './ui/ChartTip.svelte';
 	import { useMounted } from './ui/mounted.svelte';
 	import { fullControl } from './ui/styles';
 
@@ -124,59 +125,81 @@
 	tabindex="0"
 	onkeydown={move}
 >
-	<svg
-		viewBox="0 0 {width} {height}"
-		class="w-full touch-pan-y"
-		aria-hidden="true"
-		onpointermove={point}
-		onpointerleave={() => (cursor = null)}
-	>
-		{#each ticks as tick (tick)}
-			<line x1={left} x2={width} y1={y(tick * 100)} y2={y(tick * 100)} class="stroke-line" />
-			<text x={left - 8} y={y(tick * 100) + 4} text-anchor="end" class="fill-muted text-xs">
-				{compact.format(tick)}
-			</text>
-		{/each}
-		{#each months as month, index (month)}
-			{#if width > 480 || index % 3 === 0}
-				<text x={x(`${year}-${month}-01`)} y={height - 6} class="fill-muted text-xs">{month}</text>
-			{/if}
-		{/each}
-		<path
-			d={path(previous)}
-			fill="none"
-			class="stroke-muted"
-			stroke-width="2"
-			stroke-dasharray="5 4"
-		/>
-		<path d={path(current)} fill="none" class="stroke-primary" stroke-width="2" />
-		<path
-			d={path(projection.points)}
-			fill="none"
-			class="stroke-primary"
-			stroke-width="2"
-			stroke-dasharray="1 5"
-			stroke-linecap="round"
-		/>
-		<line
-			x1={left + (day / 365) * (width - left - 8)}
-			x2={left + (day / 365) * (width - left - 8)}
-			y1="12"
-			y2={height - 24}
-			class="stroke-muted"
-		/>
-		{#each [shown.previous, shown.current ?? shown.ahead] as dot, index (index)}
-			{#if dot}
-				<circle
-					cx={x(dot.date)}
-					cy={y(dot.balanceCents)}
-					r="4"
-					class={[index ? 'fill-primary' : 'fill-muted', 'stroke-white']}
-					stroke-width="2"
-				/>
-			{/if}
-		{/each}
-	</svg>
+	<ChartTip>
+		<svg
+			viewBox="0 0 {width} {height}"
+			class="w-full touch-pan-y"
+			aria-hidden="true"
+			onpointermove={point}
+			onpointerleave={() => (cursor = null)}
+		>
+			{#each ticks as tick (tick)}
+				<line x1={left} x2={width} y1={y(tick * 100)} y2={y(tick * 100)} class="stroke-line" />
+				<text x={left - 8} y={y(tick * 100) + 4} text-anchor="end" class="fill-muted text-xs">
+					{compact.format(tick)}
+				</text>
+			{/each}
+			{#each months as month, index (month)}
+				{#if width > 480 || index % 3 === 0}
+					<text x={x(`${year}-${month}-01`)} y={height - 6} class="fill-muted text-xs">
+						{month}
+					</text>
+				{/if}
+			{/each}
+			<path
+				d={path(previous)}
+				fill="none"
+				class="stroke-muted"
+				stroke-width="2"
+				stroke-dasharray="5 4"
+			/>
+			<path d={path(current)} fill="none" class="stroke-primary" stroke-width="2" />
+			<path
+				d={path(projection.points)}
+				fill="none"
+				class="stroke-primary"
+				stroke-width="2"
+				stroke-dasharray="1 5"
+				stroke-linecap="round"
+			/>
+			<line
+				x1={left + (day / 365) * (width - left - 8)}
+				x2={left + (day / 365) * (width - left - 8)}
+				y1="12"
+				y2={height - 24}
+				class="stroke-muted"
+			/>
+			{#each [shown.previous, shown.current ?? shown.ahead] as dot, index (index)}
+				{#if dot}
+					<circle
+						cx={x(dot.date)}
+						cy={y(dot.balanceCents)}
+						r="4"
+						class={[index ? 'fill-primary' : 'fill-muted', 'stroke-white']}
+						stroke-width="2"
+					/>
+				{/if}
+			{/each}
+			<rect
+				x={left}
+				y="12"
+				width={Math.max(0, width - left)}
+				height={height - 36}
+				class="fill-transparent"
+				data-tip={[
+					`Au ${label}`,
+					shown.current
+						? `${year} : ${formatEuros(shown.current.balanceCents)}`
+						: shown.ahead
+							? `${year} projeté : ${formatEuros(shown.ahead.balanceCents)}`
+							: '',
+					shown.previous ? `${year - 1} : ${formatEuros(shown.previous.balanceCents)}` : ''
+				]
+					.filter(Boolean)
+					.join('\n')}
+			/>
+		</svg>
+	</ChartTip>
 </div>
 <details>
 	<summary class="cursor-pointer font-medium">Voir la comparaison en tableau</summary>

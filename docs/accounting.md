@@ -35,6 +35,16 @@ the reversal is dated today.
   is then recorded at the bank date, the operation itself books nothing.
 - Reconciling an unpaid invoice records its payment at the bank date. Linking an invoice already
   paid, or a movement entered by hand, books nothing and keeps the date already recorded.
+- A payment may differ from its invoices by up to 0.10 € in total (rounding, card conversion). The
+  difference is posted apart in the bank journal on the operation (758 when less left the bank than
+  invoiced, 658 when more), so that 512 stays equal to the bank; undoing the reconciliation reverses it.
+  Never accepted in bulk: only a named supplier is suggested, and the operation is opened to confirm.
+- Invoices of a named supplier paid together are proposed as a group (2 to 4 invoices, same tolerance).
+- The difference is booked only when the reconciliation records the payment itself: imported history
+  and invoices already paid book nothing, so 512 keeps matching the opening balance.
+- Reconciling an operation already booked without invoice reverses that booking first, the user
+  having been told. A booking on an own bank account (51, 58) or a loan (16) is never replaced this
+  way: the other half of it lives elsewhere, so it must be cancelled from the bank page.
 - The first current account is 512; other accounts get 512101, 512102…
 - Transfers between own accounts go through 58 on both sides.
 - Only the main current account can settle invoices; partial payments are not supported.

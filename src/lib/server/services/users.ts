@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { hashPassword } from '../auth';
+import { digest as sessionDigest, hashPassword, verifyPassword } from '../auth';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import type { Role } from '../generated/prisma/client';
@@ -123,4 +123,59 @@ export async function updateUser(id: number, role: Role, active: boolean) {
 		await db().session.deleteMany({ where: { userId: id } });
 		await db().userToken.deleteMany({ where: { userId: id } });
 	}
+}
+
+export const getProfile = (id: number) =>
+	db().user.findUniqueOrThrow({ where: { id }, select: { name: true, email: true } });
+
+/** The address receives the reset links: changing it takes the password, as taking the account would */
+export async function updateProfile(
+	id: number,
+	input: { name: string; email: string; currentPassword?: string }
+) {
+	const email = input.email.trim().toLowerCase();
+	const user = await db().user.findUniqueOrThrow({ where: { id } });
+	if (email !== user.email) {
+		if (
+			!input.currentPassword ||
+			!(await verifyPassword(input.currentPassword, user.passwordHash))
+		) {
+			throw new BusinessError('Pour changer d’adresse, indiquez votre mot de passe actuel.');
+		}
+		const other = await db().user.findUnique({ where: { email } });
+		if (other) throw new BusinessError('Cette adresse est déjà utilisée.');
+	}
+	try {
+		await db().user.update({ where: { id }, data: { name: input.name.trim(), email } });
+	} catch (error) {
+		// Another change took the address between the check and the update
+		if ((error as { code?: string }).code === 'P2002') {
+			throw new BusinessError('Cette adresse est déjà utilisée.');
+		}
+		throw error;
+	}
+	if (email !== user.email) await db().loginAttempt.deleteMany({ where: { email: user.email } });
+}
+
+export async function changeOwnPassword(
+	id: number,
+	currentPassword: string,
+	newPassword: string,
+	sessionToken: string | undefined
+) {
+	const user = await db().user.findUniqueOrThrow({ where: { id } });
+	if (!(await verifyPassword(currentPassword, user.passwordHash))) {
+		throw new BusinessError('Le mot de passe actuel est incorrect.');
+	}
+	const passwordHash = await hashPassword(newPassword);
+	await db().$transaction([
+		db().user.update({ where: { id }, data: { passwordHash } }),
+		db().userToken.deleteMany({ where: { userId: id } }),
+		db().session.deleteMany({
+			where: {
+				userId: id,
+				...(sessionToken ? { NOT: { tokenHash: sessionDigest(sessionToken) } } : {})
+			}
+		})
+	]);
 }

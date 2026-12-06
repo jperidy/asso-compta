@@ -93,6 +93,15 @@
 
 <h2>À faire</h2>
 
+{#if data.integrityErrors}
+	<Card title="Contrôle des données">
+		<p>
+			<Badge tone="bad" text="{data.integrityErrors} anomalie(s)" />
+			<a href="/reglages/controles">Voir le détail et prévenir le mainteneur</a>
+		</p>
+	</Card>
+{/if}
+
 {#if data.bankOpen || data.bankStale}
 	<Card title="Banque">
 		{#if data.bankOpen}
@@ -106,7 +115,7 @@
 	</Card>
 {/if}
 
-{#if groups.length === 0 && !data.bankOpen && !data.bankStale}
+{#if groups.length === 0 && !data.bankOpen && !data.bankStale && !data.integrityErrors}
 	<Card><p>Tout est à jour. Aucune action en attente.</p></Card>
 {/if}
 

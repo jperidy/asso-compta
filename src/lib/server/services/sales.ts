@@ -72,7 +72,9 @@ export const listSales = (kind: SalesKind, filter: { from?: string; to?: string 
 	});
 
 async function prepare(tx: Tx, kind: SalesKind, input: SaleInput) {
-	if (input.lines.length === 0) throw new BusinessError('Ajoutez au moins une ligne.');
+	if (input.lines.length === 0 && kind !== 'QUOTE') {
+		throw new BusinessError('Ajoutez au moins une ligne.');
+	}
 	if (input.discountBasisPoints < 0 || input.discountBasisPoints > 10000) {
 		throw new BusinessError('La remise doit être comprise entre 0 et 100 %.');
 	}
@@ -130,6 +132,64 @@ export async function updateDraft(id: number, input: SaleInput) {
 	});
 }
 
+export type SaleDetails = Omit<SaleInput, 'lines' | 'discountBasisPoints'>;
+
+export async function updateDraftDetails(id: number, details: SaleDetails) {
+	await db().$transaction(async (tx) => {
+		const current = await inStatus(tx, id, 'DRAFT');
+		const { data } = await prepare(tx, current.kind, {
+			...details,
+			discountBasisPoints: current.discountBasisPoints,
+			lines: current.lines
+		});
+		await tx.salesDocument.update({ where: { id }, data });
+	});
+}
+
+export async function setDraftLines(id: number, lines: SaleLineInput[]) {
+	await db().$transaction(async (tx) => {
+		const current = await inStatus(tx, id, 'DRAFT');
+		await tx.salesLine.deleteMany({ where: { documentId: id } });
+		await tx.salesDocument.update({
+			where: { id },
+			data: {
+				totalCents: totals(lines, current.discountBasisPoints).totalCents,
+				lines: { create: lines.map((line, position) => ({ ...line, position })) }
+			}
+		});
+	});
+}
+
+export async function setDraftPricing(
+	id: number,
+	pricing: {
+		discountBasisPoints: number;
+		participants: number | null;
+		minParticipants: number | null;
+	}
+) {
+	await db().$transaction(async (tx) => {
+		const current = await inStatus(tx, id, 'DRAFT');
+		if (pricing.discountBasisPoints < 0 || pricing.discountBasisPoints > 10000) {
+			throw new BusinessError('La remise doit être comprise entre 0 et 100 %.');
+		}
+		if (
+			pricing.participants &&
+			pricing.minParticipants &&
+			pricing.minParticipants > pricing.participants
+		) {
+			throw new BusinessError('L’effectif minimum ne peut pas dépasser le nombre de participants.');
+		}
+		await tx.salesDocument.update({
+			where: { id },
+			data: {
+				...pricing,
+				totalCents: totals(current.lines, pricing.discountBasisPoints).totalCents
+			}
+		});
+	});
+}
+
 export async function deleteDraft(id: number) {
 	await db().$transaction(async (tx) => {
 		const draft = await inStatus(tx, id, 'DRAFT');
@@ -162,6 +222,9 @@ async function issueDocument(tx: Tx, id: number) {
 		throw new BusinessError(
 			'La date doit être égale ou postérieure à celle du dernier document émis (numérotation chronologique).'
 		);
+	}
+	if (document.kind === 'QUOTE' && document.lines.length === 0) {
+		throw new BusinessError('Ajoutez au moins un produit avant de valider le devis.');
 	}
 	const year = document.issueDate.slice(0, 4);
 	const sequence = await nextSequence(tx, `${document.kind}:${year}`);

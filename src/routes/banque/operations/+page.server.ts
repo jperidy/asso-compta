@@ -1,4 +1,4 @@
-import { isLineState } from '#lib/domain/bank';
+import { hintFor, isLineState, type Hint } from '#lib/domain/bank';
 import { paginate } from '#lib/domain/pages';
 import { action } from '#lib/server/forms';
 import { rememberList } from '#lib/server/operations-list';
@@ -26,6 +26,16 @@ export const load = async ({ url, cookies }) => {
 		const { date, label, amountCents } = line.get(id)!;
 		return { id, date, label, amountCents, target };
 	};
+	const hints: Record<number, Hint> = {};
+	for (const l of [...waiting, ...pages.items]) {
+		if (l.account.accountCode !== '512' || l.ignored || l.matches.length) continue;
+		const hint = hintFor(l, candidates);
+		if (hint) hints[l.id] = hint;
+	}
+	const evident = new Set(obvious.map((m) => m.lineId));
+	const toCheck = waiting
+		.filter((l) => hints[l.id] && !evident.has(l.id))
+		.map((l) => ({ id: l.id, date: l.date, label: l.label, amountCents: l.amountCents }));
 	const names = new Map(candidates.map((c) => [c.key, c.name]));
 	return {
 		accounts: overview.accounts,
@@ -36,6 +46,8 @@ export const load = async ({ url, cookies }) => {
 		years,
 		pages,
 		obvious: obvious.map((m) => preview(m.lineId, names.get(m.key)!)),
+		hints,
+		toCheck,
 		ruled: proposals.map((p) => preview(p.id, `Règle « ${p.rule.pattern} »`)),
 		proposals: Object.fromEntries(proposals.map((p) => [p.id, p.rule.pattern]))
 	};

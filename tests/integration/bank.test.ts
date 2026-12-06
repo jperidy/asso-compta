@@ -291,3 +291,117 @@ describe('bank statements', () => {
 		).rejects.toThrow('n’existe pas');
 	});
 });
+
+describe('payments that differ from their invoice', () => {
+	const make = async (amountCents: number, label: string) =>
+		(
+			await purchases.createPurchase({
+				contactId: supplier,
+				claimantName: '',
+				label,
+				supplierRef: '',
+				invoiceDate: '2027-04-01',
+				dueDate: null,
+				amountCents,
+				categoryId: fuel,
+				needsReview: false
+			})
+		).id;
+
+	beforeAll(async () => {
+		await bank.importStatements(
+			parseOfx(
+				statement({
+					start: '20270401',
+					end: '20270430',
+					balance: '1000.00',
+					lines: [
+						['G1', '20270405', '-100.05', 'CB STATION DU PORT'],
+						['G2', '20270406', '-140.00', 'PRLV STATION DU PORT'],
+						['G3', '20270407', '-50.00', 'VIR STATION DU PORT']
+					]
+				})
+			)
+		);
+	});
+
+	it('books the few cents of difference apart and cancels them with the payment', async () => {
+		const invoice = await make(10014, 'Essence avril');
+		const { id } = await lineOf('G1');
+		await bank.reconcile(id, [`purchase:${invoice}`]);
+		expect(await balanceOf('758')).toBe(-9);
+		expect((await lineOf('G1')).posted).toBe(true);
+		await bank.undo(id);
+		expect(await balanceOf('758')).toBe(0);
+		expect((await purchases.getPurchase(invoice))?.paymentDate).toBeNull();
+	});
+
+	it('refuses a difference above the tolerance', async () => {
+		const invoice = await make(10500, 'Essence tardive');
+		await expect(bank.reconcile((await lineOf('G1')).id, [`purchase:${invoice}`])).rejects.toThrow(
+			'total'
+		);
+	});
+
+	it('pays several invoices with one operation', async () => {
+		const first = await make(10000, 'Essence 1');
+		const second = await make(4000, 'Essence 2');
+		const { id } = await lineOf('G2');
+		await bank.reconcile(id, [`purchase:${first}`, `purchase:${second}`]);
+		expect((await purchases.getPurchase(second))?.paymentDate).toBe('2027-04-06');
+		await bank.undo(id);
+	});
+
+	it('replaces a booking made without invoice', async () => {
+		const invoice = await make(5000, 'Essence 3');
+		const { id } = await lineOf('G3');
+		await bank.classify(id, [{ accountCode: '606', amountCents: 5000 }]);
+		await expect(bank.reconcile(id, [`purchase:${invoice}`])).rejects.toThrow('déjà traitée');
+		await bank.reconcile(id, [`purchase:${invoice}`], true);
+		expect((await purchases.getPurchase(invoice))?.paymentDate).toBe('2027-04-07');
+		expect((await lineOf('G3')).posted).toBe(false);
+	});
+	it('books no difference for imported history or an invoice already paid', async () => {
+		const { accountId } = await lineOf('G1');
+		const add = (fitid: string, date: string, amountCents: number, archived: boolean) =>
+			db().bankTransaction.create({
+				data: { accountId, fitid, date, amountCents, label: 'CB STATION DU PORT', archived }
+			});
+		const gaps = () =>
+			db().journalEntry.count({ where: { sourceType: 'BANK', label: { startsWith: 'Écart' } } });
+		const start = await gaps();
+		const old = await add('H1', '2027-03-01', -10005, true);
+		const history = await make(10000, 'Essence d’hiver');
+		await bank.reconcile(old.id, [`purchase:${history}`]);
+		expect(await balanceOf('758')).toBe(0);
+		expect((await lineOf('H1')).posted).toBe(false);
+		expect(await gaps()).toBe(start);
+
+		const paid = await make(10000, 'Essence déjà réglée');
+		await purchases.payPurchase(paid, { paymentDate: '2027-04-08', paymentMethod: 'CARD' });
+		const later = await add('H2', '2027-04-08', -10005, false);
+		await bank.reconcile(later.id, [`purchase:${paid}`]);
+		expect(await gaps()).toBe(start);
+		expect(await balanceOf('758')).toBe(0);
+		expect((await lineOf('H2')).posted).toBe(false);
+	});
+
+	it('does not undo a transfer or a loan booking to replace it with an invoice', async () => {
+		await db().account.upsert({
+			where: { code: '580' },
+			create: { code: '580', label: 'Virements internes' },
+			update: {}
+		});
+		const { accountId } = await lineOf('G1');
+		const transfer = await db().bankTransaction.create({
+			data: { accountId, fitid: 'ZT1', date: '2027-04-09', amountCents: -7000, label: 'VIR COMPTE' }
+		});
+		await bank.classify(transfer.id, [{ accountCode: '580', amountCents: 7000 }]);
+		const invoice = await make(7000, 'Essence 4');
+		await expect(bank.reconcile(transfer.id, [`purchase:${invoice}`], true)).rejects.toThrow(
+			/virement/
+		);
+		expect((await lineOf('ZT1')).posted).toBe(true);
+		expect(await balanceOf('580')).toBe(7000);
+	});
+});

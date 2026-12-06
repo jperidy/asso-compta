@@ -9,7 +9,8 @@
 		['/reglages/utilisateurs', 'Utilisateurs'],
 		['/reglages/email', 'E-mail'],
 		['/reglages/import', 'Reprise de données'],
-		['/reglages/sauvegardes', 'Sauvegardes']
+		['/reglages/sauvegardes', 'Sauvegardes'],
+		['/reglages/controles', 'Contrôles']
 	];
 </script>
 

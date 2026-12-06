@@ -11,6 +11,7 @@ export interface Config {
 		secretAccessKey: string;
 	};
 	backupPassphrase: string;
+	maintainerEmail: string;
 }
 
 export function readConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -31,6 +32,7 @@ export function readConfig(env: Record<string, string | undefined> = process.env
 			accessKeyId: env.S3_ACCESS_KEY_ID ?? '',
 			secretAccessKey: env.S3_SECRET_ACCESS_KEY ?? ''
 		},
-		backupPassphrase: env.BACKUP_PASSPHRASE ?? ''
+		backupPassphrase: env.BACKUP_PASSPHRASE ?? '',
+		maintainerEmail: env.MAINTAINER_EMAIL ?? ''
 	};
 }

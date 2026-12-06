@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatEuros } from '#lib/domain/money';
+	import ChartTip from './ui/ChartTip.svelte';
 
 	interface Props {
 		title: string;
@@ -27,6 +28,16 @@
 	// The top and bottom of the drawing keep room for the labels
 	const share = (cents: number) => (Math.max(0, cents) / max) * 80;
 	const below = (values: number[], part: number) => total(values.slice(0, part));
+	const tip = (point: Props['points'][number]) =>
+		[
+			`${point.year}${point.forecast ? ' (prévision)' : ''}${point.partial ? ' (incomplète)' : ''}`,
+			...(parts.length > 1
+				? point.values.flatMap((value, part) =>
+						value ? [`${parts[part]} : ${formatEuros(value)}`] : []
+					)
+				: []),
+			`${parts.length > 1 ? 'Total' : title} : ${formatEuros(total(point.values))}`
+		].join('\n');
 </script>
 
 <figure class="flex min-w-0 flex-col gap-2">
@@ -44,48 +55,58 @@
 			{/each}
 		</ul>
 	{/if}
-	<svg class="h-52 w-full [print-color-adjust:exact]" aria-hidden="true">
-		<defs>
-			<pattern id="{uid}-hatch" width="6" height="6" patternUnits="userSpaceOnUse">
-				<path d="M-1 1l2-2M0 6l6-6M5 7l2-2" class="stroke-white" stroke-width="2" />
-			</pattern>
-		</defs>
-		{#each points as point, index (point.year)}
-			{@const x = (index + 0.15) * (100 / points.length)}
-			{@const width = 70 / points.length}
-			{@const centre = (index + 0.5) * (100 / points.length)}
-			{#each point.values as value, part (part)}
+	<ChartTip>
+		<svg class="h-52 w-full [print-color-adjust:exact]" aria-hidden="true">
+			<defs>
+				<pattern id="{uid}-hatch" width="6" height="6" patternUnits="userSpaceOnUse">
+					<path d="M-1 1l2-2M0 6l6-6M5 7l2-2" class="stroke-white" stroke-width="2" />
+				</pattern>
+			</defs>
+			{#each points as point, index (point.year)}
+				{@const x = (index + 0.15) * (100 / points.length)}
+				{@const width = 70 / points.length}
+				{@const centre = (index + 0.5) * (100 / points.length)}
+				{#each point.values as value, part (part)}
+					<rect
+						x="{x}%"
+						y="{88 - share(below(point.values, part)) - share(value)}%"
+						width="{width}%"
+						height="{share(value)}%"
+						class={[colours[part]?.fill, point.partial && 'opacity-50']}
+					/>
+				{/each}
+				{#if point.forecast}
+					<rect
+						x="{x}%"
+						y="{88 - share(total(point.values))}%"
+						width="{width}%"
+						height="{share(total(point.values))}%"
+						fill="url(#{uid}-hatch)"
+					/>
+				{/if}
+				<text
+					x="{centre}%"
+					y="{85 - share(total(point.values))}%"
+					text-anchor="middle"
+					class="fill-ink text-xs font-semibold"
+				>
+					{thousands.format(total(point.values) / 100_000)}
+				</text>
+				<text x="{centre}%" y="97%" text-anchor="middle" class="fill-muted text-xs">
+					{point.year}{point.forecast ? '*' : ''}{point.partial ? '°' : ''}
+				</text>
 				<rect
-					x="{x}%"
-					y="{88 - share(below(point.values, part)) - share(value)}%"
-					width="{width}%"
-					height="{share(value)}%"
-					class={[colours[part]?.fill, point.partial && 'opacity-50']}
+					x="{index * (100 / points.length)}%"
+					y="0"
+					width="{100 / points.length}%"
+					height="100%"
+					class="fill-transparent"
+					data-tip={tip(point)}
 				/>
 			{/each}
-			{#if point.forecast}
-				<rect
-					x="{x}%"
-					y="{88 - share(total(point.values))}%"
-					width="{width}%"
-					height="{share(total(point.values))}%"
-					fill="url(#{uid}-hatch)"
-				/>
-			{/if}
-			<text
-				x="{centre}%"
-				y="{85 - share(total(point.values))}%"
-				text-anchor="middle"
-				class="fill-ink text-xs font-semibold"
-			>
-				{thousands.format(total(point.values) / 100_000)}
-			</text>
-			<text x="{centre}%" y="97%" text-anchor="middle" class="fill-muted text-xs">
-				{point.year}{point.forecast ? '*' : ''}{point.partial ? '°' : ''}
-			</text>
-		{/each}
-		<line x1="0" x2="100%" y1="88%" y2="88%" class="stroke-muted" />
-	</svg>
+			<line x1="0" x2="100%" y1="88%" y2="88%" class="stroke-muted" />
+		</svg>
+	</ChartTip>
 	{#if points.some((p) => p.forecast)}<p class="text-muted text-xs">* prévision (hachurée)</p>{/if}
 	{#if points.some((p) => p.partial)}
 		<p class="text-muted text-xs">° année incomplète, à ne pas comparer</p>

@@ -33,7 +33,7 @@ export async function verifyPassword(password: string, stored: string) {
 	return timingSafeEqual(actual, expected);
 }
 
-const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export async function login(email: string, password: string) {
 	const key = email.trim().toLowerCase();

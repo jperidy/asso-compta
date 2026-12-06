@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { plausible, suggest } from '#lib/domain/bank';
+import { groupings, plausible, rankCandidates, suggest } from '#lib/domain/bank';
 import { parseHundredths } from '#lib/domain/money';
 import { resolveTarget, targetChoices } from '#lib/server/bank-form';
 import { BusinessError } from '#lib/server/errors';
@@ -14,16 +14,18 @@ export const load = async ({ params, cookies }) => {
 	const line = await bank.getTransaction(Number(params.id) || 0);
 	if (!line) error(404, 'Opération introuvable.');
 	const open = !line.posted && !line.ignored && !line.matches.length;
-	const available =
-		open && line.account.accountCode === '512'
-			? (await bank.candidates()).filter((c) => plausible(line, c))
-			: [];
+	const booked = line.posted && !line.ignored && !line.matches.length;
+	const everything =
+		(open || booked) && line.account.accountCode === '512' ? await bank.candidates() : [];
+	const available = everything.filter((c) => plausible(line, c));
 	return {
 		line,
 		open,
+		booked,
 		back: listPath(cookies),
 		suggestions: suggest(line, available).slice(0, 5),
-		available: available.sort((a, b) => b.date.localeCompare(a.date)),
+		groupings: groupings(line, available),
+		choices: rankCandidates(line, everything).slice(0, 150),
 		lines: await listBudgetLines(),
 		...(await targetChoices())
 	};
@@ -43,7 +45,8 @@ export const actions = {
 	reconcile: action(async (data, { params, cookies }) => {
 		await bank.reconcile(
 			lineId(params),
-			data.getAll('key').map((key) => text.parse(key))
+			data.getAll('key').map((key) => text.parse(key)),
+			true
 		);
 		redirectWith(cookies, listPath(cookies), 'Opération rapprochée.');
 	}),

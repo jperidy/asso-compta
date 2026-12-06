@@ -1,0 +1,87 @@
+import { checkIntegrity, formatReport, type CheckData } from '#lib/domain/integrity';
+import { today } from '#lib/domain/dates';
+import { isMysql, db } from '../db';
+import { readConfig } from '../config';
+import { BusinessError } from '../errors';
+import { sendMail } from './mail';
+import pkg from '../../../../package.json' with { type: 'json' };
+
+async function load(): Promise<CheckData> {
+	const [years, accounts, entries, purchases, sales] = await Promise.all([
+		db().fiscalYear.findMany(),
+		db().account.findMany({ select: { code: true } }),
+		db().journalEntry.findMany({
+			select: {
+				id: true,
+				fiscalYearId: true,
+				number: true,
+				journal: true,
+				date: true,
+				sourceType: true,
+				sourceId: true,
+				reversesId: true,
+				lines: { select: { accountCode: true, debitCents: true, creditCents: true } }
+			}
+		}),
+		db().purchase.findMany({
+			select: {
+				id: true,
+				amountCents: true,
+				paymentDate: true,
+				cancelledAt: true,
+				bankMatch: { select: { id: true } }
+			}
+		}),
+		db().salesDocument.findMany({
+			select: {
+				id: true,
+				kind: true,
+				status: true,
+				number: true,
+				totalCents: true,
+				discountBasisPoints: true,
+				lines: { select: { quantityHundredths: true, unitPriceCents: true } },
+				bankMatch: { select: { id: true } }
+			}
+		})
+	]);
+	return {
+		years,
+		accountCodes: accounts.map((a) => a.code),
+		entries,
+		purchases: purchases.map((p) => ({
+			id: p.id,
+			amountCents: p.amountCents,
+			paid: p.paymentDate !== null,
+			cancelled: p.cancelledAt !== null,
+			matched: p.bankMatch !== null
+		})),
+		sales: sales.map(({ bankMatch, ...sale }) => ({ ...sale, matched: bankMatch !== null }))
+	};
+}
+
+export async function integrityReport(note = '') {
+	const data = await load();
+	const findings = checkIntegrity(data);
+	const text = formatReport(
+		findings,
+		{
+			version: pkg.version,
+			database: isMysql() ? 'MySQL/MariaDB' : 'SQLite',
+			node: process.version,
+			date: today(),
+			entries: data.entries.length
+		},
+		note
+	);
+	return { findings, text, errors: findings.filter((f) => f.severity === 'error').length };
+}
+
+export const maintainerEmail = () => readConfig().maintainerEmail;
+
+export async function sendIntegrityReport(note: string) {
+	const to = maintainerEmail();
+	if (!to) throw new BusinessError('Aucune adresse de mainteneur n’est configurée.');
+	const { text } = await integrityReport(note);
+	await sendMail(to, 'Rapport de contrôle des données', text);
+}

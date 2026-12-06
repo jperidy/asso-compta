@@ -1,12 +1,15 @@
 <script lang="ts">
-	let { tone = 'neutral', text }: { tone?: 'neutral' | 'good' | 'warning' | 'bad'; text: string } =
-		$props();
+	let {
+		tone = 'neutral',
+		text
+	}: { tone?: 'neutral' | 'good' | 'warning' | 'bad' | 'info'; text: string } = $props();
 
 	const tones = {
 		neutral: 'bg-gray-100 text-gray-900',
 		good: 'bg-green-100 text-green-900',
 		warning: 'bg-amber-100 text-amber-900',
-		bad: 'bg-red-100 text-red-900'
+		bad: 'bg-red-100 text-red-900',
+		info: 'bg-blue-100 text-blue-900'
 	};
 </script>
 

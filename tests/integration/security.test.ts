@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { requiredAccess } from '#lib/server/access';
+import { canEstimateCosts, requiredAccess } from '#lib/server/access';
 import { login, logout, sessionUser, verifyPassword } from '#lib/server/auth';
 import { createBackup, listBackups, readBackup, restoreBackup } from '#lib/server/backup';
 import { decrypt, encrypt } from '#lib/server/crypto';
@@ -68,6 +68,12 @@ describe('authentication', () => {
 		expect(requiredAccess('/reglages/sauvegardes', 'GET')).toBe('admin');
 		expect(requiredAccess('/depenses', 'GET')).toBe('read');
 		expect(requiredAccess('/depenses/1', 'POST')).toBe('write');
+		expect(['ADMIN', 'EDITOR', 'VIEWER', undefined].map(canEstimateCosts)).toEqual([
+			true,
+			true,
+			false,
+			false
+		]);
 	});
 
 	it('cannot be installed twice', async () => {
@@ -124,6 +130,57 @@ describe('invitations and passwords', () => {
 		const pending = (await users.listUsers()).find((u) => u.email === 'bo@b.fr')!;
 		expect(pending.pending).toBe(true);
 		await users.updateUser(pending.id, 'EDITOR', false);
+	});
+});
+
+describe('own profile', () => {
+	it('changes name and address, and lets every role reach the page', async () => {
+		expect(requiredAccess('/profil', 'POST')).toBe('read');
+		const admin = (await users.listUsers()).find((u) => u.email === 'admin@example.org')!;
+		await users.updateProfile(admin.id, { name: ' Alex ', email: 'admin@example.org' });
+		expect((await users.getProfile(admin.id)).name).toBe('Alex');
+		await expect(
+			users.updateProfile(admin.id, { name: 'Alex', email: 'Alex@Example.org' })
+		).rejects.toThrow(/mot de passe/);
+		await expect(
+			users.updateProfile(admin.id, {
+				name: 'Alex',
+				email: 'Alex@Example.org',
+				currentPassword: 'wrong'
+			})
+		).rejects.toThrow(/mot de passe/);
+		await users.updateProfile(admin.id, {
+			name: 'Alex',
+			email: 'Alex@Example.org',
+			currentPassword: 'correct horse battery'
+		});
+		expect(await users.getProfile(admin.id)).toEqual({ name: 'Alex', email: 'alex@example.org' });
+		const other = (await users.listUsers()).find((u) => u.email === 'bo@b.fr')!;
+		await expect(
+			users.updateProfile(other.id, { name: 'Bo', email: 'alex@example.org' })
+		).rejects.toThrow(/mot de passe|utilisée/);
+		await users.updateProfile(admin.id, {
+			name: 'Admin',
+			email: 'admin@example.org',
+			currentPassword: 'correct horse battery'
+		});
+	});
+
+	it('asks for the current password and closes the other sessions', async () => {
+		const admin = (await users.listUsers()).find((u) => u.email === 'admin@example.org')!;
+		const here = await login('admin@example.org', 'correct horse battery');
+		const elsewhere = await login('admin@example.org', 'correct horse battery');
+		await expect(
+			users.changeOwnPassword(admin.id, 'wrong', 'a new long password', here)
+		).rejects.toThrow(/actuel/);
+		await expect(
+			users.changeOwnPassword(admin.id, 'correct horse battery', 'short', here)
+		).rejects.toThrow(/12/);
+		await users.changeOwnPassword(admin.id, 'correct horse battery', 'a new long password', here);
+		expect(await sessionUser(here)).not.toBeNull();
+		expect(await sessionUser(elsewhere)).toBeNull();
+		await expect(login('admin@example.org', 'correct horse battery')).rejects.toThrow(/incorrect/);
+		await users.changeOwnPassword(admin.id, 'a new long password', 'correct horse battery', here);
 	});
 });
 

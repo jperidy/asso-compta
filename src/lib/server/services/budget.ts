@@ -60,7 +60,7 @@ export async function setBudget(
 async function operations() {
 	const [transactions, loanAccounts] = await Promise.all([
 		db().bankTransaction.findMany({
-			select: { date: true, amountCents: true, budgetLineId: true, label: true }
+			select: { date: true, amountCents: true, budgetLineId: true, label: true, ignored: true }
 		}),
 		db().account.findMany({ where: { code: { in: [accounts.loan, accounts.loanInterest] } } })
 	]);
@@ -179,22 +179,35 @@ export async function budgetReport(requested?: number, estimate: Estimate = 'smo
 	const firstYear = Math.max(Number(firstDate.slice(0, 4)), year - 5);
 	const series = Array.from({ length: year - firstYear + 1 }, (_, index) => {
 		const y = firstYear + index;
-		const sum = (role: string) =>
-			y === year
-				? rows.reduce((s, r) => (r.role === role ? s + r.forecastCents : s), 0)
-				: transactions.reduce(
-						(s, t) =>
-							t.date.startsWith(`${y}-`) && roleOf.get(t.budgetLineId ?? 0) === role
-								? s + t.amountCents
-								: s,
-						0
-					);
+		const roleSums: Partial<Record<Role, number>> = {};
+		if (y === year) {
+			for (const row of rows) roleSums[row.role] = (roleSums[row.role] ?? 0) + row.forecastCents;
+		} else {
+			for (const t of transactions) {
+				if (!t.date.startsWith(`${y}-`)) continue;
+				const role = roleOf.get(t.budgetLineId ?? 0);
+				if (role) roleSums[role] = (roleSums[role] ?? 0) + t.amountCents;
+			}
+		}
+		const spent = (from: string, to: string) =>
+			transactions.filter(
+				(t) => !t.budgetLineId && !t.ignored && t.amountCents < 0 && t.date >= from && t.date <= to
+			);
+		const unclassified = spent(`${y}-01-01`, y === year ? cutoff : `${y}-12-31`);
+		const unclassifiedCents =
+			unclassified.reduce((sum, t) => sum + t.amountCents, 0) +
+			// Like every other line, the year in progress counts what is still expected
+			(y === year && !finished
+				? expectedRemainder(spent('0000-01-01', '9999-12-31'), cutoff, comparable, estimate)
+				: 0);
 		return {
 			year: y,
 			forecast: y === year && !finished,
 			partial: firstDate > `${y}-01-31`,
-			revenueCents: sum('REVENUE'),
-			staffCents: -sum('STAFF')
+			revenueCents: roleSums.REVENUE ?? 0,
+			staffCents: -(roleSums.STAFF ?? 0),
+			roleSums,
+			unclassifiedCents
 		};
 	});
 	const treasuryAt = (date: string) =>

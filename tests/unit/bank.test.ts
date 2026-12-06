@@ -7,6 +7,9 @@ import {
 	bestRule,
 	loanSplit,
 	newLines,
+	groupings,
+	hintFor,
+	rankCandidates,
 	obviousMatches,
 	suggest,
 	suggestPattern,
@@ -187,6 +190,51 @@ describe('matching', () => {
 		expect(suggest(debit, [bill]).map((c) => c.key)).toEqual(['purchase:1']);
 		expect(suggest({ ...debit, amountCents: 10000 }, [bill])).toEqual([]);
 		expect(suggest(debit, [{ ...bill, paid: true, date: '2027-01-01' }])).toEqual([]);
+	});
+
+	it('accepts a few cents of difference only for a named supplier', () => {
+		const close = { ...debit, amountCents: -9995 };
+		expect(suggest(close, [bill]).map((c) => c.difference)).toEqual([5]);
+		expect(suggest({ ...close, label: 'VIR INCONNU' }, [bill])).toEqual([]);
+		expect(suggest({ ...debit, amountCents: -10050 }, [bill])).toEqual([]);
+		expect(obviousMatches([close], [bill])).toEqual([]);
+	});
+
+	it('proposes invoices of the supplier that are paid together', () => {
+		const other = { ...bill, key: 'purchase:2', amountCents: -4000 };
+		const third = { ...bill, key: 'purchase:3', amountCents: -777 };
+		const found = groupings({ ...debit, amountCents: -14000 }, [bill, other, third]);
+		expect(found.map((g) => g.items.map((i) => i.key))).toEqual([['purchase:1', 'purchase:2']]);
+		expect(
+			groupings({ ...debit, label: 'VIR INCONNU', amountCents: -14000 }, [bill, other])
+		).toEqual([]);
+	});
+
+	it('never mixes a refund with invoices to reach the amount', () => {
+		const refund = { ...bill, key: 'purchase:4', amountCents: 4000 };
+		expect(groupings({ ...debit, amountCents: -6000 }, [bill, refund])).toEqual([]);
+	});
+
+	it('tells the list what may settle an operation', () => {
+		expect(hintFor(debit, [bill])).toEqual({ kind: 'exact', text: bill.name });
+		expect(hintFor({ ...debit, amountCents: -9995 }, [bill])?.kind).toBe('near');
+		const other = { ...bill, key: 'purchase:2', amountCents: -4000 };
+		expect(hintFor({ ...debit, amountCents: -14000 }, [bill, other])?.kind).toBe('group');
+		expect(hintFor({ ...debit, amountCents: -777 }, [bill, other])).toBeNull();
+	});
+
+	it('ranks every candidate of the right direction for a choice by hand', () => {
+		const far = {
+			...bill,
+			key: 'purchase:2',
+			name: 'Autre',
+			amountCents: -300,
+			date: '2020-01-01'
+		};
+		const incoming = { ...bill, key: 'sale:1', amountCents: 10000 };
+		const ranked = rankCandidates(debit, [far, incoming, bill]);
+		expect(ranked.map((c) => c.key)).toEqual(['purchase:1', 'purchase:2']);
+		expect(ranked[0]!.named).toBe(true);
 	});
 
 	it('is obvious only when named and wanted by a single line', () => {

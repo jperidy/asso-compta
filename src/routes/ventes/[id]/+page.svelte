@@ -73,7 +73,14 @@
 				modifié.
 			</p>
 			<div class="flex flex-wrap items-start gap-3">
-				<Button href="/ventes/{sale.id}/modifier" variant="secondary">Modifier</Button>
+				{#if quote}
+					<Button href="/ventes/{sale.id}/preparer" variant="secondary">
+						Modifier les produits et le prix
+					</Button>
+				{/if}
+				<Button href="/ventes/{sale.id}/modifier" variant="secondary">
+					{quote ? 'Modifier le client et la prestation' : 'Modifier'}
+				</Button>
 				<Form action="?/issue"><Button>Valider et numéroter</Button></Form>
 				<Confirm
 					action="?/delete"

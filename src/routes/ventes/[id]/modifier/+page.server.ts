@@ -1,20 +1,22 @@
 import { error, redirect } from '@sveltejs/kit';
-import { costingData, saveSubmittedCosting } from '#lib/server/costing-page';
 import { action } from '#lib/server/forms';
-import { readSale, saleOptions } from '#lib/server/sale-form';
-import { getSale, updateDraft } from '#lib/server/services/sales';
+import { readSale, readSaleDetails, saleOptions } from '#lib/server/sale-form';
+import { getSale, updateDraft, updateDraftDetails } from '#lib/server/services/sales';
 
-export const load = async ({ params, locals }) => {
+export const load = async ({ params }) => {
 	const sale = await getSale(Number(params.id));
 	if (!sale || sale.status !== 'DRAFT') error(404, 'Brouillon introuvable.');
-	const costing = locals.user?.role === 'ADMIN' ? await costingData(sale.id) : null;
-	return { sale, costing, ...(await saleOptions()) };
+	return { sale, ...(await saleOptions()) };
 };
 
 export const actions = {
-	default: action(async (data, { params, locals }) => {
-		await updateDraft(Number(params.id), await readSale(data));
-		await saveSubmittedCosting(Number(params.id), data, locals.user?.role);
+	default: action(async (data, { params }) => {
+		const sale = await getSale(Number(params.id));
+		if (sale?.kind === 'QUOTE') {
+			await updateDraftDetails(Number(params.id), await readSaleDetails(data));
+		} else {
+			await updateDraft(Number(params.id), await readSale(data));
+		}
 		redirect(303, `/ventes/${params.id}`);
 	})
 };

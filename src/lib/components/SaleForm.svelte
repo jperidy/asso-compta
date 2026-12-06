@@ -1,24 +1,21 @@
 <script lang="ts">
-	import { button, fullControl } from '#lib/components/ui/styles';
 	import { today } from '#lib/domain/dates';
-	import { units } from '#lib/domain/labels';
 	import { formatEuros, parseHundredths, toDecimalString } from '#lib/domain/money';
 	import { totals } from '#lib/domain/sales';
-	import { restrict } from '#lib/domain/validation';
 	import AddressInput from './AddressInput.svelte';
-	import Costing, { type CostingData } from './Costing.svelte';
 	import ContactFields from './ContactFields.svelte';
+	import SaleLines, { blankLine } from './SaleLines.svelte';
 	import SalePreview, { type Issuer, type Recipient } from './SalePreview.svelte';
-	import Button from './ui/Button.svelte';
 	import Card from './ui/Card.svelte';
 	import Field from './ui/Field.svelte';
 
 	interface Props {
 		kind: 'QUOTE' | 'INVOICE';
+		/** A quote is priced in steps of its own: here only who it is for and what it covers */
+		scope?: 'full' | 'details';
 		contacts: ({ id: number } & Recipient)[];
 		categories: { id: number; label: string }[];
 		issuer: Issuer;
-		costing?: CostingData | null;
 		sale?: {
 			contactId: number;
 			categoryId: number;
@@ -41,9 +38,8 @@
 		};
 	}
 
-	let { kind, contacts, categories, issuer, costing, sale }: Props = $props();
+	let { kind, scope = 'full', contacts, categories, issuer, sale }: Props = $props();
 
-	const blank = () => ({ designation: '', quantity: '', unit: 'participant', unitPrice: '' });
 	// The form is seeded once from the record being edited, then owned by the user
 	// svelte-ignore state_referenced_locally
 	const initial = sale;
@@ -54,7 +50,7 @@
 			unit: line.unit,
 			unitPrice: toDecimalString(line.unitPriceCents)
 		})) ?? []),
-		...(initial ? [] : [blank(), blank(), blank()])
+		...(initial ? [] : [blankLine(), blankLine(), blankLine()])
 	]);
 	let discount = $state(
 		initial?.discountBasisPoints ? toDecimalString(initial.discountBasisPoints) : ''
@@ -148,62 +144,6 @@
 					value={sale?.minParticipants}
 				/>
 			</div>
-		</Card>
-
-		<Card title="3. Le détail du prix">
-			{#each lines as line, index (line)}
-				<fieldset class="border-line grid gap-3 border-b pb-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
-					<legend class="sr-only">Ligne {index + 1}</legend>
-					<label class="flex flex-col sm:col-span-4">
-						<span class="text-sm font-medium">Désignation</span>
-						<input class={fullControl} name="designation" bind:value={line.designation} />
-					</label>
-					<label class="flex flex-col">
-						<span>Quantité</span>
-						<input
-							class={fullControl}
-							name="quantity"
-							inputmode="decimal"
-							{@attach restrict('decimal')}
-							bind:value={line.quantity}
-						/>
-					</label>
-					<label class="flex flex-col">
-						<span>Unité</span>
-						<select class={fullControl} name="unit" bind:value={line.unit}>
-							{#each units as unit (unit)}<option>{unit}</option>{/each}
-						</select>
-					</label>
-					<label class="flex flex-col">
-						<span>Prix unitaire (€)</span>
-						<input
-							class={fullControl}
-							name="unitPrice"
-							inputmode="decimal"
-							{@attach restrict('signed')}
-							bind:value={line.unitPrice}
-						/>
-					</label>
-					<button
-						type="button"
-						class="{button} self-end"
-						aria-label="Retirer la ligne {index + 1}"
-						onclick={() => lines.splice(index, 1)}
-					>
-						Retirer
-					</button>
-				</fieldset>
-			{/each}
-			<div>
-				<Button type="button" variant="secondary" onclick={() => lines.push(blank())}>
-					Ajouter une ligne
-				</Button>
-			</div>
-			<Field label="Remise (%)" name="discount" format="decimal" bind:value={discount} />
-			<p class="text-right text-lg" role="status">
-				Sous-total {formatEuros(sum.subtotalCents)} ·
-				<strong>Total {formatEuros(sum.totalCents)}</strong>
-			</p>
 			<Field
 				label="Précisions à faire figurer sur le document"
 				name="notes"
@@ -211,17 +151,15 @@
 				value={sale?.notes}
 			/>
 		</Card>
-		{#if costing && kind === 'QUOTE'}
-			<Card
-				title="4. Le montant couvre-t-il les frais ?"
-				description="Facultatif, visible des seuls administrateurs. Rien de ceci ne figure sur le devis."
-			>
-				<Costing
-					{costing}
-					totals={sum}
-					participants={Number(values.participants) || null}
-					minParticipants={Number(values.minParticipants) || null}
-				/>
+
+		{#if scope === 'full'}
+			<Card title="3. Le détail du prix">
+				<SaleLines bind:lines />
+				<Field label="Remise (%)" name="discount" format="decimal" bind:value={discount} />
+				<p class="text-right text-lg" role="status">
+					Sous-total {formatEuros(sum.subtotalCents)} ·
+					<strong>Total {formatEuros(sum.totalCents)}</strong>
+				</p>
 			</Card>
 		{/if}
 	</div>

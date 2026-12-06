@@ -1,8 +1,9 @@
 import { addDays, today } from '#lib/domain/dates';
 import { db } from '../db';
 import { countOpen } from './bank';
+import { integrityReport } from './integrity';
 
-export async function dashboard(now = today()) {
+export async function dashboard(now = today(), role?: string) {
 	const organization = await db().organization.findUnique({ where: { id: 1 } });
 	const [toPay, toCollect, drafts, quotes, toReview, missingFiles] = await Promise.all([
 		db().purchase.findMany({
@@ -63,6 +64,7 @@ export async function dashboard(now = today()) {
 		quotes,
 		toReview,
 		missingFiles,
+		integrityErrors: role === 'ADMIN' ? (await integrityReport()).errors : 0,
 		soon: addDays(now, 7),
 		today: now
 	};

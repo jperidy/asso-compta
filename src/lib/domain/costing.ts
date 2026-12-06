@@ -88,3 +88,24 @@ export function priceCheck(
 				: 0
 	};
 }
+
+export interface SavedCosting {
+	staff: StaffTime[];
+	equipmentDays: number;
+	expenses: Record<ExpenseItem, number>;
+	subcontractingCents: number;
+}
+
+export function costingInput(saved: SavedCosting): CostingInput {
+	return {
+		staff: saved.staff.map(({ hourlyCostCents, billedSharePercent, days, extraHours }) => ({
+			hourlyCostCents,
+			billedSharePercent,
+			days,
+			extraHours
+		})),
+		equipmentDays: saved.equipmentDays,
+		expensesCents: expenseKeys.reduce((sum, key) => sum + saved.expenses[key], 0),
+		subcontractingCents: saved.subcontractingCents
+	};
+}

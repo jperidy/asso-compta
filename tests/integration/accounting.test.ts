@@ -10,6 +10,7 @@ import { importExpenses } from '#lib/server/services/expense-import';
 import { saveContact } from '#lib/server/services/directory';
 import { listPeriods, setFiscalYearClosed } from '#lib/server/services/ledger';
 import * as operations from '#lib/server/services/operations';
+import * as products from '#lib/server/services/products';
 import * as purchases from '#lib/server/services/purchases';
 import * as sales from '#lib/server/services/sales';
 import { parseExpenseExport } from '#lib/domain/expense-import';
@@ -240,6 +241,101 @@ describe('sales', () => {
 	});
 });
 
+describe('quote steps', () => {
+	const line = (designation: string, cents: number) => ({
+		designation,
+		quantityHundredths: 200,
+		unit: 'séance',
+		unitPriceCents: cents
+	});
+
+	it('starts empty, then takes lines and pricing step by step', async () => {
+		const draft = await sales.createDraft('QUOTE', sale({ lines: [] }));
+		expect(draft.totalCents).toBe(0);
+		await expect(sales.issue(draft.id)).rejects.toThrow(/produit/);
+		await expect(sales.createDraft('INVOICE', sale({ lines: [] }))).rejects.toThrow(/ligne/);
+
+		await sales.setDraftLines(draft.id, [line('Voile', 5000), line('Kayak', 3000)]);
+		expect((await sales.getSale(draft.id))?.totalCents).toBe(16000);
+		await sales.setDraftPricing(draft.id, {
+			discountBasisPoints: 1000,
+			participants: 12,
+			minParticipants: 8
+		});
+		expect((await sales.getSale(draft.id))?.totalCents).toBe(14400);
+		await expect(
+			sales.setDraftPricing(draft.id, {
+				discountBasisPoints: 0,
+				participants: 5,
+				minParticipants: 8
+			})
+		).rejects.toThrow(/effectif/);
+		await expect(
+			sales.setDraftPricing(draft.id, {
+				discountBasisPoints: 20000,
+				participants: null,
+				minParticipants: null
+			})
+		).rejects.toThrow(/remise/);
+
+		await sales.updateDraftDetails(draft.id, {
+			...sale(),
+			subject: 'Autre objet'
+		});
+		const saved = await sales.getSale(draft.id);
+		expect(saved?.subject).toBe('Autre objet');
+		expect(saved?.lines).toHaveLength(2);
+		expect(saved?.totalCents).toBe(14400);
+
+		await sales.issue(draft.id);
+		await expect(sales.setDraftLines(draft.id, [])).rejects.toThrow();
+	});
+
+	it('copies products into quotes, so that a new price only reaches the next ones', async () => {
+		const product = await products.createProduct({
+			name: 'Stage',
+			unit: 'participant',
+			unitPriceCents: 4000
+		});
+		await expect(
+			products.createProduct({ name: 'Stage', unit: 'heure', unitPriceCents: 1 })
+		).rejects.toThrow(/déjà/);
+		const quote = await sales.createDraft('QUOTE', sale({ lines: [] }));
+		await sales.setDraftLines(quote.id, [
+			{
+				designation: product.name,
+				quantityHundredths: 100,
+				unit: product.unit,
+				unitPriceCents: product.unitPriceCents
+			}
+		]);
+		await products.updateProduct(product.id, {
+			name: 'Stage',
+			unit: 'participant',
+			unitPriceCents: 4500,
+			active: true
+		});
+		expect((await sales.getSale(quote.id))?.lines[0]?.unitPriceCents).toBe(4000);
+		expect((await products.getProduct(product.id))?.unitPriceCents).toBe(4500);
+
+		expect(
+			await products.keepAsProduct({ name: 'Nouveau', unit: 'heure', unitPriceCents: 900 })
+		).toBe('created');
+		expect(
+			await products.keepAsProduct({ name: 'Nouveau', unit: 'forfait', unitPriceCents: 1200 })
+		).toBe('updated');
+		await products.updateProduct(product.id, {
+			name: 'Stage',
+			unit: 'participant',
+			unitPriceCents: 4500,
+			active: false
+		});
+		expect((await products.listProducts(true)).map((p) => p.name)).toEqual(['Nouveau']);
+		await products.deleteProduct(product.id);
+		expect((await products.listProducts()).map((p) => p.name)).toEqual(['Nouveau']);
+	});
+});
+
 describe('operations, exports and import', () => {
 	it('records income and cash movements', async () => {
 		const input = { date: '2027-05-01', label: 'Don', amountCents: 3000, method: 'CASH' as const };
@@ -298,10 +394,13 @@ describe('price control', () => {
 		const data = new FormData();
 		data.set('equipmentDays', '');
 		data.set('travel', '12,50');
-		await saveSubmittedCosting(quote.id, data, 'EDITOR');
+		await saveSubmittedCosting(quote.id, data, 'VIEWER');
 		expect((await costingData(quote.id)).input?.expenses.travel).toBe(0);
-		await saveSubmittedCosting(quote.id, data, 'ADMIN');
+		await saveSubmittedCosting(quote.id, data, 'EDITOR');
 		expect((await costingData(quote.id)).input?.expenses).toMatchObject({ fuel: 0, travel: 1250 });
+		data.set('travel', '20');
+		await saveSubmittedCosting(quote.id, data, 'ADMIN');
+		expect((await costingData(quote.id)).input?.expenses.travel).toBe(2000);
 	});
 });
 

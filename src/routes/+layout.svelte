@@ -99,6 +99,13 @@
 						<strong class="block">{data.user!.name}</strong>
 						<span class="text-muted">{roles[data.user!.role]}</span>
 					</p>
+					<a
+						href="/profil"
+						aria-current={current('/profil')}
+						class="text-primary-dark font-medium underline"
+					>
+						Mon profil
+					</a>
 					<button class={button}><Icon name="logout" /> Se déconnecter</button>
 				</form>
 			</div>

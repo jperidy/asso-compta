@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { expenseKeys } from '#lib/domain/costing';
 import { parseHundredths } from '#lib/domain/money';
+import { canEstimateCosts } from '#lib/server/access';
 import { db } from './db';
 import { getOrganization } from './services/directory';
 import { getCosting, saveCosting } from './services/sales';
@@ -58,7 +59,7 @@ export async function readCosting(data: FormData): Promise<string> {
 	});
 }
 
-// Holds salary costs: only ever call this for an administrator
+// Holds salary costs: only call this for a profile that may estimate costs
 export async function costingData(saleId?: number) {
 	const {
 		hoursPerDayHundredths,
@@ -86,6 +87,6 @@ export async function costingData(saleId?: number) {
 }
 
 export async function saveSubmittedCosting(saleId: number, data: FormData, role?: string) {
-	if (role !== 'ADMIN' || !data.has('equipmentDays')) return;
+	if (!canEstimateCosts(role) || !data.has('equipmentDays')) return;
 	await saveCosting(saleId, await readCosting(data));
 }

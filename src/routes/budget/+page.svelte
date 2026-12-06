@@ -1,5 +1,6 @@
 <script lang="ts">
 	import BudgetNav from '#lib/components/BudgetNav.svelte';
+	import HundredBars from '#lib/components/HundredBars.svelte';
 	import FundingChart from '#lib/components/FundingChart.svelte';
 	import Waterfall from '#lib/components/Waterfall.svelte';
 	import YearBars from '#lib/components/YearBars.svelte';
@@ -104,6 +105,16 @@
 				<a href={detail}>la saisir</a>.
 			</p>
 		{/if}
+	</Card>
+
+	<Card
+		title="Pour 100 € gagnés, où va l’argent ?"
+		description="Sur 100 € de chiffre d’affaires, de subventions et d’autres produits : ce qui paie les salaires, les achats et les frais, et ce qui reste. Les {Math.min(
+			5,
+			data.series.length
+		)} dernières années, pour voir l’évolution. Le trait pointillé marque 100 €."
+	>
+		<HundredBars points={data.series.slice(-5)} />
 	</Card>
 
 	<Card

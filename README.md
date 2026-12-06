@@ -275,16 +275,17 @@ et sur [la connexion SSH](https://faq.o2switch.fr/guides/webmastering/connexion-
 
 ## Variables d’environnement
 
-| Variable            | Rôle                                                                                     |
-| ------------------- | ---------------------------------------------------------------------------------------- |
-| `DATA_DIR`          | Dossier des données (justificatifs en mode local, sauvegardes)                           |
-| `DATABASE_URL`      | `file:/chemin/app.sqlite` ou `mysql://utilisateur:motdepasse@serveur:3306/base`          |
-| `STORAGE_DRIVER`    | Stockage des fichiers : `local`, `s3` ou `google-drive`                                  |
-| `S3_*`              | Adresse, compartiment, région et clés S3                                                 |
-| `GOOGLE_*`          | Accès Google Drive, voir [docs/deployment.md](docs/deployment.md)                        |
-| `BACKUP_PASSPHRASE` | Chiffre les sauvegardes et le mot de passe SMTP, 16 caractères au moins                  |
-| `ORIGIN`            | Adresse publique exacte, utilisée aussi dans les liens envoyés par e-mail                |
-| `BODY_SIZE_LIMIT`   | Taille maximale d’un envoi (512 Ko sans ce réglage) ; doit couvrir les sauvegardes aussi |
+| Variable            | Rôle                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------ |
+| `DATA_DIR`          | Dossier des données (justificatifs en mode local, sauvegardes)                                         |
+| `DATABASE_URL`      | `file:/chemin/app.sqlite` ou `mysql://utilisateur:motdepasse@serveur:3306/base`                        |
+| `STORAGE_DRIVER`    | Stockage des fichiers : `local`, `s3` ou `google-drive`                                                |
+| `S3_*`              | Adresse, compartiment, région et clés S3                                                               |
+| `GOOGLE_*`          | Accès Google Drive, voir [docs/deployment.md](docs/deployment.md)                                      |
+| `BACKUP_PASSPHRASE` | Chiffre les sauvegardes et le mot de passe SMTP, 16 caractères au moins                                |
+| `MAINTAINER_EMAIL`  | Facultatif : destinataire du rapport de contrôle des données, envoyé avec l’accord de l’administrateur |
+| `ORIGIN`            | Adresse publique exacte, utilisée aussi dans les liens envoyés par e-mail                              |
+| `BODY_SIZE_LIMIT`   | Taille maximale d’un envoi (512 Ko sans ce réglage) ; doit couvrir les sauvegardes aussi               |
 
 La liste complète des noms est dans [.env.example](.env.example). Ne jamais versionner `.env`.
 Changer de mode de stockage ne déplace pas les fichiers existants.
