@@ -10,6 +10,15 @@ const password = 'end to end password';
 let page: Page;
 
 async function accessible() {
+	// A colour measured halfway through a transition is not one anybody reads
+	await page.evaluate(() =>
+		Promise.allSettled(
+			document
+				.getAnimations()
+				.filter((animation) => animation instanceof CSSTransition)
+				.map((animation) => animation.finished)
+		)
+	);
 	const { violations } = await new AxeBuilder({ page })
 		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 		.analyze();

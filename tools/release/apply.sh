@@ -19,7 +19,12 @@ fail() {
 
 source "$HOME/nodevenv/$1/24/bin/activate"
 cd "$app" || fail "dossier $app absent (créer l'application dans cPanel)"
-[ -L node_modules ] || fail "$app/node_modules doit être le lien créé par cPanel"
+# cPanel only creates this link on its first "npm install", which is never run here
+if [ ! -e node_modules ] && [ ! -L node_modules ]; then
+	mkdir -p "$HOME/nodevenv/$1/24/lib/node_modules"
+	ln -s "$HOME/nodevenv/$1/24/lib/node_modules" node_modules
+fi
+[ -L node_modules ] || fail "$app/node_modules doit être un lien vers nodevenv (supprimer ce dossier)"
 [ -n "${DATABASE_URL:-}" ] || [ -f .env ] || fail "définir DATABASE_URL dans $app/.env"
 modules=$(readlink -f node_modules)
 

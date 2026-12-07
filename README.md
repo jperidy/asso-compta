@@ -342,6 +342,9 @@ Avant une mise à jour, faire une sauvegarde, puis :
 - **o2switch** : reconstruire et transférer les archives, « Stop App », supprimer `build`, `prisma`
   et le contenu de `node_modules` (**jamais `data`**), refaire l’étape 5, puis « Restart ».
 
+Pour publier une nouvelle version, voir
+[Publier une version](docs/deployment.md#publier-une-version).
+
 ## En cas de problème
 
 | Symptôme                             | À vérifier                                                         |

@@ -42,10 +42,31 @@ en garder une copie dans le gestionnaire de mots de passe, puis supprimer le fic
 cette clé peut installer du code chez toutes les associations ; si elle est perdue, chaque
 installation doit remplacer à la main son fichier `release-key.pem`.
 
-À chaque version : mettre à jour `version` dans `package.json` (et le fichier de verrouillage) avec
-`npm version X.Y.Z --no-git-tag-version`, commiter, puis pousser le tag `vX.Y.Z`. Le workflow
-`release.yml` teste, construit sur AlmaLinux 8, signe et publie. Le dépôt doit être public pour que
-les installations puissent télécharger sans jeton.
+À chaque version, depuis `main`, en remplaçant `X.Y.Z` par le nouveau numéro :
+
+1. Vérifier que tout est commité (`git status`) et que la CI du dernier push est verte (onglet
+   Actions de GitHub).
+2. Changer le numéro de version, commiter et pousser :
+
+   ```bash
+   npm version X.Y.Z --no-git-tag-version
+   git commit -m "Release X.Y.Z" package.json package-lock.json
+   git push
+   ```
+
+3. Attendre que la CI de ce commit soit verte, puis poser le tag et le pousser :
+
+   ```bash
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+
+Pousser le tag déclenche `release.yml`, qui teste, construit sur AlmaLinux 8, signe et publie. Le tag
+doit correspondre à la version de `package.json`. Le dépôt doit être public pour que les
+installations puissent télécharger sans jeton.
+
+Si la publication échoue, corriger, puis publier sous le numéro suivant : un tag poussé ne se déplace
+pas.
 
 ## Installer ou mettre à jour avec `install.sh` (o2switch)
 
