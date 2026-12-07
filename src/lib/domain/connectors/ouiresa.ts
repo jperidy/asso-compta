@@ -9,7 +9,7 @@ const modes: Record<string, { method: ReceiptMethodCode; detail: string }> = {
 	Espèce: { method: 'CASH', detail: '' },
 	'Chèque vacances': { method: 'HOLIDAY_VOUCHER', detail: '' },
 	'Chèque vacances Connect': { method: 'HOLIDAY_VOUCHER', detail: 'Connect' },
-	'Compte client': { method: 'OTHER', detail: 'Compte client' },
+	'Compte client': { method: 'CUSTOMER_CREDIT', detail: '' },
 	'CB au comptoir': { method: 'CARD', detail: 'Au comptoir' },
 	'Virement bancaire': { method: 'TRANSFER', detail: '' },
 	'CB en ligne': { method: 'CARD', detail: 'En ligne' },

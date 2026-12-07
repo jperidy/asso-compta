@@ -7,6 +7,7 @@
 	import StatTile from '#lib/components/ui/StatTile.svelte';
 	import { formatDate } from '#lib/domain/dates';
 	import { isEnabled } from '#lib/domain/modules';
+	import { saleReference } from '#lib/domain/sales';
 
 	let { data } = $props();
 	const bankOn = $derived(isEnabled('/banque', data.disabledModules));
@@ -32,11 +33,25 @@
 	const sales = (list: typeof data.drafts, dueLabel?: string): Task[] =>
 		list.map((s) => ({
 			href: `/ventes/${s.id}`,
-			title: `${s.number ?? 'Brouillon'} - ${s.contact.name} - ${s.subject}`,
+			title: `${saleReference(s)} - ${s.contact.name} - ${s.subject}`,
 			cents: s.totalCents,
 			due: dueLabel ? s.dueDate : undefined,
 			dueLabel
 		}));
+
+	const external = $derived(
+		[...new Set(data.externalOpen.map((s) => s.externalSystem))].map((system) => ({
+			title: `Non soldées dans ${system}`,
+			list: '/ventes?type=factures&statut=ISSUED',
+			tasks: data.externalOpen
+				.filter((s) => s.externalSystem === system)
+				.map((s): Task => ({
+					href: `/ventes/${s.id}`,
+					title: `${saleReference(s)} - ${s.contact.name} - ${s.subject}`,
+					cents: s.remainingCents
+				}))
+		}))
+	);
 
 	const groups = $derived(
 		[
@@ -46,6 +61,7 @@
 				list: '/ventes?type=factures',
 				tasks: sales(data.toCollect, 'Échéance le')
 			},
+			...external,
 			{
 				title: 'Devis en attente',
 				list: '/ventes?type=devis',

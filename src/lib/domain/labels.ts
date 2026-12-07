@@ -9,7 +9,8 @@ export const paymentMethods = {
 export const receiptMethods = {
 	...paymentMethods,
 	HOLIDAY_VOUCHER: 'Chèque vacances',
-	OTHER: 'Autre'
+	OTHER: 'Autre',
+	CUSTOMER_CREDIT: 'Compte client'
 } as const;
 
 export const contactKinds = {

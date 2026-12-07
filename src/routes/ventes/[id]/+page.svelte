@@ -20,23 +20,28 @@
 	const write = $derived(data.user?.role !== 'VIEWER');
 	const draft = $derived(sale.status === 'DRAFT');
 	const quote = $derived(sale.kind === 'QUOTE');
+	const external = $derived(sale.externalSystem);
 </script>
 
 <PageHeader
 	back={[`/ventes?type=${sale.kind === 'QUOTE' ? 'devis' : 'factures'}`, 'Liste']}
-	title="{salesKinds[sale.kind]} {sale.number ?? '(brouillon)'}"
+	title="{salesKinds[sale.kind]} {sale.number ?? sale.externalRef ?? '(brouillon)'}"
 >
-	<Button href="/ventes/{sale.id}/pdf" variant="secondary" download>
-		{draft ? 'Aperçu PDF' : 'Télécharger le PDF'}
-	</Button>
+	{#if !external}
+		<Button href="/ventes/{sale.id}/pdf" variant="secondary" download>
+			{draft ? 'Aperçu PDF' : 'Télécharger le PDF'}
+		</Button>
+	{/if}
 </PageHeader>
 
 <Card>
 	<p><SaleStatus status={sale.status} /></p>
 	<p class="text-lg"><strong>{sale.contact.name}</strong> - {sale.subject}</p>
 	<p>
-		Date : {formatDate(sale.issueDate)} · {quote ? 'Valable jusqu’au' : 'Échéance'} :
-		{formatDate(sale.dueDate)}
+		Date : {formatDate(sale.issueDate)}
+		{#if !external}
+			· {quote ? 'Valable jusqu’au' : 'Échéance'} : {formatDate(sale.dueDate)}
+		{/if}
 	</p>
 	<DataTable
 		caption="Lignes du document"
@@ -65,7 +70,11 @@
 	{/each}
 </Card>
 
-{#if write}
+{#if external}
+	<Card title="Vente reprise de {external}">
+		<p>La facture, ses règlements et ses annulations se gèrent dans cet outil.</p>
+	</Card>
+{:else if write}
 	<Card title="Et maintenant ?">
 		{#if draft}
 			<p>

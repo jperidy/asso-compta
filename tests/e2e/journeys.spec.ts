@@ -304,6 +304,11 @@ test('takes over sales from an outside tool', async () => {
 	await accessible();
 	await button('Importer les ventes').click();
 	await expect(page.getByRole('status').first()).toContainText('1 ventes reprises');
+	await page.goto('/ventes?type=factures&q=C1');
+	await page.getByRole('link', { name: 'C1', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Vente reprise de Billetterie' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Télécharger le PDF' })).toBeHidden();
+	await accessible();
 });
 
 test('takes over sales with the OuiRésa connector', async () => {

@@ -46,6 +46,8 @@
   crée aucun doublon, et un paiement arrivé plus tard complète la commande. Pour un autre outil : mettre
   ses données au format standard (commandes avec lignes, paiements), ou ajouter un connecteur dans
   `src/lib/domain/connectors/`.
+  Ces ventes n’ont ni PDF ni règlement à saisir ici. Celles qui ne sont pas soldées forment un groupe à
+  part sur le tableau de bord, avec le reste dû ; il se met à jour au prochain import.
 - **Chiffre d’affaires par produit** : Ventes > Chiffre d’affaires : répartition par type de produit,
   compte, mois, meilleurs produits et encaissements par mode ; export CSV. Il se lit avant les
   régularisations de clôture.

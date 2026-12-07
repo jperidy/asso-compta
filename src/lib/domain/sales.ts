@@ -1,3 +1,7 @@
+/** A sale taken over from an outside tool has that tool's reference instead of a number */
+export const saleReference = (sale: { number: string | null; externalRef: string | null }) =>
+	sale.number ?? sale.externalRef ?? 'Brouillon';
+
 export interface SaleLine {
 	quantityHundredths: number;
 	unitPriceCents: number;

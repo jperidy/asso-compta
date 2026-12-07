@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { saleReference } from '#lib/domain/sales';
 	import ContactForm from '#lib/components/ContactForm.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
@@ -24,7 +25,7 @@
 		{/each}
 		{#each data.contact.sales as s (s.id)}
 			<li>
-				<a href="/ventes/{s.id}">{s.number ?? 'Brouillon'}</a> - {formatDate(s.issueDate)} -
+				<a href="/ventes/{s.id}">{saleReference(s)}</a> - {formatDate(s.issueDate)} -
 				{s.subject} - <Money cents={s.totalCents} />
 			</li>
 		{/each}

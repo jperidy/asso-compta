@@ -194,12 +194,62 @@ export interface AccountUse {
 	totalCents: number;
 }
 
+export interface Credit {
+	invoiceRef: string;
+	date: string;
+	amountCents: number;
+}
+
+/**
+ * Money given back under an invoice of its own is a credit note, as far as the order total still
+ * counts it: some tools lower the total themselves, others keep it.
+ */
+export function creditNotes(
+	totalCents: number,
+	payments: (Credit & { method: ReceiptMethodCode })[]
+): Credit[] {
+	// What is entered and then taken back by the same means on the same invoice is only a correction
+	const net = new Map<string, Credit>();
+	for (const { invoiceRef, method, date, amountCents } of payments) {
+		const key = `${invoiceRef}|${method}`;
+		const sum = net.get(key) ?? { invoiceRef, date, amountCents: 0 };
+		sum.amountCents += amountCents;
+		if (date > sum.date) sum.date = date;
+		net.set(key, sum);
+	}
+	const invoices = new Map<string, Credit>();
+	for (const { invoiceRef, date, amountCents } of net.values()) {
+		if (amountCents >= 0) continue;
+		const sum = invoices.get(invoiceRef) ?? { invoiceRef, date, amountCents: 0 };
+		sum.amountCents += amountCents;
+		if (date > sum.date) sum.date = date;
+		invoices.set(invoiceRef, sum);
+	}
+	let missing = totalCents - payments.reduce((sum, payment) => sum + payment.amountCents, 0);
+	const credits: Credit[] = [];
+	for (const invoice of [...invoices.values()].sort((a, b) => a.date.localeCompare(b.date))) {
+		const amountCents = Math.min(-invoice.amountCents, missing);
+		if (amountCents <= 0) continue;
+		credits.push({ ...invoice, amountCents });
+		missing -= amountCents;
+	}
+	return credits;
+}
+
 export function summarise(exchange: SalesExchange) {
 	const known = new Set(exchange.sales.map((sale) => sale.reference));
 	const paid = new Map<string, number>();
 	for (const payment of exchange.payments) {
 		paid.set(payment.saleReference, (paid.get(payment.saleReference) ?? 0) + payment.amountCents);
 	}
+	const credits = new Map(
+		exchange.sales.map((sale) => {
+			const own = exchange.payments.filter((payment) => payment.saleReference === sale.reference);
+			const total = creditNotes(sale.totalCents, own).reduce((sum, c) => sum + c.amountCents, 0);
+			return [sale.reference, total];
+		})
+	);
+	const due = (sale: ImportedSale) => sale.totalCents - credits.get(sale.reference)!;
 	const accounts = new Map<string, AccountUse>();
 	for (const sale of exchange.sales) {
 		for (const line of sale.lines) {
@@ -220,8 +270,9 @@ export function summarise(exchange: SalesExchange) {
 	return {
 		salesCents: exchange.sales.reduce((sum, sale) => sum + sale.totalCents, 0),
 		paymentsCents: exchange.payments.reduce((sum, payment) => sum + payment.amountCents, 0),
-		overpaid: exchange.sales.filter((sale) => (paid.get(sale.reference) ?? 0) > sale.totalCents),
-		unpaid: exchange.sales.filter((sale) => (paid.get(sale.reference) ?? 0) < sale.totalCents),
+		overpaid: exchange.sales.filter((sale) => (paid.get(sale.reference) ?? 0) > due(sale)),
+		unpaid: exchange.sales.filter((sale) => (paid.get(sale.reference) ?? 0) < due(sale)),
+		creditsCents: [...credits.values()].reduce((sum, cents) => sum + cents, 0),
 		orphanPayments: exchange.payments.filter((payment) => !known.has(payment.saleReference)),
 		accounts: [...accounts.values()].sort((a, b) => b.totalCents - a.totalCents),
 		methods: [...methods.entries()].map(([method, totalCents]) => ({ method, totalCents })),

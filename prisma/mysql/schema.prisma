@@ -139,6 +139,7 @@ enum ReceiptMethod {
   CASH
   HOLIDAY_VOUCHER
   OTHER
+  CUSTOMER_CREDIT
 }
 
 model FiscalYear {

@@ -152,6 +152,9 @@ export function definition(
 export async function salesPdf(id: number) {
 	const sale = await getSale(id);
 	if (!sale) throw new BusinessError('Document introuvable.');
+	if (sale.externalSystem) {
+		throw new BusinessError(`La facture de cette vente est émise par ${sale.externalSystem}.`);
+	}
 	const organization = await getOrganization();
 	const snapshot = sale.issuedSnapshot ? JSON.parse(sale.issuedSnapshot) : null;
 	const issuer: Organization = snapshot?.issuer ?? organization;

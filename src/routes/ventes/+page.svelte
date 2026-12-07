@@ -8,6 +8,7 @@
 	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import { fullControl } from '#lib/components/ui/styles';
 	import { salesStatuses } from '#lib/domain/labels';
+	import { saleReference } from '#lib/domain/sales';
 	import YearFilter from '#lib/components/YearFilter.svelte';
 	import { formatDate } from '#lib/domain/dates';
 
@@ -49,7 +50,7 @@
 		empty="Aucun document ne correspond."
 	>
 		{#snippet cells(sale)}
-			<td><a href="/ventes/{sale.id}">{sale.number ?? 'Brouillon'}</a></td>
+			<td><a href="/ventes/{sale.id}">{saleReference(sale)}</a></td>
 			<td>{formatDate(sale.issueDate)}</td>
 			<td>{sale.contact.name}<br />{sale.subject}</td>
 			<td class="text-right">

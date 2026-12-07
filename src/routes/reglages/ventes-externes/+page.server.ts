@@ -68,6 +68,7 @@ export const actions = {
 					exchange.sales.map((sale) => sale.reference)
 				),
 				unpaid: summary.unpaid.length,
+				creditsCents: summary.creditsCents,
 				overpaid: summary.overpaid.map((sale) => sale.reference).slice(0, 20),
 				orphans: summary.orphanPayments.length,
 				methods: summary.methods,

@@ -12,7 +12,7 @@ export const load = async ({ url }) => {
 	const sales = (await listSales(kind, { from: year?.startDate, to: year?.endDate })).filter(
 		(sale) =>
 			(!status || sale.status === status) &&
-			matchesText(search, sale.number, sale.subject, sale.contact.name)
+			matchesText(search, sale.number, sale.externalRef, sale.subject, sale.contact.name)
 	);
 	return {
 		search,

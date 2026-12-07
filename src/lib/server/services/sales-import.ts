@@ -8,6 +8,7 @@ import {
 	type Party
 } from '#lib/domain/accounting';
 import {
+	creditNotes,
 	lineTotal,
 	type ImportedPayment,
 	type ImportedSale,
@@ -85,21 +86,26 @@ async function receive(
 		where: { id: documentId },
 		include: { contact: true }
 	});
+	// A customer's credit is no money: it only moves between what they owe and what is owed to them
+	const credit = payment.method === 'CUSTOMER_CREDIT';
+	const party = {
+		accountCode: accounts.client,
+		auxCode: auxiliaryCode('C', document.contactId),
+		auxLabel: document.contact.name
+	};
 	await post(
 		tx,
 		{
-			journal: treasuryJournal(payment.method),
+			journal: credit ? 'OD' : treasuryJournal(payment.method),
 			date: payment.date,
 			label: `Encaissement ${document.contact.name} - ${document.externalRef}`,
 			pieceRef: payment.invoiceRef || document.externalRef!,
 			pieceDate: document.issueDate,
 			lines: transfer(
-				{ accountCode: treasuryAccount(payment.method) },
-				{
-					accountCode: accounts.client,
-					auxCode: auxiliaryCode('C', document.contactId),
-					auxLabel: document.contact.name
-				},
+				credit
+					? { ...party, accountCode: accounts.customerCredit }
+					: { accountCode: treasuryAccount(payment.method) },
+				party,
 				payment.amountCents
 			)
 		},
@@ -107,11 +113,84 @@ async function receive(
 	);
 }
 
+async function creditBack(tx: Tx, documentId: number, batchId: number) {
+	const document = await tx.salesDocument.findUniqueOrThrow({
+		where: { id: documentId },
+		include: { contact: true, lines: true, payments: true }
+	});
+	const { externalSystem } = document;
+	for (const credit of creditNotes(document.totalCents, document.payments)) {
+		const externalRef = credit.invoiceRef || `${document.externalRef}-AV`;
+		const known = await tx.salesDocument.findUnique({
+			where: { externalSystem_externalRef: { externalSystem, externalRef } }
+		});
+		if (known) continue;
+		// The export does not say which line is given back: the one of that amount, else the largest
+		const line =
+			document.lines.find((item) => lineTotal(item) === credit.amountCents) ??
+			[...document.lines].sort((a, b) => lineTotal(b) - lineTotal(a))[0]!;
+		const { id } = await tx.salesDocument.create({
+			data: {
+				kind: 'CREDIT_NOTE',
+				status: 'ISSUED',
+				contactId: document.contactId,
+				categoryId: document.categoryId,
+				subject: `Avoir sur ${document.externalRef}`,
+				issueDate: credit.date,
+				dueDate: credit.date,
+				totalCents: credit.amountCents,
+				externalSystem,
+				externalRef,
+				externalInvoiceRefs: credit.invoiceRef,
+				sourceId: documentId,
+				batchId,
+				lines: {
+					create: {
+						position: 1,
+						designation: line.designation,
+						quantityHundredths: 100,
+						unit: 'unité',
+						unitPriceCents: credit.amountCents,
+						serviceStart: line.serviceStart,
+						serviceEnd: line.serviceEnd,
+						accountCode: line.accountCode,
+						productType: line.productType
+					}
+				}
+			}
+		});
+		await post(
+			tx,
+			{
+				journal: 'VE',
+				date: credit.date,
+				label: `Avoir ${document.contact.name} - ${document.externalRef}`,
+				pieceRef: externalRef,
+				pieceDate: credit.date,
+				lines: transfer(
+					{ accountCode: line.accountCode },
+					{
+						accountCode: accounts.client,
+						auxCode: auxiliaryCode('C', document.contactId),
+						auxLabel: document.contact.name
+					},
+					credit.amountCents
+				)
+			},
+			{ type: 'SALE', id }
+		);
+	}
+}
+
 async function settle(tx: Tx, documentId: number) {
-	const document = await tx.salesDocument.findUniqueOrThrow({ where: { id: documentId } });
+	const document = await tx.salesDocument.findUniqueOrThrow({
+		where: { id: documentId },
+		include: { derived: { where: { kind: 'CREDIT_NOTE' } } }
+	});
+	const due = document.totalCents - document.derived.reduce((sum, c) => sum + c.totalCents, 0);
 	const payments = await tx.salesPayment.findMany({ where: { documentId } });
 	const received = payments.reduce((sum, payment) => sum + payment.amountCents, 0);
-	if (document.totalCents <= 0 || received < document.totalCents) return;
+	if (document.totalCents <= 0 || received < due || !payments.length) return;
 	const largest = [...payments].sort((a, b) => b.amountCents - a.amountCents)[0]!;
 	await tx.salesDocument.update({
 		where: { id: documentId },
@@ -197,7 +276,7 @@ export function importSales(
 				const document = await tx.salesDocument.create({
 					data: {
 						kind: 'INVOICE',
-						status: 'ISSUED',
+						status: sale.totalCents === 0 ? 'PAID' : 'ISSUED',
 						contactId,
 						categoryId: category.id,
 						subject: sale.lines[0]!.designation,
@@ -283,7 +362,10 @@ export function importSales(
 					.map((payment) => documents.get(payment.saleReference))
 					.filter((id) => id !== undefined)
 			);
-			for (const documentId of touched) await settle(tx, documentId);
+			for (const documentId of touched) {
+				await creditBack(tx, documentId, batch.id);
+				await settle(tx, documentId);
+			}
 
 			return {
 				created: fresh.length,

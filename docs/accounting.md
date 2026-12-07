@@ -102,6 +102,12 @@ offered to match a bank line as invoices. Each line keeps the day its service st
 cut-off needs (prepaid income, 487; advances and unused gift vouchers, 419); the import posts none
 of that. Sources read: the ANC non-profit collection (règlement 2018-06) and the PCG for account 487.
 
+An amount given back under an invoice of its own becomes a credit note linked to the order, as far
+as the order total still counts it (journal VE, revenue account of the matching line, else of the
+largest one; the export does not name it). A payment from or to the customer's account in the tool is
+no money: it is booked in the miscellaneous journal between 411 and 4197 (PCG, "Clients - Autres
+avoirs"), never on 512. 4197 is to be confirmed by an accountant.
+
 Matching a payment with a bank line posts nothing: the payment already debited 512, the link only
 records which line holds the money. Linking is automatic only when a single combination fits
 (same method and amount are interchangeable, oldest first); otherwise the user chooses.

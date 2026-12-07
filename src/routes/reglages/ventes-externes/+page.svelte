@@ -79,6 +79,11 @@
 				</li>
 			{/if}
 			<li>{preview.unpaid} commandes ne sont pas soldées par les paiements du fichier.</li>
+			{#if preview.creditsCents}
+				<li>
+					Des avoirs de <Money cents={preview.creditsCents} /> viendront en diminution du chiffre d’affaires.
+				</li>
+			{/if}
 			{#if preview.overpaid.length}
 				<li>
 					Paiements supérieurs au total de la commande : {preview.overpaid.join(', ')}.

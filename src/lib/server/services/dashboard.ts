@@ -12,7 +12,7 @@ export async function dashboard(now = today(), role?: string) {
 			orderBy: { dueDate: 'asc' }
 		}),
 		db().salesDocument.findMany({
-			where: { kind: 'INVOICE', status: 'ISSUED' },
+			where: { kind: 'INVOICE', status: 'ISSUED', externalSystem: '' },
 			include: { contact: true },
 			orderBy: { dueDate: 'asc' }
 		}),
@@ -51,6 +51,24 @@ export async function dashboard(now = today(), role?: string) {
 			_sum: { totalCents: true }
 		})
 	]);
+	const external = await db().salesDocument.findMany({
+		where: { kind: 'INVOICE', status: 'ISSUED', externalSystem: { not: '' } },
+		include: {
+			contact: true,
+			payments: { select: { amountCents: true } },
+			derived: { where: { kind: 'CREDIT_NOTE' }, select: { totalCents: true } }
+		},
+		orderBy: [{ issueDate: 'asc' }, { id: 'asc' }]
+	});
+	const externalOpen = external
+		.map(({ payments, derived, ...sale }) => ({
+			...sale,
+			remainingCents:
+				sale.totalCents -
+				payments.reduce((sum, p) => sum + p.amountCents, 0) -
+				derived.reduce((sum, credit) => sum + credit.totalCents, 0)
+		}))
+		.filter((sale) => sale.remainingCents > 0);
 	const bank = await db().bankAccount.findFirst({ orderBy: { balanceDate: 'asc' } });
 	return {
 		bankOpen: await countOpen(),
@@ -60,6 +78,7 @@ export async function dashboard(now = today(), role?: string) {
 		billedCents: billed._sum.totalCents ?? 0,
 		toPay,
 		toCollect,
+		externalOpen,
 		drafts,
 		quotes,
 		toReview,
