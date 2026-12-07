@@ -470,7 +470,10 @@ test('follows a budget from starter files', async () => {
 		.hover();
 	await expect(page.getByRole('tooltip')).not.toContainText('\\n');
 	await page.setViewportSize({ width: 320, height: 700 });
-	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+	// The chart tooltip only closes once the page has handled the resize
+	await expect
+		.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+		.toBeLessThanOrEqual(320);
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.getByRole('link', { name: 'Détail et saisie' }).click();
 	await accessible();
@@ -535,10 +538,15 @@ test('is accessible on the remaining pages', async () => {
 	await page.setViewportSize({ width: 320, height: 700 });
 	for (const path of ['/', '/depenses/nouvelle', '/ventes/nouveau?type=devis']) {
 		await page.goto(path);
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-		);
-		expect(overflow, path).toBeLessThanOrEqual(0);
+		await expect
+			.poll(
+				() =>
+					page.evaluate(
+						() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+					),
+				{ message: path }
+			)
+			.toBeLessThanOrEqual(0);
 	}
 });
 
