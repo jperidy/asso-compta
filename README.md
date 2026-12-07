@@ -198,6 +198,9 @@ pour la production.
 
 ### Hébergement mutualisé o2switch (cPanel)
 
+Dès qu'une version est publiée, les étapes 1, 4 et 5 sont remplacées par le script
+[`install.sh`](docs/deployment.md#installer-ou-mettre-à-jour-avec-installsh-o2switch).
+
 o2switch propose [MySQL](https://faq.o2switch.fr/cpanel/bases-de-donnees/mysql/) (sa FAQ cite
 MariaDB 10.6) ; SQLite fonctionne aussi.
 

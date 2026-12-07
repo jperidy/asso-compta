@@ -28,6 +28,40 @@ Les procédures d’installation (serveur Linux, o2switch) sont dans le
 [README](../README.md#installation-sur-un-serveur). La sauvegarde quotidienne n’est **pas encore
 automatisée**.
 
+## Publier une version
+
+Une seule fois, créer la paire de clés de signature :
+
+```bash
+openssl genpkey -algorithm ed25519 -out ~/asso-compta-signing.key
+openssl pkey -in ~/asso-compta-signing.key -pubout -out tools/release/signing.pub
+```
+
+La clé privée reste **hors du dépôt**. Versionner `signing.pub`. Copier `asso-compta-signing.key` dans le secret GitHub Actions `RELEASE_SIGNING_KEY`,
+en garder une copie dans le gestionnaire de mots de passe, puis supprimer le fichier. Qui détient
+cette clé peut installer du code chez toutes les associations ; si elle est perdue, chaque
+installation doit remplacer à la main son fichier `release-key.pem`.
+
+À chaque version : mettre à jour `version` dans `package.json` (et le fichier de verrouillage) avec
+`npm version X.Y.Z --no-git-tag-version`, commiter, puis pousser le tag `vX.Y.Z`. Le workflow
+`release.yml` teste, construit sur AlmaLinux 8, signe et publie. Le dépôt doit être public pour que
+les installations puissent télécharger sans jeton.
+
+## Installer ou mettre à jour avec `install.sh` (o2switch)
+
+**Pas encore essayé sur un vrai hébergement.** Prérequis : l'application créée dans cPanel (voir le
+README, étapes 2 et 3), et un fichier `.env` (`chmod 600`) dans son dossier contenant
+`DATABASE_URL`. En SSH :
+
+```bash
+curl -fsSLO https://github.com/jperidy/asso-compta/releases/latest/download/install.sh
+bash install.sh asso-compta https://compta.exemple.org
+```
+
+La même commande met à jour. Le script vérifie la signature, sauvegarde la base et `data/` dans
+`~/asso-compta-backups/` (5 dernières), remplace le code, migre, redémarre et vérifie la page. En
+cas d'échec il remet le code précédent, mais pas la base.
+
 ## Sauvegarde et restauration
 
 La sauvegarde contient les lignes de la base (et non un fichier de base de données) : elle se

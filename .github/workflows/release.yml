@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches package.json
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Build on glibc 2.28
+        run: >
+          docker run --rm -v "$PWD:/source:ro" -v "$RUNNER_TEMP/out:/out" almalinux:8
+          bash /source/tools/release/package.sh /source /out
+      - name: Sign
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          sudo chown -R "$USER" "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out"
+          (umask 077 && printf '%s\n' "$RELEASE_SIGNING_KEY" > "$RUNNER_TEMP/signing.key")
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/signing.key" -in SHA256SUMS -out SHA256SUMS.sig
+          openssl pkeyutl -verify -rawin -pubin -inkey "$GITHUB_WORKSPACE/tools/release/signing.pub" -in SHA256SUMS -sigfile SHA256SUMS.sig
+          rm "$RUNNER_TEMP/signing.key"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/out/* --verify-tag --generate-notes
