@@ -24,7 +24,7 @@ export const modules: AppModule[] = [
 		id: 'ventes-externes',
 		label: 'Ventes d’un outil externe',
 		description: 'Reprise des commandes et paiements d’un outil de billetterie ou de réservation.',
-		paths: ['/reglages/ventes-externes']
+		paths: ['/ventes/import']
 	},
 	{
 		id: 'regularisations',

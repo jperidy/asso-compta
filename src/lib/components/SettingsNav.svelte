@@ -1,36 +1,53 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { isEnabled } from '#lib/domain/modules';
 
-	const all = [
-		['/reglages', 'Association'],
-		['/reglages/documents', 'Devis et factures'],
-		['/reglages/prix', 'Contrôle du prix'],
-		['/reglages/comptes', 'Catégories et comptes'],
-		['/reglages/utilisateurs', 'Utilisateurs'],
-		['/reglages/email', 'E-mail'],
-		['/reglages/import', 'Reprise de données'],
-		['/reglages/ventes-externes', 'Ventes externes'],
-		['/reglages/modules', 'Modules'],
-		['/reglages/sauvegardes', 'Sauvegardes'],
-		['/reglages/controles', 'Contrôles']
+	const groups = [
+		{
+			title: 'Association',
+			links: [
+				['/reglages', 'Identité'],
+				['/reglages/utilisateurs', 'Utilisateurs'],
+				['/reglages/email', 'E-mail']
+			]
+		},
+		{
+			title: 'Facturation et comptes',
+			links: [
+				['/reglages/documents', 'Devis et factures'],
+				['/reglages/prix', 'Contrôle du prix'],
+				['/reglages/comptes', 'Catégories et comptes']
+			]
+		},
+		{
+			title: 'Données',
+			links: [
+				['/reglages/import', 'Reprise de données'],
+				['/reglages/sauvegardes', 'Sauvegardes'],
+				['/reglages/controles', 'Contrôles']
+			]
+		},
+		{ title: 'Application', links: [['/reglages/modules', 'Modules']] }
 	];
-	const links = $derived(
-		all.filter(([href]) => isEnabled(href!, (page.data.disabledModules as string[]) ?? []))
-	);
 </script>
 
 <nav aria-label="Réglages">
-	<ul class="border-line flex flex-wrap gap-1 rounded-xl border bg-white p-1">
-		{#each links as [href, label] (href)}
+	<ul class="border-line flex flex-wrap gap-x-8 gap-y-3 rounded-xl border bg-white p-3">
+		{#each groups as group (group.title)}
 			<li>
-				<a
-					{href}
-					aria-current={page.url.pathname === href ? 'page' : undefined}
-					class="text-muted hover:bg-surface aria-[current=page]:bg-primary aria-[current=page]:text-white block rounded-lg px-3 py-1.5 text-sm font-medium"
-				>
-					{label}
-				</a>
+				<p class="text-muted px-3 text-xs font-semibold uppercase">{group.title}</p>
+				<ul class="flex flex-wrap gap-1">
+					{#each group.links as [href, label] (href)}
+						<li>
+							<a
+								{href}
+								aria-current={page.url.pathname === href ? 'page' : undefined}
+								class="text-muted hover:bg-surface aria-[current=page]:bg-primary aria-[current=page]:text-white block rounded-lg px-3 py-1.5 text-sm font-medium"
+							>
+								{label}
+							</a>
+						</li>
+					{/each}
+				</ul>
 			</li>
 		{/each}
 	</ul>

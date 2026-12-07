@@ -12,14 +12,26 @@ export interface Connector {
 	label: string;
 	/** Name under which sales are recorded; empty when the person gives it */
 	system: string;
+	/** Whether the connector is written for one tool, or is the open format any tool can follow */
+	kind: 'tool' | 'format';
+	description: string;
+	/** Where to find the files, told to the person before asking for them */
+	steps: string[];
 	files: ConnectorFile[];
 	convert(contents: Record<string, string>): Conversion;
 }
 
 export const standardConnector: Connector = {
 	id: 'standard',
-	label: 'Format standard',
+	label: 'Autre outil (format standard)',
 	system: '',
+	kind: 'format',
+	description:
+		'Vous préparez vous-même un fichier de commandes et, si possible, un fichier de paiements, avec les colonnes attendues.',
+	steps: [
+		'Exportez vos ventes depuis votre outil.',
+		'Dans un tableur, nommez les colonnes comme indiqué sous chaque fichier, puis enregistrez en CSV.'
+	],
 	files: [
 		{
 			key: 'sales',
@@ -45,6 +57,14 @@ export const ouiresaConnector: Connector = {
 	id: 'ouiresa',
 	label: ouiresaSystem,
 	system: ouiresaSystem,
+	kind: 'tool',
+	description:
+		'Les trois exports d’OuiRésa sont lus tels quels : commandes, factures et paiements.',
+	steps: [
+		'Dans OuiRésa, menu Commandes > Liste des commandes : exportez toutes les commandes de la période, quel que soit leur statut.',
+		'Menu Comptabilité > Journal des factures : bouton « Exporter ».',
+		'Menu Comptabilité > Journal des paiements : exportez la même période.'
+	],
 	files: [
 		{
 			key: 'orders',

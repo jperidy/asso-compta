@@ -22,6 +22,20 @@ export const help: { section: string; items: { question: string; steps: string[]
 		]
 	},
 	{
+		section: 'Ventes d’un outil externe',
+		items: [
+			{
+				question: 'Je veux reprendre les ventes d’OuiRésa ou d’un autre outil',
+				steps: [
+					'Menu « Factures », puis « Importer des ventes » (réservé aux administrateurs).',
+					'Choisissez l’outil : la page indique quels fichiers exporter et où les trouver.',
+					'Déposez les fichiers, lisez les points à vérifier, puis importez.',
+					'À refaire avec des exports récents : rien n’est créé en double.'
+				]
+			}
+		]
+	},
+	{
 		section: 'Banque',
 		items: [
 			{

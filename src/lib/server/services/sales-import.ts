@@ -387,6 +387,8 @@ export async function alreadyImported(system: string, references: string[]) {
 	return rows.length;
 }
 
+export const lastImports = () => db().importBatch.findMany({ orderBy: { id: 'desc' }, take: 5 });
+
 export const revenueAccounts = () =>
 	db().account.findMany({
 		where: { code: { startsWith: '7' }, active: true },

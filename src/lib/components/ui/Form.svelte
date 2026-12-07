@@ -19,14 +19,23 @@
 	enctype={upload ? 'multipart/form-data' : undefined}
 	class={classes}
 	aria-busy={busy}
-	use:enhance={({ cancel }) => {
+	use:enhance={({ cancel, submitter }) => {
 		if (busy) return cancel();
 		busy = true;
+		// Not disabled: the button would lose the keyboard focus
+		submitter?.setAttribute('data-busy', '');
+		submitter?.setAttribute('aria-disabled', 'true');
 		return async ({ update }) => {
-			await update({ reset: false });
-			busy = false;
+			try {
+				await update({ reset: false });
+			} finally {
+				busy = false;
+				submitter?.removeAttribute('data-busy');
+				submitter?.removeAttribute('aria-disabled');
+			}
 		};
 	}}
 >
 	{@render children()}
+	<span class="sr-only" aria-live="polite">{busy ? 'Traitement en cours…' : ''}</span>
 </form>

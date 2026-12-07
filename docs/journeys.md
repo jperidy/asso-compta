@@ -39,7 +39,7 @@
   ajuster > Enregistrer.
 - **Reprise d’un tableur** : Banque > importer un relevé > Réglages > Reprise de données > déposer
   les fichiers CSV.
-- **Ventes d’un outil externe** : Réglages > Ventes externes > choisir l’outil (OuiRésa ou format
+- **Ventes d’un outil externe** : Factures > Importer des ventes (administrateur) > choisir l’outil (OuiRésa ou format
   standard) > déposer ses fichiers > Analyser > lire les points à vérifier et les totaux > choisir un
   compte de l’application pour chaque code comptable du fichier (retenu pour les imports suivants) >
   Importer. Chaque commande devient une facture non modifiable ici ; reprendre les mêmes fichiers ne
@@ -57,7 +57,7 @@
   Annuler un lien : détail de l’opération > Annuler le rapprochement.
 - **Régularisations de clôture** : Exports > Régularisations de clôture : vérifier les propositions
   (produits constatés d’avance, bons cadeaux), enregistrer ; l’écriture est extournée le lendemain.
-- **Modules** : Réglages > Modules : désactiver Banque, Budget, Ventes externes ou Régularisations ;
+- **Modules** : Réglages > Modules : désactiver Banque, Budget, Ventes d’un outil externe ou Régularisations ;
   menus et pages disparaissent, les données restent.
 - **Cabinet comptable** : Comptabilité > exercice > Télécharger l’archive complète (écritures, opérations
   bancaires classées et justificatifs).

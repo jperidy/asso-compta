@@ -7,14 +7,38 @@ import { action, files, parse, text } from '#lib/server/forms';
 import {
 	alreadyImported,
 	importSales,
+	lastImports,
 	revenueAccounts,
 	savedAccounts
 } from '#lib/server/services/sales-import';
 
-export const load = async () => ({
-	accounts: await revenueAccounts(),
-	connectors: connectors.map(({ id, label, system, files }) => ({ id, label, system, files }))
-});
+export const load = async ({ url }) => {
+	const described = connectors.map(({ id, label, system, kind, description, steps, files }) => ({
+		id,
+		label,
+		system,
+		kind,
+		description,
+		steps,
+		files
+	}));
+	// Tools of the list first: the open format is the fallback
+	described.sort((a, b) => Number(a.kind === 'format') - Number(b.kind === 'format'));
+	return {
+		accounts: await revenueAccounts(),
+		connectors: described,
+		selected: described.find((c) => c.id === url.searchParams.get('outil')),
+		imports: (await lastImports()).map(
+			({ id, system, importedAt, documentCount, paymentCount }) => ({
+				id,
+				system,
+				date: importedAt.toISOString().slice(0, 10),
+				documentCount,
+				paymentCount
+			})
+		)
+	};
+};
 
 const read = async (data: FormData, name: string) => {
 	const [file] = files(data, name);

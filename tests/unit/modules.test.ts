@@ -10,7 +10,7 @@ describe('modules', () => {
 	it('finds the module of a path without matching look-alikes', () => {
 		expect(moduleOf('/banque/operations/3')?.id).toBe('banque');
 		expect(moduleOf('/banquet')).toBeUndefined();
-		expect(moduleOf('/reglages/ventes-externes')?.id).toBe('ventes-externes');
+		expect(moduleOf('/ventes/import')?.id).toBe('ventes-externes');
 		expect(moduleOf('/reglages/modules')).toBeUndefined();
 	});
 

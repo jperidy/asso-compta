@@ -8,12 +8,16 @@
 	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import { fullControl } from '#lib/components/ui/styles';
 	import { salesStatuses } from '#lib/domain/labels';
+	import { isEnabled } from '#lib/domain/modules';
 	import { saleReference } from '#lib/domain/sales';
 	import YearFilter from '#lib/components/YearFilter.svelte';
 	import { formatDate } from '#lib/domain/dates';
 
 	let { data } = $props();
 	const quotes = $derived(data.kind === 'QUOTE');
+	const importing = $derived(
+		data.user?.role === 'ADMIN' && isEnabled('/ventes/import', data.disabledModules)
+	);
 	const type = $derived(quotes ? 'devis' : 'factures');
 </script>
 
@@ -23,7 +27,9 @@
 			variant="secondary"
 		>
 			Chiffre d’affaires
-		</Button>{/if}
+		</Button>{#if importing}
+			<Button href="/ventes/import" variant="secondary">Importer des ventes</Button>
+		{/if}{/if}
 	<Button href="/ventes/nouveau?type={type}">
 		{quotes ? 'Créer un devis' : 'Créer une facture'}
 	</Button>

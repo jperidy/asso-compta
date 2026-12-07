@@ -277,7 +277,11 @@ test('takes over expenses from a CSV export', async () => {
 });
 
 test('takes over sales from an outside tool', async () => {
-	await page.goto('/reglages/ventes-externes');
+	await page.goto('/ventes?type=factures');
+	await page.getByRole('link', { name: 'Importer des ventes' }).click();
+	await expect(page.getByRole('heading', { name: 'D’où viennent vos ventes ?' })).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: 'Importer : Autre outil (format standard)' }).click();
 	await accessible();
 	const sales = [
 		'Commande;Date;Client;Email;Libellé;Quantité;Prix unitaire;Compte;Type;Début;Fin;Factures',
@@ -287,7 +291,6 @@ test('takes over sales from an outside tool', async () => {
 		'Commande;Facture;Date;Mode;Détail;Montant;Référence',
 		'C1;F1;05/01/2026;Carte bancaire;;160;'
 	].join('\r\n');
-	await field('Outil de vente').selectOption('standard');
 	await field(/^Nom de l’outil/).fill('Billetterie');
 	await field(/^Commandes/).setInputFiles({
 		name: 'commandes.csv',
@@ -312,20 +315,32 @@ test('takes over sales from an outside tool', async () => {
 });
 
 test('takes over sales with the OuiRésa connector', async () => {
-	await page.goto('/reglages/ventes-externes');
+	await page.goto('/ventes/import?outil=ouiresa');
+	await expect(field(/^Commandes/)).toBeHidden();
 	const csv = (name: string, content: string) => ({
 		name,
 		mimeType: 'text/csv',
 		buffer: Buffer.from(content)
 	});
-	await field('Outil de vente').selectOption('ouiresa');
 	await field('OuiRésa : export des commandes').setInputFiles(csv('commandes.csv', ouiresaOrders));
 	await field('OuiRésa : journal des factures').setInputFiles(csv('factures.csv', ouiresaInvoices));
 	await field('OuiRésa : journal des paiements').setInputFiles(
 		csv('paiements.csv', ouiresaPayments)
 	);
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/ventes/import?/analyse**', async (route) => {
+		await held;
+		await route.continue();
+	});
 	await button('Analyser').click();
+	await expect(button('Analyser')).toHaveAttribute('data-busy', '');
+	await expect(button('Analyser')).toHaveAttribute('aria-disabled', 'true');
+	await accessible();
+	release();
 	await expect(page.getByText('2 commandes pour')).toBeVisible();
+	await expect(button('Analyser')).not.toHaveAttribute('data-busy', '');
+	await page.unroute('**/ventes/import?/analyse**');
 	for (const code of ['70615000', '70670000', '70620000']) {
 		await choose(new RegExp(`^${code}`), '706 Ventes de prestations de services');
 	}
