@@ -11,7 +11,7 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatDate } from '#lib/domain/dates';
-	import { salesKinds } from '#lib/domain/labels';
+	import { documentKinds } from '#lib/domain/labels';
 	import { toDecimalString } from '#lib/domain/money';
 	import { formatQuantity, lineTotal, totals } from '#lib/domain/sales';
 
@@ -25,7 +25,7 @@
 
 <PageHeader
 	back={[`/ventes?type=${sale.kind === 'QUOTE' ? 'devis' : 'factures'}`, 'Liste']}
-	title="{salesKinds[sale.kind]} {sale.number ?? sale.externalRef ?? '(brouillon)'}"
+	title="{documentKinds[sale.kind]} {sale.number ?? sale.externalRef ?? '(brouillon)'}"
 >
 	{#if !external}
 		<Button href="/ventes/{sale.id}/pdf" variant="secondary" download>
@@ -61,11 +61,17 @@
 		<strong>Total <Money cents={sale.totalCents} /></strong>
 	</p>
 	{#if sale.source}
-		<p>Créé à partir de <a href="/ventes/{sale.source.id}">{sale.source.number}</a></p>
+		<p>
+			{external ? 'Commande' : 'Créé à partir de'}
+			<a href="/ventes/{sale.source.id}">
+				{sale.source.number ?? sale.source.externalRef}
+			</a>
+		</p>
 	{/if}
 	{#each sale.derived as child (child.id)}
 		<p>
-			{salesKinds[child.kind]} lié : <a href="/ventes/{child.id}">{child.number ?? 'brouillon'}</a>
+			{documentKinds[child.kind]} lié :
+			<a href="/ventes/{child.id}">{child.number ?? child.externalRef ?? 'brouillon'}</a>
 		</p>
 	{/each}
 </Card>

@@ -38,6 +38,8 @@ export interface SaleInput {
 }
 
 const prefixes = { QUOTE: 'D', INVOICE: 'F', CREDIT_NOTE: 'A' } as const;
+// Orders only come from outside tools: they are never numbered here
+const prefixOf = (kind: SalesKind) => prefixes[kind as keyof typeof prefixes];
 const source = (id: number) => ({ type: 'SALE', id });
 
 export const getSale = (id: number) =>
@@ -233,7 +235,7 @@ async function issueDocument(tx: Tx, id: number) {
 	}
 	const year = document.issueDate.slice(0, 4);
 	const sequence = await nextSequence(tx, `${document.kind}:${year}`);
-	const number = formatNumber(prefixes[document.kind], year, sequence);
+	const number = formatNumber(prefixOf(document.kind), year, sequence);
 	const organization = await tx.organization.findUniqueOrThrow({ where: { id: 1 } });
 	const { name, attention, address, zipCode, city, email, siret } = document.contact;
 	const issuer = {
@@ -404,7 +406,7 @@ export async function unpayInvoiceIn(tx: Tx, id: number) {
 
 export async function setSequenceStart(kind: SalesKind, year: string, next: number) {
 	const used = await db().salesDocument.count({
-		where: { kind, number: { startsWith: `${prefixes[kind]}${year}-` } }
+		where: { kind, number: { startsWith: `${prefixOf(kind)}${year}-` } }
 	});
 	if (used) throw new BusinessError('La numérotation de cette année a déjà commencé.');
 	const key = `${kind}:${year}`;

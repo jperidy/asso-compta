@@ -42,7 +42,7 @@
 - **Ventes d’un outil externe** : Factures > Importer des ventes (administrateur) > choisir l’outil (OuiRésa ou format
   standard) > déposer ses fichiers > Analyser > lire les points à vérifier et les totaux > choisir un
   compte de l’application pour chaque code comptable du fichier (retenu pour les imports suivants) >
-  Importer. Chaque commande devient une facture non modifiable ici ; reprendre les mêmes fichiers ne
+  Importer. Chaque commande, ses factures et ses avoirs sont repris, non modifiables ici ; reprendre les mêmes fichiers ne
   crée aucun doublon, et un paiement arrivé plus tard complète la commande. Pour un autre outil : mettre
   ses données au format standard (commandes avec lignes, paiements), ou ajouter un connecteur dans
   `src/lib/domain/connectors/`.

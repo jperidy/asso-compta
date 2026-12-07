@@ -31,7 +31,8 @@ afterAll(() => context.dispose());
 describe('ordered revenue', () => {
 	it('splits what was ordered, received, left to collect and due next year', async () => {
 		expect(await orderedRevenue(2027)).toEqual({
-			invoices: 2,
+			orders: 2,
+			invoicedCents: 36000,
 			orderedCents: 36000,
 			receivedCents: 26000,
 			remainingCents: 10000,
@@ -40,6 +41,6 @@ describe('ordered revenue', () => {
 	});
 
 	it('is empty for a year without orders', async () => {
-		expect((await orderedRevenue(2026)).invoices).toBe(0);
+		expect((await orderedRevenue(2026)).orders).toBe(0);
 	});
 });

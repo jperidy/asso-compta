@@ -33,6 +33,8 @@ export interface CheckData {
 		lines: { quantityHundredths: number; unitPriceCents: number }[];
 		matched: boolean;
 		external: boolean;
+		sourceId: number | null;
+		/** Money received, a customer's own credit apart */
 		receivedCents: number;
 	}[];
 }
@@ -145,14 +147,21 @@ export function checkIntegrity(data: CheckData): Finding[] {
 	});
 
 	const receivable = netBySource(data.entries, 'SALE', (code) => code.startsWith('411'));
+	const owedOn = (id: number) => -(receivable.get(id) ?? 0);
 	const wrongInvoices = data.sales.filter((sale) => {
+		// An outside order is checked together with the invoices and credit notes it received
+		if (sale.external) {
+			if (sale.kind !== 'ORDER') return false;
+			const billed = data.sales.filter((other) => other.external && other.sourceId === sale.id);
+			const expected =
+				billed.reduce(
+					(sum, d) => sum + (d.kind === 'CREDIT_NOTE' ? -d.totalCents : d.totalCents),
+					0
+				) - sale.receivedCents;
+			return billed.reduce((sum, d) => sum + owedOn(d.id), owedOn(sale.id)) !== expected;
+		}
 		if (sale.kind !== 'INVOICE' || !['ISSUED', 'PAID'].includes(sale.status)) return false;
-		const expected = sale.external
-			? sale.totalCents - sale.receivedCents
-			: sale.status === 'PAID'
-				? 0
-				: sale.totalCents;
-		return -(receivable.get(sale.id) ?? 0) !== expected;
+		return owedOn(sale.id) !== (sale.status === 'PAID' ? 0 : sale.totalCents);
 	});
 
 	const wrongTotals = data.sales.filter(

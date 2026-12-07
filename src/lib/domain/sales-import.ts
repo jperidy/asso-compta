@@ -36,9 +36,19 @@ export interface ImportedPayment {
 	key: string;
 }
 
+export interface ImportedInvoice {
+	reference: string;
+	saleReference: string;
+	date: string;
+	/** Positive for what is billed, negative for what is given back */
+	lines: { accountCode: string; amountCents: number }[];
+}
+
 export interface SalesExchange {
 	sales: ImportedSale[];
 	payments: ImportedPayment[];
+	/** Absent when the tool gives no invoice file: one invoice per order is then made up */
+	invoices?: ImportedInvoice[];
 	rejected: string[];
 }
 
@@ -66,6 +76,11 @@ export const paymentColumns = [
 	'Montant',
 	'Référence'
 ] as const;
+
+export const invoiceColumns = ['Facture', 'Commande', 'Date', 'Compte', 'Montant'] as const;
+
+/** Advances received are billed but are no revenue */
+export const isAdvance = (accountCode: string) => accountCode.startsWith('419');
 
 export const lineTotal = (line: Pick<ImportedSaleLine, 'quantityHundredths' | 'unitPriceCents'>) =>
 	Math.round((line.quantityHundredths * line.unitPriceCents) / 100);
@@ -181,11 +196,103 @@ function parsePayments(content: string, rejected: string[]) {
 	return payments;
 }
 
-export function parseSalesExchange(salesContent: string, paymentsContent: string): SalesExchange {
+function parseInvoices(content: string, rejected: string[]) {
+	const rows = parseCsvRecords(content, [...invoiceColumns]);
+	const grouped = new Map<string, ImportedInvoice>();
+	for (const [index, row] of rows.entries()) {
+		const date = parseDate(row.Date);
+		const amountCents = parseHundredths(row.Montant);
+		if (!row.Facture || !row.Commande || !date || amountCents === null) {
+			rejected.push(`Factures, ligne ${index + 2} : référence, date ou montant illisible.`);
+			continue;
+		}
+		const invoice = grouped.get(row.Facture) ?? {
+			reference: row.Facture,
+			saleReference: row.Commande,
+			date,
+			lines: []
+		};
+		invoice.lines.push({ accountCode: row.Compte.trim(), amountCents });
+		grouped.set(row.Facture, invoice);
+	}
+	return [...grouped.values()];
+}
+
+export function parseSalesExchange(
+	salesContent: string,
+	paymentsContent: string,
+	invoicesContent = ''
+): SalesExchange {
 	const rejected: string[] = [];
 	const sales = parseSales(salesContent, rejected);
 	const payments = paymentsContent.trim() ? parsePayments(paymentsContent, rejected) : [];
-	return { sales, payments, rejected };
+	const invoices = invoicesContent.trim() ? parseInvoices(invoicesContent, rejected) : undefined;
+	return { sales, payments, invoices, rejected };
+}
+
+export const invoiceTotal = (invoice: ImportedInvoice) =>
+	invoice.lines.reduce((sum, line) => sum + line.amountCents, 0);
+
+/** The tool's invoices, or one per order with the credit notes its payments reveal */
+export function invoicesOf(exchange: SalesExchange): ImportedInvoice[] {
+	if (exchange.invoices) return exchange.invoices;
+	return exchange.sales.flatMap((sale) => {
+		if (!sale.totalCents) return [];
+		const reference = sale.invoices[0] ?? `${sale.reference}-F`;
+		const perAccount = new Map<string, number>();
+		for (const line of sale.lines) {
+			perAccount.set(line.accountCode, (perAccount.get(line.accountCode) ?? 0) + lineTotal(line));
+		}
+		const invoice: ImportedInvoice = {
+			reference,
+			saleReference: sale.reference,
+			date: sale.date,
+			lines: [...perAccount].map(([accountCode, amountCents]) => ({ accountCode, amountCents }))
+		};
+		const paid = exchange.payments.filter((payment) => payment.saleReference === sale.reference);
+		const credits = creditNotes(sale.totalCents, paid).map((credit) => {
+			// The export does not say which line is given back: the one of that amount, else the largest
+			const line =
+				sale.lines.find((item) => lineTotal(item) === credit.amountCents) ??
+				[...sale.lines].sort((a, b) => lineTotal(b) - lineTotal(a))[0]!;
+			const own = credit.invoiceRef && credit.invoiceRef !== reference;
+			return {
+				reference: own ? credit.invoiceRef : `${sale.reference}-AV`,
+				saleReference: sale.reference,
+				date: credit.date,
+				lines: [{ accountCode: line.accountCode, amountCents: -credit.amountCents }]
+			};
+		});
+		return [invoice, ...credits];
+	});
+}
+
+/**
+ * What the customer is expected to pay: the order, part of which may not be billed yet; once
+ * something was given back, only what the invoices and credit notes leave
+ */
+export function expectedCents(orderedCents: number, invoiced: number[]) {
+	const billed = invoiced.reduce((sum, cents) => sum + cents, 0);
+	return invoiced.some((cents) => cents < 0) ? billed : Math.max(orderedCents, billed);
+}
+
+/** Spreads a billed amount over the products of the order that share its account */
+export function allocate<Line extends { accountCode: string; cents: number }>(
+	amountCents: number,
+	accountCode: string,
+	lines: Line[]
+) {
+	const own = lines.filter((line) => line.accountCode === accountCode && line.cents > 0);
+	const whole = own.reduce((sum, line) => sum + line.cents, 0);
+	let left = amountCents;
+	return own.length
+		? own.map((line, index) => {
+				const share =
+					index === own.length - 1 ? left : Math.round((amountCents * line.cents) / whole);
+				left -= share;
+				return { line: line as Line | undefined, amountCents: share };
+			})
+		: [{ line: undefined as Line | undefined, amountCents }];
 }
 
 export interface AccountUse {
@@ -242,37 +349,46 @@ export function summarise(exchange: SalesExchange) {
 	for (const payment of exchange.payments) {
 		paid.set(payment.saleReference, (paid.get(payment.saleReference) ?? 0) + payment.amountCents);
 	}
-	const credits = new Map(
-		exchange.sales.map((sale) => {
-			const own = exchange.payments.filter((payment) => payment.saleReference === sale.reference);
-			const total = creditNotes(sale.totalCents, own).reduce((sum, c) => sum + c.amountCents, 0);
-			return [sale.reference, total];
-		})
-	);
-	const due = (sale: ImportedSale) => sale.totalCents - credits.get(sale.reference)!;
+	const invoices = invoicesOf(exchange).filter((invoice) => known.has(invoice.saleReference));
+	const billed = new Map<string, number[]>();
+	for (const invoice of invoices) {
+		const list = billed.get(invoice.saleReference) ?? [];
+		billed.set(invoice.saleReference, [...list, invoiceTotal(invoice)]);
+	}
+	const due = (sale: ImportedSale) =>
+		expectedCents(sale.totalCents, billed.get(sale.reference) ?? []);
 	const accounts = new Map<string, AccountUse>();
+	const use = (code: string, cents: number) => {
+		const found = accounts.get(code) ?? { code, lines: 0, totalCents: 0 };
+		found.lines++;
+		found.totalCents += cents;
+		accounts.set(code, found);
+	};
 	for (const sale of exchange.sales) {
-		for (const line of sale.lines) {
-			const use = accounts.get(line.accountCode) ?? {
-				code: line.accountCode,
-				lines: 0,
-				totalCents: 0
-			};
-			use.lines++;
-			use.totalCents += lineTotal(line);
-			accounts.set(line.accountCode, use);
+		for (const line of sale.lines) use(line.accountCode, lineTotal(line));
+	}
+	// Codes that only the invoices carry need a choice too
+	const ordered = new Set(accounts.keys());
+	for (const invoice of exchange.invoices ?? []) {
+		for (const line of invoice.lines) {
+			if (!ordered.has(line.accountCode) && !isAdvance(line.accountCode)) {
+				use(line.accountCode, line.amountCents);
+			}
 		}
 	}
 	const methods = new Map<ReceiptMethodCode, number>();
 	for (const payment of exchange.payments) {
 		methods.set(payment.method, (methods.get(payment.method) ?? 0) + payment.amountCents);
 	}
+	const totals = invoices.map(invoiceTotal);
 	return {
+		invoiceCount: invoices.length,
+		invoicedCents: totals.reduce((sum, cents) => sum + cents, 0),
 		salesCents: exchange.sales.reduce((sum, sale) => sum + sale.totalCents, 0),
 		paymentsCents: exchange.payments.reduce((sum, payment) => sum + payment.amountCents, 0),
 		overpaid: exchange.sales.filter((sale) => (paid.get(sale.reference) ?? 0) > due(sale)),
 		unpaid: exchange.sales.filter((sale) => (paid.get(sale.reference) ?? 0) < due(sale)),
-		creditsCents: [...credits.values()].reduce((sum, cents) => sum + cents, 0),
+		creditsCents: -totals.filter((cents) => cents < 0).reduce((sum, cents) => sum + cents, 0),
 		orphanPayments: exchange.payments.filter((payment) => !known.has(payment.saleReference)),
 		accounts: [...accounts.values()].sort((a, b) => b.totalCents - a.totalCents),
 		methods: [...methods.entries()].map(([method, totalCents]) => ({ method, totalCents })),

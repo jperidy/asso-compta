@@ -42,7 +42,11 @@ async function load(): Promise<CheckData> {
 				discountBasisPoints: true,
 				lines: { select: { quantityHundredths: true, unitPriceCents: true } },
 				externalSystem: true,
-				payments: { select: { amountCents: true } },
+				sourceId: true,
+				payments: {
+					where: { method: { not: 'CUSTOMER_CREDIT' } },
+					select: { amountCents: true }
+				},
 				bankMatch: { select: { id: true } }
 			}
 		})

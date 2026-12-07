@@ -49,11 +49,14 @@ describe('credit notes of an outside tool', () => {
 		});
 		expect(sale.status).toBe('PAID');
 		expect(sale.derived.map((c) => [c.kind, c.externalRef, c.totalCents])).toEqual([
+			['INVOICE', 'F1', 24700],
 			['CREDIT_NOTE', 'F2', 7200]
 		]);
 		expect(await balance('756')).toBe(0);
 		expect(await balance('512')).toBe(24700 + 3500);
-		expect(await balance('4197')).toBe(4000 - 7200 - 1750);
+		expect(await balance('4197')).toBe(0);
+		// What is billed less the money in: a customer's credit stays on their own account
+		expect(await balance('411')).toBe(30750 - 28200);
 		expect((await integrityReport()).findings).toEqual([]);
 		expect(summarise(exchange).unpaid.map((s) => s.reference)).toEqual(['C2', 'C3']);
 	});
@@ -72,6 +75,6 @@ describe('credit notes of an outside tool', () => {
 
 	it('creates nothing more when the same files come back', async () => {
 		await importSales(exchange.sales, exchange.payments, choices);
-		expect(await db().salesDocument.count()).toBe(5);
+		expect(await db().salesDocument.count()).toBe(8);
 	});
 });

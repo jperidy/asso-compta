@@ -2,7 +2,7 @@ export const accounts = {
 	supplier: '401',
 	assetSupplier: '404',
 	client: '411',
-	customerCredit: '4197',
+	customerAdvance: '4191',
 	expenseClaims: '467',
 	bank: '512',
 	cash: '53',

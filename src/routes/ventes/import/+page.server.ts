@@ -45,9 +45,9 @@ const read = async (data: FormData, name: string) => {
 	return file ? decodeText(new Uint8Array(await file.arrayBuffer())) : '';
 };
 
-function analyse(salesContent: string, paymentsContent: string) {
+function analyse(salesContent: string, paymentsContent: string, invoicesContent: string) {
 	try {
-		return parseSalesExchange(salesContent, paymentsContent);
+		return parseSalesExchange(salesContent, paymentsContent, invoicesContent);
 	} catch (error) {
 		throw new BusinessError((error as Error).message);
 	}
@@ -73,7 +73,7 @@ export const actions = {
 		} catch (error) {
 			throw new BusinessError((error as Error).message);
 		}
-		const exchange = analyse(converted.sales, converted.payments);
+		const exchange = analyse(converted.sales, converted.payments, converted.invoiceLines);
 		if (!exchange.sales.length) throw new BusinessError('Le fichier ne contient aucune commande.');
 		const summary = summarise(exchange);
 		const chart = new Set((await revenueAccounts()).map((account) => account.code));
@@ -83,6 +83,9 @@ export const actions = {
 				system: name,
 				salesContent: converted.sales,
 				paymentsContent: converted.payments,
+				invoicesContent: converted.invoiceLines,
+				invoiceCount: summary.invoiceCount,
+				invoicedCents: summary.invoicedCents,
 				salesCount: exchange.sales.length,
 				paymentsCount: exchange.payments.length,
 				salesCents: summary.salesCents,
@@ -116,22 +119,24 @@ export const actions = {
 				system,
 				salesContent: z.string().min(1).max(8_000_000),
 				paymentsContent: z.string().max(8_000_000),
+				invoicesContent: z.string().max(8_000_000),
 				fileNames: text
 			},
 			data
 		);
-		const exchange = analyse(input.salesContent, input.paymentsContent);
+		const exchange = analyse(input.salesContent, input.paymentsContent, input.invoicesContent);
 		const accounts: Record<string, string> = {};
 		for (const [index, code] of data.getAll('code').entries()) {
 			accounts[String(code)] = String(data.get(`account-${index}`) ?? '');
 		}
-		const result = await importSales(exchange.sales, exchange.payments, {
-			system: input.system,
-			fileNames: input.fileNames,
-			accounts
-		});
+		const result = await importSales(
+			exchange.sales,
+			exchange.payments,
+			{ system: input.system, fileNames: input.fileNames, accounts },
+			exchange.invoices
+		);
 		return {
-			done: `${result.created} ventes reprises (${result.skipped} déjà présentes), ${result.paymentsAdded} paiements ajoutés (${result.paymentsSkipped} déjà présents).`
+			done: `${result.created} ventes reprises (${result.skipped} déjà présentes), ${result.invoicesAdded} factures et avoirs ajoutés, ${result.paymentsAdded} paiements ajoutés (${result.paymentsSkipped} déjà présents).`
 		};
 	})
 };

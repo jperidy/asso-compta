@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { statement } from '../fixtures/ofx';
-import { ouiresaInvoices, ouiresaOrders, ouiresaPayments } from '../fixtures/ouiresa';
+import {
+	ouiresaInvoices,
+	ouiresaJournal,
+	ouiresaOrders,
+	ouiresaPayments
+} from '../fixtures/ouiresa';
 import { starterCsv } from '../fixtures/starter';
 
 test.describe.configure({ mode: 'serial' });
@@ -308,6 +313,7 @@ test('takes over sales from an outside tool', async () => {
 	await button('Importer les ventes').click();
 	await expect(page.getByRole('status').first()).toContainText('1 ventes reprises');
 	await page.goto('/ventes?type=factures&q=C1');
+	await page.getByRole('link', { name: 'F1', exact: true }).click();
 	await page.getByRole('link', { name: 'C1', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Vente reprise de Billetterie' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Télécharger le PDF' })).toBeHidden();
@@ -327,6 +333,7 @@ test('takes over sales with the OuiRésa connector', async () => {
 	await field('OuiRésa : journal des paiements').setInputFiles(
 		csv('paiements.csv', ouiresaPayments)
 	);
+	await field('OuiRésa : journal des ventes').setInputFiles(csv('ventes.csv', ouiresaJournal));
 	let release = () => {};
 	const held = new Promise<void>((resolve) => (release = resolve));
 	await page.route('**/ventes/import?/analyse**', async (route) => {

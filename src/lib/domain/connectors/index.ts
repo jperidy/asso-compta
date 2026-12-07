@@ -44,11 +44,18 @@ export const standardConnector: Connector = {
 			label: 'Paiements (CSV, facultatif)',
 			hint: 'Colonnes : Commande, Facture, Date, Mode, Détail, Montant, Référence.',
 			required: false
+		},
+		{
+			key: 'invoices',
+			label: 'Factures (CSV, facultatif)',
+			hint: 'Colonnes : Facture, Commande, Date, Compte, Montant (négatif pour un avoir). Sans ce fichier, chaque commande est considérée comme facturée à sa date.',
+			required: false
 		}
 	],
 	convert: (contents) => ({
 		sales: contents.sales ?? '',
 		payments: contents.payments ?? '',
+		invoiceLines: contents.invoices ?? '',
 		warnings: []
 	})
 };
@@ -59,11 +66,12 @@ export const ouiresaConnector: Connector = {
 	system: ouiresaSystem,
 	kind: 'tool',
 	description:
-		'Les trois exports d’OuiRésa sont lus tels quels : commandes, factures et paiements.',
+		'Les quatre exports d’OuiRésa sont lus tels quels : commandes, factures, paiements et journal des ventes.',
 	steps: [
 		'Dans OuiRésa, menu Commandes > Liste des commandes : exportez toutes les commandes de la période, quel que soit leur statut.',
 		'Menu Comptabilité > Journal des factures : bouton « Exporter ».',
-		'Menu Comptabilité > Journal des paiements : exportez la même période.'
+		'Menu Comptabilité > Journal des paiements : exportez la même période.',
+		'Retour au Journal des factures : « Réinitialiser les filtres », ouvrez « Export comptable » puis « Journal - Ventes ».'
 	],
 	files: [
 		{
@@ -83,13 +91,20 @@ export const ouiresaConnector: Connector = {
 			label: 'OuiRésa : journal des paiements',
 			hint: 'Fichier journal_paiements_….csv.',
 			required: true
+		},
+		{
+			key: 'journal',
+			label: 'OuiRésa : journal des ventes',
+			hint: 'Fichier journal_ventes_….csv : les montants de chaque facture et avoir.',
+			required: true
 		}
 	],
 	convert: (contents) =>
 		convertOuiresa({
 			orders: contents.orders ?? '',
 			invoices: contents.invoices ?? '',
-			payments: contents.payments ?? ''
+			payments: contents.payments ?? '',
+			journal: contents.journal ?? ''
 		})
 };
 

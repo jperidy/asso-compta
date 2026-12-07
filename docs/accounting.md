@@ -91,22 +91,25 @@ the reversal is dated today.
 
 ## Sales from an outside tool
 
-An imported order is an invoice dated on the order date. Its entry (journal VE) debits 411 and
-credits the revenue accounts chosen for each code of the tool, so revenue follows the order, not the
-payment. Each payment tied to an order is booked the way a local invoice payment is, on its own
-date: debit 512 (53 for cash), credit 411, so that a part payment leaves 411 open and an overpayment
-leaves it in credit. A payment with no order yet books nothing until its order arrives. All
-methods go to 512 or 53 for now, whatever the real delay (cheques to deposit, holiday vouchers
-reimbursed weeks later): refining this belongs with the bank matching. External sales are not
-offered to match a bank line as invoices. Each line keeps the day its service starts, which year-end
-cut-off needs (prepaid income, 487; advances and unused gift vouchers, 419); the import posts none
-of that. Sources read: the ANC non-profit collection (règlement 2018-06) and the PCG for account 487.
+An imported order is what a customer owes: it books nothing. The invoices and credit notes of the
+tool carry the books, each dated as issued (journal VE, 411 against the accounts of its lines). Tools
+that give no invoice amounts get one invoice per order, at the order date, and a credit note where
+money was given back under an invoice of its own. The OuiRésa connector reads the "Journal - Ventes"
+export: client accounts become 411 with one auxiliary per customer, advance accounts (419…) become
+4191 and are not counted as revenue, VAT entered by mistake stays in revenue, and an entry with the
+client side only is booked on the main account of its order, with a warning.
 
-An amount given back under an invoice of its own becomes a credit note linked to the order, as far
-as the order total still counts it (journal VE, revenue account of the matching line, else of the
-largest one; the export does not name it). A payment from or to the customer's account in the tool is
-no money: it is booked in the miscellaneous journal between 411 and 4197 (PCG, "Clients - Autres
-avoirs"), never on 512. 4197 is to be confirmed by an accountant.
+Each payment is booked on its own date: debit 512 (53 for cash), credit 411. A payment from or to the
+customer's account in the tool is no money and books nothing: the credit already sits on their 411.
+This follows OuiRésa, which books it on its client account. All other methods go to 512 or 53,
+whatever the real delay; OuiRésa itself uses transit accounts (58…) for cards, cheques and holiday
+vouchers, which the application does not follow. A payment with no order yet books nothing until its
+order arrives. External sales are not offered to match a bank line as invoices.
+
+What is left to collect is the order total, part of which may not be billed yet, less the payments;
+once something was given back, what the invoices and credit notes leave, less the payments. Each line
+keeps the day its service starts, which year-end cut-off needs (487; unused gift vouchers, 419).
+Sources read: the ANC non-profit collection (règlement 2018-06) and the PCG for account 487.
 
 Matching a payment with a bank line posts nothing: the payment already debited 512, the link only
 records which line holds the money. Linking is automatic only when a single combination fits

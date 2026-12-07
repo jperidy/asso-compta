@@ -38,6 +38,8 @@ enum SalesKind {
   QUOTE
   INVOICE
   CREDIT_NOTE
+  // Order taken in an outside tool: what a customer owes, its invoices carry the books
+  ORDER
 }
 
 enum SalesStatus {

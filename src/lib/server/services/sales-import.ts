@@ -4,12 +4,16 @@ import {
 	transfer,
 	treasuryAccount,
 	treasuryJournal,
-	type Line,
-	type Party
+	type Line
 } from '#lib/domain/accounting';
 import {
-	creditNotes,
+	allocate,
+	expectedCents,
+	invoicesOf,
+	invoiceTotal,
+	isAdvance,
 	lineTotal,
+	type ImportedInvoice,
 	type ImportedPayment,
 	type ImportedSale,
 	type ReceiptMethodCode
@@ -27,6 +31,7 @@ export interface SalesImportChoices {
 export interface SalesImportResult {
 	created: number;
 	skipped: number;
+	invoicesAdded: number;
 	paymentsAdded: number;
 	paymentsSkipped: number;
 	totalCents: number;
@@ -77,35 +82,34 @@ async function clientId(tx: Tx, sale: ImportedSale, known: Map<string, number>) 
 	return id;
 }
 
+const partyOf = (document: { contactId: number; contact: { name: string } }) => ({
+	accountCode: accounts.client,
+	auxCode: auxiliaryCode('C', document.contactId),
+	auxLabel: document.contact.name
+});
+
 async function receive(
 	tx: Tx,
 	documentId: number,
 	payment: Pick<ImportedPayment, 'date' | 'method' | 'amountCents' | 'invoiceRef'>
 ) {
+	// A customer's credit is no money: it only stays on their own account, where it already is
+	if (payment.method === 'CUSTOMER_CREDIT') return;
 	const document = await tx.salesDocument.findUniqueOrThrow({
 		where: { id: documentId },
 		include: { contact: true }
 	});
-	// A customer's credit is no money: it only moves between what they owe and what is owed to them
-	const credit = payment.method === 'CUSTOMER_CREDIT';
-	const party = {
-		accountCode: accounts.client,
-		auxCode: auxiliaryCode('C', document.contactId),
-		auxLabel: document.contact.name
-	};
 	await post(
 		tx,
 		{
-			journal: credit ? 'OD' : treasuryJournal(payment.method),
+			journal: treasuryJournal(payment.method),
 			date: payment.date,
 			label: `Encaissement ${document.contact.name} - ${document.externalRef}`,
 			pieceRef: payment.invoiceRef || document.externalRef!,
 			pieceDate: document.issueDate,
 			lines: transfer(
-				credit
-					? { ...party, accountCode: accounts.customerCredit }
-					: { accountCode: treasuryAccount(payment.method) },
-				party,
+				{ accountCode: treasuryAccount(payment.method) },
+				partyOf(document),
 				payment.amountCents
 			)
 		},
@@ -113,110 +117,126 @@ async function receive(
 	);
 }
 
-async function creditBack(tx: Tx, documentId: number, batchId: number) {
-	const document = await tx.salesDocument.findUniqueOrThrow({
-		where: { id: documentId },
-		include: { contact: true, lines: true, payments: true }
+async function bill(
+	tx: Tx,
+	orderId: number,
+	invoice: ImportedInvoice,
+	mapped: (code: string) => string,
+	batchId: number
+) {
+	const order = await tx.salesDocument.findUniqueOrThrow({
+		where: { id: orderId },
+		include: { contact: true, lines: { orderBy: { position: 'asc' } } }
 	});
-	const { externalSystem } = document;
-	for (const credit of creditNotes(document.totalCents, document.payments)) {
-		const externalRef = credit.invoiceRef || `${document.externalRef}-AV`;
-		const known = await tx.salesDocument.findUnique({
-			where: { externalSystem_externalRef: { externalSystem, externalRef } }
-		});
-		if (known) continue;
-		// The export does not say which line is given back: the one of that amount, else the largest
-		const line =
-			document.lines.find((item) => lineTotal(item) === credit.amountCents) ??
-			[...document.lines].sort((a, b) => lineTotal(b) - lineTotal(a))[0]!;
-		const { id } = await tx.salesDocument.create({
-			data: {
-				kind: 'CREDIT_NOTE',
-				status: 'ISSUED',
-				contactId: document.contactId,
-				categoryId: document.categoryId,
-				subject: `Avoir sur ${document.externalRef}`,
-				issueDate: credit.date,
-				dueDate: credit.date,
-				totalCents: credit.amountCents,
-				externalSystem,
-				externalRef,
-				externalInvoiceRefs: credit.invoiceRef,
-				sourceId: documentId,
-				batchId,
-				lines: {
-					create: {
-						position: 1,
-						designation: line.designation,
-						quantityHundredths: 100,
-						unit: 'unité',
-						unitPriceCents: credit.amountCents,
-						serviceStart: line.serviceStart,
-						serviceEnd: line.serviceEnd,
-						accountCode: line.accountCode,
-						productType: line.productType
-					}
-				}
+	const net = invoiceTotal(invoice);
+	const sign = net < 0 ? -1 : 1;
+	const ordered = order.lines.map((line) => ({ ...line, cents: lineTotal(line) }));
+	const parts = invoice.lines.flatMap(({ accountCode, amountCents }) => {
+		const code = mapped(accountCode);
+		return allocate(amountCents, code, ordered).map((part) => ({ ...part, accountCode: code }));
+	});
+	const { id } = await tx.salesDocument.create({
+		data: {
+			kind: net < 0 ? 'CREDIT_NOTE' : 'INVOICE',
+			status: 'ISSUED',
+			contactId: order.contactId,
+			categoryId: order.categoryId,
+			subject: `Commande ${order.externalRef}`,
+			issueDate: invoice.date,
+			dueDate: invoice.date,
+			totalCents: net * sign,
+			externalSystem: order.externalSystem,
+			externalRef: invoice.reference,
+			externalInvoiceRefs: invoice.reference,
+			sourceId: orderId,
+			batchId,
+			lines: {
+				create: parts.map((part, index) => ({
+					position: index + 1,
+					designation:
+						part.line?.designation ?? (isAdvance(part.accountCode) ? 'Acompte' : 'Montant facturé'),
+					quantityHundredths: 100,
+					unit: 'unité',
+					unitPriceCents: part.amountCents * sign,
+					serviceStart: part.line?.serviceStart ?? '',
+					serviceEnd: part.line?.serviceEnd ?? '',
+					accountCode: part.accountCode,
+					productType: part.line?.productType ?? ''
+				}))
 			}
-		});
-		await post(
-			tx,
-			{
-				journal: 'VE',
-				date: credit.date,
-				label: `Avoir ${document.contact.name} - ${document.externalRef}`,
-				pieceRef: externalRef,
-				pieceDate: credit.date,
-				lines: transfer(
-					{ accountCode: line.accountCode },
-					{
-						accountCode: accounts.client,
-						auxCode: auxiliaryCode('C', document.contactId),
-						auxLabel: document.contact.name
-					},
-					credit.amountCents
-				)
-			},
-			{ type: 'SALE', id }
-		);
-	}
+		}
+	});
+	const party = partyOf(order);
+	const lines: Line[] = merge(
+		invoice.lines.flatMap(({ accountCode, amountCents }) =>
+			transfer(party, { accountCode: mapped(accountCode) }, amountCents)
+		)
+	);
+	if (!lines.length) return;
+	await post(
+		tx,
+		{
+			journal: 'VE',
+			date: invoice.date,
+			label: `${order.contact.name} - ${order.externalRef}`,
+			pieceRef: invoice.reference,
+			pieceDate: invoice.date,
+			lines
+		},
+		{ type: 'SALE', id }
+	);
 }
 
-async function settle(tx: Tx, documentId: number) {
-	const document = await tx.salesDocument.findUniqueOrThrow({
-		where: { id: documentId },
-		include: { derived: { where: { kind: 'CREDIT_NOTE' } } }
+async function settle(tx: Tx, orderId: number) {
+	const order = await tx.salesDocument.findUniqueOrThrow({
+		where: { id: orderId },
+		include: { derived: true, payments: true }
 	});
-	const due = document.totalCents - document.derived.reduce((sum, c) => sum + c.totalCents, 0);
-	const payments = await tx.salesPayment.findMany({ where: { documentId } });
+	const { derived, payments } = order;
+	if (!derived.length && !payments.length) return;
+	const expected = expectedCents(
+		order.totalCents,
+		derived.map((d) => (d.kind === 'CREDIT_NOTE' ? -d.totalCents : d.totalCents))
+	);
 	const received = payments.reduce((sum, payment) => sum + payment.amountCents, 0);
-	if (document.totalCents <= 0 || received < due || !payments.length) return;
-	const largest = [...payments].sort((a, b) => b.amountCents - a.amountCents)[0]!;
-	await tx.salesDocument.update({
-		where: { id: documentId },
-		data: {
-			status: 'PAID',
-			paymentDate: payments
-				.map((payment) => payment.date)
-				.sort()
-				.at(-1),
-			paymentMethod: cashMethods.has(largest.method) ? (largest.method as never) : null
-		}
+	const settled = received >= expected;
+	const largest = [...payments].sort((a, b) => b.amountCents - a.amountCents)[0];
+	const data = {
+		status: settled ? ('PAID' as const) : ('ISSUED' as const),
+		paymentDate: settled
+			? (payments
+					.map((payment) => payment.date)
+					.sort()
+					.at(-1) ?? null)
+			: null,
+		paymentMethod:
+			settled && largest && cashMethods.has(largest.method) ? (largest.method as never) : null
+	};
+	await tx.salesDocument.update({ where: { id: orderId }, data });
+	await tx.salesDocument.updateMany({
+		where: { sourceId: orderId, kind: 'INVOICE' },
+		data: { status: data.status }
 	});
 }
 
 export function importSales(
 	sales: ImportedSale[],
 	payments: ImportedPayment[],
-	choices: SalesImportChoices
+	choices: SalesImportChoices,
+	toolInvoices?: ImportedInvoice[]
 ) {
 	const system = choices.system.trim();
 	if (!system) throw new BusinessError('Indiquez le nom de l’outil de vente.');
-	const mapped = (code: string) => choices.accounts[code] ?? '';
+	const mapped = (code: string) =>
+		isAdvance(code) ? accounts.customerAdvance : (choices.accounts[code] ?? '');
+	const invoices = invoicesOf({ sales, payments, invoices: toolInvoices, rejected: [] });
 	return db().$transaction(
 		async (tx): Promise<SalesImportResult> => {
 			const used = new Set(
-				sales.flatMap((sale) => sale.lines.map((line) => mapped(line.accountCode)))
+				[
+					...sales.flatMap((sale) => sale.lines),
+					...invoices.flatMap((invoice) => invoice.lines)
+				].map((line) => mapped(line.accountCode))
 			);
 			if (used.has('')) throw new BusinessError('Choisissez un compte pour chaque code comptable.');
 			for (const [sourceCode, accountCode] of Object.entries(choices.accounts)) {
@@ -275,7 +295,7 @@ export function importSales(
 					fallback;
 				const document = await tx.salesDocument.create({
 					data: {
-						kind: 'INVOICE',
+						kind: 'ORDER',
 						status: sale.totalCents === 0 ? 'PAID' : 'ISSUED',
 						contactId,
 						categoryId: category.id,
@@ -303,33 +323,33 @@ export function importSales(
 					}
 				});
 				documents.set(sale.reference, document.id);
-				if (sale.totalCents === 0) continue;
-				const party: Party = {
-					accountCode: accounts.client,
-					auxCode: auxiliaryCode('C', contactId),
-					auxLabel: sale.customer
-				};
-				const perAccount = new Map<string, number>();
-				for (const line of sale.lines) {
-					const code = mapped(line.accountCode);
-					perAccount.set(code, (perAccount.get(code) ?? 0) + lineTotal(line));
-				}
-				await post(
-					tx,
-					{
-						journal: 'VE',
-						date: sale.date,
-						label: `${sale.customer} - ${sale.reference}`,
-						pieceRef: sale.invoices[0] ?? sale.reference,
-						pieceDate: sale.date,
-						lines: merge(
-							[...perAccount].flatMap(([accountCode, cents]) =>
-								transfer(party, { accountCode }, cents)
-							)
-						)
-					},
-					{ type: 'SALE', id: document.id }
-				);
+			}
+
+			const orders = await tx.salesDocument.findMany({
+				where: {
+					externalSystem: system,
+					kind: 'ORDER',
+					externalRef: { in: invoices.map((invoice) => invoice.saleReference) }
+				},
+				select: { id: true, externalRef: true }
+			});
+			for (const order of orders) documents.set(order.externalRef!, order.id);
+			const billed = new Set(
+				(
+					await tx.salesDocument.findMany({
+						where: {
+							externalSystem: system,
+							externalRef: { in: invoices.map((invoice) => invoice.reference) }
+						},
+						select: { externalRef: true }
+					})
+				).map((row) => row.externalRef!)
+			);
+			const newInvoices = invoices
+				.filter((invoice) => documents.has(invoice.saleReference) && !billed.has(invoice.reference))
+				.sort((a, b) => a.date.localeCompare(b.date) || a.reference.localeCompare(b.reference));
+			for (const invoice of newInvoices) {
+				await bill(tx, documents.get(invoice.saleReference)!, invoice, mapped, batch.id);
 			}
 
 			for (const payment of newPayments) {
@@ -358,18 +378,16 @@ export function importSales(
 				}
 			}
 			const touched = new Set(
-				payments
-					.map((payment) => documents.get(payment.saleReference))
+				[...payments, ...newInvoices]
+					.map((item) => documents.get(item.saleReference))
 					.filter((id) => id !== undefined)
 			);
-			for (const documentId of touched) {
-				await creditBack(tx, documentId, batch.id);
-				await settle(tx, documentId);
-			}
+			for (const documentId of touched) await settle(tx, documentId);
 
 			return {
 				created: fresh.length,
 				skipped: sales.length - fresh.length,
+				invoicesAdded: newInvoices.length,
 				paymentsAdded: newPayments.length,
 				paymentsSkipped: payments.length - newPayments.length,
 				totalCents

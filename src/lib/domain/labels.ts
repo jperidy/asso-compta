@@ -20,6 +20,8 @@ export const contactKinds = {
 } as const;
 
 export const salesKinds = { QUOTE: 'Devis', INVOICE: 'Facture', CREDIT_NOTE: 'Avoir' } as const;
+/** Orders are never written here: they only come from an outside tool */
+export const documentKinds = { ...salesKinds, ORDER: 'Commande' } as const;
 
 export const salesStatuses = {
 	DRAFT: 'Brouillon',

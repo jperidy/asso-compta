@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { formatDate } from '#lib/domain/dates';
-import { salesKinds } from '#lib/domain/labels';
+import { documentKinds } from '#lib/domain/labels';
 import { activityDetails, documentConditions } from '#lib/domain/sales-text';
 import { formatEuros } from '#lib/domain/money';
 import { formatQuantity, lineTotal, totals } from '#lib/domain/sales';
@@ -41,7 +41,7 @@ export function definition(
 	recipient: Recipient,
 	logo?: string
 ): TDocumentDefinitions {
-	const kind = salesKinds[sale.kind];
+	const kind = documentKinds[sale.kind];
 	const title = `${kind} ${sale.number ?? '(brouillon)'}`;
 	const sum = totals(sale.lines, sale.discountBasisPoints);
 	const quantity = (value: number) => (value / 100).toLocaleString('fr-FR');
@@ -52,8 +52,10 @@ export function definition(
 		'',
 		{ ...amount(cents), bold }
 	];
-	const details = activityDetails(sale);
-	const conditions = documentConditions(sale, issuer, sale.source?.number);
+	// Orders come from outside tools, which print their own documents
+	const own = { ...sale, kind: sale.kind as Exclude<typeof sale.kind, 'ORDER'> };
+	const details = activityDetails(own);
+	const conditions = documentConditions(own, issuer, sale.source?.number);
 	return {
 		language: 'fr-FR',
 		info: { title, author: issuer.name, subject: sale.subject },

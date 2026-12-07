@@ -7,6 +7,7 @@ import {
 } from '#lib/domain/cutoff';
 import { addDays } from '#lib/domain/dates';
 import { lineTotal } from '#lib/domain/sales';
+import { isAdvance } from '#lib/domain/sales-import';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { post, reverseSource } from './ledger';
@@ -18,7 +19,7 @@ const source = (yearId: number) => ({ type: 'CUTOFF', id: yearId });
 async function linesOf(tx: Tx, start: string, end: string): Promise<CutoffLine[]> {
 	const documents = await tx.salesDocument.findMany({
 		where: {
-			kind: 'INVOICE',
+			OR: [{ kind: 'INVOICE' }, { kind: 'CREDIT_NOTE', externalSystem: { not: '' } }],
 			status: { in: ['ISSUED', 'PAID'] },
 			issueDate: { gte: start, lte: end }
 		},
@@ -26,33 +27,62 @@ async function linesOf(tx: Tx, start: string, end: string): Promise<CutoffLine[]
 			category: true,
 			contact: true,
 			lines: { orderBy: { position: 'asc' } },
-			payments: { select: { amountCents: true } }
-		}
+			source: {
+				include: {
+					payments: { select: { amountCents: true } },
+					derived: { select: { kind: true, totalCents: true } }
+				}
+			}
+		},
+		orderBy: { id: 'asc' }
 	});
-	return documents.flatMap((document) => {
-		const received = document.externalSystem
-			? document.payments.reduce((sum, payment) => sum + payment.amountCents, 0)
+	// An outside tool cancels and bills again: only what is left of each product counts
+	const left = new Map<string, CutoffLine>();
+	for (const document of documents) {
+		const order = document.externalSystem ? document.source : null;
+		const billed = order
+			? order.derived.reduce(
+					(sum, d) => sum + (d.kind === 'CREDIT_NOTE' ? -d.totalCents : d.totalCents),
+					0
+				)
+			: document.totalCents;
+		const received = order
+			? order.payments.reduce((sum, payment) => sum + payment.amountCents, 0)
 			: document.status === 'PAID'
 				? document.totalCents
 				: 0;
 		const paidBasisPoints =
-			document.totalCents > 0
-				? Math.min(10000, Math.round((received / document.totalCents) * 10000))
-				: 0;
-		return document.lines.map((line) => ({
-			documentId: document.id,
-			lineId: line.id,
-			reference: document.externalRef ?? document.number ?? String(document.id),
-			customer: document.contact.name,
-			designation: line.designation,
-			productType: line.productType,
-			accountCode: line.accountCode || document.category.accountCode,
-			netCents: Math.round((lineTotal(line) * (10000 - document.discountBasisPoints)) / 10000),
-			serviceStart: line.serviceStart,
-			serviceEnd: line.serviceEnd,
-			paidBasisPoints
-		}));
-	});
+			billed > 0 ? Math.min(10000, Math.round((received / billed) * 10000)) : 0;
+		const sign = document.kind === 'CREDIT_NOTE' ? -1 : 1;
+		for (const line of document.lines) {
+			if (isAdvance(line.accountCode)) continue;
+			const accountCode = line.accountCode || document.category.accountCode;
+			const netCents =
+				sign * Math.round((lineTotal(line) * (10000 - document.discountBasisPoints)) / 10000);
+			const key = order
+				? [order.id, line.designation, accountCode, line.serviceStart, line.serviceEnd].join('|')
+				: String(line.id);
+			const known = left.get(key);
+			if (known) {
+				known.netCents += netCents;
+				continue;
+			}
+			left.set(key, {
+				documentId: document.id,
+				lineId: line.id,
+				reference: document.externalRef ?? document.number ?? String(document.id),
+				customer: document.contact.name,
+				designation: line.designation,
+				productType: line.productType,
+				accountCode,
+				netCents,
+				serviceStart: line.serviceStart,
+				serviceEnd: line.serviceEnd,
+				paidBasisPoints
+			});
+		}
+	}
+	return [...left.values()].filter((line) => line.netCents > 0);
 }
 
 export async function proposeCutoff(yearId: number) {

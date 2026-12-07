@@ -159,7 +159,7 @@
 				</table>
 			</div>
 		{/if}
-		{#if data.ordered.invoices > 0}
+		{#if data.ordered.orders > 0}
 			<div>
 				<table class="w-full max-w-2xl text-sm sm:text-base">
 					<caption class="text-left font-semibold">
@@ -171,7 +171,11 @@
 							<td class="text-right tabular-nums">{formatEuros(data.ordered.orderedCents)}</td>
 						</tr>
 						<tr class="border-line border-b">
-							<th scope="row" class="text-left font-normal">dont déjà encaissé</th>
+							<th scope="row" class="text-left font-normal">Facturé</th>
+							<td class="text-right tabular-nums">{formatEuros(data.ordered.invoicedCents)}</td>
+						</tr>
+						<tr class="border-line border-b">
+							<th scope="row" class="text-left font-normal">Commandé et déjà encaissé</th>
 							<td class="text-right tabular-nums">{formatEuros(data.ordered.receivedCents)}</td>
 						</tr>
 						<tr class="border-line border-b">

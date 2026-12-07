@@ -142,6 +142,9 @@
 					{preview.alreadyImported} commandes sont déjà dans l’application : elles seront ignorées.
 				</li>
 			{/if}
+			<li>
+				{preview.invoiceCount} factures et avoirs pour <Money cents={preview.invoicedCents} />.
+			</li>
 			<li>{preview.unpaid} commandes ne sont pas soldées par les paiements du fichier.</li>
 			{#if preview.creditsCents}
 				<li>
@@ -176,6 +179,7 @@
 			<input type="hidden" name="system" value={preview.system} />
 			<input type="hidden" name="salesContent" value={preview.salesContent} />
 			<input type="hidden" name="paymentsContent" value={preview.paymentsContent} />
+			<input type="hidden" name="invoicesContent" value={preview.invoicesContent} />
 			<input type="hidden" name="fileNames" value={preview.fileNames} />
 			<p>Indiquez le compte de l’application à utiliser pour chaque code comptable du fichier.</p>
 			<div class="grid gap-4 sm:grid-cols-2">

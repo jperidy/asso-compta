@@ -36,3 +36,12 @@ export const ouiresaPayments = [
 	'02/02/2027 09:10;ECOLE;F-2;C-2;Voile;;;;;;;;40,00;;;',
 	'Total;215,00;;;;;;;;;;100,00;40,00;75,00;;'
 ].join('\r\n');
+
+export const ouiresaJournal = [
+	'Date;Journal;N° de compte;Libellé;Piéce référente;N° Facture;Montant;Sens;Date piéce référente;Code analytique',
+	'28/01/2027;VT;70615000;MARTIN ALICE;F-1;F-1;160.00;C;28/01/2027;',
+	'28/01/2027;VT;70670000;MARTIN ALICE;F-1;F-1;15.00;C;28/01/2027;',
+	'28/01/2027;VT;411OR1;MARTIN ALICE;F-1;F-1;175.00;D;28/01/2027;',
+	'02/02/2027;VT;70620000;ECOLE DU PORT;F-2;F-2;61.00;C;02/02/2027;',
+	'02/02/2027;VT;411OR2;ECOLE DU PORT;F-2;F-2;61.00;D;02/02/2027;'
+].join('\r\n');

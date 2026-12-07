@@ -1,4 +1,5 @@
 import { addDays, today } from '#lib/domain/dates';
+import { expectedCents } from '#lib/domain/sales-import';
 import { db } from '../db';
 import { countOpen } from './bank';
 import { integrityReport } from './integrity';
@@ -52,11 +53,11 @@ export async function dashboard(now = today(), role?: string) {
 		})
 	]);
 	const external = await db().salesDocument.findMany({
-		where: { kind: 'INVOICE', status: 'ISSUED', externalSystem: { not: '' } },
+		where: { kind: 'ORDER', status: 'ISSUED' },
 		include: {
 			contact: true,
 			payments: { select: { amountCents: true } },
-			derived: { where: { kind: 'CREDIT_NOTE' }, select: { totalCents: true } }
+			derived: { select: { kind: true, totalCents: true } }
 		},
 		orderBy: [{ issueDate: 'asc' }, { id: 'asc' }]
 	});
@@ -64,9 +65,10 @@ export async function dashboard(now = today(), role?: string) {
 		.map(({ payments, derived, ...sale }) => ({
 			...sale,
 			remainingCents:
-				sale.totalCents -
-				payments.reduce((sum, p) => sum + p.amountCents, 0) -
-				derived.reduce((sum, credit) => sum + credit.totalCents, 0)
+				expectedCents(
+					sale.totalCents,
+					derived.map((d) => (d.kind === 'CREDIT_NOTE' ? -d.totalCents : d.totalCents))
+				) - payments.reduce((sum, p) => sum + p.amountCents, 0)
 		}))
 		.filter((sale) => sale.remainingCents > 0);
 	const bank = await db().bankAccount.findFirst({ orderBy: { balanceDate: 'asc' } });

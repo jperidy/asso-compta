@@ -26,7 +26,11 @@ export async function collectionChecks(now = today()) {
 			select: { id: true, date: true, amountCents: true, label: true }
 		}),
 		db().salesDocument.findMany({
-			where: { kind: 'INVOICE', status: { in: ['ISSUED', 'PAID'] }, issueDate: { gte: since } },
+			where: {
+				kind: { in: ['INVOICE', 'ORDER'] },
+				status: { in: ['ISSUED', 'PAID'] },
+				issueDate: { gte: since }
+			},
 			include: { contact: true }
 		})
 	]);
@@ -54,7 +58,7 @@ export async function collectionChecks(now = today()) {
 		overdueCount: overdue.length,
 		overdueCents: overdue.reduce((sum, payment) => sum + payment.amountCents, 0),
 		duplicates: duplicateInvoices(
-			invoices.filter((invoice) => invoice.externalSystem).map(fact),
+			invoices.filter((invoice) => invoice.kind === 'ORDER').map(fact),
 			invoices.filter((invoice) => !invoice.externalSystem).map(fact)
 		)
 	};
