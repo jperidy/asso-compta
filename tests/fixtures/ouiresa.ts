@@ -23,11 +23,15 @@ export const ouiresaOrders = [
 	'C-2;2027-02-02 09:00:00;Ecole du port;DURAND;BOB;;Voile scolaire;2;produit_groupe;70620000;;;30,50;61,00;21,00'
 ].join('\r\n');
 
-export const ouiresaInvoices = [
-	'N° Facture;Date paiement;N° Commande;Client;Email;Lieux;Produits;CB au comptoir;Chq;Esp.;ANCV;eANCV;Compte client;Virement bancaire ;Banque;N° Chèque;Notes',
-	'"F-1";"28/01/2027 - 11:53";"C-1";"ALICE MARTIN";"alice@example.org";"CNR";"Stage";175,00;;;;;;;;;',
-	'"F-2";"02/02/2027 - 09:10";"C-2";"ECOLE";"";"CNR";"Voile";;;;;;;;;;',
-	'Total;"175,00";;;;;;175,00;;;;;;;;;'
+export const ouiresaDetailsHeader =
+	'N° Facture;N° Commande;Date facture;Produits;Compte;Libellé;Total TTC;Total TVA';
+
+export const ouiresaDetails = [
+	ouiresaDetailsHeader,
+	'F-1;C-1;28/01/2027;Stage ete;70615000;Stage ete;160,00;0,00',
+	'F-1;C-1;28/01/2027;Carte membre;70670000\t;Carte membre;15,00;0,00',
+	'F-2;C-2;02/02/2027;Voile scolaire;70620000;Voile scolaire;61,00;0,00',
+	';;;;TOTAUX;;236,00;0,00'
 ].join('\r\n');
 
 export const ouiresaPayments = [
@@ -35,13 +39,4 @@ export const ouiresaPayments = [
 	'28/01/2027 11:53;ALICE MARTIN;F-1;C-1;Stage;;;;;;;100,00;;75,00;;',
 	'02/02/2027 09:10;ECOLE;F-2;C-2;Voile;;;;;;;;40,00;;;',
 	'Total;215,00;;;;;;;;;;100,00;40,00;75,00;;'
-].join('\r\n');
-
-export const ouiresaJournal = [
-	'Date;Journal;N° de compte;Libellé;Piéce référente;N° Facture;Montant;Sens;Date piéce référente;Code analytique',
-	'28/01/2027;VT;70615000;MARTIN ALICE;F-1;F-1;160.00;C;28/01/2027;',
-	'28/01/2027;VT;70670000;MARTIN ALICE;F-1;F-1;15.00;C;28/01/2027;',
-	'28/01/2027;VT;411OR1;MARTIN ALICE;F-1;F-1;175.00;D;28/01/2027;',
-	'02/02/2027;VT;70620000;ECOLE DU PORT;F-2;F-2;61.00;C;02/02/2027;',
-	'02/02/2027;VT;411OR2;ECOLE DU PORT;F-2;F-2;61.00;D;02/02/2027;'
 ].join('\r\n');

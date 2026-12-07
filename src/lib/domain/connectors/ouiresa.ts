@@ -34,114 +34,79 @@ const cents = (value: string) => parseHundredths(value.trim()) ?? 0;
 const pad = (row: string[], length: number) =>
 	[...row, ...Array(Math.max(0, length - row.length)).fill('')] as string[];
 
-function invoicesByOrder(content: string) {
-	const { rows, at } = readTable(content);
-	const invoice = at('N° Facture');
-	const order = at('N° Commande');
-	const found = new Map<string, string[]>();
-	for (const row of rows) {
-		if (row[invoice]?.trim() === 'Total') continue;
-		const reference = row[order]?.trim();
-		if (!reference) continue;
-		found.set(reference, [...(found.get(reference) ?? []), row[invoice]!.trim()]);
-	}
-	return found;
-}
-
 const euros = (value: number) => (value / 100).toFixed(2).replace('.', ',');
 
-/** The sales journal: for each invoice, what it owes the client account and what it credits */
-function billing(content: string, invoices: Map<string, string[]>, warnings: string[]) {
-	const orderOf = new Map(
-		[...invoices].flatMap(([order, refs]) => refs.map((ref) => [ref, order] as const))
-	);
-	const { rows, at } = readTable(content);
-	const [date, account, invoice, amount, side] = [
-		'Date',
-		'N° de compte',
+// OuiRésa gives the same file name to several exports: only the header tells them apart
+function detailTable(content: string) {
+	const table = readTable(content);
+	const columns = [
 		'N° Facture',
-		'Montant',
-		'Sens'
-	].map((name) => at(name)) as [number, number, number, number, number];
-	const found = new Map<
-		string,
-		{ date: string; client: number; vat: number; lines: Map<string, number> }
-	>();
-	for (const row of rows) {
-		const reference = row[invoice]?.trim();
-		if (!reference || reference === 'Total') continue;
-		const value = cents(row[amount]!) * (row[side]!.trim() === 'C' ? 1 : -1);
+		'N° Commande',
+		'Date facture',
+		'Produits',
+		'Compte',
+		'Libellé',
+		'Total TTC',
+		'Total TVA'
+	];
+	if (columns.some((name) => !table.names.includes(name))) {
+		throw new Error(
+			'Ce fichier n’est pas l’export « Produits vendus détails (CSV) » d’OuiRésa. Plusieurs exports différents s’appellent chiffre_affaires_….csv.'
+		);
+	}
+	const [invoice, order, date, product, account, label, total, vat] = columns.map(table.at) as [
+		number,
+		number,
+		number,
+		number,
+		number,
+		number,
+		number,
+		number
+	];
+	return { rows: table.rows, at: { invoice, order, date, product, account, label, total, vat } };
+}
+
+/** The products sold: for each invoice, its order, its date and what it credits per account */
+function billing(content: string, warnings: string[]) {
+	const { rows, at } = detailTable(content);
+	const found = new Map<string, { order: string; date: string; lines: Map<string, number> }>();
+	let sum = 0;
+	let announced: number | undefined;
+	let vatCents = 0;
+	let advances = 0;
+	for (const raw of rows) {
+		const row = pad(raw, Math.max(...Object.values(at)) + 1);
+		const reference = row[at.invoice]!.trim();
+		const code = row[at.account]!.trim();
+		const value = cents(row[at.total]!);
+		if (!reference) {
+			if (code === 'TOTAUX') announced = value;
+			continue;
+		}
+		sum += value;
+		vatCents += cents(row[at.vat]!);
+		// A deposit has no product: OuiRésa lists it as a plain « Vente » on its default account
+		const deposit =
+			code === '70100000' && !row[at.product]!.trim() && row[at.label]!.trim() === 'Vente';
+		if (deposit) advances += 1;
+		const kept = deposit || code.startsWith('419') ? '4191' : code;
 		const entry = found.get(reference) ?? {
-			date: row[date]!.trim(),
-			client: 0,
-			vat: 0,
+			order: row[at.order]!.trim(),
+			date: row[at.date]!.trim().slice(0, 10),
 			lines: new Map<string, number>()
 		};
-		const code = row[account]!.trim();
-		if (code.startsWith('411')) entry.client -= value;
-		else if (code.startsWith('445')) entry.vat += value;
-		else {
-			const kept = code.startsWith('419') ? '4191' : code;
-			entry.lines.set(kept, (entry.lines.get(kept) ?? 0) + value);
-		}
+		entry.lines.set(kept, (entry.lines.get(kept) ?? 0) + value);
 		found.set(reference, entry);
 	}
-	// An entry with the client side only says how much, not for what: the largest account of the order
-	const mainAccount = (order: string) => {
-		const sums = new Map<string, number>();
-		for (const reference of invoices.get(order) ?? []) {
-			for (const [code, value] of found.get(reference)?.lines ?? []) {
-				sums.set(code, (sums.get(code) ?? 0) + Math.abs(value));
-			}
-		}
-		return [...sums].sort((a, b) => b[1] - a[1])[0]?.[0];
-	};
-	const guessed: string[] = [];
-	for (const [reference, entry] of found) {
-		const order = orderOf.get(reference);
-		const code = order && !entry.lines.size && !entry.vat ? mainAccount(order) : undefined;
-		if (!code || !entry.client) continue;
-		entry.lines.set(code, entry.client);
-		guessed.push(reference);
-	}
-	if (guessed.length) {
+	if (announced !== undefined && announced !== sum) {
 		warnings.push(
-			`${guessed.length} factures sans produit dans le journal des ventes, comptées sur le compte principal de leur commande : ${guessed.slice(0, 5).join(', ')}.`
+			`Produits vendus : la ligne TOTAUX annonce ${euros(announced)} €, les lignes font ${euros(sum)} €.`
 		);
 	}
-	const lines: string[][] = [invoiceColumns.map(String)];
-	const broken: string[] = [];
-	const orphans: string[] = [];
-	let vatCents = 0;
-	for (const [reference, entry] of found) {
-		const total = [...entry.lines.values()].reduce((sum, value) => sum + value, entry.vat);
-		const order = orderOf.get(reference);
-		if (total !== entry.client) {
-			broken.push(reference);
-			continue;
-		}
-		if (!order) {
-			orphans.push(reference);
-			continue;
-		}
-		if (entry.vat) {
-			// No VAT for these associations: it stays in the revenue of the same invoice
-			const main = [...entry.lines].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
-			if (main) entry.lines.set(main[0], main[1] + entry.vat);
-			vatCents += entry.vat;
-		}
-		for (const [code, value] of entry.lines) {
-			lines.push([reference, order, entry.date, code, euros(value)]);
-		}
-	}
-	if (broken.length) {
+	if (advances) {
 		warnings.push(
-			`${broken.length} factures dont l’écriture du journal des ventes est incomplète, non reprises : ${broken.slice(0, 5).join(', ')}.`
-		);
-	}
-	if (orphans.length) {
-		warnings.push(
-			`${orphans.length} factures du journal des ventes sans commande connue : ${orphans.slice(0, 5).join(', ')}.`
+			`${advances} lignes d’acompte (« Vente » sans produit sur le compte 70100000) comptées en avances reçues, et non en produit.`
 		);
 	}
 	if (vatCents) {
@@ -149,19 +114,24 @@ function billing(content: string, invoices: Map<string, string[]>, warnings: str
 			`De la TVA est saisie dans OuiRésa (${euros(vatCents)} €) : elle est comptée en produit. Corrigez le taux dans OuiRésa.`
 		);
 	}
-	return joinCsv(lines);
+	const byOrder = new Map<string, string[]>();
+	const lines: string[][] = [invoiceColumns.map(String)];
+	for (const [reference, entry] of found) {
+		byOrder.set(entry.order, [...(byOrder.get(entry.order) ?? []), reference]);
+		for (const [code, value] of entry.lines) {
+			lines.push([reference, entry.order, entry.date, code, euros(value)]);
+		}
+	}
+	return { byOrder, invoiceLines: joinCsv(lines) };
 }
 
 export function convertOuiresa(files: {
 	orders: string;
-	invoices: string;
+	details: string;
 	payments: string;
-	journal?: string;
 }): Conversion {
 	const warnings: string[] = [];
-	const invoices = files.invoices.trim()
-		? invoicesByOrder(files.invoices)
-		: new Map<string, string[]>();
+	const { byOrder, invoiceLines } = billing(files.details, warnings);
 
 	const table = readTable(files.orders);
 	const col = (name: string) => table.at(name);
@@ -207,7 +177,7 @@ export function convertOuiresa(files: {
 			row[type]!.trim(),
 			row[start]!.trim(),
 			row[end]!.trim(),
-			(invoices.get(reference) ?? []).join(' ')
+			(byOrder.get(reference) ?? []).join(' ')
 		]);
 	}
 
@@ -276,12 +246,11 @@ export function convertOuiresa(files: {
 			`${unsettled.length} commandes dont les paiements ne correspondent pas à « total moins reste à payer » : ${unsettled.slice(0, 5).join(', ')}.`
 		);
 	}
-	const withoutOrder = [...invoices.keys()].filter((reference) => !sums.has(reference));
+	const withoutOrder = [...byOrder.keys()].filter((reference) => !sums.has(reference));
 	if (withoutOrder.length) {
 		warnings.push(
 			`${withoutOrder.length} commandes des factures sont absentes du fichier des commandes : ${withoutOrder.slice(0, 5).join(', ')}.`
 		);
 	}
-	const invoiceLines = files.journal?.trim() ? billing(files.journal, invoices, warnings) : '';
 	return { sales: joinCsv(lines), payments: joinCsv(payments), invoiceLines, warnings };
 }

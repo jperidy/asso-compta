@@ -94,10 +94,12 @@ the reversal is dated today.
 An imported order is what a customer owes: it books nothing. The invoices and credit notes of the
 tool carry the books, each dated as issued (journal VE, 411 against the accounts of its lines). Tools
 that give no invoice amounts get one invoice per order, at the order date, and a credit note where
-money was given back under an invoice of its own. The OuiRésa connector reads the "Journal - Ventes"
-export: client accounts become 411 with one auxiliary per customer, advance accounts (419…) become
-4191 and are not counted as revenue, VAT entered by mistake stays in revenue, and an entry with the
-client side only is booked on the main account of its order, with a warning.
+money was given back under an invoice of its own. The OuiRésa connector takes invoices and credit
+notes from the "Produits vendus détails" export, partner sales (CP-…) included. A deposit appears
+there with no product, as "Vente" on account 70100000: it is booked to 4191, like any 419… account,
+and is not counted as revenue. VAT entered by mistake stays in revenue. An invoice of the tool with no
+product line does not appear in that export, so it is not taken over: the order it belongs to then
+shows a remainder.
 
 Each payment is booked on its own date: debit 512 (53 for cash), credit 411. A payment from or to the
 customer's account in the tool is no money and books nothing: the credit already sits on their 411.

@@ -66,12 +66,11 @@ export const ouiresaConnector: Connector = {
 	system: ouiresaSystem,
 	kind: 'tool',
 	description:
-		'Les quatre exports d’OuiRésa sont lus tels quels : commandes, factures, paiements et journal des ventes.',
+		'Les trois exports d’OuiRésa sont lus tels quels : commandes, produits vendus et paiements.',
 	steps: [
 		'Dans OuiRésa, menu Commandes > Liste des commandes : exportez toutes les commandes de la période, quel que soit leur statut.',
-		'Menu Comptabilité > Journal des factures : bouton « Exporter ».',
-		'Menu Comptabilité > Journal des paiements : exportez la même période.',
-		'Retour au Journal des factures : « Réinitialiser les filtres », ouvrez « Export comptable » puis « Journal - Ventes ».'
+		'Menu Comptabilité > Journal des factures : « Réinitialiser les filtres », ouvrez « Export comptable » puis « Produits vendus détails (CSV) ».',
+		'Menu Comptabilité > Journal des paiements : exportez la même période.'
 	],
 	files: [
 		{
@@ -81,9 +80,9 @@ export const ouiresaConnector: Connector = {
 			required: true
 		},
 		{
-			key: 'invoices',
-			label: 'OuiRésa : journal des factures',
-			hint: 'Fichier journal_factures_….csv.',
+			key: 'details',
+			label: 'OuiRésa : produits vendus détails',
+			hint: 'Fichier chiffre_affaires_….csv dont les premières colonnes sont « N° Facture » et « N° Commande » : les montants de chaque facture et avoir.',
 			required: true
 		},
 		{
@@ -91,20 +90,13 @@ export const ouiresaConnector: Connector = {
 			label: 'OuiRésa : journal des paiements',
 			hint: 'Fichier journal_paiements_….csv.',
 			required: true
-		},
-		{
-			key: 'journal',
-			label: 'OuiRésa : journal des ventes',
-			hint: 'Fichier journal_ventes_….csv : les montants de chaque facture et avoir.',
-			required: true
 		}
 	],
 	convert: (contents) =>
 		convertOuiresa({
 			orders: contents.orders ?? '',
-			invoices: contents.invoices ?? '',
-			payments: contents.payments ?? '',
-			journal: contents.journal ?? ''
+			details: contents.details ?? '',
+			payments: contents.payments ?? ''
 		})
 };
 

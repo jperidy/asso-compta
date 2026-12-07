@@ -1,12 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { statement } from '../fixtures/ofx';
-import {
-	ouiresaInvoices,
-	ouiresaJournal,
-	ouiresaOrders,
-	ouiresaPayments
-} from '../fixtures/ouiresa';
+import { ouiresaDetails, ouiresaOrders, ouiresaPayments } from '../fixtures/ouiresa';
 import { starterCsv } from '../fixtures/starter';
 
 test.describe.configure({ mode: 'serial' });
@@ -329,11 +324,12 @@ test('takes over sales with the OuiRésa connector', async () => {
 		buffer: Buffer.from(content)
 	});
 	await field('OuiRésa : export des commandes').setInputFiles(csv('commandes.csv', ouiresaOrders));
-	await field('OuiRésa : journal des factures').setInputFiles(csv('factures.csv', ouiresaInvoices));
+	await field('OuiRésa : produits vendus détails').setInputFiles(
+		csv('produits.csv', ouiresaDetails)
+	);
 	await field('OuiRésa : journal des paiements').setInputFiles(
 		csv('paiements.csv', ouiresaPayments)
 	);
-	await field('OuiRésa : journal des ventes').setInputFiles(csv('ventes.csv', ouiresaJournal));
 	let release = () => {};
 	const held = new Promise<void>((resolve) => (release = resolve));
 	await page.route('**/ventes/import?/analyse**', async (route) => {

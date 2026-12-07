@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { convertOuiresa } from '#lib/domain/connectors/ouiresa';
 import { parseSalesExchange, summarise } from '#lib/domain/sales-import';
-import { ouiresaInvoices, ouiresaOrders, ouiresaPayments } from '../fixtures/ouiresa';
+import {
+	ouiresaDetails,
+	ouiresaDetailsHeader,
+	ouiresaOrders,
+	ouiresaPayments
+} from '../fixtures/ouiresa';
 
-const files = { orders: ouiresaOrders, invoices: ouiresaInvoices, payments: ouiresaPayments };
+const files = { orders: ouiresaOrders, details: ouiresaDetails, payments: ouiresaPayments };
 
 describe('OuiRésa connector', () => {
 	it('turns the three exports into the standard format', () => {
@@ -60,5 +65,22 @@ describe('OuiRésa connector', () => {
 		expect(() =>
 			convertOuiresa({ ...files, payments: 'Date de règlement;Facture;Commande\n' })
 		).toThrow(/mode de paiement/);
+	});
+
+	it('keeps deposits apart from revenue and checks the total line', () => {
+		const details = [
+			ouiresaDetailsHeader,
+			'F-1;C-1;28/01/2027;;70100000;Vente;90,00;0,00',
+			';;;;TOTAUX;;91,00;0,00'
+		].join('\n');
+		const { invoiceLines, warnings } = convertOuiresa({ ...files, details });
+		expect(invoiceLines).toContain('F-1;C-1;28/01/2027;4191;90,00');
+		expect(warnings.join(' ')).toMatch(/acompte/);
+		expect(warnings.join(' ')).toMatch(/TOTAUX annonce 91,00/);
+	});
+
+	it('refuses another of the exports that share the file name', () => {
+		const details = 'Libellé;Compte;Qté;HT;Total TTC\nStage;706;1;10;10';
+		expect(() => convertOuiresa({ ...files, details })).toThrow(/Produits vendus détails/);
 	});
 });
