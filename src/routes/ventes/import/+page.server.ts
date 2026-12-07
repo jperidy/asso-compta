@@ -55,6 +55,30 @@ function analyse(salesContent: string, paymentsContent: string, invoicesContent:
 
 const system = z.string().trim().min(1, 'Indiquez le nom de l’outil de vente.').max(100);
 
+const content = z.string().max(8_000_000);
+
+// These fields are hidden: an error under them would never be seen
+function analysed(data: FormData) {
+	try {
+		return parse(
+			{
+				system,
+				salesContent: content.min(1),
+				paymentsContent: content,
+				invoicesContent: content,
+				fileNames: text
+			},
+			data
+		);
+	} catch (error) {
+		if (!(error instanceof z.ZodError)) throw error;
+		const fields = error.issues.map((issue) => String(issue.path[0])).join(', ');
+		throw new BusinessError(
+			`L’analyse reçue est incomplète (${fields}). Rechargez la page, puis analysez à nouveau les fichiers.`
+		);
+	}
+}
+
 export const actions = {
 	analyse: action(async (data) => {
 		const connector = connectors.find((item) => item.id === data.get('connector'));
@@ -114,16 +138,7 @@ export const actions = {
 		};
 	}),
 	confirm: action(async (data) => {
-		const input = parse(
-			{
-				system,
-				salesContent: z.string().min(1).max(8_000_000),
-				paymentsContent: z.string().max(8_000_000),
-				invoicesContent: z.string().max(8_000_000),
-				fileNames: text
-			},
-			data
-		);
+		const input = analysed(data);
 		const exchange = analyse(input.salesContent, input.paymentsContent, input.invoicesContent);
 		const accounts: Record<string, string> = {};
 		for (const [index, code] of data.getAll('code').entries()) {
