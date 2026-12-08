@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Badge from '#lib/components/ui/Badge.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatMoment, hasFailed } from '#lib/domain/backup-status';
 	import { settingsGroups } from '#lib/domain/settings';
@@ -70,3 +72,9 @@
 	{#if data.latest && !data.outdated}L’application est à jour.{/if}
 	{#if !data.latest}Les nouvelles versions n’ont pas pu être vérifiées.{/if}
 </p>
+
+{#if data.canCheck}
+	<Form action="?/check" class="flex">
+		<Button variant="secondary">Vérifier les mises à jour</Button>
+	</Form>
+{/if}

@@ -187,7 +187,8 @@ que la version installée est refusée.
 
 Un `DATA_DIR` placé ailleurs que dans le dossier de l’application n’est pas sauvegardé par le script.
 
-La page Réglages annonce les nouvelles versions. Une copie du projet indique son adresse à
+La page Réglages annonce les nouvelles versions ; son bouton « Vérifier les mises à jour » évite
+d’attendre la vérification quotidienne. Une copie du projet indique son adresse à
 l’application par la même variable `RELEASES_URL`.
 
 Les versions publiées et le script viennent du dépôt `jperidy/asso-compta`. Une copie du projet doit

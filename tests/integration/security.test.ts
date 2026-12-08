@@ -22,6 +22,7 @@ import { install } from '#lib/server/setup';
 import { googleDrive } from '#lib/server/storage/google-drive';
 import { localStorage } from '#lib/server/storage';
 import { freshDatabase } from './setup';
+import { actions as settingsPage } from '../../src/routes/reglages/+page.server';
 
 const mail = vi.hoisted(() => ({ sent: [] as { to: string; text: string }[], transport: vi.fn() }));
 vi.mock('nodemailer', () => ({
@@ -349,6 +350,21 @@ describe('new versions', () => {
 		expect(await latestRelease(request, 0)).toBeNull();
 		expect(request).toHaveBeenCalledTimes(1);
 		vi.unstubAllEnvs();
+	});
+
+	it('asks again when an administrator wants to check', async () => {
+		forgetLatestRelease();
+		await latestRelease(async () => Response.json({ tag_name: 'v0.0.1' }));
+		vi.stubGlobal('fetch', async () => Response.json({ tag_name: 'v9.0.0' }));
+		const check = () =>
+			settingsPage.check({
+				request: new Request('http://app', { method: 'POST', body: new FormData() })
+			} as Parameters<typeof settingsPage.check>[0]);
+		expect(await check()).toEqual({ done: 'La version 9.0.0 est disponible.' });
+		vi.stubGlobal('fetch', async () => Promise.reject(new Error('offline')));
+		expect(await check()).toMatchObject({ status: 400 });
+		vi.unstubAllGlobals();
+		forgetLatestRelease();
 	});
 });
 

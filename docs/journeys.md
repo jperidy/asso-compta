@@ -102,5 +102,7 @@ l'adresse de la page, ils marchent sans JavaScript.
 ## Réglages et sauvegardes
 
 - Réglages : vue d’ensemble (e-mail, sauvegardes, nouvelle version), puis menu latéral.
+- « Vérifier les mises à jour », en bas de la vue d’ensemble, interroge le projet sans attendre le
+  délai d’un jour.
 - Restaurer : Réglages > Sauvegardes > choisir le fichier > garder ou non les comptes actuels >
   saisir RESTAURER.

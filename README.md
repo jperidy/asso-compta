@@ -333,7 +333,8 @@ régulièrement une copie ailleurs**.
 ### Être prévenu d’une nouvelle version
 
 La page Réglages l’annonce aux administrateurs, avec les commandes à lancer. Elle interroge GitHub au
-plus une fois par jour, sans rien transmettre sur l’association (`UPDATE_CHECK=off` pour l’empêcher).
+plus une fois par jour, ou quand on clique « Vérifier les mises à jour », sans rien transmettre sur
+l’association (`UPDATE_CHECK=off` pour l’empêcher).
 Pour recevoir aussi un e-mail, sur la [page du projet](https://github.com/jperidy/asso-compta) avec un
 compte GitHub : « Watch » > « Custom » > « Releases ».
 
