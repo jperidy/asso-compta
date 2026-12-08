@@ -1,6 +1,9 @@
 # Déploiement et exploitation
 
-**Aucun déploiement n’a été fait.** Les étapes ci-dessous restent à valider sur le serveur.
+L’installation pas à pas est dans le [README](../README.md#installation-sur-un-serveur). Ce document
+complète : variables, stockage, fonctionnement du script, publication. État : une première
+installation a réussi sur o2switch avec `install.sh` ; une mise à jour par ce script, la restauration
+sur serveur et le serveur Linux restent à valider.
 
 ## Variables
 
@@ -9,24 +12,116 @@ de mots de passe, sinon les sauvegardes sont illisibles. `ORIGIN` : adresse publ
 `BODY_SIZE_LIMIT` : obligatoire (la valeur par défaut, 512 Ko, refuse la plupart des fichiers) ; il
 doit aussi couvrir la taille des sauvegardes à restaurer.
 
-## Google Drive
+## Stockage des fichiers
 
-`STORAGE_DRIVER=google-drive` avec `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`GOOGLE_REFRESH_TOKEN` (droit `drive.file`) et `GOOGLE_DRIVE_FOLDER_ID`. Avec le droit
-`drive.file`, le dossier doit avoir été créé par la même application. **Le connecteur n’a été testé
-qu’avec un faux serveur.** Changer de mode de stockage ne migre pas les fichiers existants.
+Les justificatifs peuvent être gardés sur le serveur (`local`) ou à l’extérieur. **Sur un serveur,
+choisir un stockage extérieur : S3 (le plus simple à configurer) ou Google Drive.** Les justificatifs
+et une copie de chaque sauvegarde survivent alors à la perte de l’hébergement. `local` convient pour
+essayer.
+
+À savoir avant de choisir :
+
+- **choisir dès l’installation** : changer de mode ne déplace pas les fichiers déjà déposés, qui
+  deviennent illisibles dans l’application ;
+- avec un stockage extérieur, les sauvegardes ne contiennent pas les justificatifs : ne jamais les
+  supprimer chez le fournisseur ;
+- les sauvegardes envoyées à l’extérieur ne sont jamais effacées par l’application (seules les
+  30 dernières restent sur le serveur).
+
+Les variables se saisissent au même endroit que les autres (cPanel : « Setup Node.js App » ; serveur
+Linux : `.env`), puis il faut redémarrer l’application.
+
+### S3
+
+Tout fournisseur compatible S3 (par exemple Scaleway, OVHcloud, Amazon).
+
+1. Créer un compartiment (« bucket ») **privé**, de préférence dans l’Union européenne.
+2. Créer une clé d’accès autorisée à lire et écrire dans ce compartiment, et si possible rien d’autre.
+   Noter la clé et son secret, qui n’est souvent affiché qu’une fois.
+3. Renseigner :
+
+| Variable               | Valeur                                                 |
+| ---------------------- | ------------------------------------------------------ |
+| `STORAGE_DRIVER`       | `s3`                                                   |
+| `S3_ENDPOINT`          | adresse S3 du fournisseur, sans le nom du compartiment |
+| `S3_REGION`            | région du compartiment                                 |
+| `S3_BUCKET`            | nom du compartiment                                    |
+| `S3_ACCESS_KEY_ID`     | clé d’accès                                            |
+| `S3_SECRET_ACCESS_KEY` | secret de la clé                                       |
+
+Exemple chez Scaleway, région de Paris : `S3_ENDPOINT=https://s3.fr-par.scw.cloud`,
+`S3_REGION=fr-par`. L’application adresse les fichiers sous la forme `ADRESSE/compartiment/fichier`.
+Avec Scaleway, choisir à la création de la clé le projet qui contient le compartiment.
+
+### Google Drive
+
+Compter un quart d’heure. L’application n’a accès **qu’aux fichiers qu’elle crée** (droit
+`drive.file`) : le dossier de destination doit donc être créé avec ses identifiants (étape 6), et non
+à la main dans Drive. Utiliser de préférence un compte Google de l’association : les fichiers lui
+appartiennent et occupent son quota.
+
+Dans la [console Google Cloud](https://console.cloud.google.com), connecté avec ce compte :
+
+1. « IAM & Admin » > « Create a Project ».
+2. « APIs & Services » > « Library » > « Google Drive API » > « Enable ».
+3. « Google Auth platform » : renseigner le nom de l’application et l’adresse de contact, choisir
+   « External ». Puis, dans « Audience », cliquer sur **« Publish app »**. Resté en « Testing », le
+   jeton expire au bout de **7 jours** et le stockage cesse de fonctionner. Le droit `drive.file` est
+   classé « non-sensitive » par Google.
+4. « Google Auth platform » > « Clients » > « Create Client » : type **Web application**, ajouter
+   l’URI de redirection `https://developers.google.com/oauthplayground`. Noter le « Client ID » et le
+   « Client secret ».
+
+Dans l’[OAuth 2.0 Playground](https://developers.google.com/oauthplayground/) :
+
+5. Roue dentée : cocher « Use your own OAuth credentials », saisir les deux valeurs, « Access type »
+   sur « Offline ». À l’étape 1, saisir le droit `https://www.googleapis.com/auth/drive.file`, puis
+   « Authorize APIs » et accepter. À l’étape 2, « Exchange authorization code for tokens » : noter le
+   **Refresh token** et l’« Access token » (valable peu de temps).
+6. Créer le dossier, depuis un terminal, en remplaçant `ACCESS_TOKEN` :
+
+   ```bash
+   curl -X POST 'https://www.googleapis.com/drive/v3/files?fields=id' \
+     -H 'Authorization: Bearer ACCESS_TOKEN' \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"asso-compta","mimeType":"application/vnd.google-apps.folder"}'
+   ```
+
+   La réponse donne l’identifiant du dossier (`id`).
+
+7. Renseigner :
+
+| Variable                 | Valeur                 |
+| ------------------------ | ---------------------- |
+| `STORAGE_DRIVER`         | `google-drive`         |
+| `GOOGLE_CLIENT_ID`       | « Client ID »          |
+| `GOOGLE_CLIENT_SECRET`   | « Client secret »      |
+| `GOOGLE_REFRESH_TOKEN`   | « Refresh token »      |
+| `GOOGLE_DRIVE_FOLDER_ID` | identifiant du dossier |
+
+Retirer ensuite l’URI du Playground des « Clients » en laissant au moins une autre adresse (celle de
+l’application, par exemple). Le jeton cesse aussi de fonctionner si l’accès est révoqué dans le
+compte Google ou s’il ne sert pas pendant six mois.
+
+### Vérifier
+
+Réglages > Sauvegardes > « Sauvegarder maintenant », puis constater que le fichier `.bak` est bien
+apparu dans le compartiment ou le dossier. Ajouter ensuite un justificatif à une dépense et le
+rouvrir.
+
+**Ni S3 ni Google Drive n’ont encore été essayés avec un vrai compte** par ce projet : les étapes
+suivent la documentation des fournisseurs, dont les menus peuvent changer. Sources :
+[droits Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth),
+[durée des jetons](https://developers.google.com/identity/protocols/oauth2),
+[Playground](https://developers.google.com/admob/api/v1/how-tos/playground),
+[dossiers Drive](https://developers.google.com/workspace/drive/api/guides/folder),
+[clés Scaleway](https://www.scaleway.com/en/docs/iam/api-cli/using-api-key-object-storage/).
 
 ## E-mail et liens
 
 `ORIGIN` doit être l’adresse publique exacte : elle sert à construire les liens d’invitation et de
 réinitialisation. Le serveur SMTP se configure dans l’application ; son mot de passe est chiffré
 avec `BACKUP_PASSPHRASE`, à ne donc pas changer sans le ressaisir.
-
-## Mise en service
-
-Les procédures d’installation (serveur Linux, o2switch) sont dans le
-[README](../README.md#installation-sur-un-serveur). La sauvegarde quotidienne n’est **pas encore
-automatisée**.
 
 ## Publier une version
 
@@ -68,30 +163,80 @@ installations puissent télécharger sans jeton.
 Si la publication échoue, corriger, puis publier sous le numéro suivant : un tag poussé ne se déplace
 pas.
 
-## Installer ou mettre à jour avec `install.sh` (o2switch)
-
-**Pas encore essayé sur un vrai hébergement.** Prérequis : l'application créée dans cPanel (voir le
-README, étapes 2 et 3) avec ses variables. En SSH :
+## Le script `install.sh`
 
 ```bash
 curl -fsSLO https://github.com/jperidy/asso-compta/releases/latest/download/install.sh
-bash install.sh asso-compta https://compta.exemple.org
+bash install.sh <Application root> <adresse publique> [version]
 ```
 
-Le script lit `DATABASE_URL` dans les variables cPanel de l'application (commande
-`cloudlinux-selector`). Sur un hébergement sans cette commande, la mettre dans un fichier `.env`
-(`chmod 600`) du dossier de l'application.
+La même commande installe et met à jour. Dans l’ordre, le script :
 
-La même commande met à jour. Le script vérifie la signature, sauvegarde la base et `data/` dans
-`~/asso-compta-backups/` (5 dernières), remplace le code, migre, redémarre et vérifie la page. En
-cas d'échec il remet le code précédent, mais pas la base.
+1. vérifie la signature de la version avec la clé de la première installation
+   (`release-key.pem`) ;
+2. lit `DATABASE_URL` dans les variables cPanel de l’application (commande `cloudlinux-selector`), à
+   défaut dans un fichier `.env` (`chmod 600`) du dossier de l’application ;
+3. sauvegarde la base et le dossier `data/` de l’application dans `~/asso-compta-backups/` (les
+   5 dernières). Ces copies **ne sont pas chiffrées** ;
+4. remplace le code, applique les migrations, redémarre et vérifie que l’adresse répond.
+
+Si la vérification échoue, il remet le code précédent, **mais pas la base**. Pour la remettre aussi
+(MySQL) : vider la base dans phpMyAdmin, puis
+`mysql -u UTILISATEUR -p BASE < ~/asso-compta-backups/DATE/database.sql`. Une version plus ancienne
+que la version installée est refusée.
+
+Un `DATA_DIR` placé ailleurs que dans le dossier de l’application n’est pas sauvegardé par le script.
+
+Les versions publiées et le script viennent du dépôt `jperidy/asso-compta`. Une copie du projet doit
+publier ses propres versions avec sa propre clé, et indiquer son adresse au script par la variable
+`RELEASES_URL` (`https://github.com/ORGANISATION/DEPOT/releases`).
+
+## Installer sans version publiée
+
+Sur un hébergement cPanel qui n’autorise pas la compilation (c’est le cas par défaut chez o2switch,
+et `better-sqlite3` doit être compilée), construire **sur son poste** (Docker, processeur x86_64) :
+
+```bash
+docker compose -f docker-compose.o2switch.yml build
+mkdir -p ~/asso-compta-livraison
+docker run --rm asso-compta-o2switch-app \
+  tar -C /home/app/application -czf - package.json app.cjs prisma.config.mjs build prisma \
+  > ~/asso-compta-livraison/app.tar.gz
+docker run --rm asso-compta-o2switch-app \
+  tar -C /home/app/application/node_modules -czf - . \
+  > ~/asso-compta-livraison/node_modules.tar.gz
+scp ~/asso-compta-livraison/*.tar.gz COMPTE@SERVEUR.o2switch.net:
+```
+
+Créer l’application dans cPanel (étapes 1 à 3 du README), puis en SSH, après la commande `source …`
+affichée par cPanel en haut de la fiche de l’application :
+
+```bash
+cd ~/asso-compta
+ls -ld node_modules   # doit être un lien vers ~/nodevenv/…
+tar -xzf ~/app.tar.gz
+tar -xzf ~/node_modules.tar.gz -C "$(readlink -f node_modules)"
+DATABASE_URL="mysql://UTILISATEUR:MOTDEPASSE@localhost:3306/BASE" npx prisma migrate deploy
+```
+
+Puis « Restart » dans cPanel. Ne pas lancer l’installation npm : elle tenterait de compiler. Si le
+lien `node_modules` n’existe pas, s’arrêter : ce cas n’est pas couvert. Pour mettre à jour : « Stop
+App », supprimer `build`, `prisma` et le contenu de `node_modules` (**jamais `data`**), recommencer
+l’extraction et la migration, puis « Restart ». Cette procédure n’a pas été essayée sur un vrai
+hébergement.
 
 ## Sauvegarde et restauration
 
 La sauvegarde contient les lignes de la base (et non un fichier de base de données) : elle se
 restaure dans l’application, que celle-ci utilise SQLite ou MySQL.
 
-Réglages > Sauvegardes. Les 30 dernières restent sur le serveur ; en mode Google Drive, chacune y
-est aussi envoyée. En mode local, l’archive contient les justificatifs, et il faut en télécharger
-une copie. Après la restauration d’une sauvegarde d’une version plus ancienne, redémarrer
-l’application après `npx prisma migrate deploy`.
+Réglages > Sauvegardes. Les 30 dernières restent sur le serveur ; avec un stockage `s3` ou
+`google-drive`, chacune y est aussi envoyée, sans les justificatifs, qui y sont déjà. En mode local,
+l’archive contient les justificatifs, et il faut en télécharger une copie. La sauvegarde quotidienne
+n’est **pas encore automatisée**.
+
+Restaurer remplace tout le contenu, comptes utilisateurs compris, et ferme les sessions ; une
+sauvegarde de l’état précédent est faite juste avant. La sauvegarde doit venir d’une version ayant la
+même structure de base, sinon elle est refusée. Pour reprendre une sauvegarde plus ancienne : sur une
+installation neuve (base vide), installer la version de la sauvegarde (troisième argument
+d’`install.sh`), restaurer, puis mettre à jour.

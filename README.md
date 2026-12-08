@@ -7,6 +7,9 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Reprise d’un historique tenu dans un tableur, par fichiers CSV
 - Dépenses et justificatifs, notes de frais, aide au choix de la catégorie
 - Devis, factures, avoirs, PDF, contrôle du prix minimum
+- Reprise des ventes d’un outil de billetterie ou de réservation (OuiRésa, ou format ouvert en CSV),
+  chiffre d’affaires, rapprochement des encaissements, régularisations de clôture
+- Modules activables selon les besoins
 - Tableau de bord et liste « À faire »
 - Invitations et mot de passe oublié par e-mail, parcours de première configuration
 - Écritures en partie double, export FEC, journal, grand livre, balance, résultat provisoire
@@ -28,7 +31,7 @@ Voir [docs/accounting.md](docs/accounting.md) pour ce qui reste à faire valider
 
 ## Installation locale
 
-Récupérer le code (il faut Git et un accès au dépôt) :
+Pour essayer ou développer. Récupérer le code (il faut Git) :
 
 ```bash
 git clone https://github.com/jperidy/asso-compta.git
@@ -84,8 +87,7 @@ npm run db:deploy
 npm run dev
 ```
 
-L’application est sur http://localhost:5173. `npm run db:deploy` ne
-lit pas `.env` : si vous changez `DATABASE_URL`, exportez-la aussi dans le terminal.
+L’application est sur http://localhost:5173.
 
 ### Essai proche d’o2switch
 
@@ -109,17 +111,83 @@ une sauvegarde, changer `DATABASE_URL`, créer les tables, puis restaurer.
 
 ## Installation sur un serveur
 
-> **Aucune de ces procédures n’a encore été exécutée sur un vrai serveur.** Les commandes
-> principales ont été essayées dans des conteneurs ; ce qui dépend de l’hébergeur (cPanel, HTTPS,
-> proxy, service système) reste à valider.
+| Vous avez                                      | Suivez                                                          | État                                       |
+| ---------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------ |
+| Un hébergement mutualisé cPanel, dont o2switch | [Hébergement mutualisé](#hébergement-mutualisé-o2switch-cpanel) | première installation réussie sur o2switch |
+| Un serveur Linux (VPS ou dédié)                | [Serveur Linux](#serveur-linux-vps-ou-serveur-dédié)            | **pas encore essayé** sur un vrai serveur  |
 
 Dans tous les cas :
 
 - l’application doit être servie en **HTTPS** ;
-- préparer une phrase secrète pour `BACKUP_PASSPHRASE` (par exemple `openssl rand -hex 32`) et la
-  conserver **hors du serveur** : sans elle, les sauvegardes sont illisibles ;
+- préparer une phrase secrète pour `BACKUP_PASSPHRASE` (16 caractères au moins, par exemple
+  `openssl rand -hex 32`) et la conserver **hors du serveur** : sans elle, les sauvegardes sont
+  illisibles ;
 - ouvrir l’application et créer le compte administrateur **aussitôt** : tant qu’aucun compte
   n’existe, la page d’installation est ouverte à tous.
+
+### Hébergement mutualisé o2switch (cPanel)
+
+Rien à construire : un script télécharge la dernière
+[version publiée](https://github.com/jperidy/asso-compta/releases), vérifie sa signature et
+l’installe. Il faut un hébergement cPanel avec « Setup Node.js App » en **Node.js 24**, sur un
+serveur Linux x86_64 (glibc 2.28 ou plus récente), et un accès SSH.
+
+Dans les exemples, `COMPTE` est votre identifiant cPanel et `compta.exemple.org` l’adresse choisie.
+
+**1. L’adresse.** Dans cPanel, créer le sous-domaine et activer son certificat HTTPS. L’adresse doit
+répondre en HTTPS avant l’installation, sinon le script annule celle-ci.
+
+**2. La base de données.** Dans « Bases de données MySQL », créer une base et un utilisateur, puis
+donner à cet utilisateur tous les droits sur la base. Relever les noms exacts : cPanel les préfixe
+de votre identifiant. Choisir un mot de passe long fait de lettres et de chiffres : les autres
+caractères doivent être encodés dans une adresse (`@` devient `%40`, par exemple).
+([MySQL chez o2switch](https://faq.o2switch.fr/cpanel/bases-de-donnees/mysql/))
+
+**3. L’application.** Dans « Setup Node.js App » > « Create Application » :
+([les applications Node.js chez o2switch](https://faq.o2switch.fr/cpanel/logiciels/hebergement-nodejs-multi-version/))
+
+| Champ                    | Valeur                                                   |
+| ------------------------ | -------------------------------------------------------- |
+| Node.js version          | 24                                                       |
+| Application mode         | Production                                               |
+| Application root         | `asso-compta` (**en dehors** du dossier du sous-domaine) |
+| Application URL          | le sous-domaine                                          |
+| Application startup file | `app.cjs`                                                |
+| Passenger log file       | un fichier de log, utile en cas d’erreur                 |
+
+Avec « Add Variable », ajouter puis enregistrer :
+
+| Variable            | Valeur                                               |
+| ------------------- | ---------------------------------------------------- |
+| `DATABASE_URL`      | `mysql://UTILISATEUR:MOTDEPASSE@localhost:3306/BASE` |
+| `DATA_DIR`          | `/home/COMPTE/asso-compta/data`                      |
+| `STORAGE_DRIVER`    | `s3` ou `google-drive` (conseillé), sinon `local`    |
+| `BACKUP_PASSPHRASE` | la phrase secrète                                    |
+| `ORIGIN`            | `https://compta.exemple.org` (sans `/` final)        |
+| `BODY_SIZE_LIMIT`   | `50M`                                                |
+
+Choisir le stockage **maintenant**, car le changer ensuite ne déplace pas les fichiers : un
+compartiment S3 ou un dossier Google Drive, avec les variables décrites dans
+[Stockage des fichiers](docs/deployment.md#stockage-des-fichiers).
+
+Ne pas cliquer sur « Run NPM Install » : les dépendances sont fournies par la version publiée.
+
+**4. L’installation.** Autoriser son adresse IP avec l’outil cPanel « Autorisation SSH »
+([connexion SSH chez o2switch](https://faq.o2switch.fr/guides/webmastering/connexion-ssh/)), se
+connecter, puis :
+
+```bash
+curl -fsSLO https://github.com/jperidy/asso-compta/releases/latest/download/install.sh
+bash install.sh asso-compta https://compta.exemple.org
+```
+
+Les deux arguments sont l’« Application root » et l’adresse publique. Le script lit la base dans les
+variables saisies à l’étape 3 et se termine par « Version … installée ».
+
+**5.** Ouvrir l’adresse et créer le compte administrateur.
+
+Sans version publiée utilisable (copie modifiée du logiciel, autre processeur), voir
+[Installer sans version publiée](docs/deployment.md#installer-sans-version-publiée).
 
 ### Serveur Linux (VPS ou serveur dédié)
 
@@ -144,6 +212,7 @@ dans `/srv/asso-compta` et appartient à un utilisateur système `asso`.
    ```
    DATA_DIR=/srv/asso-compta/data
    DATABASE_URL=mysql://UTILISATEUR:MOTDEPASSE@127.0.0.1:3306/BASE
+   # s3 ou google-drive conseillé, voir docs/deployment.md
    STORAGE_DRIVER=local
    BACKUP_PASSPHRASE=votre-phrase-secrete
    ORIGIN=https://compta.exemple.org
@@ -152,10 +221,10 @@ dans `/srv/asso-compta` et appartient à un utilisateur système `asso`.
    PORT=3000
    ```
 
-3. Créer la base, avec l’utilisateur `asso` :
+3. Créer les tables, depuis `/srv/asso-compta` avec l’utilisateur `asso` (la commande lit `.env`) :
 
    ```bash
-   DATABASE_URL=mysql://UTILISATEUR:MOTDEPASSE@127.0.0.1:3306/BASE npx prisma migrate deploy
+   npx prisma migrate deploy
    ```
 
 4. Lancer l’application comme service, par exemple dans `/etc/systemd/system/asso-compta.service`
@@ -196,86 +265,6 @@ dans `/srv/asso-compta` et appartient à un utilisateur système `asso`.
 Les fichiers `docker-compose*.yml` servent au développement et aux essais : ils ne sont pas prévus
 pour la production.
 
-### Hébergement mutualisé o2switch (cPanel)
-
-Dès qu'une version est publiée, les étapes 1, 4 et 5 sont remplacées par le script
-[`install.sh`](docs/deployment.md#installer-ou-mettre-à-jour-avec-installsh-o2switch).
-
-o2switch propose [MySQL](https://faq.o2switch.fr/cpanel/bases-de-donnees/mysql/) (sa FAQ cite
-MariaDB 10.6) ; SQLite fonctionne aussi.
-
-o2switch bloque par défaut les compilateurs, et une dépendance (`better-sqlite3`) doit être
-compilée. On construit donc **sur son poste** (Docker, processeur x86_64), puis on
-transfère le résultat. Références : FAQ o2switch sur
-[les applications Node.js](https://faq.o2switch.fr/cpanel/logiciels/hebergement-nodejs-multi-version/)
-et sur [la connexion SSH](https://faq.o2switch.fr/guides/webmastering/connexion-ssh/).
-
-1. **Sur son poste**, à la racine du projet, préparer les deux archives :
-
-   ```bash
-   docker compose -f docker-compose.o2switch.yml build
-   mkdir -p ~/asso-compta-livraison
-   docker run --rm asso-compta-o2switch-app \
-     tar -C /home/app/application -czf - package.json app.cjs prisma.config.mjs build prisma \
-     > ~/asso-compta-livraison/app.tar.gz
-   docker run --rm asso-compta-o2switch-app \
-     tar -C /home/app/application/node_modules -czf - . \
-     > ~/asso-compta-livraison/node_modules.tar.gz
-   ```
-
-2. **Dans cPanel**, créer le sous-domaine (par exemple `compta.exemple.org`) et activer son
-   certificat HTTPS.
-
-3. **Dans cPanel, « Bases de données MySQL » (inutile avec SQLite)**, créer une base, un utilisateur et lui donner
-   tous les droits sur la base. Relever les noms exacts (cPanel les préfixe de votre identifiant). Puis
-   **« Setup Node.js App » > « Create Application »** :
-
-   | Champ                    | Valeur                                                   |
-   | ------------------------ | -------------------------------------------------------- |
-   | Node.js version          | 24                                                       |
-   | Application mode         | Production                                               |
-   | Application root         | `asso-compta` (**en dehors** du dossier du sous-domaine) |
-   | Application URL          | le sous-domaine                                          |
-   | Application startup file | `app.cjs`                                                |
-   | Passenger log file       | un fichier de log, utile en cas d’erreur                 |
-
-   Avec « Add Variable », ajouter les variables suivantes (remplacer `COMPTE` par l’identifiant
-   cPanel) :
-
-   | Variable            | Valeur                                               |
-   | ------------------- | ---------------------------------------------------- |
-   | `DATA_DIR`          | `/home/COMPTE/asso-compta/data`                      |
-   | `DATABASE_URL`      | `mysql://UTILISATEUR:MOTDEPASSE@localhost:3306/BASE` |
-   | `STORAGE_DRIVER`    | `local`                                              |
-   | `BACKUP_PASSPHRASE` | la phrase secrète                                    |
-   | `ORIGIN`            | `https://compta.exemple.org`                         |
-   | `BODY_SIZE_LIMIT`   | `50M`                                                |
-
-4. **Ouvrir l’accès SSH** : autoriser son adresse IP avec l’outil cPanel « Autorisation SSH », puis
-   transférer les archives :
-
-   ```bash
-   scp ~/asso-compta-livraison/*.tar.gz COMPTE@SERVEUR.o2switch.net:
-   ```
-
-5. **En SSH**, entrer dans l’environnement Node avec la commande `source …` affichée par cPanel en
-   haut de la fiche de l’application, puis :
-
-   ```bash
-   cd ~/asso-compta
-   tar -xzf ~/app.tar.gz
-   ls -ld node_modules   # doit être un lien vers ~/nodevenv/…
-   tar -xzf ~/node_modules.tar.gz -C "$(readlink -f node_modules)"
-   DATABASE_URL="mysql://UTILISATEUR:MOTDEPASSE@localhost:3306/BASE" npx prisma migrate deploy
-   ```
-
-   **Ne pas lancer l’installation npm** (ni depuis cPanel, ni en SSH) : elle tenterait de compiler.
-   Ne pas créer de vrai dossier `node_modules` dans `asso-compta`. Si le lien n’existe pas, s’arrêter
-   là : ce cas n’est pas couvert par cette procédure.
-
-6. **Dans cPanel**, cliquer sur « Restart », ouvrir l’adresse du sous-domaine et créer aussitôt le
-   compte administrateur.
-
 ## Variables d’environnement
 
 | Variable            | Rôle                                                                                                   |
@@ -284,7 +273,7 @@ et sur [la connexion SSH](https://faq.o2switch.fr/guides/webmastering/connexion-
 | `DATABASE_URL`      | `file:/chemin/app.sqlite` ou `mysql://utilisateur:motdepasse@serveur:3306/base`                        |
 | `STORAGE_DRIVER`    | Stockage des fichiers : `local`, `s3` ou `google-drive`                                                |
 | `S3_*`              | Adresse, compartiment, région et clés S3                                                               |
-| `GOOGLE_*`          | Accès Google Drive, voir [docs/deployment.md](docs/deployment.md)                                      |
+| `GOOGLE_*`          | Accès Google Drive, voir [Stockage des fichiers](docs/deployment.md#stockage-des-fichiers)             |
 | `BACKUP_PASSPHRASE` | Chiffre les sauvegardes et le mot de passe SMTP, 16 caractères au moins                                |
 | `MAINTAINER_EMAIL`  | Facultatif : destinataire du rapport de contrôle des données, envoyé avec l’accord de l’administrateur |
 | `ORIGIN`            | Adresse publique exacte, utilisée aussi dans les liens envoyés par e-mail                              |
@@ -303,8 +292,11 @@ Changer de mode de stockage ne déplace pas les fichiers existants.
 4. Réglages > Utilisateurs : inviter les autres personnes.
 
 Pour transférer une installation existante (par exemple du poste local vers le serveur), faire une
-sauvegarde, utiliser la même `BACKUP_PASSPHRASE` des deux côtés, puis la restaurer. Avec un stockage
-`s3` ou `google-drive`, les justificatifs ne sont pas dans la sauvegarde.
+sauvegarde, utiliser la même `BACKUP_PASSPHRASE` des deux côtés, puis la restaurer, avec la même
+version de l’application des deux côtés. La restauration remplace **tout**, comptes utilisateurs
+compris : on se reconnecte avec les identifiants de l’installation d’origine. Avec un stockage `s3`
+ou `google-drive`, les justificatifs ne sont pas dans la sauvegarde ; une restauration ne les envoie
+pas non plus d’un stockage vers un autre.
 
 Sans sauvegarde, Réglages > Reprise de données accepte des fichiers CSV séparés par `;`, reconnus à
 leurs colonnes (dates `AAAA-MM-JJ`) :
@@ -334,26 +326,39 @@ TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app npm test
 Les sauvegardes se font dans Réglages > Sauvegardes. **Elles ne sont pas automatisées** : en lancer
 régulièrement et en télécharger une copie hors du serveur.
 
-Avant une mise à jour, faire une sauvegarde, puis :
+### Être prévenu d’une nouvelle version
 
-- **Serveur Linux** : `sudo systemctl stop asso-compta`, puis `git pull`, `npm ci`, `npm run build`,
-  `npm prune --omit=dev`, la commande `prisma migrate deploy` ci-dessus, et
+L’application **ne l’annonce pas encore**. Sur la
+[page du projet](https://github.com/jperidy/asso-compta), avec un compte GitHub : « Watch » >
+« Custom » > « Releases » envoie un e-mail à chaque publication. La version installée sur un
+hébergement cPanel est donnée par `cat ~/asso-compta/VERSION`.
+
+### Mettre à jour
+
+Faire d’abord une sauvegarde dans l’application, puis :
+
+- **cPanel / o2switch** : les deux commandes de l’installation (étape 4). Le script sauvegarde la
+  base et `data/`, met à jour et redémarre ; voir
+  [ce qu’il fait et comment revenir en arrière](docs/deployment.md#le-script-installsh).
+- **Serveur Linux** : `sudo systemctl stop asso-compta`, puis `git pull`, `npm ci`,
+  `npm run build`, `npm prune --omit=dev`, `npx prisma migrate deploy`, et
   `sudo systemctl start asso-compta`.
-- **o2switch** : reconstruire et transférer les archives, « Stop App », supprimer `build`, `prisma`
-  et le contenu de `node_modules` (**jamais `data`**), refaire l’étape 5, puis « Restart ».
 
 Pour publier une nouvelle version, voir
 [Publier une version](docs/deployment.md#publier-une-version).
 
 ## En cas de problème
 
-| Symptôme                             | À vérifier                                                         |
-| ------------------------------------ | ------------------------------------------------------------------ |
-| Erreur 503 ou application non lancée | Le fichier « Passenger log file » (ou `journalctl -u asso-compta`) |
-| L’envoi d’un fichier échoue          | `BODY_SIZE_LIMIT`, et la limite du proxy                           |
-| Les formulaires sont refusés         | `ORIGIN` doit correspondre à l’adresse affichée par le navigateur  |
-| Les liens reçus par e-mail sont faux | `ORIGIN`                                                           |
-| Erreur sur une table ou une colonne  | Les migrations n’ont pas été appliquées (`prisma migrate deploy`)  |
+| Symptôme                                         | À vérifier                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Erreur 503 ou application non lancée             | Le fichier « Passenger log file » (ou `journalctl -u asso-compta`)                               |
+| L’envoi d’un fichier échoue                      | `BODY_SIZE_LIMIT`, et la limite du proxy                                                         |
+| Les formulaires sont refusés                     | `ORIGIN` doit correspondre à l’adresse affichée par le navigateur                                |
+| Les liens reçus par e-mail sont faux             | `ORIGIN`                                                                                         |
+| Erreur sur une table ou une colonne              | Les migrations n’ont pas été appliquées (`prisma migrate deploy`)                                |
+| `install.sh` : `DATABASE_URL` introuvable        | La variable est-elle enregistrée dans « Setup Node.js App », sous la même « Application root » ? |
+| `install.sh` : « L’application répond … »        | Le sous-domaine répond-il en HTTPS ? Lire le « Passenger log file »                              |
+| `install.sh` : la sauvegarde de la base a échoué | Nom, utilisateur, mot de passe et droits de la base dans `DATABASE_URL`                          |
 
 ## Documentation
 

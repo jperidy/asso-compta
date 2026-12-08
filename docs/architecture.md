@@ -1,7 +1,7 @@
 # Architecture
 
 One SvelteKit process renders the interface and runs the business logic. One installation serves
-one association. SQLite or MySQL/MariaDB holds the data; attachments go to local disk or Google Drive.
+one association. SQLite or MySQL/MariaDB holds the data; attachments go to local disk, S3 or Google Drive.
 
 | Decision                                 | Reason                                                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
