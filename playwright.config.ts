@@ -17,7 +17,9 @@ export default defineConfig({
 			DATA_DIR: data,
 			DATABASE_URL: `file:./${data}/app.sqlite`,
 			BODY_SIZE_LIMIT: '15M',
-			BACKUP_PASSPHRASE: 'end-to-end-passphrase-value'
+			BACKUP_PASSPHRASE: 'end-to-end-passphrase-value',
+			// The tests must not depend on GitHub
+			UPDATE_CHECK: 'off'
 		}
 	}
 });

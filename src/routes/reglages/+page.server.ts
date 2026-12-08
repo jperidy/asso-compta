@@ -1,16 +1,15 @@
-import { action } from '#lib/server/forms';
-import { organizationView } from '#lib/server/organization';
-import { saveIdentity, saveLogo } from '#lib/server/organization-form';
+import { backupStatus } from '#lib/server/backup';
+import { isMailConfigured } from '#lib/server/services/mail';
+import { installedVersion, isNewer, latestRelease, updateCommands } from '#lib/server/updates';
 
-export const load = async () => ({ organization: await organizationView() });
-
-export const actions = {
-	identity: action(async (data) => {
-		await saveIdentity(data);
-		return { done: 'Réglages enregistrés.' };
-	}),
-	logo: action(async (data) => {
-		await saveLogo(data);
-		return { done: 'Logo enregistré.' };
-	})
+export const load = async ({ url }) => {
+	const latest = await latestRelease();
+	return {
+		mailReady: await isMailConfigured(),
+		backup: await backupStatus(),
+		version: installedVersion,
+		latest,
+		outdated: latest !== null && isNewer(latest.version, installedVersion),
+		commands: updateCommands(url.origin)
+	};
 };

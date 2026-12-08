@@ -4,7 +4,6 @@
 	import CategoryForm from '#lib/components/CategoryForm.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
-	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
@@ -19,7 +18,6 @@
 </script>
 
 <PageHeader title="Catégories et comptes" />
-<SettingsNav />
 
 <div class="bg-primary-soft rounded-xl p-4 text-sm">
 	<p>
@@ -39,6 +37,10 @@
 {/if}
 
 <Card title="Catégories">
+	<details class="border-line rounded-xl border p-4">
+		<summary class="cursor-pointer font-medium">Nouvelle catégorie</summary>
+		<div class="mt-3"><CategoryForm accounts={data.accounts} /></div>
+	</details>
 	<FilterForm>
 		<SearchField
 			label="Rechercher"
@@ -56,7 +58,7 @@
 	</FilterForm>
 	<DataTable
 		caption="Catégories"
-		columns={['Catégorie', 'Type', 'Compte', 'Rubrique d’aide', '']}
+		columns={['Catégorie', 'Type', 'Compte', '']}
 		rows={data.categories}
 		empty="Aucune catégorie ne correspond."
 	>
@@ -65,23 +67,23 @@
 				<strong>{c.label}</strong>
 				{#if !c.active}<span class="text-muted">(masquée)</span>{/if}
 				<span class="text-muted block text-sm">{c.explanation}</span>
-				{#if c.keywords}<span class="text-muted block text-xs">Mots-clés : {c.keywords}</span>{/if}
+				{#if c.keywords}<span class="text-muted block text-xs">
+						Mots-clés : {c.keywords.split(',').join(', ')}
+					</span>{/if}
+				{#if c.kind === 'EXPENSE' && topics[c.topic as Topic]}
+					<span class="text-muted block text-xs">Rubrique d’aide : {topics[c.topic as Topic]}</span>
+				{/if}
 			</td>
 			<td>{c.kind === 'EXPENSE' ? 'Dépense' : 'Recette'}</td>
 			<td>
 				<span class="tabular-nums">{c.accountCode}</span>
 				<span class="text-muted block text-xs">{labels.get(c.accountCode)}</span>
 			</td>
-			<td class="text-sm">{c.kind === 'EXPENSE' ? (topics[c.topic as Topic] ?? '') : ''}</td>
 			<td>
 				<a class={button} href="?modifier={c.id}" aria-label="Modifier {c.label}">Modifier</a>
 			</td>
 		{/snippet}
 	</DataTable>
-</Card>
-
-<Card title="Nouvelle catégorie">
-	<CategoryForm accounts={data.accounts} />
 </Card>
 
 <Card title="Plan comptable">

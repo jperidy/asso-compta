@@ -293,8 +293,9 @@ Changer de mode de stockage ne déplace pas les fichiers existants.
 
 Pour transférer une installation existante (par exemple du poste local vers le serveur), faire une
 sauvegarde, utiliser la même `BACKUP_PASSPHRASE` des deux côtés, puis la restaurer, avec la même
-version de l’application des deux côtés. La restauration remplace **tout**, comptes utilisateurs
-compris : on se reconnecte avec les identifiants de l’installation d’origine. Avec un stockage `s3`
+version de l’application des deux côtés. La restauration remplace les données. Par défaut les
+comptes de l’installation d’arrivée sont conservés ; décocher « Garder les comptes actuels » pour
+reprendre ceux de la sauvegarde. Avec un stockage `s3`
 ou `google-drive`, les justificatifs ne sont pas dans la sauvegarde ; une restauration ne les envoie
 pas non plus d’un stockage vers un autre.
 
@@ -323,15 +324,16 @@ TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app npm test
 
 ## Sauvegardes et mises à jour
 
-Les sauvegardes se font dans Réglages > Sauvegardes. **Elles ne sont pas automatisées** : en lancer
-régulièrement et en télécharger une copie hors du serveur.
+L’application fait une sauvegarde par jour d’utilisation et garde les 30 dernières
+(Réglages > Sauvegardes). Avec un stockage `local`, elles restent sur le serveur : **en télécharger
+régulièrement une copie ailleurs**.
 
 ### Être prévenu d’une nouvelle version
 
-L’application **ne l’annonce pas encore**. Sur la
-[page du projet](https://github.com/jperidy/asso-compta), avec un compte GitHub : « Watch » >
-« Custom » > « Releases » envoie un e-mail à chaque publication. La version installée sur un
-hébergement cPanel est donnée par `cat ~/asso-compta/VERSION`.
+La page Réglages l’annonce aux administrateurs, avec les commandes à lancer. Elle interroge GitHub au
+plus une fois par jour, sans rien transmettre sur l’association (`UPDATE_CHECK=off` pour l’empêcher).
+Pour recevoir aussi un e-mail, sur la [page du projet](https://github.com/jperidy/asso-compta) avec un
+compte GitHub : « Watch » > « Custom » > « Releases ».
 
 ### Mettre à jour
 

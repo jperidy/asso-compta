@@ -1,28 +1,72 @@
 <script lang="ts">
-	import IdentityFields from '#lib/components/organization/IdentityFields.svelte';
-	import LogoFields from '#lib/components/organization/LogoFields.svelte';
-	import SettingsNav from '#lib/components/SettingsNav.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
+	import Badge from '#lib/components/ui/Badge.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
-	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { formatMoment, hasFailed } from '#lib/domain/backup-status';
+	import { settingsGroups } from '#lib/domain/settings';
 
 	let { data } = $props();
+
+	// What deserves attention, shown on the matching entry
+	const states = $derived<Record<string, [tone: 'good' | 'warning' | 'bad', text: string]>>({
+		'/reglages/email': data.mailReady ? ['good', 'Configuré'] : ['warning', 'À configurer'],
+		'/reglages/sauvegardes': hasFailed(data.backup)
+			? ['bad', 'En échec']
+			: data.backup.succeededAt
+				? ['good', 'À jour']
+				: ['warning', 'Aucune']
+	});
 </script>
 
-<PageHeader title="Réglages" description="L’identité qui figure sur vos documents." />
-<SettingsNav />
+<PageHeader title="Réglages" />
 
-<Card title="Association">
-	<Form action="?/identity">
-		<IdentityFields organization={data.organization} />
-		<div><Button>Enregistrer</Button></div>
-	</Form>
-</Card>
+{#if data.outdated && data.latest}
+	<Card title="La version {data.latest.version} est disponible">
+		<p>
+			Vous utilisez la version {data.version}.
+			<a href={data.latest.url} target="_blank" rel="noreferrer">
+				Voir ce qui change (nouvel onglet)
+			</a>
+		</p>
+		<p>
+			Avant de mettre à jour, créez et téléchargez une <a href="/reglages/sauvegardes">
+				sauvegarde
+			</a>.
+		</p>
+		{#if data.commands}
+			<p>Puis, dans le terminal du serveur (SSH) :</p>
+			<pre class="bg-surface overflow-x-auto rounded-lg p-3 text-sm">{data.commands}</pre>
+		{:else}
+			<p>La marche à suivre est dans la documentation du projet, « Mettre à jour ».</p>
+		{/if}
+	</Card>
+{/if}
 
-<Card title="Logo" description="Il apparaît en haut des devis et des factures.">
-	<Form action="?/logo" upload>
-		<LogoFields logoUrl={data.organization.logoUrl} />
-		<div><Button variant="secondary">Enregistrer le logo</Button></div>
-	</Form>
-</Card>
+{#each settingsGroups as group (group.title)}
+	<section class="flex flex-col gap-3">
+		<h2>{group.title}</h2>
+		<ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+			{#each group.pages as entry (entry.href)}
+				<li>
+					<a
+						href={entry.href}
+						class="border-line shadow-card hover:border-primary flex h-full flex-col items-start gap-1 rounded-2xl border bg-white p-4 transition"
+					>
+						<span class="text-primary-dark font-semibold">{entry.label}</span>
+						<span class="text-muted text-sm">{entry.about}</span>
+						{#if states[entry.href]}
+							<Badge tone={states[entry.href]![0]} text={states[entry.href]![1]} />
+						{/if}
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/each}
+
+<p class="text-muted text-sm">
+	Version {data.version}.
+	{#if data.backup.succeededAt}Dernière sauvegarde le {formatMoment(data.backup.succeededAt)}.{/if}
+	{#if data.latest && !data.outdated}L’application est à jour.{/if}
+	{#if !data.latest}Les nouvelles versions n’ont pas pu être vérifiées.{/if}
+</p>

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import MailFields from '#lib/components/organization/MailFields.svelte';
-	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
@@ -10,7 +9,6 @@
 </script>
 
 <PageHeader title="E-mail" description="Nécessaire pour envoyer les invitations." />
-<SettingsNav />
 
 <Card title="Serveur d’envoi">
 	<Form action="?/save">

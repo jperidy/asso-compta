@@ -78,3 +78,9 @@ Dépenses, devis et factures, contacts, produits, recettes, catégories et achat
 avec un exemple en grisé. Dépenses : catégorie ; devis et factures : statut ; contacts : client ou
 fournisseur ; produits : proposés ou masqués ; catégories : dépense ou recette. Les filtres passent par
 l'adresse de la page, ils marchent sans JavaScript.
+
+## Réglages et sauvegardes
+
+- Réglages : vue d’ensemble (e-mail, sauvegardes, nouvelle version), puis menu latéral.
+- Restaurer : Réglages > Sauvegardes > choisir le fichier > garder ou non les comptes actuels >
+  saisir RESTAURER.

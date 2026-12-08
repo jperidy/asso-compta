@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { button } from '#lib/components/ui/styles';
 	import Field from '#lib/components/ui/Field.svelte';
-	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
@@ -16,7 +15,6 @@
 	title="Contrôle du prix"
 	description="Sert à vérifier qu’un devis couvre bien vos coûts. Rien de tout cela n’apparaît sur les documents."
 />
-<SettingsNav />
 
 <Card title="Coût du personnel">
 	<div class="bg-primary-soft rounded-xl p-4 text-sm">

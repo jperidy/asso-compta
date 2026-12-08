@@ -1,5 +1,4 @@
 <script lang="ts">
-	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
@@ -9,7 +8,6 @@
 </script>
 
 <PageHeader title="Modules" />
-<SettingsNav />
 
 <Card
 	title="Parties de l’application"

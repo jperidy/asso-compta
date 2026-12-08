@@ -187,6 +187,9 @@ que la version installée est refusée.
 
 Un `DATA_DIR` placé ailleurs que dans le dossier de l’application n’est pas sauvegardé par le script.
 
+La page Réglages annonce les nouvelles versions. Une copie du projet indique son adresse à
+l’application par la même variable `RELEASES_URL`.
+
 Les versions publiées et le script viennent du dépôt `jperidy/asso-compta`. Une copie du projet doit
 publier ses propres versions avec sa propre clé, et indiquer son adresse au script par la variable
 `RELEASES_URL` (`https://github.com/ORGANISATION/DEPOT/releases`).
@@ -230,13 +233,16 @@ hébergement.
 La sauvegarde contient les lignes de la base (et non un fichier de base de données) : elle se
 restaure dans l’application, que celle-ci utilise SQLite ou MySQL.
 
-Réglages > Sauvegardes. Les 30 dernières restent sur le serveur ; avec un stockage `s3` ou
-`google-drive`, chacune y est aussi envoyée, sans les justificatifs, qui y sont déjà. En mode local,
-l’archive contient les justificatifs, et il faut en télécharger une copie. La sauvegarde quotidienne
-n’est **pas encore automatisée**.
+Réglages > Sauvegardes. Une sauvegarde est faite automatiquement à la première visite d’une personne
+connectée quand la dernière a plus de 24 heures : aucune tâche planifiée à créer, et rien ne change
+les jours sans visite. Un échec est signalé dans les réglages et retenté après une heure. Les
+30 dernières restent sur le serveur ; avec un stockage `s3` ou `google-drive`, chacune y est aussi
+envoyée, sans les justificatifs, qui y sont déjà. En mode local, chaque archive contient tous les
+justificatifs : surveiller l’espace disque, et en télécharger une copie hors du serveur.
 
-Restaurer remplace tout le contenu, comptes utilisateurs compris, et ferme les sessions ; une
-sauvegarde de l’état précédent est faite juste avant. La sauvegarde doit venir d’une version ayant la
-même structure de base, sinon elle est refusée. Pour reprendre une sauvegarde plus ancienne : sur une
-installation neuve (base vide), installer la version de la sauvegarde (troisième argument
-d’`install.sh`), restaurer, puis mettre à jour.
+Restaurer remplace tout le contenu et ferme les sessions ; une sauvegarde de l’état précédent est
+faite juste avant. Les comptes utilisateurs du serveur sont conservés, sauf si « Garder les comptes
+actuels » est décoché. La sauvegarde doit venir d’une version ayant la même structure de base, sinon
+elle est refusée. Pour reprendre une sauvegarde plus ancienne : sur une installation neuve (base
+vide), installer la version de la sauvegarde (troisième argument d’`install.sh`), restaurer, puis
+mettre à jour.

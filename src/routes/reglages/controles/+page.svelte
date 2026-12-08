@@ -1,5 +1,4 @@
 <script lang="ts">
-	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -15,7 +14,6 @@
 	title="Contrôle des données"
 	description="Vérifie que la comptabilité est cohérente : écritures équilibrées, paiements, numérotation."
 />
-<SettingsNav />
 
 {#if data.report.findings.length === 0}
 	<Card title="Tout est cohérent">

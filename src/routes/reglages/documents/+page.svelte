@@ -1,7 +1,6 @@
 <script lang="ts">
 	import DocumentFields from '#lib/components/organization/DocumentFields.svelte';
 	import NumberingFields from '#lib/components/organization/NumberingFields.svelte';
-	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -12,7 +11,6 @@
 </script>
 
 <PageHeader title="Devis et factures" />
-<SettingsNav />
 
 <Card title="Mentions et délais">
 	<Form action="?/documents">

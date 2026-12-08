@@ -12,6 +12,8 @@ export interface Config {
 	};
 	backupPassphrase: string;
 	maintainerEmail: string;
+	updateCheck: boolean;
+	releasesUrl: string;
 }
 
 export function readConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -33,6 +35,8 @@ export function readConfig(env: Record<string, string | undefined> = process.env
 			secretAccessKey: env.S3_SECRET_ACCESS_KEY ?? ''
 		},
 		backupPassphrase: env.BACKUP_PASSPHRASE ?? '',
-		maintainerEmail: env.MAINTAINER_EMAIL ?? ''
+		maintainerEmail: env.MAINTAINER_EMAIL ?? '',
+		updateCheck: env.UPDATE_CHECK !== 'off',
+		releasesUrl: env.RELEASES_URL || 'https://github.com/jperidy/asso-compta/releases'
 	};
 }

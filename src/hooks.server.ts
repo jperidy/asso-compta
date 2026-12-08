@@ -2,6 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import { sessionUser } from '#lib/server/auth';
+import { backupIfDue } from '#lib/server/backup';
 import { isInstalled } from '#lib/server/setup';
 import { sessionCookie } from '#lib/server/session';
 import { requiredAccess } from '#lib/server/access';
@@ -31,6 +32,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	if (!isEnabled(path, await disabledModules()))
 		error(404, 'Cette partie de l’application est désactivée.');
+
+	// Never beside a write, a restore least of all
+	if (event.locals.user && event.request.method === 'GET') void backupIfDue();
 
 	const response = await resolve(event);
 	response.headers.set('x-content-type-options', 'nosniff');

@@ -11,8 +11,56 @@ import { filesFolder, localStorage, storage } from '../storage';
 
 const folder = () => join(readConfig().dataDir, 'backups');
 const keptBackups = 30;
+const hour = 3_600_000;
 
+export interface BackupStatus {
+	succeededAt?: string;
+	failedAt?: string;
+}
+
+const statusFile = () => join(folder(), 'etat.json');
+
+export const backupStatus = (): Promise<BackupStatus> =>
+	readFile(statusFile(), 'utf8')
+		.then((content) => JSON.parse(content) as BackupStatus)
+		.catch(() => ({}));
+
+async function writeStatus(change: BackupStatus) {
+	await mkdir(folder(), { recursive: true });
+	await writeFile(statusFile(), JSON.stringify({ ...(await backupStatus()), ...change }));
+}
+
+/** A failure is recorded, so that the settings can show that backups stopped working */
 export async function createBackup(now = new Date()) {
+	try {
+		const name = await writeBackup(now);
+		await writeStatus({ succeededAt: now.toISOString() });
+		return name;
+	} catch (error) {
+		await writeStatus({ failedAt: now.toISOString() });
+		throw error;
+	}
+}
+
+let running: Promise<void> | undefined;
+
+/**
+ * Called on visits rather than by a scheduled task, which shared hosting would ask the association to
+ * set up. Nothing changes without a visit, so nothing is lost in between.
+ */
+export function backupIfDue(now = new Date()) {
+	const recent = (date: string | undefined, hours: number) =>
+		date !== undefined && now.getTime() - Date.parse(date) < hours * hour;
+	running ??= (async () => {
+		const { succeededAt, failedAt } = await backupStatus();
+		if (!recent(succeededAt, 24) && !recent(failedAt, 1)) await createBackup(now);
+	})()
+		.catch((error) => console.error('Automatic backup failed', error))
+		.finally(() => (running = undefined));
+	return running;
+}
+
+async function writeBackup(now: Date) {
 	const secret = passphrase();
 	await mkdir(folder(), { recursive: true });
 	const entries: Record<string, Uint8Array> = {
@@ -50,14 +98,14 @@ export async function readBackup(name: string) {
 	return readFile(join(folder(), known.name));
 }
 
-export async function restoreBackup(content: Buffer) {
+export async function restoreBackup(content: Buffer, { keepAccounts = false } = {}) {
 	const entries = unzipSync(decrypt(content, passphrase()));
 	const database = entries['database.json'];
 	if (!database) {
 		throw new BusinessError('La sauvegarde ne contient pas de base de données valide.');
 	}
 	await createBackup();
-	await loadDatabase(JSON.parse(strFromU8(database)) as Dump);
+	await loadDatabase(JSON.parse(strFromU8(database)) as Dump, { keepAccounts });
 	await mkdir(filesFolder(), { recursive: true });
 	for (const [path, data] of Object.entries(entries)) {
 		const key = /^files\/([\w-]+(\.\w+)?)$/.exec(path)?.[1];

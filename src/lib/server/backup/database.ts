@@ -100,20 +100,24 @@ export const dumpDatabase = () =>
 		{ timeout: 120000 }
 	);
 
+// Nothing else refers to them: they can stay while everything else is replaced
+const accounts: readonly string[] = ['user', 'userToken', 'session', 'loginAttempt'];
+
 /** Replaces the whole content, or nothing at all */
-export const loadDatabase = (dump: Dump) =>
+export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 	db().$transaction(
 		async (tx) => {
 			// SQLite and MySQL name their migrations alike: the latest one is the version
 			if ((await migrations(tx)).at(-1) !== dump.migrations.at(-1)) {
 				throw new BusinessError('Cette sauvegarde vient d’une autre version de l’application.');
 			}
-			for (const model of [...models].reverse()) {
+			const replaced = models.filter((model) => !keepAccounts || !accounts.includes(model));
+			for (const model of [...replaced].reverse()) {
 				const self = selfReferencing[model];
 				if (self) await table(tx, model).updateMany({ data: { [self]: null } });
 				await table(tx, model).deleteMany();
 			}
-			for (const model of models) {
+			for (const model of replaced) {
 				const self = selfReferencing[model];
 				const rows = (dump.tables[model] ?? []).map(decode);
 				if (self) rows.sort((a, b) => Number(a.id) - Number(b.id));

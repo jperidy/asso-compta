@@ -1,5 +1,4 @@
 <script lang="ts">
-	import SettingsNav from '#lib/components/SettingsNav.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -25,7 +24,6 @@
 </script>
 
 <PageHeader title="Reprise de données" />
-<SettingsNav />
 
 <Card
 	title="Historique bancaire, budget et investissements"

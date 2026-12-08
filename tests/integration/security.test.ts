@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { canEstimateCosts, requiredAccess } from '#lib/server/access';
 import { login, logout, sessionUser, verifyPassword } from '#lib/server/auth';
-import { createBackup, listBackups, readBackup, restoreBackup } from '#lib/server/backup';
+import {
+	backupIfDue,
+	backupStatus,
+	createBackup,
+	listBackups,
+	readBackup,
+	restoreBackup
+} from '#lib/server/backup';
+import { forgetLatestRelease, isNewer, latestRelease } from '#lib/server/updates';
 import { decrypt, encrypt } from '#lib/server/crypto';
 import { db } from '#lib/server/db';
 import * as directory from '#lib/server/services/directory';
@@ -267,9 +275,66 @@ describe('backups', () => {
 		await expect(readBackup('../../etc/passwd')).rejects.toThrow(/introuvable/);
 	});
 
+	it('keeps the current accounts when asked to', async () => {
+		const content = await readBackup(await createBackup());
+		const later = await db().user.create({
+			data: { name: 'Plus tard', email: 'later@example.org', passwordHash: '', role: 'VIEWER' }
+		});
+		await db().organization.update({ where: { id: 1 }, data: { name: 'Modifiée' } });
+		await restoreBackup(content, { keepAccounts: true });
+		expect((await directory.getOrganization()).name).toBe('Association de démonstration');
+		expect(await db().user.findUnique({ where: { id: later.id } })).not.toBeNull();
+		await restoreBackup(content);
+		expect(await db().user.findUnique({ where: { id: later.id } })).toBeNull();
+	});
+
+	it('backs up once a day, and records failures', async () => {
+		const day = 86_400_000;
+		const start = Date.now() + 10 * day;
+		const count = async () => (await listBackups()).length;
+		const before = await count();
+		await backupIfDue(new Date(start));
+		await backupIfDue(new Date(start + day / 2));
+		expect(await count()).toBe(before + 1);
+		await backupIfDue(new Date(start + day));
+		expect(await count()).toBe(before + 2);
+
+		vi.stubEnv('BACKUP_PASSPHRASE', '');
+		const silenced = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await backupIfDue(new Date(start + 3 * day));
+		await backupIfDue(new Date(start + 3 * day + 60_000));
+		expect(silenced).toHaveBeenCalledTimes(1);
+		expect((await backupStatus()).failedAt).toBe(new Date(start + 3 * day).toISOString());
+		silenced.mockRestore();
+		vi.unstubAllEnvs();
+	});
+
 	it('requires a passphrase', async () => {
 		vi.stubEnv('BACKUP_PASSPHRASE', '');
 		await expect(createBackup()).rejects.toThrow(/BACKUP_PASSPHRASE/);
+		vi.unstubAllEnvs();
+	});
+});
+
+describe('new versions', () => {
+	it('compares version numbers, not their text', () => {
+		expect(isNewer('0.1.10', '0.1.9')).toBe(true);
+		expect(isNewer('0.1.3', '0.1.3')).toBe(false);
+		expect(isNewer('0.1.3', '0.2.0')).toBe(false);
+	});
+
+	it('asks once a day and survives a failure', async () => {
+		forgetLatestRelease();
+		const request = vi.fn(async () => Response.json({ tag_name: 'v9.0.0' }));
+		expect((await latestRelease(request, 0))?.version).toBe('9.0.0');
+		await latestRelease(request, 1000);
+		expect(request).toHaveBeenCalledTimes(1);
+		forgetLatestRelease();
+		expect(await latestRelease(async () => Promise.reject(new Error('offline')), 0)).toBeNull();
+		forgetLatestRelease();
+		vi.stubEnv('UPDATE_CHECK', 'off');
+		expect(await latestRelease(request, 0)).toBeNull();
+		expect(request).toHaveBeenCalledTimes(1);
 		vi.unstubAllEnvs();
 	});
 });

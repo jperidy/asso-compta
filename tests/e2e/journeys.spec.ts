@@ -509,7 +509,9 @@ test('exports for the accountant and backs up', async () => {
 	expect((await download).suggestedFilename()).toMatch(/\.zip$/);
 	await page.goto('/reglages/sauvegardes');
 	await button('Sauvegarder maintenant').click();
-	await expect(page.getByRole('link', { name: /\.bak$/ })).toBeVisible();
+	await expect(
+		page.getByRole('link', { name: /^Télécharger la sauvegarde du/ }).first()
+	).toBeVisible();
 	await accessible();
 });
 
@@ -525,6 +527,8 @@ test('is accessible on the remaining pages', async () => {
 		'/contacts/nouveau',
 		'/contacts/1',
 		'/reglages',
+		'/reglages/association',
+		'/reglages/modules',
 		'/reglages/documents',
 		'/reglages/prix',
 		'/reglages/comptes',
@@ -536,7 +540,13 @@ test('is accessible on the remaining pages', async () => {
 		await accessible();
 	}
 	await page.setViewportSize({ width: 320, height: 700 });
-	for (const path of ['/', '/depenses/nouvelle', '/ventes/nouveau?type=devis']) {
+	for (const path of [
+		'/',
+		'/depenses/nouvelle',
+		'/ventes/nouveau?type=devis',
+		'/reglages',
+		'/reglages/sauvegardes'
+	]) {
 		await page.goto(path);
 		await expect
 			.poll(
