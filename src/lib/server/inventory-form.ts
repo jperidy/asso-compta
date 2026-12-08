@@ -13,11 +13,16 @@ import {
 const day = optionalDate.transform((value) => value ?? '');
 const label = z.string().trim().max(190).default('');
 
+const classKey = z
+	.string()
+	.regex(/^([cf]\d{1,9})?$/, 'Choisissez dans la liste.')
+	.default('');
+
 export function readEquipment(data: FormData): EquipmentInput {
-	const { quantity, ...input } = parse(
+	const { quantity, classement, ...input } = parse(
 		{
 			name: required,
-			family: label,
+			classement: classKey,
 			quantity: optionalCount,
 			state: z.enum(['IN_SERVICE', 'OUT_OF_SERVICE', 'DISPOSED']).default('IN_SERVICE'),
 			serialNumber: label,
@@ -28,7 +33,13 @@ export function readEquipment(data: FormData): EquipmentInput {
 		},
 		data
 	);
-	return { ...input, quantity: quantity ?? 1 };
+	const id = Number(classement.slice(1)) || null;
+	return {
+		...input,
+		categoryId: classement.startsWith('c') ? id : null,
+		fleetId: classement.startsWith('f') ? id : null,
+		quantity: quantity ?? 1
+	};
 }
 
 const valueShape = {
@@ -82,7 +93,7 @@ export function readInitialValue(data: FormData, equipment: EquipmentInput): Lin
 		...readLink(data),
 		accountCode: otherAccount || input.accountCode,
 		label: equipment.name,
-		family: equipment.family,
+		family: '',
 		date: equipment.acquisitionDate,
 		amountCents: amount,
 		years: years ?? 0,

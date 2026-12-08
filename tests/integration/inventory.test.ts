@@ -14,7 +14,8 @@ import { category, freshDatabase } from './setup';
 
 const equipment = (name: string): inventory.EquipmentInput => ({
 	name,
-	family: 'Voile',
+	categoryId: null,
+	fleetId: null,
 	quantity: 1,
 	state: 'IN_SERVICE',
 	serialNumber: '',
@@ -154,13 +155,15 @@ describe('inventory', () => {
 
 	it('imports once, and all or nothing', async () => {
 		const items = readEquipmentCsv(
-			`${equipmentColumns.join(';')}\nEQ-1;Optimist;Optimist;1;En service;;;01/05/2024;;`
+			`${equipmentColumns.join(';')}\nEQ-1;Optimist;Dériveurs;Optimist;;1;En service;;;01/05/2024;;`
 		);
 		const header = valueColumns.join(';');
-		const wrong = readValueCsv(`${header}\nV-1;Coque;;01/05/2024;900;5;;EQ-9;`);
+		const wrong = readValueCsv(`${header}\nV-1;Coque;;01/05/2024;900;5;;EQ-9;;`);
 		await expect(inventory.importInventory(items, wrong)).rejects.toThrow('EQ-9');
 		expect(await db().equipment.count({ where: { reference: 'EQ-1' } })).toBe(0);
-		const values = readValueCsv(`${header}\nV-1;Coque;;01/05/2024;900;5;;EQ-1;`);
+		const unknown = readValueCsv(`${header}\nV-2;Voile;;;10;;;EQ-1;2000-9999;`);
+		await expect(inventory.importInventory(items, unknown)).rejects.toThrow('2000-9999');
+		const values = readValueCsv(`${header}\nV-1;Coque;;01/05/2024;900;5;;EQ-1;;`);
 		expect(await inventory.importInventory(items, values)).toEqual({
 			equipment: 1,
 			values: 1,
@@ -191,11 +194,74 @@ describe('inventory', () => {
 		expect((await inventory.getEquipment(id!))!.photo).toBeNull();
 	});
 
+	it('composes objects which follow their fleet, one level only', async () => {
+		await inventory.saveCategory('Catamarans');
+		await expect(inventory.saveCategory('catamarans')).rejects.toThrow('existe déjà');
+		const category = await db().equipmentCategory.findUniqueOrThrow({
+			where: { name: 'Catamarans' }
+		});
+		await inventory.saveFleet('NC 12', category.id);
+		const fleet = await db().fleet.findFirstOrThrow({ where: { name: 'NC 12' } });
+		const one = async (name: string, options = {}, input = {}) =>
+			(await inventory.createEquipment({ ...equipment(name), ...input }, options)).ids[0]!;
+		// Created before the object it joins, to check the order of a restore
+		const motor = await one('Moteur', { value: value(30_000) });
+		const boat = await one('Bateau', { value: value(100_000) }, { fleetId: fleet.id });
+		const sail = await one('Voile', { parentId: boat });
+		await inventory.addParts(boat, [motor]);
+
+		const record = (await inventory.getEquipment(boat))!;
+		expect(record.category?.name).toBe('Catamarans');
+		expect(record.parts.map((part) => [part.name, part.categoryId, part.fleetId])).toEqual([
+			['Moteur', category.id, fleet.id],
+			['Voile', category.id, fleet.id]
+		]);
+		const listed = (await inventory.listEquipment()).find((item) => item.id === boat)!;
+		expect([listed.valueCents, listed.totalCents]).toEqual([100_000, 130_000]);
+
+		await expect(inventory.addParts(sail, [motor])).rejects.toThrow('fait déjà partie');
+		await expect(inventory.setParent(boat, motor)).rejects.toThrow('fait déjà partie');
+		await expect(inventory.setParent(boat, boat)).rejects.toThrow('lui-même');
+		const other = await one('Zodiac');
+		await expect(inventory.setParent(boat, other)).rejects.toThrow('détachez-les');
+
+		// The classification of a part cannot be changed apart from its object
+		await inventory.updateEquipment(sail, equipment('Voile'));
+		expect((await inventory.getEquipment(sail))!.fleetId).toBe(fleet.id);
+		await inventory.setParent(motor, other);
+		expect((await inventory.getEquipment(motor))!.parent?.name).toBe('Zodiac');
+		await inventory.setParent(motor, null);
+
+		await expect(inventory.deleteCategory(category.id)).rejects.toThrow('déplacez');
+		await inventory.deleteFleet(fleet.id);
+		expect((await inventory.getEquipment(sail))!).toMatchObject({
+			categoryId: category.id,
+			fleetId: null
+		});
+		await inventory.setParent(motor, boat);
+	});
+
+	it('imports parts listed before their object', async () => {
+		const header = equipmentColumns.join(';');
+		const items = readEquipmentCsv(
+			`${header}\nP-2;Mât;;;P-1;1;;;;;;\nP-1;Caravelle;Voiliers;Caravelles;;1;;;;;;`
+		);
+		await inventory.importInventory(items, []);
+		const mast = await db().equipment.findUniqueOrThrow({
+			where: { reference: 'P-2' },
+			include: { parent: true, fleet: true }
+		});
+		expect([mast.parent?.reference, mast.fleet?.name]).toEqual(['P-1', 'Caravelles']);
+	});
+
 	it('keeps records, values and documents through a backup', async () => {
 		const item = await db().equipment.findUniqueOrThrow({ where: { reference: 'EQ-1' } });
 		await attach({ equipmentId: item.id }, new File(['%PDF-1.4'], 'fiche.pdf'));
 		const count = async () => [
 			await db().equipment.count(),
+			await db().equipment.count({ where: { parentId: { not: null } } }),
+			await db().equipmentCategory.count(),
+			await db().fleet.count(),
 			await db().assetLine.count(),
 			await db().assetShare.count(),
 			await db().equipmentEvent.count(),

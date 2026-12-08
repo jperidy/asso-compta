@@ -49,12 +49,19 @@ même une page pour ajouter ou modifier.
   Ajouter au journal (réparation, entretien, contrôle, avec sa facture), Ajouter une valeur, Gérer les
   documents ; on revient ensuite sur la fiche. Une échéance (contrôle,
   péremption) est signalée 60 jours avant sur le tableau de bord.
+- **Catégories et flottes** : Inventaire > Catégories et flottes > Nouvelle catégorie, puis Nouvelle
+  flotte. Une fiche choisit « Catégorie ou flotte ». Le matériel commun d’une flotte (voiles de
+  rechange, dérives) est une fiche de la flotte, en quantité.
+- **Composer un objet** : sur la fiche (bateau, zodiac), cadre « Éléments » : Créer un élément, ou
+  Rattacher des fiches existantes. Sur un élément, « Détacher ou déplacer ». Un seul niveau ; l’élément
+  suit la catégorie et la flotte de l’objet, et garde son journal et ses valeurs.
 - **Retrouver une facture ancienne** : sur une valeur ou une ligne du journal, « Enregistrer et chercher
   la facture » > fournisseur, mot ou montant, toutes années confondues > Rattacher. La recherche porte sur
   les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (fiche ou Valeurs) crée
   une valeur déjà remplie.
 - **Reprendre un inventaire** : Inventaire > Importer (administrateur) > modèles CSV « matériel » et
-  « valeurs ».
+  « valeurs » (catégories et flottes créées au besoin ; « Fait partie de » compose les objets ;
+  « Dépense » rattache une dépense déjà saisie).
 - **Amortissements** : Inventaire > Valeurs et amortissements > choisir l’exercice > comparer avec le
   montant saisi au budget > exporter en CSV pour le cabinet.
 - **Reprise d’un tableur** : Banque > importer un relevé > Réglages > Reprise de données > déposer

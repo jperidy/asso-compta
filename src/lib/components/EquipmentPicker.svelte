@@ -4,11 +4,18 @@
 	import { fullControl } from './ui/styles';
 
 	interface Props {
-		equipment: { id: number; reference: string; name: string; family: string }[];
+		equipment: { id: number; reference: string; name: string; group: string }[];
 		selected: number[];
+		legend?: string;
+		hint?: string;
 	}
 
-	let { equipment, selected }: Props = $props();
+	let {
+		equipment,
+		selected,
+		legend = 'Fiches concernées',
+		hint = 'Le montant est réparti à parts égales. Aucune fiche : la valeur reste rattachée à la catégorie.'
+	}: Props = $props();
 
 	const mounted = useMounted();
 	let search = $state('');
@@ -17,10 +24,8 @@
 </script>
 
 <fieldset class="flex flex-col gap-2">
-	<legend class="font-medium">Fiches concernées</legend>
-	<p class="text-muted text-sm">
-		Le montant est réparti à parts égales. Aucune fiche : la valeur reste rattachée à la famille.
-	</p>
+	<legend class="font-medium">{legend}</legend>
+	<p class="text-muted text-sm">{hint}</p>
 	{#if mounted.current && equipment.length > 10}
 		<label class="flex flex-col gap-1">
 			<span class="text-sm font-medium">Filtrer les fiches ({checked.length} cochée·s)</span>
@@ -45,12 +50,17 @@
 				class={[
 					'flex items-center gap-2 py-1',
 					!checked.includes(String(item.id)) &&
-						!matchesText(search, item.name, item.family, item.reference) &&
+						!matchesText(search, item.name, item.group, item.reference) &&
 						'hidden'
 				]}
 			>
 				<input type="checkbox" name="equipment" value={String(item.id)} bind:group={checked} />
-				<span>{item.name} <span class="text-muted text-sm">({item.reference})</span></span>
+				<span>
+					{item.name}
+					<span class="text-muted text-sm">
+						({item.reference}{item.group && ` · ${item.group}`})
+					</span>
+				</span>
 			</label>
 		{:else}
 			<p class="text-muted">Aucune fiche pour le moment.</p>

@@ -548,23 +548,51 @@ model Product {
 }
 
 /// A physical item of the inventory; a quantity above one is a batch followed as a whole
+model EquipmentCategory {
+  id        Int         @id @default(autoincrement())
+  name      String      @unique
+  fleets    Fleet[]
+  equipment Equipment[]
+}
+
+/// Similar objects of one category, with the material they share
+model Fleet {
+  id         Int               @id @default(autoincrement())
+  name       String
+  categoryId Int
+  category   EquipmentCategory @relation(fields: [categoryId], references: [id])
+  equipment  Equipment[]
+
+  @@unique([categoryId, name])
+}
+
 model Equipment {
-  id              Int              @id @default(autoincrement())
-  reference       String           @unique
+  id              Int                @id @default(autoincrement())
+  reference       String             @unique
   name            String
-  family          String           @default("")
-  quantity        Int              @default(1)
-  state           EquipmentState   @default(IN_SERVICE)
-  serialNumber    String           @default("")
-  location        String           @default("")
-  acquisitionDate String           @default("")
+  categoryId      Int?
+  category        EquipmentCategory? @relation(fields: [categoryId], references: [id])
+  // Always a fleet of the category above
+  fleetId         Int?
+  fleet           Fleet?             @relation(fields: [fleetId], references: [id])
+  // The object this item is part of; one level only, and both share the same classification
+  parentId        Int?
+  parent          Equipment?         @relation("Parts", fields: [parentId], references: [id])
+  parts           Equipment[]        @relation("Parts")
+  quantity        Int                @default(1)
+  state           EquipmentState     @default(IN_SERVICE)
+  serialNumber    String             @default("")
+  location        String             @default("")
+  acquisitionDate String             @default("")
   // Next check, or date the item expires; empty when there is none
-  dueDate         String           @default("")
-  notes           String           @default("")
-  createdAt       DateTime         @default(now())
+  dueDate         String             @default("")
+  notes           String             @default("")
+  createdAt       DateTime           @default(now())
   shares          AssetShare[]
   events          EquipmentEvent[]
   attachments     Attachment[]
+
+  @@index([parentId])
 }
 
 /// A value in the fixed assets: one item can carry several, and one value can cover several items

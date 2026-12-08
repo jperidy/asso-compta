@@ -1,4 +1,5 @@
 import {
+	classLabel,
 	dueStatus,
 	shareOf,
 	depreciation,
@@ -14,7 +15,8 @@ import { BusinessError } from '../errors';
 
 export interface EquipmentInput {
 	name: string;
-	family: string;
+	categoryId: number | null;
+	fleetId: number | null;
 	quantity: number;
 	state: EquipmentState;
 	serialNumber: string;
@@ -58,16 +60,29 @@ const withValues = {
 	shares: { include: { assetLine: { include: { shares: true } } } }
 } as const;
 
+const classed = {
+	category: true,
+	fleet: true,
+	parent: { select: { id: true, name: true } }
+} as const;
+
+/** Each record with its own share of the values, and what it totals with its parts */
 export async function listEquipment(now = today()) {
 	const [month, year] = [await startMonth(), await fiscalStart(now)];
 	const items = await db().equipment.findMany({
 		include: {
 			...withValues,
+			...classed,
 			attachments: { where: { isPhoto: true } }
 		},
-		orderBy: [{ family: 'asc' }, { name: 'asc' }, { id: 'asc' }]
+		orderBy: [
+			{ category: { name: 'asc' } },
+			{ fleet: { name: 'asc' } },
+			{ name: 'asc' },
+			{ id: 'asc' }
+		]
 	});
-	return items.map(({ shares, attachments, ...item }) => {
+	const own = items.map(({ shares, attachments, ...item }) => {
 		let valueCents = 0;
 		let netCents = 0;
 		for (const { assetLine } of shares) {
@@ -83,12 +98,23 @@ export async function listEquipment(now = today()) {
 			due: item.state === 'DISPOSED' ? null : dueStatus(item.dueDate, now)
 		};
 	});
+	return own.map((item) => {
+		const whole = [item, ...own.filter((part) => part.parentId === item.id)];
+		return {
+			...item,
+			parts: whole.length - 1,
+			totalCents: whole.reduce((sum, each) => sum + each.valueCents, 0),
+			totalNetCents: whole.reduce((sum, each) => sum + each.netCents, 0)
+		};
+	});
 }
 
 export async function getEquipment(id: number, now = today()) {
 	const item = await db().equipment.findUnique({
 		where: { id },
 		include: {
+			...classed,
+			parts: { orderBy: [{ name: 'asc' }, { id: 'asc' }] },
 			shares: {
 				include: { assetLine: { include: { shares: true, purchase: true, transaction: true } } },
 				orderBy: { assetLineId: 'asc' }
@@ -115,8 +141,11 @@ export async function getEquipment(id: number, now = today()) {
 			netCents: shareOf(state.netCents, ids, id)
 		};
 	});
+	const all = equipment.parts.length ? await listEquipment(now) : [];
+	const parts = all.filter((part) => part.parentId === id);
 	return {
 		...equipment,
+		parts,
 		attachments: undefined,
 		photo,
 		documents,
@@ -158,28 +187,98 @@ async function checkLink(tx: Tx, link: InvoiceLink, current?: InvoiceLink | null
 	}
 }
 
+type Classification = Pick<EquipmentInput, 'categoryId' | 'fleetId'>;
+
+/** A fleet brings its category with it */
+async function classify(tx: Tx, { categoryId, fleetId }: Classification) {
+	if (fleetId) {
+		const fleet = await tx.fleet.findUnique({ where: { id: fleetId } });
+		if (!fleet) throw new BusinessError('Cette flotte n’existe plus.');
+		return { categoryId: fleet.categoryId, fleetId };
+	}
+	if (categoryId && !(await tx.equipmentCategory.count({ where: { id: categoryId } }))) {
+		throw new BusinessError('Cette catégorie n’existe plus.');
+	}
+	return { categoryId, fleetId: null };
+}
+
+/** The object which takes parts; they follow its classification */
+async function asObject(tx: Tx, id: number) {
+	const object = await tx.equipment.findUnique({ where: { id } });
+	if (!object) throw new BusinessError('Cet objet n’existe plus.');
+	if (object.parentId) {
+		throw new BusinessError(
+			`« ${object.name} » fait déjà partie d’un objet : il ne peut pas porter d’éléments.`
+		);
+	}
+	return object;
+}
+
+async function attachPart(tx: Tx, id: number, parentId: number) {
+	const object = await asObject(tx, parentId);
+	const part = await tx.equipment.findUnique({
+		where: { id },
+		include: { _count: { select: { parts: true } } }
+	});
+	if (!part) throw new BusinessError('Cette fiche n’existe plus.');
+	if (id === parentId) throw new BusinessError('Un matériel ne fait pas partie de lui-même.');
+	if (part._count.parts) {
+		throw new BusinessError(`« ${part.name} » a lui-même des éléments : détachez-les d’abord.`);
+	}
+	const { categoryId, fleetId } = object;
+	await tx.equipment.update({ where: { id }, data: { parentId, categoryId, fleetId } });
+}
+
+/** Moves a record under another object, or back on its own */
+export const setParent = (id: number, parentId: number | null) =>
+	db().$transaction(async (tx) => {
+		if (parentId) await attachPart(tx, id, parentId);
+		else await tx.equipment.update({ where: { id }, data: { parentId: null } });
+	});
+
+export const addParts = (parentId: number, ids: number[]) =>
+	db().$transaction(async (tx) => {
+		if (!ids.length) throw new BusinessError('Cochez au moins une fiche.');
+		for (const id of ids) await attachPart(tx, id, parentId);
+	});
+
 /**
  * Creates one record, or several identical ones numbered in their name.
  * A value given with them is a single line they share.
  */
 export const createEquipment = (
 	input: EquipmentInput,
-	{ count = 1, value }: { count?: number; value?: LineInput } = {}
+	{ count = 1, value, parentId }: { count?: number; value?: LineInput; parentId?: number } = {}
 ) =>
 	db().$transaction(async (tx) => {
 		if (count < 1 || count > 100) throw new BusinessError('Créez entre 1 et 100 fiches à la fois.');
+		const object = parentId ? await asObject(tx, parentId) : null;
+		const classification = await classify(tx, object ?? input);
+		const data = { ...input, ...classification, parentId: object?.id ?? null };
 		const ids: number[] = [];
 		for (const [index, reference] of (await nextReferences(tx, count)).entries()) {
 			const name = count > 1 ? `${input.name} n° ${index + 1}/${count}` : input.name;
-			ids.push((await tx.equipment.create({ data: { ...input, name, reference } })).id);
+			ids.push((await tx.equipment.create({ data: { ...data, name, reference } })).id);
 		}
-		const lineId = value ? (await createLine(tx, value, ids)).id : null;
+		const category = classification.categoryId
+			? await tx.equipmentCategory.findUnique({ where: { id: classification.categoryId } })
+			: null;
+		const lineId = value
+			? (await createLine(tx, { ...value, family: value.family || (category?.name ?? '') }, ids)).id
+			: null;
 		return { ids, lineId };
 	});
 
-export async function updateEquipment(id: number, input: EquipmentInput) {
-	await db().equipment.update({ where: { id }, data: input });
-}
+export const updateEquipment = (id: number, input: EquipmentInput) =>
+	db().$transaction(async (tx) => {
+		const { parent } = await tx.equipment.findUniqueOrThrow({
+			where: { id },
+			include: { parent: true }
+		});
+		const classification = await classify(tx, parent ?? input);
+		await tx.equipment.update({ where: { id }, data: { ...input, ...classification } });
+		await tx.equipment.updateMany({ where: { parentId: id }, data: classification });
+	});
 
 /** For a record made by mistake: once it has a history, it leaves the inventory instead */
 export const deleteEquipment = (id: number) =>
@@ -457,9 +556,80 @@ export const attachInvoice = ({ kind, id }: LinkTarget, link: InvoiceLink) =>
 		if (!count) throw new BusinessError('La ligne à rattacher n’existe plus.');
 	});
 
+/** Categories and their fleets, by name */
+export const classification = () =>
+	db().equipmentCategory.findMany({
+		include: {
+			fleets: { orderBy: { name: 'asc' }, include: { _count: { select: { equipment: true } } } },
+			_count: { select: { equipment: true } }
+		},
+		orderBy: { name: 'asc' }
+	});
+
+export async function classChoices() {
+	const options: [string, string][] = [['', 'Non classé']];
+	for (const category of await classification()) {
+		options.push([`c${category.id}`, category.name]);
+		for (const fleet of category.fleets) {
+			options.push([`f${fleet.id}`, `${category.name} · ${fleet.name}`]);
+		}
+	}
+	return options;
+}
+
+const sameName = (a: string, b: string) => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr');
+
+export const saveCategory = (name: string, id?: number) =>
+	db().$transaction(async (tx) => {
+		const others = await tx.equipmentCategory.findMany({ where: { id: { not: id ?? 0 } } });
+		if (others.some((other) => sameName(other.name, name))) {
+			throw new BusinessError(`La catégorie « ${name} » existe déjà.`);
+		}
+		if (id) await tx.equipmentCategory.update({ where: { id }, data: { name } });
+		else await tx.equipmentCategory.create({ data: { name } });
+	});
+
+export const deleteCategory = (id: number) =>
+	db().$transaction(async (tx) => {
+		const used =
+			(await tx.equipment.count({ where: { categoryId: id } })) +
+			(await tx.fleet.count({ where: { categoryId: id } }));
+		if (used) {
+			throw new BusinessError(
+				'Cette catégorie a des fiches ou des flottes : déplacez-les d’abord.'
+			);
+		}
+		await tx.equipmentCategory.delete({ where: { id } });
+	});
+
+export const saveFleet = (name: string, categoryId: number, id?: number) =>
+	db().$transaction(async (tx) => {
+		await classify(tx, { categoryId, fleetId: null });
+		const others = await tx.fleet.findMany({ where: { categoryId, id: { not: id ?? 0 } } });
+		if (others.some((other) => sameName(other.name, name))) {
+			throw new BusinessError(`La flotte « ${name} » existe déjà dans cette catégorie.`);
+		}
+		if (!id) {
+			await tx.fleet.create({ data: { name, categoryId } });
+			return;
+		}
+		await tx.fleet.update({ where: { id }, data: { name, categoryId } });
+		await tx.equipment.updateMany({ where: { fleetId: id }, data: { categoryId } });
+	});
+
+/** The records stay in the category, without a fleet */
+export const deleteFleet = (id: number) =>
+	db().$transaction(async (tx) => {
+		await tx.equipment.updateMany({ where: { fleetId: id }, data: { fleetId: null } });
+		await tx.fleet.delete({ where: { id } });
+	});
+
 export async function formChoices() {
 	const [equipment, investments, accounts, categories] = await Promise.all([
-		db().equipment.findMany({ orderBy: [{ family: 'asc' }, { name: 'asc' }, { id: 'asc' }] }),
+		db().equipment.findMany({
+			include: classed,
+			orderBy: [{ name: 'asc' }, { id: 'asc' }]
+		}),
 		db().investmentItem.findMany({ orderBy: [{ year: 'asc' }, { label: 'asc' }] }),
 		// Intangible and tangible assets only: not their depreciation, nor financial assets
 		db().account.findMany({
@@ -474,8 +644,18 @@ export async function formChoices() {
 			label: c.label.replace(/^Immobilisation\s*:\s*/i, '').replace(/^./, (l) => l.toUpperCase())
 		})
 	);
-	const families = [...new Set(equipment.map((item) => item.family).filter(Boolean))];
-	return { equipment, investments, accounts, usualAccounts, families };
+	const families = (await classification()).map((category) => category.name);
+	return {
+		equipment: equipment.map((item) => ({
+			...item,
+			name: item.parent ? `${item.name} (${item.parent.name})` : item.name,
+			group: classLabel(item)
+		})),
+		investments,
+		accounts,
+		usualAccounts,
+		families
+	};
 }
 
 export async function dueEquipment(now = today()) {
@@ -497,18 +677,49 @@ export const importInventory = (
 				(await tx.equipment.findMany()).map((item) => [item.reference, item.id])
 			);
 			const result = { equipment: 0, values: 0, skipped: 0 };
-			for (const row of equipment) {
+			const categories = await tx.equipmentCategory.findMany({ include: { fleets: true } });
+			const classFor = async (categoryName: string, fleetName: string) => {
+				if (!categoryName) return { categoryId: null, fleetId: null };
+				let category = categories.find((each) => sameName(each.name, categoryName));
+				if (!category) {
+					const data = { name: categoryName };
+					category = { ...(await tx.equipmentCategory.create({ data })), fleets: [] };
+					categories.push(category);
+				}
+				if (!fleetName) return { categoryId: category.id, fleetId: null };
+				let fleet = category.fleets.find((each) => sameName(each.name, fleetName));
+				if (!fleet) {
+					const data = { name: fleetName, categoryId: category.id };
+					fleet = await tx.fleet.create({ data });
+					category.fleets.push(fleet);
+				}
+				return { categoryId: category.id, fleetId: fleet.id };
+			};
+			// Objects first, so that their parts find them whatever the order of the lines
+			const ordered = [...equipment].sort((a, b) => Number(!!a.parent) - Number(!!b.parent));
+			for (const { category, fleet, parent, ...row } of ordered) {
 				if (known.has(row.reference)) {
 					result.skipped++;
 					continue;
 				}
-				known.set(row.reference, (await tx.equipment.create({ data: row })).id);
+				const data = { ...row, ...(await classFor(category, fleet)) };
+				const created = await tx.equipment.create({ data });
+				known.set(row.reference, created.id);
+				if (parent) {
+					const parentId = known.get(parent);
+					if (!parentId) {
+						throw new BusinessError(
+							`Matériel « ${row.reference} » : la fiche « ${parent} » n’existe pas.`
+						);
+					}
+					await attachPart(tx, created.id, parentId);
+				}
 				result.equipment++;
 			}
 			const lines = new Set(
 				(await tx.assetLine.findMany({ select: { reference: true } })).map((l) => l.reference)
 			);
-			for (const { equipment: references, ...row } of values) {
+			for (const { equipment: references, purchase: number, ...row } of values) {
 				if (lines.has(row.reference)) {
 					result.skipped++;
 					continue;
@@ -522,8 +733,18 @@ export const importInventory = (
 					}
 					return id;
 				});
-				const unlinked = { purchaseId: null, transactionId: null, investmentItemId: null };
-				await createLine(tx, { ...row, ...unlinked }, [...new Set(ids)]);
+				const purchase = number ? await tx.purchase.findFirst({ where: { number } }) : null;
+				if (number && !purchase) {
+					throw new BusinessError(
+						`Valeur « ${row.reference} » : la dépense « ${number} » n’existe pas.`
+					);
+				}
+				const links = {
+					purchaseId: purchase?.id ?? null,
+					transactionId: null,
+					investmentItemId: null
+				};
+				await createLine(tx, { ...row, ...links }, [...new Set(ids)]);
 				result.values++;
 			}
 			return result;

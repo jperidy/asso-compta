@@ -9,7 +9,8 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Devis, factures, avoirs, PDF, contrôle du prix minimum
 - Reprise des ventes d’un outil de billetterie ou de réservation (OuiRésa, ou format ouvert en CSV),
   chiffre d’affaires, rapprochement des encaissements, régularisations de clôture
-- Inventaire du matériel : une fiche par équipement (photos, documents, journal des réparations),
+- Inventaire du matériel : une fiche par équipement (photos, documents, journal des réparations), objets composés,
+  catégories et flottes,
   immobilisations et amortissements indicatifs
 - Modules activables selon les besoins
 - Tableau de bord et liste « À faire »

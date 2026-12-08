@@ -44,7 +44,7 @@
 					hint="Point de départ de l’amortissement"
 				/>
 				<Field
-					label="Famille"
+					label="Catégorie"
 					name="family"
 					value={line?.family ?? data.family}
 					list="{uid}-families"

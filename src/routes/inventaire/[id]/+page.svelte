@@ -8,7 +8,7 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatDate } from '#lib/domain/dates';
-	import { equipmentStates, eventKinds } from '#lib/domain/inventory';
+	import { classKey, equipmentStates, eventKinds } from '#lib/domain/inventory';
 	import { formatEuros } from '#lib/domain/money';
 
 	let { data } = $props();
@@ -19,16 +19,19 @@
 	const net = $derived(item.lines.reduce((sum, line) => sum + line.netCents, 0));
 	const spent = $derived(item.events.reduce((sum, event) => sum + (event.costCents ?? 0), 0));
 
+	const whole = $derived(item.parts.reduce((sum, part) => sum + part.valueCents, total));
+
 	const facts = $derived(
 		[
 			['Référence', item.reference],
-			['Famille', item.family],
+			['Catégorie', item.category?.name ?? ''],
 			['Articles dans le lot', item.quantity > 1 ? String(item.quantity) : ''],
 			['Numéro de série', item.serialNumber],
 			['Emplacement', item.location],
 			['Acquis le', item.acquisitionDate && formatDate(item.acquisitionDate)],
 			['Prochaine échéance', item.dueDate && formatDate(item.dueDate)],
 			['Valeur d’achat', total ? formatEuros(total) : ''],
+			['Valeur avec les éléments', item.parts.length && whole ? formatEuros(whole) : ''],
 			['Reste à amortir', total ? formatEuros(net) : ''],
 			['Coût noté au journal', spent ? formatEuros(spent) : '']
 		].filter(([, value]) => value)
@@ -75,6 +78,16 @@
 					/>
 				{/if}
 			</p>
+			{#if item.parent}
+				<p>
+					Fait partie de <a href="/inventaire/{item.parent.id}">{item.parent.name}</a>
+				</p>
+			{/if}
+			{#if item.fleet}
+				<p>
+					Flotte <a href="/inventaire?classement={classKey(item)}">{item.fleet.name}</a>
+				</p>
+			{/if}
 			<dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
 				{#each facts as [term, value] (term)}
 					<div>
@@ -84,9 +97,51 @@
 				{/each}
 			</dl>
 			{#if item.notes}<p class="whitespace-pre-line">{item.notes}</p>{/if}
+			{#if write && !item.parts.length}
+				<div>
+					<Button href="{base}/rattacher" variant="secondary">
+						{item.parent ? 'Détacher ou déplacer' : 'Rattacher à un objet'}
+					</Button>
+				</div>
+			{/if}
 		</div>
 	</div>
 </Card>
+
+{#if !item.parent}
+	<Card title="Éléments" description="Ce qui compose cet objet : voiles, gréement, moteur…">
+		{#if item.parts.length}
+			<ul class="divide-line divide-y">
+				{#each item.parts as part (part.id)}
+					<li class="flex flex-wrap items-center justify-between gap-3 py-2">
+						<span>
+							<a href="/inventaire/{part.id}">{part.name}</a>
+							<span class="text-muted block text-sm">
+								{part.reference}{part.quantity > 1 ? ` · ${part.quantity} articles` : ''}
+							</span>
+						</span>
+						<span class="flex items-center gap-3">
+							{#if part.state !== 'IN_SERVICE'}
+								<Badge tone="warning" text={equipmentStates[part.state]} />
+							{/if}
+							{#if part.valueCents}<Money cents={part.valueCents} />{/if}
+						</span>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="text-muted">Aucun élément rattaché.</p>
+		{/if}
+		{#if write}
+			<div class="flex flex-wrap gap-2">
+				<Button href="/inventaire/nouveau?dans={item.id}" variant="secondary">
+					Créer un élément
+				</Button>
+				<Button href="{base}/elements" variant="secondary">Rattacher des fiches existantes</Button>
+			</div>
+		{/if}
+	</Card>
+{/if}
 
 <Card title="Journal" description="Réparations, entretiens, contrôles, sortie du parc.">
 	{#if item.events.length}

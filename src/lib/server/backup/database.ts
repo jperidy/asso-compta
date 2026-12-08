@@ -26,6 +26,8 @@ export const models = [
 	'salesDocument',
 	'salesLine',
 	'investmentItem',
+	'equipmentCategory',
+	'fleet',
 	'equipment',
 	'attachment',
 	'journalEntry',
@@ -48,7 +50,8 @@ export const models = [
 // Rows may reference an earlier row of their own table
 const selfReferencing: Partial<Record<(typeof models)[number], string>> = {
 	salesDocument: 'sourceId',
-	journalEntry: 'reversesId'
+	journalEntry: 'reversesId',
+	equipment: 'parentId'
 };
 
 interface Table {
@@ -125,6 +128,9 @@ export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 				const self = selfReferencing[model];
 				const rows = (dump.tables[model] ?? []).map(decode);
 				if (self) rows.sort((a, b) => Number(a.id) - Number(b.id));
+				// An object may have been created after the items attached to it
+				if (model === 'equipment')
+					rows.sort((a, b) => Number(a.parentId !== null) - Number(b.parentId !== null));
 				for (let start = 0; start < rows.length; start += 500) {
 					const data = rows.slice(start, start + 500);
 					if (self) for (const row of data) await table(tx, model).createMany({ data: [row] });

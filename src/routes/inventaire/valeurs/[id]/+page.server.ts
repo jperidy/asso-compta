@@ -27,7 +27,7 @@ export const load = async ({ params, url }) => {
 		invoice,
 		selected: line?.shares.map((share) => share.equipmentId) ?? (fiche ? [fiche.id] : []),
 		back: fiche?.id ?? null,
-		family: fiche?.family ?? '',
+		family: fiche?.category?.name ?? '',
 		...choices
 	};
 };

@@ -6,7 +6,8 @@ export const canEstimateCosts = (role?: string) => role === 'ADMIN' || role === 
 /** Pages which are nothing but a form: a read-only profile has no use for them */
 const formPages = [
 	/^\/inventaire\/(nouveau|factures|valeurs\/(nouvelle|\d+))$/,
-	/^\/inventaire\/\d+\/(modifier|photo|documents|journal\/\w+)$/,
+	/^\/inventaire\/\d+\/(modifier|photo|documents|rattacher|elements|journal\/\w+)$/,
+	/^\/inventaire\/classement\/(categorie|flotte)\/\w+$/,
 	/^\/depenses\/\d+\/(modifier|paiement|banque|justificatifs)$/,
 	/^\/ventes\/\d+\/(reglement|prix|fichiers)$/,
 	/^\/contacts\/\d+\/modifier$/,

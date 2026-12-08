@@ -514,11 +514,21 @@ test('follows a budget from starter files', async () => {
 });
 
 test('keeps an inventory of equipment', async () => {
+	await page.goto('/inventaire/classement');
+	await page.getByRole('link', { name: 'Nouvelle catégorie' }).click();
+	await field(/^Nom/).fill('Dériveurs');
+	await button('Enregistrer').click();
+	await page.getByRole('link', { name: 'Nouvelle flotte dans Dériveurs' }).click();
+	await field(/^Nom/).fill('Flotte école');
+	await accessible();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('link', { name: 'Flotte école', exact: true })).toBeVisible();
+	await accessible();
 	await page.goto('/inventaire');
 	await accessible();
 	await page.getByRole('link', { name: 'Ajouter du matériel' }).click();
 	await field(/^Désignation/).fill('Coque d’école');
-	await field(/^Famille/).fill('Dériveurs');
+	await field(/^Catégorie ou flotte/).selectOption({ label: 'Dériveurs · Flotte école' });
 	await field(/^Date d’acquisition/).fill('2026-04-01');
 	await field(/^Nombre d’articles/).fill('2');
 	await expect(page.getByRole('radio', { name: /^Une fiche pour chacun/ })).toBeChecked();
@@ -618,14 +628,33 @@ test('keeps an inventory of equipment', async () => {
 	const csv = await page.request.get('/inventaire/valeurs/export?annee=2026');
 	expect(await csv.text()).toContain('M-0001, M-0002');
 
+	await page.goto('/inventaire/1');
+	await page.getByRole('link', { name: 'Créer un élément' }).click();
+	await field(/^Désignation/).fill('Grand-voile');
+	await button('Créer', { exact: true }).click();
+	await expect(page).toHaveURL(/\/inventaire\/1$/);
+	await page.getByRole('link', { name: 'Grand-voile' }).click();
+	await expect(page.getByText(/Fait partie de/)).toBeVisible();
+	await page.getByRole('link', { name: 'Détacher ou déplacer' }).click();
+	await accessible();
+	await field(/^Objet/).selectOption({ label: 'Aucun : ce matériel est seul' });
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('détaché');
+	await page.goto('/inventaire/1/elements');
+	await accessible();
+	await page.getByRole('checkbox', { name: /^Grand-voile/ }).check();
+	await button('Rattacher').click();
+	await expect(page.getByRole('status')).toContainText('rattachés');
+	await accessible();
+
 	await page.goto('/inventaire/import');
 	await accessible();
 	await field('Fichier du matériel').setInputFiles({
 		name: 'materiel.csv',
 		mimeType: 'text/csv',
 		buffer: Buffer.from(
-			'Référence;Désignation;Famille;Quantité;État;Numéro de série;Emplacement;Date d’acquisition;Échéance;Observations\n' +
-				'EQ-1;Radeau;Sécurité;1;En service;;;;01/01/2026;'
+			'Référence;Désignation;Catégorie;Flotte;Fait partie de;Quantité;État;Numéro de série;Emplacement;Date d’acquisition;Échéance;Observations\n' +
+				'EQ-1;Radeau;Sécurité;;;1;En service;;;;01/01/2026;'
 		)
 	});
 	await button('Importer').click();
@@ -706,6 +735,9 @@ test('is accessible on the remaining pages', async () => {
 		'/inventaire/nouveau',
 		'/inventaire/1',
 		'/inventaire/1/modifier',
+		'/inventaire/1/rattacher',
+		'/inventaire/1/elements',
+		'/inventaire/classement',
 		'/inventaire/1/journal/nouveau',
 		'/inventaire/valeurs'
 	]) {

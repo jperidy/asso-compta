@@ -13,9 +13,14 @@
 <PageHeader back={[`/inventaire/${item.id}`, item.name]} title="Modifier la fiche" />
 
 <Card>
+	{#if item.parent}
+		<p>
+			Élément de « {item.parent.name} » : sa catégorie et sa flotte sont celles de cet objet.
+		</p>
+	{/if}
 	<Form action="?/save">
 		{#key item.id}
-			<EquipmentFields {item} families={data.families} />
+			<EquipmentFields {item} classes={data.classes} object={item.parent} />
 		{/key}
 		<div class="flex flex-wrap gap-2">
 			<Button>Enregistrer</Button>

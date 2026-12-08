@@ -1,11 +1,12 @@
 <script lang="ts">
 	import Field from './ui/Field.svelte';
-	import { equipmentStates } from '#lib/domain/inventory';
+	import { classKey, equipmentStates } from '#lib/domain/inventory';
 
 	interface Props {
 		item?: {
 			name: string;
-			family: string;
+			categoryId: number | null;
+			fleetId: number | null;
 			quantity: number;
 			state: string;
 			serialNumber: string;
@@ -14,24 +15,28 @@
 			dueDate: string;
 			notes: string;
 		};
-		families: string[];
+		classes: [string, string][];
+		/** Set when the record is part of an object, whose classification it follows */
+		object?: { name: string } | null;
 		name?: string;
 		date?: string;
 	}
 
-	let { item, families, name = '', date = '' }: Props = $props();
-	const uid = $props.id();
+	let { item, classes, object, name = '', date = '' }: Props = $props();
 </script>
 
 <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
 	<Field label="Désignation" name="name" value={item?.name ?? name} required maxlength={450} />
-	<Field
-		label="Famille"
-		name="family"
-		value={item?.family ?? ''}
-		list="{uid}-families"
-		hint="Ex. Optimist, moteurs, remorques"
-	/>
+	{#if !object}
+		<Field
+			label="Catégorie ou flotte"
+			name="classement"
+			options={classes}
+			value={item ? classKey(item) : ''}
+		>
+			<a href="/inventaire/classement" class="text-sm">Gérer les catégories et flottes</a>
+		</Field>
+	{/if}
 	<Field
 		label="État"
 		name="state"
@@ -67,7 +72,4 @@
 		hint="Contrôle à refaire ou date de péremption"
 	/>
 </div>
-<datalist id="{uid}-families">
-	{#each families as family (family)}<option value={family}></option>{/each}
-</datalist>
 <Field label="Observations" name="notes" multiline value={item?.notes} />

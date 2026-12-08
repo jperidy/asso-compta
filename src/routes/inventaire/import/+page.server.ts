@@ -13,11 +13,27 @@ export const load = () => ({
 	templates: {
 		equipment: toCsv(
 			[...equipmentColumns],
-			[['EQ-001', 'Voilier école', 'Dériveurs', 1, 'En service', '', '', '03/05/2024', '', '']]
+			[
+				[
+					'EQ-001',
+					'Voilier école',
+					'Dériveurs',
+					'Flotte école',
+					'',
+					1,
+					'En service',
+					'',
+					'',
+					'',
+					'',
+					''
+				],
+				['EQ-002', 'Grand-voile', '', '', 'EQ-001', 1, 'En service', '', '', '', '', '']
+			]
 		),
 		values: toCsv(
 			[...valueColumns],
-			[['V-001', 'Achat de la coque', '', '03/05/2024', '4500,00', 5, '2154', 'EQ-001', '']]
+			[['V-001', 'Achat de la coque', '', '03/05/2024', '4500,00', 5, '2154', 'EQ-001', '', '']]
 		)
 	}
 });

@@ -21,7 +21,12 @@
 </script>
 
 {#if href}
-	<a {href} class="{buttonShape} {styles[variant]}" data-sveltekit-reload={download || undefined}>
+	<a
+		{href}
+		aria-label={rest['aria-label']}
+		class="{buttonShape} {styles[variant]}"
+		data-sveltekit-reload={download || undefined}
+	>
 		{@render children()}
 	</a>
 {:else}

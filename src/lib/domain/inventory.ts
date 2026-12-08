@@ -19,6 +19,15 @@ export const eventKinds = {
 
 export type EquipmentState = keyof typeof equipmentStates;
 
+/** Value of the single field which picks a category, or one of its fleets */
+export const classKey = (item: { categoryId: number | null; fleetId: number | null }) =>
+	item.fleetId ? `f${item.fleetId}` : item.categoryId ? `c${item.categoryId}` : '';
+
+export const classLabel = (item: {
+	category: { name: string } | null;
+	fleet: { name: string } | null;
+}) => [item.category?.name, item.fleet?.name].filter(Boolean).join(' · ');
+
 export interface Depreciable {
 	date: string;
 	amountCents: number;
@@ -84,7 +93,9 @@ export function dueStatus(dueDate: string, today: string) {
 export const equipmentColumns = [
 	'Référence',
 	'Désignation',
-	'Famille',
+	'Catégorie',
+	'Flotte',
+	'Fait partie de',
 	'Quantité',
 	'État',
 	'Numéro de série',
@@ -97,12 +108,13 @@ export const equipmentColumns = [
 export const valueColumns = [
 	'Référence',
 	'Libellé',
-	'Famille',
+	'Catégorie',
 	'Date',
 	'Montant',
 	'Durée',
 	'Compte',
 	'Fiches',
+	'Dépense',
 	'Observations'
 ] as const;
 
@@ -154,10 +166,15 @@ export function readEquipmentCsv(content: string) {
 		if (!row.Référence || !row.Désignation) {
 			throw new Error(`${where} : la référence et la désignation sont obligatoires.`);
 		}
+		if (row.Flotte && !row.Catégorie && !row['Fait partie de']) {
+			throw new Error(`${where} : une flotte demande une catégorie.`);
+		}
 		return {
 			reference: fit(row.Référence, where),
 			name: fit(row.Désignation, where, 450),
-			family: fit(row.Famille, where),
+			category: fit(row.Catégorie, where),
+			fleet: fit(row.Flotte, where),
+			parent: fit(row['Fait partie de'], where),
 			quantity: readCount(row.Quantité, 1, where, 1),
 			state: readState(row.État, where),
 			serialNumber: fit(row['Numéro de série'], where),
@@ -171,6 +188,11 @@ export function readEquipmentCsv(content: string) {
 		rows.map((row) => row.reference),
 		'Matériel'
 	);
+	const parts = new Set(rows.filter((row) => row.parent).map((row) => row.reference));
+	const nested = rows.find((row) => parts.has(row.parent));
+	if (nested) {
+		throw new Error(`Matériel : « ${nested.parent} » est un élément, il ne peut pas en porter.`);
+	}
 	return rows;
 }
 
@@ -187,7 +209,7 @@ export function readValueCsv(content: string) {
 		return {
 			reference: fit(row.Référence, where),
 			label: fit(row.Libellé, where, 450),
-			family: fit(row.Famille, where),
+			family: fit(row.Catégorie, where),
 			date: readDate(row.Date, where),
 			amountCents,
 			years: readCount(row.Durée, 0, where),
@@ -195,6 +217,7 @@ export function readValueCsv(content: string) {
 			equipment: row.Fiches.split(',')
 				.map((reference) => reference.trim())
 				.filter(Boolean),
+			purchase: fit(row.Dépense, where),
 			notes: fit(row.Observations, where, 2000)
 		};
 	});

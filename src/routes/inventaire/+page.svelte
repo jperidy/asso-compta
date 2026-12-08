@@ -12,7 +12,7 @@
 	import StatTile from '#lib/components/ui/StatTile.svelte';
 	import { fullControl } from '#lib/components/ui/styles';
 	import { formatDate } from '#lib/domain/dates';
-	import { equipmentStates } from '#lib/domain/inventory';
+	import { classLabel, equipmentStates } from '#lib/domain/inventory';
 
 	let { data } = $props();
 	const write = $derived(data.user?.role !== 'VIEWER');
@@ -20,6 +20,7 @@
 </script>
 
 <PageHeader title="Inventaire" description="Le matériel, sa valeur et son histoire.">
+	<Button href="/inventaire/classement" variant="secondary">Catégories et flottes</Button>
 	<Button href="/inventaire/valeurs" variant="secondary">Valeurs et amortissements</Button>
 	{#if data.user?.role === 'ADMIN'}
 		<Button href="/inventaire/import" variant="secondary">Importer</Button>
@@ -102,16 +103,48 @@
 	</Card>
 {/if}
 
+{#if data.overview.length}
+	<Card title="Par catégorie et flotte">
+		<details>
+			<summary class="text-primary-dark cursor-pointer font-medium underline">
+				Voir la répartition
+			</summary>
+			<ul class="divide-line divide-y">
+				{#each data.overview as category (category.key)}
+					<li class="py-2">
+						<p class="flex flex-wrap justify-between gap-2 font-medium">
+							<a href="/inventaire?classement={category.key}">{category.name}</a>
+							<span>{category.objects} objet(s) · <Money cents={category.valueCents} /></span>
+						</p>
+						{#if category.fleets.length}
+							<ul class="pl-5">
+								{#each category.fleets as fleet (fleet.key)}
+									<li class="flex flex-wrap justify-between gap-2">
+										<a href="/inventaire?classement={fleet.key}">{fleet.name}</a>
+										<span class="text-muted">
+											{fleet.objects} objet(s) · <Money cents={fleet.valueCents} />
+										</span>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</details>
+	</Card>
+{/if}
+
 <Card>
 	{#if data.total}
 		<FilterForm>
 			<SearchField label="Rechercher" placeholder="Nom, numéro de série…" value={data.search} />
 			<label class="flex flex-col gap-1">
-				<span class="font-medium">Famille</span>
-				<select name="famille" class={fullControl}>
+				<span class="font-medium">Catégorie ou flotte</span>
+				<select name="classement" class={fullControl}>
 					<option value="">Toutes</option>
-					{#each data.families as family (family)}
-						<option value={family} selected={data.family === family}>{family}</option>
+					{#each data.classes as [value, label] (value)}
+						<option {value} selected={data.choice === value}>{label}</option>
 					{/each}
 				</select>
 			</label>
@@ -128,7 +161,7 @@
 		</FilterForm>
 		<DataTable
 			caption="Matériel"
-			columns={['Matériel', 'Famille', 'État', 'Acquis le', 'Valeur', 'Reste à amortir']}
+			columns={['Matériel', 'Catégorie', 'État', 'Acquis le', 'Valeur', 'Reste à amortir']}
 			rows={data.pages.items}
 			empty="Aucun matériel ne correspond."
 			href={(item) => `/inventaire/${item.id}`}
@@ -155,19 +188,21 @@
 							<span class="text-muted block text-sm">
 								{item.reference}{item.serialNumber && ` · ${item.serialNumber}`}{item.quantity > 1
 									? ` · ${item.quantity} articles`
+									: ''}{item.parts ? ` · ${item.parts} élément(s)` : ''}{item.parent
+									? ` · dans ${item.parent.name}`
 									: ''}
 							</span>
 						</span>
 					</span>
 				</td>
-				<td>{item.family}</td>
+				<td>{classLabel(item)}</td>
 				<td><Badge tone={tones[item.state]} text={equipmentStates[item.state]} /></td>
 				<td>{item.acquisitionDate && formatDate(item.acquisitionDate)}</td>
 				<td class="text-right">
-					{#if item.valueCents}<Money cents={item.valueCents} />{/if}
+					{#if item.totalCents}<Money cents={item.totalCents} />{/if}
 				</td>
 				<td class="text-right">
-					{#if item.valueCents}<Money cents={item.netCents} />{/if}
+					{#if item.totalCents}<Money cents={item.totalNetCents} />{/if}
 				</td>
 			{/snippet}
 		</DataTable>

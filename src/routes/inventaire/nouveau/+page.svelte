@@ -15,13 +15,22 @@
 </script>
 
 <PageHeader
-	back={invoice ? [`/depenses/${invoice.purchaseId}`, 'La dépense'] : ['/inventaire', 'Inventaire']}
-	title="Ajouter du matériel"
+	back={data.object
+		? [`/inventaire/${data.object.id}`, data.object.name]
+		: invoice
+			? [`/depenses/${invoice.purchaseId}`, 'La dépense']
+			: ['/inventaire', 'Inventaire']}
+	title={data.object ? `Ajouter un élément à ${data.object.name}` : 'Ajouter du matériel'}
 />
 
 <Form>
 	<Card title="La fiche">
-		<EquipmentFields families={data.families} name={invoice?.label} date={invoice?.date} />
+		<EquipmentFields
+			classes={data.classes}
+			object={data.object}
+			name={invoice?.label}
+			date={invoice?.date}
+		/>
 		<Field label="Nombre d’articles" name="count" format="integer" value="1" />
 		<fieldset class="flex flex-col gap-2">
 			<legend class="font-medium">S’il y en a plusieurs, comment les suivre ?</legend>

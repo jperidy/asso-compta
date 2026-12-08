@@ -47,6 +47,14 @@ export const help: { section: string; items: { question: string; steps: string[]
 				]
 			},
 			{
+				question: 'Un bateau a plusieurs éléments, ou fait partie d’une flotte',
+				steps: [
+					'« Catégories et flottes » : créez la catégorie, puis la flotte.',
+					'Sur la fiche, « Modifier la fiche » : choisissez la catégorie ou la flotte.',
+					'Cadre « Éléments » : créez ou rattachez voiles, gréement, moteur. « Détacher ou déplacer » se trouve sur l’élément.'
+				]
+			},
+			{
 				question: 'Un bateau a été réparé, vendu ou jeté',
 				steps: [
 					'Menu « Inventaire », ouvrez la fiche.',

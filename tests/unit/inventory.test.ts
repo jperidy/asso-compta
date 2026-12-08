@@ -64,7 +64,7 @@ describe('inventory files', () => {
 
 	it('reads equipment, with French dates and states', () => {
 		const [row] = readEquipmentCsv(
-			csv(equipmentColumns, 'EQ-1;Voilier;Voile;;hors service;AB12;Hangar;03/05/2024;;')
+			csv(equipmentColumns, 'EQ-1;Voilier;Voile;;;;hors service;AB12;Hangar;03/05/2024;;')
 		);
 		expect(row).toMatchObject({
 			quantity: 1,
@@ -76,20 +76,24 @@ describe('inventory files', () => {
 
 	it('reads values covering several items', () => {
 		const [row] = readValueCsv(
-			csv(valueColumns, 'V1;Deux coques;Voile;2024-05-03;1 200,50;5;2154;EQ-1, EQ-2;')
+			csv(valueColumns, 'V1;Deux coques;Voile;2024-05-03;1 200,50;5;2154;EQ-1, EQ-2;;')
 		);
 		expect(row).toMatchObject({ amountCents: 120_050, years: 5, equipment: ['EQ-1', 'EQ-2'] });
 	});
 
 	it('refuses doubles, unknown states and wrong dates', () => {
-		const twice = csv(equipmentColumns, 'A;x;;;;;;;;', 'A;y;;;;;;;;');
+		const twice = csv(equipmentColumns, 'A;x;;;;;;;;;;', 'A;y;;;;;;;;;;');
 		expect(() => readEquipmentCsv(twice)).toThrow('deux fois');
-		expect(() => readEquipmentCsv(csv(equipmentColumns, 'A;x;;;perdu;;;;;'))).toThrow('inconnu');
-		expect(() => readValueCsv(csv(valueColumns, 'V;x;;31/02/2024;1;;;;'))).toThrow('invalide');
-		expect(() => readValueCsv(csv(valueColumns, 'V;x;;;;;;;'))).toThrow('obligatoires');
-		const long = csv(equipmentColumns, `A;${'x'.repeat(451)};;;;;;;;`);
+		const nested = csv(equipmentColumns, 'A;x;;;B;;;;;;;', 'B;y;;;C;;;;;;;');
+		expect(() => readEquipmentCsv(nested)).toThrow('est un élément');
+		const alone = csv(equipmentColumns, 'A;x;;Flotte;;;;;;;;');
+		expect(() => readEquipmentCsv(alone)).toThrow('demande une catégorie');
+		expect(() => readEquipmentCsv(csv(equipmentColumns, 'A;x;;;;;perdu;;;;;'))).toThrow('inconnu');
+		expect(() => readValueCsv(csv(valueColumns, 'V;x;;31/02/2024;1;;;;;'))).toThrow('invalide');
+		expect(() => readValueCsv(csv(valueColumns, 'V;x;;;;;;;;'))).toThrow('obligatoires');
+		const long = csv(equipmentColumns, `A;${'x'.repeat(451)};;;;;;;;;;`);
 		expect(() => readEquipmentCsv(long)).toThrow('dépasse');
-		expect(() => readEquipmentCsv(csv(equipmentColumns, 'A;x;;0;;;;;;'))).toThrow('invalide');
+		expect(() => readEquipmentCsv(csv(equipmentColumns, 'A;x;;;;0;;;;;;'))).toThrow('invalide');
 	});
 });
 
