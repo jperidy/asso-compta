@@ -17,6 +17,24 @@ fail() {
 	exit 1
 }
 
+# cPanel gives its variables to the application only, not to this shell: ask CloudLinux for them.
+# Prints nothing on a host without cPanel.
+cpanel_database_url() {
+	command -v cloudlinux-selector >/dev/null || return 0
+	cloudlinux-selector get --json --interpreter nodejs 2>/dev/null | APP=$1 node -e '
+try {
+	const { available_versions } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+	for (const { users } of Object.values(available_versions))
+		for (const { applications } of Object.values(users ?? {})) {
+			const url = applications?.[process.env.APP]?.env_vars?.DATABASE_URL;
+			if (url) process.stdout.write(url);
+		}
+} catch {
+	// An unexpected answer: .env is then the only source
+}
+' || true
+}
+
 source "$HOME/nodevenv/$1/24/bin/activate"
 cd "$app" || fail "dossier $app absent (créer l'application dans cPanel)"
 # cPanel only creates this link on its first "npm install", which is never run here
@@ -25,7 +43,12 @@ if [ ! -e node_modules ] && [ ! -L node_modules ]; then
 	ln -s "$HOME/nodevenv/$1/24/lib/node_modules" node_modules
 fi
 [ -L node_modules ] || fail "$app/node_modules doit être un lien vers nodevenv (supprimer ce dossier)"
-[ -n "${DATABASE_URL:-}" ] || [ -f .env ] || fail "définir DATABASE_URL dans $app/.env"
+if [ -z "${DATABASE_URL:-}" ]; then
+	database=$(cpanel_database_url "$1")
+	if [ -n "$database" ]; then export DATABASE_URL="$database"; fi
+fi
+[ -n "${DATABASE_URL:-}" ] || [ -f .env ] ||
+	fail "DATABASE_URL introuvable : la saisir dans les variables cPanel de l'application ou dans $app/.env"
 modules=$(readlink -f node_modules)
 
 installed=$(cat VERSION 2>/dev/null || true)

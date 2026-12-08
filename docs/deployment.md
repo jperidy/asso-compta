@@ -71,13 +71,16 @@ pas.
 ## Installer ou mettre à jour avec `install.sh` (o2switch)
 
 **Pas encore essayé sur un vrai hébergement.** Prérequis : l'application créée dans cPanel (voir le
-README, étapes 2 et 3), et un fichier `.env` (`chmod 600`) dans son dossier contenant
-`DATABASE_URL`. En SSH :
+README, étapes 2 et 3) avec ses variables. En SSH :
 
 ```bash
 curl -fsSLO https://github.com/jperidy/asso-compta/releases/latest/download/install.sh
 bash install.sh asso-compta https://compta.exemple.org
 ```
+
+Le script lit `DATABASE_URL` dans les variables cPanel de l'application (commande
+`cloudlinux-selector`). Sur un hébergement sans cette commande, la mettre dans un fichier `.env`
+(`chmod 600`) du dossier de l'application.
 
 La même commande met à jour. Le script vérifie la signature, sauvegarde la base et `data/` dans
 `~/asso-compta-backups/` (5 dernières), remplace le code, migre, redémarre et vérifie la page. En
