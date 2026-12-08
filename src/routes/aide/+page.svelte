@@ -2,6 +2,8 @@
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { help } from '#lib/domain/help';
+
+	let { data } = $props();
 </script>
 
 <PageHeader
@@ -36,3 +38,5 @@
 		{/each}
 	</section>
 {/each}
+
+<p class="text-muted text-sm">Version {data.version} de l’application.</p>

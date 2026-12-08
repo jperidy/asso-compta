@@ -693,6 +693,7 @@ test('is accessible on the remaining pages', async () => {
 		await page.goto(path);
 		await accessible();
 	}
+	await expect(page.getByText(/^Version \d+\.\d+\.\d+ de l’application/)).toBeVisible();
 	await page.setViewportSize({ width: 320, height: 700 });
 	for (const path of [
 		'/',
