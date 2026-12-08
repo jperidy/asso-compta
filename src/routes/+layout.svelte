@@ -22,6 +22,7 @@
 			['/operations', 'Recettes et caisse', 'wallet'],
 			['/banque', 'Banque', 'bank'],
 			['/budget', 'Budget', 'chart'],
+			['/inventaire', 'Inventaire', 'box'],
 			['/contacts', 'Contacts', 'users'],
 			['/exports', 'Comptabilité', 'book'],
 			...(data.user?.role === 'ADMIN' ? [['/reglages', 'Réglages', 'settings']] : []),

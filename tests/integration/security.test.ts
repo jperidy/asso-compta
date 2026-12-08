@@ -76,6 +76,19 @@ describe('authentication', () => {
 		expect(requiredAccess('/reglages/sauvegardes', 'GET')).toBe('admin');
 		expect(requiredAccess('/depenses', 'GET')).toBe('read');
 		expect(requiredAccess('/depenses/1', 'POST')).toBe('write');
+		for (const path of [
+			'/inventaire/nouveau',
+			'/inventaire/factures',
+			'/inventaire/3/modifier',
+			'/inventaire/3/journal/9',
+			'/depenses/3/paiement',
+			'/ventes/3/reglement',
+			'/budget/financeurs/nouveau',
+			'/operations/recette'
+		]) {
+			expect(requiredAccess(path, 'GET')).toBe('write');
+		}
+		expect(requiredAccess('/inventaire/3', 'GET')).toBe('read');
 		expect(['ADMIN', 'EDITOR', 'VIEWER', undefined].map(canEstimateCosts)).toEqual([
 			true,
 			true,

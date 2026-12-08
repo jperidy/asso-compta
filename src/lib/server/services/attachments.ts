@@ -20,18 +20,23 @@ export function detectType(content: Buffer) {
 }
 
 export async function attach(
-	target: { purchaseId: number } | { salesDocumentId: number },
-	file: File
+	target: { purchaseId: number } | { salesDocumentId: number } | { equipmentId: number },
+	file: File,
+	{ isPhoto = false } = {}
 ) {
 	if (file.size > maximumFileSize) throw new BusinessError('Le fichier dépasse 10 Mo.');
 	const content = Buffer.from(await file.arrayBuffer());
 	const mimeType = detectType(content);
 	if (!mimeType) throw new BusinessError('Formats acceptés : PDF, JPEG, PNG ou WebP.');
+	if (isPhoto && !mimeType.startsWith('image/')) {
+		throw new BusinessError('La photo doit être au format JPEG, PNG ou WebP.');
+	}
 	const fileName = file.name.replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(-120);
 	const storageKey = await storage().put(fileName, content, mimeType);
-	await db().attachment.create({
+	return db().attachment.create({
 		data: {
 			...target,
+			isPhoto,
 			fileName,
 			mimeType,
 			size: content.length,

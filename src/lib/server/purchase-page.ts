@@ -1,4 +1,6 @@
+import { error, redirect } from '@sveltejs/kit';
 import { listCategories, listContacts } from './services/directory';
+import { getPurchase } from './services/purchases';
 
 export async function purchaseOptions() {
 	const [contacts, categories] = await Promise.all([listContacts(), listCategories('EXPENSE')]);
@@ -6,4 +8,17 @@ export async function purchaseOptions() {
 		contacts: contacts.filter((c) => c.kind !== 'CLIENT' && c.active),
 		categories
 	};
+}
+
+export async function purchaseOr404(id: string) {
+	const purchase = await getPurchase(Number(id));
+	if (!purchase) error(404, 'Dépense introuvable.');
+	return purchase;
+}
+
+/** A cancelled purchase has nothing left to change */
+export async function activePurchase(id: string) {
+	const purchase = await purchaseOr404(id);
+	if (purchase.cancelledAt) redirect(303, `/depenses/${purchase.id}`);
+	return purchase;
 }

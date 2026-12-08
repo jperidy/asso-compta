@@ -1,7 +1,5 @@
 <script lang="ts">
 	import Attachments from '#lib/components/Attachments.svelte';
-	import Costing from '#lib/components/Costing.svelte';
-	import PaymentFields from '#lib/components/PaymentFields.svelte';
 	import SaleStatus from '#lib/components/SaleStatus.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -13,7 +11,7 @@
 	import { formatDate } from '#lib/domain/dates';
 	import { documentKinds } from '#lib/domain/labels';
 	import { toDecimalString } from '#lib/domain/money';
-	import { formatQuantity, lineTotal, totals } from '#lib/domain/sales';
+	import { formatQuantity, lineTotal } from '#lib/domain/sales';
 
 	let { data } = $props();
 	const sale = $derived(data.sale);
@@ -97,11 +95,6 @@
 					{quote ? 'Modifier le client et la prestation' : 'Modifier'}
 				</Button>
 				<Form action="?/issue"><Button>Valider et numéroter</Button></Form>
-				<Confirm
-					action="?/delete"
-					label="Supprimer le brouillon"
-					explanation="Action définitive."
-				/>
 			</div>
 		{:else if quote && (sale.status === 'ISSUED' || sale.status === 'ACCEPTED')}
 			<p>Quand le client a répondu, indiquez sa réponse ou créez la facture.</p>
@@ -113,11 +106,8 @@
 				<Form action="?/refuse"><Button variant="danger">Devis refusé</Button></Form>
 			</div>
 		{:else if sale.kind === 'INVOICE' && sale.status === 'ISSUED'}
-			<h3 class="font-semibold">Le règlement est arrivé ?</h3>
-			<Form action="?/pay">
-				<PaymentFields />
-				<Button>Enregistrer le règlement</Button>
-			</Form>
+			<p>Le règlement est arrivé ?</p>
+			<div><Button href="/ventes/{sale.id}/reglement">Enregistrer le règlement</Button></div>
 			<Confirm
 				action="?/creditNote"
 				label="Annuler la facture"
@@ -125,33 +115,31 @@
 			/>
 		{:else if sale.status === 'PAID' && sale.paymentDate}
 			<p>Réglée le {formatDate(sale.paymentDate)}.</p>
-			<Confirm
-				action="?/unpay"
-				label="Annuler le règlement"
-				explanation="La facture repassera « à encaisser »."
-			/>
+			<div>
+				<Button href="/ventes/{sale.id}/reglement" variant="secondary">
+					Corriger le règlement
+				</Button>
+			</div>
 		{:else}
 			<p>Aucune action attendue.</p>
 		{/if}
 	</Card>
 {/if}
 
-{#if data.costing && write}
-	<Card title="Contrôle du prix">
-		<Form action="?/costing">
-			<Costing
-				costing={data.costing}
-				totals={totals(sale.lines, sale.discountBasisPoints)}
-				participants={sale.participants}
-				minParticipants={sale.minParticipants}
-			/>
-			<div><Button variant="secondary">Enregistrer ce calcul</Button></div>
-		</Form>
+{#if data.priceControl && write}
+	<Card
+		title="Contrôle du prix"
+		description="Compare le prix demandé à ce que la prestation coûte."
+	>
+		<div><Button href="/ventes/{sale.id}/prix" variant="secondary">Contrôler le prix</Button></div>
 	</Card>
 {/if}
 
 {#if write}
 	<Card title="Fichiers joints (devis signé, courrier…)">
-		<Attachments attachments={sale.attachments} />
+		<Attachments attachments={sale.attachments} empty="Aucun fichier." readonly />
+		<div>
+			<Button href="/ventes/{sale.id}/fichiers" variant="secondary">Ajouter un fichier</Button>
+		</div>
 	</Card>
 {/if}

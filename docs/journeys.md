@@ -1,7 +1,11 @@
 # Parcours
 
+Une page qui affiche une fiche (dépense, devis ou facture, contact, matériel) ne contient aucun champ :
+chaque changement a sa page, par un bouton, et l’on revient ensuite sur la fiche. Les listes ouvrent de
+même une page pour ajouter ou modifier.
+
 - **Facture à payer** : Dépenses > Ajouter > fichier, informations, « reste à payer ». Elle
-  apparaît dans le tableau de bord jusqu’au paiement.
+  apparaît dans le tableau de bord jusqu’au paiement : la dépense > Enregistrer le paiement.
 - **Devis puis facture** : Créer un devis (client et prestation) > « Estimons vos coûts » (administrateurs et profils « Saisie », pas la lecture seule)
   > « Posons les produits » > « Contrôlons le prix » > relire > Valider et numéroter > PDF >
   > Transformer en facture > Valider > Enregistrer le règlement. Chaque étape se passe ou se reprend :
@@ -16,7 +20,7 @@
 - **Relevé bancaire** (chaque mois) : Banque > Importer un relevé (OFX) > Opérations à traiter >
   accepter les rapprochements évidents > appliquer les règles > traiter le reste une par une. Les rapprochements « à vérifier » (écart de quelques centimes,
   paiement groupé) s’ouvrent un par un ; un badge « Proposition » les signale dans la liste.
-- **Choisir soi-même** : sur une dépense, « Choisir une autre opération » (recherche par libellé ou montant) ; sur
+- **Choisir soi-même** : sur une dépense, Associer une opération > « Choisir une autre opération » (recherche par libellé ou montant) ; sur
   une opération, « Choisir moi-même une ou plusieurs factures » avec le total en direct.
 - **Règles** : Banque > Règles > chercher > cliquer une ligne (ou Nouvelle règle) > voir les opérations concernées >
   cocher > enregistrer.
@@ -26,7 +30,7 @@
 - **Export bancaire** : Banque > Opérations > filtrer > Exporter (CSV avec poste et comptes).
 - **Postes par nature** : Budget > Postes par nature > remplir d’après les opérations > relire.
 - **Justificatifs non réclamés** : Réglages > Devis et factures > « Les réclamer à partir du ».
-- **Justifier un paiement** : Dépenses > la dépense > Opération bancaire > Associer.
+- **Justifier un paiement** : Dépenses > la dépense > Associer une opération > Associer.
 - **Estimation de fin d’année** : Budget > « Reste de l’année estimé d’après » (3 dernières années
   lissées, par défaut, ou l’an passé seul).
 - **Synthèse** : Budget > « En bref », « Pour 100 € gagnés, où va l’argent ? » (5 dernières années),
@@ -37,6 +41,22 @@
 - **Budget** : Budget > Détail et saisie > saisir les amortissements > comparer
   réalisé, an passé et prévu > pré-remplir l’année suivante >
   ajuster > Enregistrer.
+- **Matériel acheté** : Dépenses > la dépense (catégorie d’immobilisation) > Inventaire > Nouvelle fiche
+  (plusieurs articles : une fiche chacun ou une seule pour le lot ; la valeur est partagée) ou Rattacher à une fiche existante. Les achats pas encore
+  reportés sont listés en haut de l’inventaire.
+- **Fiche d’un matériel** : Inventaire > la fiche, en lecture : photo, journal, valeurs (coque, voiles,
+  moteur), documents. Chaque changement a sa page, par un bouton : Modifier la fiche, Changer la photo,
+  Ajouter au journal (réparation, entretien, contrôle, avec sa facture), Ajouter une valeur, Gérer les
+  documents ; on revient ensuite sur la fiche. Une échéance (contrôle,
+  péremption) est signalée 60 jours avant sur le tableau de bord.
+- **Retrouver une facture ancienne** : sur une valeur ou une ligne du journal, « Enregistrer et chercher
+  la facture » > fournisseur, mot ou montant, toutes années confondues > Rattacher. La recherche porte sur
+  les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (fiche ou Valeurs) crée
+  une valeur déjà remplie.
+- **Reprendre un inventaire** : Inventaire > Importer (administrateur) > modèles CSV « matériel » et
+  « valeurs ».
+- **Amortissements** : Inventaire > Valeurs et amortissements > choisir l’exercice > comparer avec le
+  montant saisi au budget > exporter en CSV pour le cabinet.
 - **Reprise d’un tableur** : Banque > importer un relevé > Réglages > Reprise de données > déposer
   les fichiers CSV.
 - **Ventes d’un outil externe** : Factures > Importer des ventes (administrateur) > choisir l’outil (OuiRésa ou format
@@ -57,7 +77,7 @@
   Annuler un lien : détail de l’opération > Annuler le rapprochement.
 - **Régularisations de clôture** : Exports > Régularisations de clôture : vérifier les propositions
   (produits constatés d’avance, bons cadeaux), enregistrer ; l’écriture est extournée le lendemain.
-- **Modules** : Réglages > Modules : désactiver Banque, Budget, Ventes d’un outil externe ou Régularisations ;
+- **Modules** : Réglages > Modules : désactiver Banque, Budget, Inventaire, Ventes d’un outil externe ou Régularisations ;
   menus et pages disparaissent, les données restent.
 - **Cabinet comptable** : Comptabilité > exercice > Télécharger l’archive complète (écritures, opérations
   bancaires classées et justificatifs).

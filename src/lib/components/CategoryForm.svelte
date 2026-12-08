@@ -109,6 +109,6 @@
 	{/if}
 	<div class="flex gap-2">
 		<Button>{category ? 'Enregistrer la catégorie' : 'Ajouter la catégorie'}</Button>
-		{#if category}<Button href="/reglages/comptes" variant="secondary">Annuler</Button>{/if}
+		<Button href="/reglages/comptes" variant="secondary">Annuler</Button>
 	</div>
 </Form>

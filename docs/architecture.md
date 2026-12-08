@@ -28,6 +28,14 @@ Address suggestions use the Géoplateforme geocoder
 no key, 50 requests per second per IP, Licence Ouverte 2.0. What the user types in an address field
 is sent to it. The fields stay usable by hand when it is unreachable.
 
+## Inventory
+
+`Equipment` is the physical record, `AssetLine` a value in the fixed assets; `AssetShare` links them
+many to many, the amount being split equally. A value or a journal line points to its invoice through
+`purchaseId`, or through `transactionId` (a bank debit) for the years with no recorded purchase. Documents reuse `Attachment`, `isPhoto` marking the one
+picture of a record. Removing one from a record
+removes the link only: storage has no delete. Equipment documents are not part of the accountant archive.
+
 ## Access
 
 Three roles: administrator (everything, including the settings), editor (records and prepares

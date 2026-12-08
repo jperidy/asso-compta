@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import {
+	depreciation,
+	dueStatus,
+	equipmentColumns,
+	findInvoices,
+	readEquipmentCsv,
+	readValueCsv,
+	shareOf,
+	splitCents,
+	valueColumns
+} from '#lib/domain/inventory';
+
+const line = (date: string, amountCents: number, years: number) => ({ date, amountCents, years });
+
+describe('depreciation', () => {
+	it('prorates the first year by days and ends with the remainder', () => {
+		const boat = line('2021-05-17', 288_000, 4);
+		expect(depreciation(boat, 2021).yearCents).toBe(45_173);
+		expect(depreciation(boat, 2024)).toMatchObject({ cumulatedCents: 261_173, netCents: 26_827 });
+		expect(depreciation(boat, 2025)).toMatchObject({ yearCents: 26_827, netCents: 0 });
+		expect(depreciation(boat, 2030)).toMatchObject({ yearCents: 0, cumulatedCents: 288_000 });
+	});
+
+	it('never counts more than one year for a leap year', () => {
+		expect(depreciation(line('2024-01-01', 500_000, 5), 2024).yearCents).toBe(100_000);
+	});
+
+	it('follows a fiscal year which does not start in January', () => {
+		const item = line('2025-09-01', 365_000, 1);
+		expect(depreciation(item, 2025, 9).yearCents).toBe(365_000);
+		expect(depreciation(line('2025-08-31', 365_000, 1), 2024, 9).yearCents).toBe(1000);
+	});
+
+	it('leaves alone what is not depreciated, and ignores what is not bought yet', () => {
+		expect(depreciation(line('2020-01-01', 1000, 0), 2025).netCents).toBe(1000);
+		expect(depreciation(line('', 1000, 5), 2025)).toMatchObject({ netCents: 1000, held: true });
+		expect(depreciation(line('2027-01-01', 1000, 5), 2025)).toMatchObject({
+			netCents: 0,
+			held: false
+		});
+	});
+});
+
+describe('shares and due dates', () => {
+	it('splits a value without losing a cent', () => {
+		expect(splitCents(1000, 3)).toEqual([334, 333, 333]);
+		expect(shareOf(1000, [9, 2, 5], 2)).toBe(334);
+		expect(shareOf(1000, [9, 2, 5], 9)).toBe(333);
+		expect(shareOf(1000, [9], 4)).toBe(0);
+	});
+
+	it('flags what is late or due within two months', () => {
+		expect(dueStatus('2026-01-01', '2026-02-01')).toBe('late');
+		expect(dueStatus('2026-03-01', '2026-02-01')).toBe('soon');
+		expect(dueStatus('2026-12-01', '2026-02-01')).toBeNull();
+		expect(dueStatus('', '2026-02-01')).toBeNull();
+	});
+});
+
+describe('inventory files', () => {
+	const csv = (columns: readonly string[], ...rows: string[]) =>
+		[columns.join(';'), ...rows].join('\n');
+
+	it('reads equipment, with French dates and states', () => {
+		const [row] = readEquipmentCsv(
+			csv(equipmentColumns, 'EQ-1;Voilier;Voile;;hors service;AB12;Hangar;03/05/2024;;')
+		);
+		expect(row).toMatchObject({
+			quantity: 1,
+			state: 'OUT_OF_SERVICE',
+			acquisitionDate: '2024-05-03',
+			dueDate: ''
+		});
+	});
+
+	it('reads values covering several items', () => {
+		const [row] = readValueCsv(
+			csv(valueColumns, 'V1;Deux coques;Voile;2024-05-03;1 200,50;5;2154;EQ-1, EQ-2;')
+		);
+		expect(row).toMatchObject({ amountCents: 120_050, years: 5, equipment: ['EQ-1', 'EQ-2'] });
+	});
+
+	it('refuses doubles, unknown states and wrong dates', () => {
+		const twice = csv(equipmentColumns, 'A;x;;;;;;;;', 'A;y;;;;;;;;');
+		expect(() => readEquipmentCsv(twice)).toThrow('deux fois');
+		expect(() => readEquipmentCsv(csv(equipmentColumns, 'A;x;;;perdu;;;;;'))).toThrow('inconnu');
+		expect(() => readValueCsv(csv(valueColumns, 'V;x;;31/02/2024;1;;;;'))).toThrow('invalide');
+		expect(() => readValueCsv(csv(valueColumns, 'V;x;;;;;;;'))).toThrow('obligatoires');
+		const long = csv(equipmentColumns, `A;${'x'.repeat(451)};;;;;;;;`);
+		expect(() => readEquipmentCsv(long)).toThrow('dépasse');
+		expect(() => readEquipmentCsv(csv(equipmentColumns, 'A;x;;0;;;;;;'))).toThrow('invalide');
+	});
+});
+
+describe('invoice search', () => {
+	const invoice = (date: string, party: string, amountCents: number) => ({
+		date,
+		party,
+		amountCents,
+		label: 'Réparation de la coque',
+		reference: ''
+	});
+	const all = [invoice('2022-04-02', 'Chantier', 125_000), invoice('2024-01-10', 'Voilerie', 900)];
+
+	it('takes words and amounts as typed, over every year', () => {
+		for (const query of ['chantier', 'reparation 1 250', '1250.00', '02/04/2022']) {
+			expect(findInvoices(all, { query }).map((i) => i.party)).toEqual(['Chantier']);
+		}
+		expect(findInvoices(all, {}).map((i) => i.party)).toEqual(['Voilerie', 'Chantier']);
+		expect(findInvoices(all, { year: 2022 })).toHaveLength(1);
+		expect(findInvoices(all, { amountCents: 125_000 })[0]!.party).toBe('Chantier');
+	});
+});

@@ -25,7 +25,8 @@ async function accessible() {
 	expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
 }
 
-const button = (name: string | RegExp) => page.getByRole('button', { name });
+const button = (name: string | RegExp, options?: { exact?: boolean }) =>
+	page.getByRole('button', { name, ...options });
 const field = (name: string | RegExp, options?: { exact?: boolean }) =>
 	page.getByLabel(name, options);
 
@@ -37,6 +38,9 @@ async function choose(name: string | RegExp, option: string) {
 
 test.beforeAll(async ({ browser }) => {
 	page = await (await browser.newContext()).newPage();
+	// A value typed before hydration would be wiped by it
+	const goto = page.goto.bind(page);
+	page.goto = (url, options) => goto(url, { waitUntil: 'networkidle', ...options });
 	// The tests must not depend on the public geocoding service
 	await page.route('https://data.geopf.fr/**', (route) =>
 		route.fulfill({
@@ -147,6 +151,9 @@ test('records a bill to pay, then pays it', async () => {
 		.getByRole('link', { name: /Station du port - Essence/ })
 		.first()
 		.click();
+	await expect(page.getByRole('textbox')).toHaveCount(0);
+	await page.getByRole('link', { name: 'Enregistrer le paiement' }).click();
+	await accessible();
 	await button('Marquer comme payée').click();
 	await expect(page.getByRole('status')).toContainText('Paiement enregistré');
 });
@@ -230,6 +237,8 @@ test('turns a quote into a paid invoice', async () => {
 	await button('Transformer en facture').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Facture');
 	await button('Valider et numéroter').click();
+	await page.getByRole('link', { name: 'Enregistrer le règlement' }).click();
+	await accessible();
 	await button('Enregistrer le règlement').click();
 	await expect(page.getByRole('status').first()).toContainText('Règlement enregistré');
 	await accessible();
@@ -388,6 +397,8 @@ test('reports revenue, matching, cut-off and modules', async () => {
 test('imports a bank statement and books what has no invoice', async () => {
 	await page.goto('/banque');
 	await accessible();
+	await page.getByRole('link', { name: 'Importer un relevé' }).click();
+	await accessible();
 	await field(/^Relevé bancaire/).setInputFiles({
 		name: 'releve.ofx',
 		mimeType: 'application/x-ofx',
@@ -489,9 +500,10 @@ test('follows a budget from starter files', async () => {
 	await page.goto('/banque');
 	await accessible();
 	await page.goto('/budget/financeurs');
-	await field('Nom du nouveau financeur').fill('Mairie');
-	await field('Mots à reconnaître').fill('commune');
-	await button('Ajouter').click();
+	await page.getByRole('link', { name: 'Ajouter un financeur' }).click();
+	await field(/^Nom/).fill('Mairie');
+	await field(/^Mots du libellé/).fill('commune');
+	await button('Enregistrer').click();
 	await expect(page.getByRole('status')).toContainText('Financeur enregistré');
 	await accessible();
 	await page.goto('/budget/natures');
@@ -499,6 +511,128 @@ test('follows a budget from starter files', async () => {
 	await page.goto('/budget/investissements?depuis=2027');
 	await accessible();
 	await expect(page.getByRole('cell', { name: /Flotte Bateau/ })).toBeVisible();
+});
+
+test('keeps an inventory of equipment', async () => {
+	await page.goto('/inventaire');
+	await accessible();
+	await page.getByRole('link', { name: 'Ajouter du matériel' }).click();
+	await field(/^Désignation/).fill('Coque d’école');
+	await field(/^Famille/).fill('Dériveurs');
+	await field(/^Date d’acquisition/).fill('2026-04-01');
+	await field(/^Nombre d’articles/).fill('2');
+	await expect(page.getByRole('radio', { name: /^Une fiche pour chacun/ })).toBeChecked();
+	await field(/^Montant/).fill('4000');
+	await field(/^Durée d’amortissement/).fill('5');
+	await accessible();
+	await button('Créer', { exact: true }).click();
+	await expect(page.getByRole('status')).toContainText('2 fiches créées');
+	await accessible();
+
+	await page.getByRole('link', { name: 'Coque d’école n° 1/2' }).click();
+	await expect(page.getByText('Partagée entre 2 fiches')).toBeVisible();
+	const record = page.url();
+	await expect(page.getByRole('textbox')).toHaveCount(0);
+	await page.getByRole('link', { name: 'Ajouter au journal' }).click();
+	await field(/^Ce qui s’est passé/).fill('Réparation de l’étrave');
+	await field(/^Coût/).fill('80');
+	await accessible();
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page.getByRole('status').first()).toContainText('Journal mis à jour');
+	await expect(page).toHaveURL(record);
+
+	await page.getByRole('link', { name: /^Modifier : Réparation/ }).click();
+	await field(/^Coût/).fill('90');
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page.getByText('90,00').first()).toBeVisible();
+
+	await page.getByRole('link', { name: 'Modifier la fiche' }).click();
+	await field(/^Emplacement/).fill('Hangar');
+	await accessible();
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page).toHaveURL(record);
+
+	await page.getByRole('link', { name: 'Gérer les documents' }).click();
+	await field('Ajouter un fichier').setInputFiles({
+		name: 'notice.pdf',
+		mimeType: 'application/pdf',
+		buffer: Buffer.from('%PDF-1.4')
+	});
+	await button('Ajouter', { exact: true }).click();
+	await expect(page.getByRole('link', { name: /^notice\.pdf/ })).toBeVisible();
+	await accessible();
+	await page.goto(record);
+
+	await page.getByRole('link', { name: 'Ajouter une photo' }).click();
+	await accessible();
+	await field(/^Photo/).setInputFiles({
+		name: 'coque.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from(
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+			'base64'
+		)
+	});
+	await button('Enregistrer la photo').click();
+	await expect(page.getByRole('img', { name: 'Photo : Coque d’école n° 1/2' })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^coque\.png/ })).toHaveCount(0);
+	await accessible();
+
+	await page.getByRole('link', { name: 'Ajouter une valeur' }).click();
+	await field(/^Libellé/).fill('Jeu de voiles');
+	await field(/^Montant/).fill('600');
+	await accessible();
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page.getByRole('status').first()).toContainText('Valeur enregistrée');
+	await expect(page).toHaveURL(record);
+	await expect(page.getByRole('table')).toContainText('Jeu de voiles');
+
+	await page.getByRole('link', { name: 'Partir d’une facture' }).click();
+	await field('Fournisseur, mot du libellé ou montant').fill('tenue de compte');
+	await expect(page).toHaveURL(/q=tenue/);
+	await accessible();
+	await page
+		.getByRole('link', { name: /^Choisir : FRAIS/ })
+		.first()
+		.click();
+	await expect(field(/^Montant/)).toHaveValue('12,50');
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page).toHaveURL(record);
+	await expect(page.getByRole('link', { name: /^Banque du/ })).toHaveCount(1);
+
+	await page.getByRole('link', { name: /^Modifier : Réparation/ }).click();
+	await button('Enregistrer et chercher la facture').click();
+	await field('Fournisseur, mot du libellé ou montant').fill('12.50');
+	await expect(page).toHaveURL(/q=12/);
+	await accessible();
+	await button(/^Rattacher : FRAIS/)
+		.first()
+		.click();
+	await expect(page.getByRole('status').first()).toContainText('Facture rattachée');
+	await expect(page).toHaveURL(record);
+	await expect(page.getByRole('link', { name: /^Banque du/ })).toHaveCount(2);
+
+	await page.goto('/inventaire/valeurs?annee=2026');
+	await expect(page.getByRole('table')).toContainText('Jeu de voiles');
+	await accessible();
+	const csv = await page.request.get('/inventaire/valeurs/export?annee=2026');
+	expect(await csv.text()).toContain('M-0001, M-0002');
+
+	await page.goto('/inventaire/import');
+	await accessible();
+	await field('Fichier du matériel').setInputFiles({
+		name: 'materiel.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(
+			'Référence;Désignation;Famille;Quantité;État;Numéro de série;Emplacement;Date d’acquisition;Échéance;Observations\n' +
+				'EQ-1;Radeau;Sécurité;1;En service;;;;01/01/2026;'
+		)
+	});
+	await button('Importer').click();
+	await expect(page.getByRole('status').first()).toContainText('1 fiche(s)');
+	await page.goto('/inventaire');
+	await expect(page.getByText('Échéances à surveiller (1)')).toBeVisible();
+	await accessible();
 });
 
 test('exports for the accountant and backs up', async () => {
@@ -516,6 +650,8 @@ test('exports for the accountant and backs up', async () => {
 });
 
 test('is accessible on the remaining pages', async () => {
+	// Many pages, each waited for
+	test.slow();
 	for (const path of [
 		'/depenses',
 		'/ventes?type=devis',
@@ -526,14 +662,32 @@ test('is accessible on the remaining pages', async () => {
 		'/contacts',
 		'/contacts/nouveau',
 		'/contacts/1',
+		'/contacts/1/modifier',
+		'/depenses/1',
+		'/depenses/1/modifier',
+		'/depenses/1/paiement',
+		'/depenses/1/banque',
+		'/depenses/1/justificatifs',
+		'/ventes/1',
+		'/ventes/1/fichiers',
+		'/ventes/1/prix',
+		'/operations/recette',
+		'/operations/mouvement',
+		'/banque/importer',
+		'/banque/comptes',
+		'/budget/postes/nouveau',
+		'/budget/investissements/nouveau',
+		'/budget/financeurs',
 		'/reglages',
 		'/reglages/association',
 		'/reglages/modules',
 		'/reglages/documents',
 		'/reglages/prix',
 		'/reglages/comptes',
-		'/reglages/comptes?modifier=1',
+		'/reglages/comptes/categories/1',
+		'/reglages/comptes/sous-compte',
 		'/reglages/utilisateurs',
+		'/reglages/utilisateurs/1',
 		'/aide'
 	]) {
 		await page.goto(path);
@@ -545,7 +699,13 @@ test('is accessible on the remaining pages', async () => {
 		'/depenses/nouvelle',
 		'/ventes/nouveau?type=devis',
 		'/reglages',
-		'/reglages/sauvegardes'
+		'/reglages/sauvegardes',
+		'/inventaire',
+		'/inventaire/nouveau',
+		'/inventaire/1',
+		'/inventaire/1/modifier',
+		'/inventaire/1/journal/nouveau',
+		'/inventaire/valeurs'
 	]) {
 		await page.goto(path);
 		await expect
@@ -584,7 +744,7 @@ test('filters the lists with a hint in the search boxes', async () => {
 });
 
 test('invites only once e-mail is configured', async () => {
-	await page.goto('/reglages/utilisateurs');
+	await page.goto('/reglages/utilisateurs/inviter');
 	await expect(page.getByText('n’est pas encore configuré')).toBeVisible();
 	await page.goto('/reglages/email');
 	await field(/^Serveur SMTP/).fill('localhost');
@@ -593,6 +753,7 @@ test('invites only once e-mail is configured', async () => {
 	await expect(page.getByRole('status').first()).toContainText('enregistrés');
 	await accessible();
 	await page.goto('/reglages/utilisateurs');
+	await page.getByRole('link', { name: 'Inviter une personne' }).click();
 	await expect(button('Envoyer l’invitation')).toBeVisible();
 	await accessible();
 });

@@ -32,7 +32,10 @@ const long = {
 	JournalEntry: { label: 'VarChar(500)' },
 	JournalLine: { auxLabel: 'VarChar(500)' },
 	Funder: { patterns: 'VarChar(1000)' },
-	BankTransaction: { label: 'VarChar(500)', reference: 'VarChar(500)' }
+	BankTransaction: { label: 'VarChar(500)', reference: 'VarChar(500)' },
+	Equipment: { name: 'VarChar(500)', notes: 'VarChar(2000)' },
+	AssetLine: { label: 'VarChar(500)', notes: 'VarChar(2000)' },
+	EquipmentEvent: { label: 'VarChar(500)', notes: 'VarChar(2000)' }
 };
 
 export function mysqlSchema(source) {

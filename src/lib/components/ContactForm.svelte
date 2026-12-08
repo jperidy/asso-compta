@@ -7,6 +7,7 @@
 
 	interface Props {
 		categories: { id: number; label: string }[];
+		cancel?: string;
 		contact?: {
 			name: string;
 			kind: string;
@@ -23,7 +24,7 @@
 		};
 	}
 
-	let { categories, contact }: Props = $props();
+	let { categories, contact, cancel }: Props = $props();
 </script>
 
 <Form>
@@ -49,5 +50,8 @@
 		/>
 	</div>
 	<Field label="Notes" name="notes" multiline value={contact?.notes} />
-	<Button>Enregistrer</Button>
+	<div class="flex flex-wrap gap-2">
+		<Button>Enregistrer</Button>
+		{#if cancel}<Button href={cancel} variant="secondary">Annuler</Button>{/if}
+	</div>
 </Form>

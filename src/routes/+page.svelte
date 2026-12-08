@@ -13,6 +13,7 @@
 	const bankOn = $derived(isEnabled('/banque', data.disabledModules));
 	const bankOpen = $derived(bankOn ? data.bankOpen : 0);
 	const bankStale = $derived(bankOn ? data.bankStale : null);
+	const due = $derived(isEnabled('/inventaire', data.disabledModules) ? data.dueEquipment : []);
 
 	interface Task {
 		href: string;
@@ -129,13 +130,34 @@
 		{/if}
 		{#if bankStale}
 			<p>
-				<a href="/banque">Importer un relevé</a> : le dernier date du {formatDate(bankStale)}.
+				<a href="/banque/importer">Importer un relevé</a> : le dernier date du {formatDate(
+					bankStale
+				)}.
 			</p>
 		{/if}
 	</Card>
 {/if}
 
-{#if groups.length === 0 && !bankOpen && !bankStale && !data.integrityErrors}
+{#if due.length}
+	<Card title="Matériel : échéances ({due.length})">
+		<ul class="divide-line divide-y">
+			{#each due.slice(0, 8) as item (item.id)}
+				<li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
+					<a href="/inventaire/{item.id}">{item.name}</a>
+					<Badge
+						tone={item.dueDate < data.today ? 'bad' : 'warning'}
+						text="Échéance le {formatDate(item.dueDate)}"
+					/>
+				</li>
+			{/each}
+		</ul>
+		{#if due.length > 8}<p class="text-muted text-sm">
+				Et {due.length - 8} autre(s). <a href="/inventaire">Voir l’inventaire</a>
+			</p>{/if}
+	</Card>
+{/if}
+
+{#if groups.length === 0 && !bankOpen && !bankStale && !data.integrityErrors && !due.length}
 	<Card><p>Tout est à jour. Aucune action en attente.</p></Card>
 {/if}
 

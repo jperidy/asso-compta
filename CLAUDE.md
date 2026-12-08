@@ -38,6 +38,11 @@ and on MariaDB with `TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app` (`do
 - Journal entries are never updated or deleted: reverse and post again.
 - Issued sales documents are immutable; cancel an invoice with a credit note.
 - Forms must work without JavaScript; JavaScript only improves them.
+- A page that displays a record only displays it. Creating, editing, deleting, adding a journal line
+  or a file each happen on their own page, reached by a button; never an edit form under the record.
+  Saving or cancelling returns to the page the user came from, and the back link points there.
+- Think the journey through before the screen: one page, one purpose; no two fields that sound alike;
+  no raw long list (chart accounts…) without the usual choices first and a search.
 - Tailwind classes only, no hand-written CSS; shared ones live in `components/ui/styles.ts`.
 - The application is private: keep it out of search engines.
 - Accessibility target RGAA 4.1.2 (see `docs/accessibility.md`).

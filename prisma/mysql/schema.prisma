@@ -10,6 +10,20 @@ datasource db {
   provider = "mysql"
 }
 
+enum EquipmentState {
+  IN_SERVICE
+  OUT_OF_SERVICE
+  DISPOSED
+}
+
+enum EquipmentEventKind {
+  REPAIR
+  MAINTENANCE
+  CHECK
+  DISPOSAL
+  OTHER
+}
+
 enum Role {
   ADMIN
   EDITOR
@@ -200,26 +214,28 @@ model Contact {
 }
 
 model Purchase {
-  id               Int            @id @default(autoincrement())
-  number           String         @unique
+  id               Int              @id @default(autoincrement())
+  number           String           @unique
   contactId        Int?
-  contact          Contact?       @relation(fields: [contactId], references: [id])
-  claimantName     String         @default("")
+  contact          Contact?         @relation(fields: [contactId], references: [id])
+  claimantName     String           @default("")
   label            String @db.VarChar(500)
-  supplierRef      String         @default("")
+  supplierRef      String           @default("")
   invoiceDate      String
   dueDate          String?
   amountCents      Int
   categoryId       Int
-  category         Category       @relation(fields: [categoryId], references: [id])
+  category         Category         @relation(fields: [categoryId], references: [id])
   paymentDate      String?
   paymentMethod    PaymentMethod?
-  paymentReference String         @default("")
-  needsReview      Boolean        @default(false)
+  paymentReference String           @default("")
+  needsReview      Boolean          @default(false)
   cancelledAt      DateTime?
-  createdAt        DateTime       @default(now())
+  createdAt        DateTime         @default(now())
   attachments      Attachment[]
   bankMatch        BankMatch?
+  assetLines       AssetLine[]
+  equipmentEvents  EquipmentEvent[]
 }
 
 model SalesDocument {
@@ -332,11 +348,15 @@ model Attachment {
   purchase        Purchase?      @relation(fields: [purchaseId], references: [id])
   salesDocumentId Int?
   salesDocument   SalesDocument? @relation(fields: [salesDocumentId], references: [id])
+  equipmentId     Int?
+  equipment       Equipment?     @relation(fields: [equipmentId], references: [id])
   fileName        String @db.VarChar(500)
   mimeType        String
   size            Int
   sha256          String
   storageKey      String @db.VarChar(500)
+  // The picture of an equipment record, shown apart from its documents
+  isPhoto         Boolean        @default(false)
   createdAt       DateTime       @default(now())
 }
 
@@ -396,23 +416,25 @@ model BankAccount {
 }
 
 model BankTransaction {
-  id           Int            @id @default(autoincrement())
-  accountId    Int
-  account      BankAccount    @relation(fields: [accountId], references: [id])
-  fitid        String
-  date         String
-  amountCents  Int
-  label        String @db.VarChar(500)
-  reference    String         @default("") @db.VarChar(500)
-  posted       Boolean        @default(false)
-  ignored      Boolean        @default(false)
-  archived     Boolean        @default(false)
-  budgetLineId Int?
-  budgetLine   BudgetLine?    @relation(fields: [budgetLineId], references: [id])
+  id              Int              @id @default(autoincrement())
+  accountId       Int
+  account         BankAccount      @relation(fields: [accountId], references: [id])
+  fitid           String
+  date            String
+  amountCents     Int
+  label           String @db.VarChar(500)
+  reference       String           @default("") @db.VarChar(500)
+  posted          Boolean          @default(false)
+  ignored         Boolean          @default(false)
+  archived        Boolean          @default(false)
+  budgetLineId    Int?
+  budgetLine      BudgetLine?      @relation(fields: [budgetLineId], references: [id])
   // RULE or MANUAL; empty for imported history, whose origin is unknown
-  budgetSource String         @default("")
-  matches      BankMatch[]
-  payments     SalesPayment[]
+  budgetSource    String           @default("")
+  matches         BankMatch[]
+  payments        SalesPayment[]
+  assetLines      AssetLine[]
+  equipmentEvents EquipmentEvent[]
 
   @@unique([accountId, fitid])
   @@index([date])
@@ -495,18 +517,19 @@ model Budget {
 }
 
 model InvestmentItem {
-  id                Int     @id @default(autoincrement())
+  id                Int         @id @default(autoincrement())
   family            String
   label             String
-  isAsset           Boolean @default(true)
+  isAsset           Boolean     @default(true)
   year              Int
   quarter           Int?
   quantity          Int
   unitPriceCents    Int
-  funding           String  @default("")
-  depreciationYears Int     @default(5)
+  funding           String      @default("")
+  depreciationYears Int         @default(5)
   priority          Int?
-  approved          Boolean @default(true)
+  approved          Boolean     @default(true)
+  assetLines        AssetLine[]
 }
 
 /// Who gives subsidies, recognised by words of the bank label
@@ -523,4 +546,75 @@ model Product {
   unit           String
   unitPriceCents Int
   active         Boolean @default(true)
+}
+
+/// A physical item of the inventory; a quantity above one is a batch followed as a whole
+model Equipment {
+  id              Int              @id @default(autoincrement())
+  reference       String           @unique
+  name            String @db.VarChar(500)
+  family          String           @default("")
+  quantity        Int              @default(1)
+  state           EquipmentState   @default(IN_SERVICE)
+  serialNumber    String           @default("")
+  location        String           @default("")
+  acquisitionDate String           @default("")
+  // Next check, or date the item expires; empty when there is none
+  dueDate         String           @default("")
+  notes           String           @default("") @db.VarChar(2000)
+  createdAt       DateTime         @default(now())
+  shares          AssetShare[]
+  events          EquipmentEvent[]
+  attachments     Attachment[]
+}
+
+/// A value in the fixed assets: one item can carry several, and one value can cover several items
+model AssetLine {
+  id               Int              @id @default(autoincrement())
+  // Identifier in an imported file, to refuse a second import of the same value
+  reference        String?          @unique
+  label            String @db.VarChar(500)
+  family           String           @default("")
+  date             String           @default("")
+  amountCents      Int
+  // 0: not depreciated
+  years            Int              @default(0)
+  accountCode      String           @default("")
+  purchaseId       Int?
+  purchase         Purchase?        @relation(fields: [purchaseId], references: [id])
+  // The bank debit that stands for the invoice when no purchase was recorded
+  transactionId    Int?
+  transaction      BankTransaction? @relation(fields: [transactionId], references: [id])
+  investmentItemId Int?
+  investmentItem   InvestmentItem?  @relation(fields: [investmentItemId], references: [id], onDelete: SetNull)
+  notes            String           @default("") @db.VarChar(2000)
+  shares           AssetShare[]
+}
+
+model AssetShare {
+  assetLineId Int
+  assetLine   AssetLine @relation(fields: [assetLineId], references: [id], onDelete: Cascade)
+  equipmentId Int
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@id([assetLineId, equipmentId])
+  @@index([equipmentId])
+}
+
+/// What happened to an item: repair, maintenance, check, disposal
+model EquipmentEvent {
+  id            Int                @id @default(autoincrement())
+  equipmentId   Int
+  equipment     Equipment          @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  date          String
+  kind          EquipmentEventKind
+  label         String @db.VarChar(500)
+  costCents     Int?
+  purchaseId    Int?
+  purchase      Purchase?          @relation(fields: [purchaseId], references: [id])
+  transactionId Int?
+  transaction   BankTransaction?   @relation(fields: [transactionId], references: [id])
+  notes         String             @default("") @db.VarChar(2000)
+
+  @@index([equipmentId])
 }

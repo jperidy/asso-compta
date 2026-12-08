@@ -1,0 +1,186 @@
+<script lang="ts">
+	import Attachments from '#lib/components/Attachments.svelte';
+	import Badge from '#lib/components/ui/Badge.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
+	import DataTable from '#lib/components/ui/DataTable.svelte';
+	import Icon from '#lib/components/ui/Icon.svelte';
+	import Money from '#lib/components/ui/Money.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { formatDate } from '#lib/domain/dates';
+	import { equipmentStates, eventKinds } from '#lib/domain/inventory';
+	import { formatEuros } from '#lib/domain/money';
+
+	let { data } = $props();
+	const item = $derived(data.item);
+	const write = $derived(data.user?.role !== 'VIEWER');
+	const base = $derived(`/inventaire/${item.id}`);
+	const total = $derived(item.lines.reduce((sum, line) => sum + line.shareCents, 0));
+	const net = $derived(item.lines.reduce((sum, line) => sum + line.netCents, 0));
+	const spent = $derived(item.events.reduce((sum, event) => sum + (event.costCents ?? 0), 0));
+
+	const facts = $derived(
+		[
+			['Référence', item.reference],
+			['Famille', item.family],
+			['Articles dans le lot', item.quantity > 1 ? String(item.quantity) : ''],
+			['Numéro de série', item.serialNumber],
+			['Emplacement', item.location],
+			['Acquis le', item.acquisitionDate && formatDate(item.acquisitionDate)],
+			['Prochaine échéance', item.dueDate && formatDate(item.dueDate)],
+			['Valeur d’achat', total ? formatEuros(total) : ''],
+			['Reste à amortir', total ? formatEuros(net) : ''],
+			['Coût noté au journal', spent ? formatEuros(spent) : '']
+		].filter(([, value]) => value)
+	);
+</script>
+
+<PageHeader back={['/inventaire', 'Inventaire']} title={item.name}>
+	{#if write}<Button href="{base}/modifier">Modifier la fiche</Button>{/if}
+</PageHeader>
+
+<Card>
+	<div class="flex flex-col gap-5 sm:flex-row">
+		<div class="flex flex-col gap-2 sm:w-72">
+			{#if item.photo}
+				<img
+					src="/pieces/{item.photo.id}"
+					alt="Photo : {item.name}"
+					class="bg-surface max-h-64 w-full rounded-xl object-contain"
+				/>
+			{:else}
+				<div class="bg-surface text-muted grid h-48 place-items-center rounded-xl">
+					<span class="flex flex-col items-center gap-2">
+						<Icon name="box" class="size-12" />
+						Pas de photo
+					</span>
+				</div>
+			{/if}
+			{#if write}
+				<Button href="{base}/photo" variant="secondary">
+					{item.photo ? 'Changer la photo' : 'Ajouter une photo'}
+				</Button>
+			{/if}
+		</div>
+		<div class="flex flex-1 flex-col gap-3">
+			<p class="flex flex-wrap gap-2">
+				<Badge
+					tone={item.state === 'IN_SERVICE' ? 'good' : 'warning'}
+					text={equipmentStates[item.state]}
+				/>
+				{#if item.due && item.state !== 'DISPOSED'}
+					<Badge
+						tone={item.due === 'late' ? 'bad' : 'warning'}
+						text={item.due === 'late' ? 'Échéance dépassée' : 'Échéance proche'}
+					/>
+				{/if}
+			</p>
+			<dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+				{#each facts as [term, value] (term)}
+					<div>
+						<dt class="text-muted text-sm">{term}</dt>
+						<dd class="font-medium break-words">{value}</dd>
+					</div>
+				{/each}
+			</dl>
+			{#if item.notes}<p class="whitespace-pre-line">{item.notes}</p>{/if}
+		</div>
+	</div>
+</Card>
+
+<Card title="Journal" description="Réparations, entretiens, contrôles, sortie du parc.">
+	{#if item.events.length}
+		<ol class="divide-line divide-y">
+			{#each item.events as event (event.id)}
+				<li class="flex flex-wrap items-start justify-between gap-3 py-3">
+					<div class="min-w-0">
+						<p>
+							<strong>{formatDate(event.date)}</strong> · {eventKinds[event.kind]} · {event.label}
+						</p>
+						{#if event.notes}<p class="whitespace-pre-line">{event.notes}</p>{/if}
+						<p class="text-muted text-sm">
+							{#if event.transaction}
+								<a href="/banque/operations/{event.transaction.id}">
+									Banque du {formatDate(event.transaction.date)}
+								</a>
+							{/if}
+							{#if event.costCents}<Money cents={event.costCents} />{/if}
+							{#if event.purchase}
+								<a href="/depenses/{event.purchase.id}">Dépense {event.purchase.number}</a>
+							{/if}
+						</p>
+					</div>
+					{#if write}
+						<a
+							href="{base}/journal/{event.id}"
+							aria-label="Modifier : {event.label} du {formatDate(event.date)}"
+						>
+							Modifier
+						</a>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+	{:else}
+		<p class="text-muted">Rien au journal pour le moment.</p>
+	{/if}
+	{#if write}
+		<div>
+			<Button href="{base}/journal/nouveau" variant="secondary">Ajouter au journal</Button>
+		</div>
+	{/if}
+</Card>
+
+<Card title="Valeurs" description="Coque, voiles, moteur… : chaque achat qui compose ce matériel.">
+	<DataTable
+		caption="Valeurs de la fiche"
+		columns={['Libellé', 'Date', 'Part de la fiche', 'Reste à amortir', 'Facture']}
+		rows={item.lines}
+		empty="Aucune valeur enregistrée."
+	>
+		{#snippet cells(line)}
+			<td>
+				{#if write}
+					<a href="/inventaire/valeurs/{line.id}?fiche={item.id}">{line.label}</a>
+				{:else}{line.label}{/if}
+				{#if line.sharedBy > 1}
+					<span class="text-muted block text-sm">
+						Partagée entre {line.sharedBy} fiches (<Money cents={line.amountCents} /> en tout)
+					</span>
+				{/if}
+			</td>
+			<td>{line.date && formatDate(line.date)}</td>
+			<td class="text-right"><Money cents={line.shareCents} /></td>
+			<td class="text-right"><Money cents={line.netCents} /></td>
+			<td>
+				{#if line.purchase}
+					<a href="/depenses/{line.purchase.id}">{line.purchase.number}</a>
+					{#if line.purchase.cancelledAt}<Badge tone="bad" text="Annulée" />{/if}
+				{:else if line.transaction}
+					<a href="/banque/operations/{line.transaction.id}">
+						Banque du {formatDate(line.transaction.date)}
+					</a>
+				{/if}
+			</td>
+		{/snippet}
+	</DataTable>
+	{#if write}
+		<div>
+			<Button href="/inventaire/valeurs/nouvelle?fiche={item.id}" variant="secondary">
+				Ajouter une valeur
+			</Button>
+			<Button href="/inventaire/factures?pour=fiche-{item.id}" variant="secondary">
+				Partir d’une facture
+			</Button>
+		</div>
+	{/if}
+</Card>
+
+<Card title="Documents" description="Fiche technique, notice, facture…">
+	<Attachments attachments={item.documents} empty="Aucun document." readonly />
+	{#if write}
+		<div>
+			<Button href="{base}/documents" variant="secondary">Gérer les documents</Button>
+		</div>
+	{/if}
+</Card>

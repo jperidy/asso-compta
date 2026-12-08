@@ -160,7 +160,7 @@
 							>
 								<th scope="row" class="sticky left-0 bg-white pl-5! text-left font-normal">
 									{#if row.id}
-										<a href="?annee={year}&poste={row.id}#poste">{row.name}</a>
+										<a href="/budget/postes/{row.id}?annee={year}">{row.name}</a>
 									{:else}
 										<a href="/banque/operations">{row.name}</a>
 									{/if}

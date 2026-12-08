@@ -21,6 +21,12 @@ export const modules: AppModule[] = [
 		paths: ['/budget']
 	},
 	{
+		id: 'inventaire',
+		label: 'Inventaire',
+		description: 'Fiches du matériel, journal des réparations, immobilisations et amortissements.',
+		paths: ['/inventaire']
+	},
+	{
 		id: 'ventes-externes',
 		label: 'Ventes d’un outil externe',
 		description: 'Reprise des commandes et paiements d’un outil de billetterie ou de réservation.',

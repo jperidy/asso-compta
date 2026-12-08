@@ -1,9 +1,7 @@
 import { z } from 'zod';
-import { forecastMethods, type ForecastMethod } from '#lib/domain/budget';
 import { parseHundredths } from '#lib/domain/money';
-import { roleNames } from '#lib/domain/statement';
 import { BusinessError } from '#lib/server/errors';
-import { action, id, optionalId, parse, required, text } from '#lib/server/forms';
+import { action, id, parse } from '#lib/server/forms';
 import * as budget from '#lib/server/services/budget';
 
 export const load = async ({ url }) => ({
@@ -11,8 +9,7 @@ export const load = async ({ url }) => ({
 		Number(url.searchParams.get('annee')) || undefined,
 		url.searchParams.get('base') === 'previous' ? 'previous' : 'smoothed'
 	)),
-	previousActuals: await budget.listActuals(),
-	editing: Number(url.searchParams.get('poste')) || null
+	previousActuals: await budget.listActuals()
 });
 
 const year = z.coerce.number().int().min(2000).max(2100);
@@ -42,19 +39,5 @@ export const actions = {
 	prefill: action(async (data) => {
 		const count = await budget.prefillNextBudget(parse({ year }, data).year);
 		return { done: `${count} poste(s) pré-rempli(s) à partir de l’atterrissage.` };
-	}),
-	line: action(async (data) => {
-		const { line, ...input } = parse(
-			{
-				line: optionalId,
-				name: required,
-				section: text,
-				role: z.enum(roleNames, 'Choisissez un rôle.'),
-				method: z.enum(Object.keys(forecastMethods) as [ForecastMethod, ...ForecastMethod[]])
-			},
-			data
-		);
-		await budget.saveBudgetLine(input, line ?? undefined);
-		return { done: 'Poste enregistré.' };
 	})
 };

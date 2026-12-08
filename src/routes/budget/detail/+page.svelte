@@ -3,16 +3,11 @@
 	import StatementTable from '#lib/components/StatementTable.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
-	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { forecastMethods } from '#lib/domain/budget';
 	import { formatDate } from '#lib/domain/dates';
-	import { roles } from '#lib/domain/statement';
 
 	let { data } = $props();
-
-	const editing = $derived(data.rows.find((r) => r.id === data.editing));
 
 	const typed = (id: number, column: 'budget' | 'next' | 'previous') => {
 		const row = data.rows.find((r) => r.id === id);
@@ -55,6 +50,11 @@
 		data.asOf
 	)}. Recettes positives, dépenses négatives."
 >
+	{#if data.user?.role !== 'VIEWER'}
+		<Button href="/budget/postes/nouveau?annee={data.year}" variant="secondary">
+			Ajouter un poste
+		</Button>
+	{/if}
 	<Button href="/budget/natures" variant="secondary">Postes par nature</Button>
 	<Button href="/budget/investissements" variant="secondary">Plan d’investissement</Button>
 </PageHeader>
@@ -64,8 +64,8 @@
 {#if !data.rows.length}
 	<Card>
 		<p>
-			Aucun poste de budget. Ajoutez-en ci-dessous, ou reprenez vos données dans Réglages, Reprise
-			de données.
+			Aucun poste de budget. Ajoutez-en un avec le bouton ci-dessus, ou reprenez vos données dans
+			Réglages, Reprise de données.
 		</p>
 	</Card>
 {:else}
@@ -91,30 +91,3 @@
 		</Form>
 	</Card>
 {/if}
-
-<div id="poste">
-	<Card title={editing ? `Modifier le poste ${editing.name}` : 'Ajouter un poste'}>
-		{#key editing?.id}
-			<Form action="?/line">
-				<input type="hidden" name="line" value={editing?.id ?? ''} />
-				<div class="grid gap-3 sm:grid-cols-2">
-					<Field label="Nom du poste" name="name" value={editing?.name} required />
-					<Field label="Groupe" name="section" value={editing?.section} />
-					<Field
-						label="Place dans le compte de résultat"
-						name="role"
-						options={Object.entries(roles)}
-						value={editing?.role ?? 'EXTERNAL_COST'}
-					/>
-					<Field
-						label="Prévision de fin d’année"
-						name="method"
-						options={Object.entries(forecastMethods)}
-						value={editing?.method ?? 'REPLAY'}
-					/>
-				</div>
-				<div><Button variant="secondary">Enregistrer le poste</Button></div>
-			</Form>
-		{/key}
-	</Card>
-</div>

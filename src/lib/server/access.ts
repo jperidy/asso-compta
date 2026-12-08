@@ -3,12 +3,27 @@ export type Access = 'public' | 'read' | 'write' | 'admin';
 /** Cost estimates rest on staff costs: whoever prepares quotes, never a read-only profile */
 export const canEstimateCosts = (role?: string) => role === 'ADMIN' || role === 'EDITOR';
 
+/** Pages which are nothing but a form: a read-only profile has no use for them */
+const formPages = [
+	/^\/inventaire\/(nouveau|factures|valeurs\/(nouvelle|\d+))$/,
+	/^\/inventaire\/\d+\/(modifier|photo|documents|journal\/\w+)$/,
+	/^\/depenses\/\d+\/(modifier|paiement|banque|justificatifs)$/,
+	/^\/ventes\/\d+\/(reglement|prix|fichiers)$/,
+	/^\/contacts\/\d+\/modifier$/,
+	/^\/budget\/(investissements|financeurs)\/(nouveau|\d+)$/,
+	/^\/operations\/(recette|mouvement|\d+)$/,
+	/^\/budget\/postes\/(nouveau|\d+)$/,
+	/^\/banque\/(importer|comptes)$/
+];
+
 export function requiredAccess(path: string, method: string): Access {
 	const open = ['/connexion', '/installation', '/mot-de-passe-oublie'];
 	if (open.includes(path) || path.startsWith('/mot-de-passe/')) return 'public';
 	if (path.startsWith('/reglages') || path === '/bienvenue') return 'admin';
 	// Taking sales over writes the books in bulk
 	if (path === '/ventes/import') return 'admin';
+	if (path === '/inventaire/import') return 'admin';
+	if (formPages.some((page) => page.test(path))) return 'write';
 	if (path === '/profil' || path === '/deconnexion' || method === 'GET' || method === 'HEAD')
 		return 'read';
 	return 'write';

@@ -8,7 +8,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 					'Menu « Dépenses », puis « Ajouter une dépense ».',
 					'Glissez le PDF ou la photo, puis choisissez le fournisseur et le montant.',
 					'Répondez « Non, elle reste à payer ». Elle apparaît dans le tableau de bord.',
-					'Le jour du paiement, ouvrez-la et cliquez sur « Marquer comme payée ».'
+					'Le jour du paiement, ouvrez-la : « Enregistrer le paiement », puis « Marquer comme payée ».'
 				]
 			},
 			{
@@ -31,6 +31,35 @@ export const help: { section: string; items: { question: string; steps: string[]
 					'Choisissez l’outil : la page indique quels fichiers exporter et où les trouver.',
 					'Déposez les fichiers, lisez les points à vérifier, puis importez.',
 					'À refaire avec des exports récents : rien n’est créé en double.'
+				]
+			}
+		]
+	},
+	{
+		section: 'Inventaire',
+		items: [
+			{
+				question: 'Je viens d’acheter du matériel',
+				steps: [
+					'Enregistrez la dépense avec une catégorie d’immobilisation.',
+					'Sur la dépense, cadre « Inventaire » : « Nouvelle fiche », ou « Rattacher à une fiche existante » pour des voiles ou un moteur.',
+					'Plusieurs articles identiques : indiquez leur nombre, puis une fiche chacun ou une seule pour le lot.'
+				]
+			},
+			{
+				question: 'Un bateau a été réparé, vendu ou jeté',
+				steps: [
+					'Menu « Inventaire », ouvrez la fiche.',
+					'Cliquez sur « Ajouter au journal » : date, nature et facture.',
+					'La nature « Mise au rebut ou vente » sort le matériel du parc.'
+				]
+			},
+			{
+				question: 'Je veux retrouver la facture d’un matériel déjà là',
+				steps: [
+					'Sur la ligne de la valeur ou du journal : « Enregistrer et chercher la facture ».',
+					'Tapez un fournisseur, un mot ou un montant : toutes les années sont cherchées, dépenses et débits bancaires.',
+					'« Rattacher ». Pour créer une valeur à partir d’une facture : « Partir d’une facture » sur la fiche.'
 				]
 			}
 		]
@@ -76,13 +105,13 @@ export const help: { section: string; items: { question: string; steps: string[]
 					'« Créer un devis » : l’aperçu se met à jour pendant la saisie.',
 					'« Valider et numéroter », puis « Télécharger le PDF » et envoyez-le au client.',
 					'Quand le client accepte : « Transformer en facture », puis « Valider et numéroter ».',
-					'Quand l’argent arrive : « Enregistrer le règlement ».'
+					'Quand l’argent arrive : sur la facture, « Enregistrer le règlement ».'
 				]
 			},
 			{
 				question: 'Je me suis trompé·e',
 				steps: [
-					'Une dépense se modifie ou s’annule.',
+					'Une dépense se modifie ou s’annule : ouvrez-la, « Modifier la dépense ».',
 					'Une facture validée ne se modifie pas : annulez-la (un avoir est créé), puis refaites-en une.',
 					'Rien ne disparaît des écritures comptables.'
 				]
@@ -103,7 +132,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 				question: 'Je veux donner un accès à quelqu’un',
 				steps: [
 					'Un administrateur configure une fois l’envoi d’e-mails (Réglages, E-mail).',
-					'Réglages, Utilisateurs : saisissez le nom, l’adresse et le profil.',
+					'Réglages, Utilisateurs, « Inviter une personne » : le nom, l’adresse et le profil.',
 					'La personne reçoit un lien pour choisir son mot de passe.'
 				]
 			},

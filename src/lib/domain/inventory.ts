@@ -1,0 +1,239 @@
+import { parseCsvRecords } from './csv';
+import { addDays, fiscalYearBounds, formatDate, isIsoDate } from './dates';
+import { parseHundredths, toDecimalString } from './money';
+import { matchesText } from './search';
+
+export const equipmentStates = {
+	IN_SERVICE: 'En service',
+	OUT_OF_SERVICE: 'Hors service',
+	DISPOSED: 'Sorti du parc'
+} as const;
+
+export const eventKinds = {
+	REPAIR: 'Réparation',
+	MAINTENANCE: 'Entretien',
+	CHECK: 'Contrôle',
+	DISPOSAL: 'Mise au rebut ou vente',
+	OTHER: 'Autre'
+} as const;
+
+export type EquipmentState = keyof typeof equipmentStates;
+
+export interface Depreciable {
+	date: string;
+	amountCents: number;
+	years: number;
+}
+
+const days = (from: string, to: string) =>
+	Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/**
+ * Straight line from the date given, the first year in proportion to its days over 365.
+ * `year` is the calendar year in which the fiscal year starts.
+ */
+export function depreciatedAt(line: Depreciable, year: number, startMonth = 1) {
+	if (!line.years || !line.date) return 0;
+	const first = fiscalYearBounds(line.date, startMonth);
+	const elapsed = year - Number(first.startDate.slice(0, 4));
+	if (elapsed < 0) return 0;
+	const firstShare = Math.min(1, days(line.date, addDays(first.endDate, 1)) / 365);
+	const cumulated = Math.round((line.amountCents * (firstShare + elapsed)) / line.years);
+	return Math.min(line.amountCents, cumulated);
+}
+
+export function depreciation(line: Depreciable, year: number, startMonth = 1) {
+	const before = depreciatedAt(line, year - 1, startMonth);
+	const after = depreciatedAt(line, year, startMonth);
+	const bought = !line.date || Number(fiscalYearBounds(line.date, startMonth).label.slice(0, 4));
+	const held = bought === true || bought <= year;
+	return {
+		yearCents: after - before,
+		cumulatedCents: after,
+		netCents: held ? line.amountCents - after : 0,
+		held
+	};
+}
+
+/** Equal parts which add up to the whole: the first ones take the remaining cents */
+export function splitCents(amountCents: number, parts: number) {
+	const sign = Math.sign(amountCents) || 1;
+	const absolute = Math.abs(amountCents);
+	const base = Math.floor(absolute / parts);
+	return Array.from(
+		{ length: parts },
+		(_, index) => sign * (base + (index < absolute % parts ? 1 : 0))
+	);
+}
+
+/** Share of one item in a value covering several, in the order of their identifiers */
+export function shareOf(amountCents: number, equipmentIds: number[], equipmentId: number) {
+	const sorted = [...equipmentIds].sort((a, b) => a - b);
+	const index = sorted.indexOf(equipmentId);
+	return index < 0 ? 0 : splitCents(amountCents, sorted.length)[index]!;
+}
+
+export const dueSoonDays = 60;
+
+export function dueStatus(dueDate: string, today: string) {
+	if (!dueDate) return null;
+	if (dueDate < today) return 'late' as const;
+	return dueDate <= addDays(today, dueSoonDays) ? ('soon' as const) : null;
+}
+
+export const equipmentColumns = [
+	'Référence',
+	'Désignation',
+	'Famille',
+	'Quantité',
+	'État',
+	'Numéro de série',
+	'Emplacement',
+	'Date d’acquisition',
+	'Échéance',
+	'Observations'
+] as const;
+
+export const valueColumns = [
+	'Référence',
+	'Libellé',
+	'Famille',
+	'Date',
+	'Montant',
+	'Durée',
+	'Compte',
+	'Fiches',
+	'Observations'
+] as const;
+
+/** ISO or French date; empty stays empty */
+function readDate(value: string, where: string) {
+	if (!value) return '';
+	const french = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+	const date = french ? `${french[3]}-${french[2]}-${french[1]}` : value;
+	if (!isIsoDate(date)) throw new Error(`${where} : date « ${value} » invalide.`);
+	return date;
+}
+
+/** The database holds no longer text: better refused here with the line at fault */
+function fit(value: string, where: string, maximum = 190) {
+	if (value.length > maximum) {
+		throw new Error(`${where} : « ${value.slice(0, 30)}… » dépasse ${maximum} caractères.`);
+	}
+	return value;
+}
+
+function readCount(value: string, fallback: number, where: string, minimum = 0) {
+	if (!value) return fallback;
+	if (!/^\d{1,5}$/.test(value) || Number(value) < minimum)
+		throw new Error(`${where} : nombre « ${value} » invalide.`);
+	return Number(value);
+}
+
+function readState(value: string, where: string): EquipmentState {
+	if (!value) return 'IN_SERVICE';
+	const state = Object.entries(equipmentStates).find(
+		([, label]) => label.toLowerCase() === value.toLowerCase()
+	)?.[0];
+	if (!state) {
+		throw new Error(
+			`${where} : état « ${value} » inconnu (${Object.values(equipmentStates).join(', ')}).`
+		);
+	}
+	return state as EquipmentState;
+}
+
+function unique(references: string[], file: string) {
+	const twice = references.find((reference, index) => references.indexOf(reference) !== index);
+	if (twice) throw new Error(`${file} : la référence « ${twice} » figure deux fois.`);
+}
+
+export function readEquipmentCsv(content: string) {
+	const rows = parseCsvRecords(content, [...equipmentColumns]).map((row, index) => {
+		const where = `Matériel, ligne ${index + 2}`;
+		if (!row.Référence || !row.Désignation) {
+			throw new Error(`${where} : la référence et la désignation sont obligatoires.`);
+		}
+		return {
+			reference: fit(row.Référence, where),
+			name: fit(row.Désignation, where, 450),
+			family: fit(row.Famille, where),
+			quantity: readCount(row.Quantité, 1, where, 1),
+			state: readState(row.État, where),
+			serialNumber: fit(row['Numéro de série'], where),
+			location: fit(row.Emplacement, where),
+			acquisitionDate: readDate(row['Date d’acquisition'], where),
+			dueDate: readDate(row.Échéance, where),
+			notes: fit(row.Observations, where, 2000)
+		};
+	});
+	unique(
+		rows.map((row) => row.reference),
+		'Matériel'
+	);
+	return rows;
+}
+
+export function readValueCsv(content: string) {
+	const rows = parseCsvRecords(content, [...valueColumns]).map((row, index) => {
+		const where = `Valeurs, ligne ${index + 2}`;
+		const amountCents = parseHundredths(row.Montant);
+		if (amountCents !== null && Math.abs(amountCents) > 2_000_000_000) {
+			throw new Error(`${where} : montant trop grand.`);
+		}
+		if (!row.Référence || !row.Libellé || amountCents === null) {
+			throw new Error(`${where} : la référence, le libellé et le montant sont obligatoires.`);
+		}
+		return {
+			reference: fit(row.Référence, where),
+			label: fit(row.Libellé, where, 450),
+			family: fit(row.Famille, where),
+			date: readDate(row.Date, where),
+			amountCents,
+			years: readCount(row.Durée, 0, where),
+			accountCode: fit(row.Compte, where),
+			equipment: row.Fiches.split(',')
+				.map((reference) => reference.trim())
+				.filter(Boolean),
+			notes: fit(row.Observations, where, 2000)
+		};
+	});
+	unique(
+		rows.map((row) => row.reference),
+		'Valeurs'
+	);
+	return rows;
+}
+
+export interface Invoice {
+	date: string;
+	label: string;
+	party: string;
+	reference: string;
+	amountCents: number;
+}
+
+/** Words and amounts typed by hand: "voile 2022", "1 250", "1250.00" */
+export function findInvoices<T extends Invoice>(
+	invoices: T[],
+	{ query = '', year, amountCents }: { query?: string; year?: number; amountCents?: number }
+): T[] {
+	const typed = query.replace(/(\d)\s+(?=\d{3}(?!\d))/g, '$1').replace(/(\d)\.(?=\d)/g, '$1,');
+	return invoices
+		.filter((invoice) => !year || invoice.date.startsWith(`${year}-`))
+		.filter((invoice) =>
+			matchesText(
+				typed,
+				invoice.label,
+				invoice.party,
+				invoice.reference,
+				toDecimalString(invoice.amountCents),
+				formatDate(invoice.date)
+			)
+		)
+		.sort(
+			(a, b) =>
+				Number(b.amountCents === amountCents) - Number(a.amountCents === amountCents) ||
+				b.date.localeCompare(a.date)
+		);
+}

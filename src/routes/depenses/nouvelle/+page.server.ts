@@ -21,6 +21,6 @@ export const actions = {
 		for (const file of files(data)) {
 			await attach({ purchaseId: purchase.id }, file).catch(() => (rejected = true));
 		}
-		redirect(303, `/depenses/${purchase.id}${rejected ? '?fichier-refuse' : ''}`);
+		redirect(303, `/depenses/${purchase.id}${rejected ? '/justificatifs?fichier-refuse' : ''}`);
 	})
 };

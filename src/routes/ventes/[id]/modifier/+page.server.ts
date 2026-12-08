@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { action } from '#lib/server/forms';
 import { readSale, readSaleDetails, saleOptions } from '#lib/server/sale-form';
-import { getSale, updateDraft, updateDraftDetails } from '#lib/server/services/sales';
+import { deleteDraft, getSale, updateDraft, updateDraftDetails } from '#lib/server/services/sales';
 
 export const load = async ({ params }) => {
 	const sale = await getSale(Number(params.id));
@@ -10,7 +10,7 @@ export const load = async ({ params }) => {
 };
 
 export const actions = {
-	default: action(async (data, { params }) => {
+	save: action(async (data, { params }) => {
 		const sale = await getSale(Number(params.id));
 		if (sale?.kind === 'QUOTE') {
 			await updateDraftDetails(Number(params.id), await readSaleDetails(data));
@@ -18,5 +18,10 @@ export const actions = {
 			await updateDraft(Number(params.id), await readSale(data));
 		}
 		redirect(303, `/ventes/${params.id}`);
+	}),
+	delete: action(async (_, { params }) => {
+		const sale = await getSale(Number(params.id));
+		await deleteDraft(Number(params.id));
+		redirect(303, `/ventes?type=${sale?.kind === 'QUOTE' ? 'devis' : 'factures'}`);
 	})
 };

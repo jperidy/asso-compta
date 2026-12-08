@@ -1,0 +1,48 @@
+import { error } from '@sveltejs/kit';
+import { z } from 'zod';
+import { today } from '#lib/domain/dates';
+import { redirectWith } from '#lib/server/flash';
+import { action, optionalHundredths, parse, pastDate, required, text } from '#lib/server/forms';
+import { equipmentOr404 } from '#lib/server/inventory-page';
+import { readLink } from '#lib/server/inventory-form';
+import { linkedInvoice, removeEvent, saveEvent } from '#lib/server/services/inventory';
+
+const eventId = (value: string) => (value === 'nouveau' ? undefined : Number(value));
+
+export const load = async ({ params }) => {
+	const item = await equipmentOr404(params.id);
+	const id = eventId(params.event);
+	const event = id === undefined ? null : item.events.find((e) => e.id === id);
+	if (event === undefined) error(404, 'Ligne du journal introuvable.');
+	const invoice = event ? await linkedInvoice(event) : null;
+	return { item, event, invoice, today: today() };
+};
+
+export const actions = {
+	save: action(async (data, { params, cookies }) => {
+		const { cost, ...input } = parse(
+			{
+				date: pastDate,
+				kind: z.enum(['REPAIR', 'MAINTENANCE', 'CHECK', 'DISPOSAL', 'OTHER']),
+				label: required,
+				cost: optionalHundredths,
+				notes: text
+			},
+			data
+		);
+		await equipmentOr404(params.id);
+		const saved = await saveEvent(
+			Number(params.id),
+			{ ...input, ...readLink(data), costCents: cost || null },
+			eventId(params.event)
+		);
+		if (data.get('next') === 'search') {
+			redirectWith(cookies, `/inventaire/factures?pour=journal-${saved}`, 'Journal mis à jour.');
+		}
+		redirectWith(cookies, `/inventaire/${params.id}`, 'Journal mis à jour.');
+	}),
+	delete: action(async (_, { params, cookies }) => {
+		await removeEvent(Number(params.id), Number(params.event));
+		redirectWith(cookies, `/inventaire/${params.id}`, 'Ligne du journal supprimée.');
+	})
+};

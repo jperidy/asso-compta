@@ -122,6 +122,18 @@ gift-voucher products, the share of revenue that belongs to the next year (credi
 the revenue account). Each kind is one miscellaneous-operations entry (OD) on the last day of the
 year, reversed the next day; cancelling it reverses both. The revenue report is before these entries.
 
+## Inventory and indicative depreciation
+
+The inventory posts no entry; the accountant's asset register remains the reference. Values are shown
+as entered (gross, or whatever the user typed); investment grants are not deducted.
+
+Schedule (`src/lib/domain/inventory.ts`): straight line from the date of the value, taken as the date
+of entry into service; first fiscal year in proportion to the days left, start day included, over 365
+and capped at one year; no residual value, no component or declining-balance method. Principle (starts
+on entry into service, prorated): BOFiP BOI-BIC-AMT-20-10,
+https://bofip.impots.gouv.fr/doctrine/BOI-BIC-AMT-20-10 . The day count reproduces the schedule an
+accounting firm produced for one association; it is a convention, to be confirmed for another.
+
 ## To be confirmed by an accountant
 
 None of the following has been validated by a professional.
@@ -144,4 +156,4 @@ None of the following has been validated by a professional.
 
 ## Not covered
 
-Balance sheet, opening balances, depreciation, year-end entries, lettering, VAT.
+Balance sheet, opening balances, depreciation entries, year-end entries, lettering, VAT.

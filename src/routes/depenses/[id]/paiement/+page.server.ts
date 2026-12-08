@@ -1,0 +1,20 @@
+import { redirectWith } from '#lib/server/flash';
+import { action, parse, pastDate, paymentMethod, text } from '#lib/server/forms';
+import { activePurchase } from '#lib/server/purchase-page';
+import { payPurchase, unpayPurchase } from '#lib/server/services/purchases';
+
+export const load = async ({ params }) => ({ purchase: await activePurchase(params.id) });
+
+export const actions = {
+	pay: action(async (data, { params, cookies }) => {
+		await payPurchase(
+			Number(params.id),
+			parse({ paymentDate: pastDate, paymentMethod, paymentReference: text }, data)
+		);
+		redirectWith(cookies, `/depenses/${params.id}`, 'Paiement enregistré.');
+	}),
+	unpay: action(async (_, { params, cookies }) => {
+		await unpayPurchase(Number(params.id));
+		redirectWith(cookies, `/depenses/${params.id}`, 'Paiement annulé.');
+	})
+};

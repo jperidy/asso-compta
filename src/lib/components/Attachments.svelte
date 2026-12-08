@@ -1,11 +1,26 @@
 <script lang="ts">
 	import Button from './ui/Button.svelte';
+	import Confirm from './ui/Confirm.svelte';
 	import FileDrop from './ui/FileDrop.svelte';
 	import Form from './ui/Form.svelte';
 	import Icon from './ui/Icon.svelte';
 
-	let { attachments }: { attachments: { id: number; fileName: string; mimeType: string }[] } =
-		$props();
+	interface Props {
+		attachments: { id: number; fileName: string; mimeType: string }[];
+		empty?: string;
+		hint?: string;
+		readonly?: boolean;
+		/** Offers to take a file away, through the `detach` action of the page */
+		removable?: boolean;
+	}
+
+	let {
+		attachments,
+		empty = 'Aucun justificatif.',
+		hint = 'PDF ou photo, 10 Mo au plus',
+		readonly,
+		removable
+	}: Props = $props();
 </script>
 
 {#if attachments.length}
@@ -25,22 +40,34 @@
 				>
 					{file.fileName} (nouvelle fenêtre)
 				</a>
+				{#if removable && !readonly}
+					<Confirm
+						action="?/detach"
+						label="Retirer"
+						context={file.fileName}
+						explanation="Le fichier ne sera plus sur cette fiche."
+					>
+						<input type="hidden" name="file" value={file.id} />
+					</Confirm>
+				{/if}
 			</li>
 		{/each}
 	</ul>
 {:else}
-	<p class="text-muted">Aucun justificatif.</p>
+	<p class="text-muted">{empty}</p>
 {/if}
-<Form action="?/attach" upload>
-	{#key attachments.length}
-		<FileDrop
-			label="Ajouter un fichier"
-			name="files"
-			accept="application/pdf,image/jpeg,image/png,image/webp"
-			hint="PDF ou photo, 10 Mo au plus"
-			multiple
-			required
-		/>
-	{/key}
-	<div><Button variant="secondary">Ajouter</Button></div>
-</Form>
+{#if !readonly}
+	<Form action="?/attach" upload>
+		{#key attachments.length}
+			<FileDrop
+				label="Ajouter un fichier"
+				name="files"
+				accept="application/pdf,image/jpeg,image/png,image/webp"
+				{hint}
+				multiple
+				required
+			/>
+		{/key}
+		<div><Button variant="secondary">Ajouter</Button></div>
+	</Form>
+{/if}

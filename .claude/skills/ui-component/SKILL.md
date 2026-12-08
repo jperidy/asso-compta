@@ -5,6 +5,8 @@ description: Use when creating or changing a Svelte component or a form
 
 - Reuse `Field`, `Form`, `Button`, `Card`, `DataTable`, `PageHeader`, `Confirm`, `Badge`, `Money`.
 - Native elements before custom widgets. No browser dialogs.
+- Never an edit or add form on the page that displays a record: a button leads to a dedicated page,
+  which returns to the record after saving or cancelling.
 - Every control has a visible label; repeated buttons get a name that starts with the visible text.
 - Keep the form usable without JavaScript.
 - Colours from `@theme` in `src/app.css`, contrast AA.

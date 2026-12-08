@@ -1,23 +1,19 @@
 <script lang="ts">
-	import { button } from '#lib/components/ui/styles';
 	import YearSelect from '#lib/components/YearSelect.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
-	import Field from '#lib/components/ui/Field.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import { matchesText } from '#lib/domain/search';
-	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { investmentTotal } from '#lib/domain/budget';
-	import { toDecimalString } from '#lib/domain/money';
 
 	let { data } = $props();
 
-	const item = $derived(data.editing);
+	const write = $derived(data.user?.role !== 'VIEWER');
 	const rows = [
 		['Investissements (matériel amorti)', 'assetCents'],
 		['Petit matériel (charges)', 'expenseCents'],
@@ -32,6 +28,9 @@
 	description="Les achats prévus sur cinq ans. Ce plan ne crée aucune écriture."
 >
 	<Button href="/budget" variant="secondary">Retour au budget</Button>
+	{#if write}
+		<Button href="/budget/investissements/nouveau?depuis={data.from}">Ajouter un achat</Button>
+	{/if}
 </PageHeader>
 
 <YearSelect name="depuis" years={data.years} selected={data.from} />
@@ -88,83 +87,22 @@
 				{#if !row.approved}<Badge tone="warning" text="Non validé" />{/if}
 			</td>
 			<td class="text-right">{row.quantity}</td>
-			<td class="text-right"><Money cents={investmentTotal(row)} /></td>
+			<td class="text-right">
+				<Money cents={investmentTotal(row)} />
+				{#if row.realizedCents}
+					<span class="text-muted block text-sm">
+						Réalisé : <Money cents={row.realizedCents} />
+					</span>
+				{/if}
+			</td>
 			<td>{row.funding}</td>
 			<td>
-				<div class="flex flex-wrap gap-2">
-					<a
-						class="{button} bg-white"
-						href="?depuis={data.from}&modifier={row.id}#ligne"
-						aria-label="Modifier {row.label} {row.year}"
-					>
-						Modifier
+				{#if write}
+					<a href="/budget/investissements/{row.id}?depuis={data.from}">
+						Modifier<span class="sr-only"> : {row.label} {row.year}</span>
 					</a>
-					<Form action="?/remove">
-						<input type="hidden" name="item" value={row.id} />
-						<Button variant="danger" aria-label="Supprimer {row.label} {row.year}">
-							Supprimer
-						</Button>
-					</Form>
-				</div>
+				{/if}
 			</td>
 		{/snippet}
 	</DataTable>
 </Card>
-
-<div id="ligne">
-	<Card title={item ? 'Modifier un achat' : 'Ajouter un achat'}>
-		{#key item?.id}
-			<Form action="?/save">
-				<input type="hidden" name="item" value={item?.id ?? ''} />
-				<div class="grid gap-3 sm:grid-cols-3">
-					<Field label="Famille" name="family" value={item?.family} required />
-					<Field label="Désignation" name="label" value={item?.label} required />
-					<Field
-						label="Nature"
-						name="nature"
-						options={[
-							['asset', 'Investissement'],
-							['expense', 'Charge (petit matériel)']
-						]}
-						value={item && !item.isAsset ? 'expense' : 'asset'}
-					/>
-					<Field
-						label="Année"
-						name="year"
-						format="integer"
-						value={item?.year ?? data.from}
-						required
-					/>
-					<Field label="Trimestre" name="quarter" format="integer" value={item?.quarter ?? ''} />
-					<Field
-						label="Quantité"
-						name="quantity"
-						format="integer"
-						value={item?.quantity ?? 1}
-						required
-					/>
-					<Field
-						label="Prix unitaire (€)"
-						name="unitPrice"
-						format="decimal"
-						value={item ? toDecimalString(item.unitPriceCents) : ''}
-						required
-					/>
-					<Field label="Financement" name="funding" value={item?.funding} />
-					<Field
-						label="Durée d’amortissement (ans)"
-						name="depreciationYears"
-						format="integer"
-						value={item?.depreciationYears ?? 5}
-						required
-					/>
-					<Field label="Priorité" name="priority" format="integer" value={item?.priority ?? ''} />
-				</div>
-				<label class="flex gap-2">
-					<input type="checkbox" name="approved" checked={item?.approved ?? true} /> Validé
-				</label>
-				<div><Button>Enregistrer l’achat</Button></div>
-			</Form>
-		{/key}
-	</Card>
-</div>

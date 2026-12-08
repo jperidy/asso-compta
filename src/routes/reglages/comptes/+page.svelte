@@ -1,23 +1,22 @@
 <script lang="ts">
 	import { button, fullControl } from '#lib/components/ui/styles';
 	import AccountSearch from '#lib/components/AccountSearch.svelte';
-	import CategoryForm from '#lib/components/CategoryForm.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
-	import Field from '#lib/components/ui/Field.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
-	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { topics, type Topic } from '#lib/domain/assistant';
 
 	let { data } = $props();
-	const edited = $derived(data.allCategories.find((c) => c.id === data.editing));
 	const labels = $derived(new Map(data.accounts.map((a) => [a.code, a.label])));
 </script>
 
-<PageHeader title="Catégories et comptes" />
+<PageHeader title="Catégories et comptes">
+	<Button href="/reglages/comptes/categories/nouvelle">Nouvelle catégorie</Button>
+	<Button href="/reglages/comptes/sous-compte" variant="secondary">Ajouter un sous-compte</Button>
+</PageHeader>
 
 <div class="bg-primary-soft rounded-xl p-4 text-sm">
 	<p>
@@ -27,20 +26,7 @@
 	</p>
 </div>
 
-{#if edited}
-	<Card
-		title="Modifier « {edited.label} »"
-		description="Les écritures déjà enregistrées ne changent pas."
-	>
-		{#key edited.id}<CategoryForm accounts={data.accounts} category={edited} />{/key}
-	</Card>
-{/if}
-
 <Card title="Catégories">
-	<details class="border-line rounded-xl border p-4">
-		<summary class="cursor-pointer font-medium">Nouvelle catégorie</summary>
-		<div class="mt-3"><CategoryForm accounts={data.accounts} /></div>
-	</details>
 	<FilterForm>
 		<SearchField
 			label="Rechercher"
@@ -80,7 +66,13 @@
 				<span class="text-muted block text-xs">{labels.get(c.accountCode)}</span>
 			</td>
 			<td>
-				<a class={button} href="?modifier={c.id}" aria-label="Modifier {c.label}">Modifier</a>
+				<a
+					class={button}
+					href="/reglages/comptes/categories/{c.id}"
+					aria-label="Modifier {c.label}"
+				>
+					Modifier
+				</a>
 			</td>
 		{/snippet}
 	</DataTable>
@@ -92,28 +84,4 @@
 		versions au 1er janvier 2026. Un compte ne se supprime pas : il se désactive.
 	</p>
 	<AccountSearch accounts={data.accounts} />
-	<details class="border-line rounded-xl border p-4">
-		<summary class="cursor-pointer font-medium">Ajouter un sous-compte</summary>
-		<div class="mt-3 flex flex-col gap-3">
-			<p class="text-sm">
-				Un sous-compte précise un compte existant en ajoutant des chiffres à son numéro. Par
-				exemple, 61551 « Entretien des moteurs » détaille le compte 6155 « Entretien sur biens
-				mobiliers ». Les totaux du compte parent restent justes. Demandez à votre cabinet s’il
-				souhaite ce niveau de détail.
-			</p>
-			<Form action="?/addAccount">
-				<div class="grid items-start gap-4 sm:grid-cols-2">
-					<Field
-						label="Numéro"
-						name="code"
-						format="account"
-						hint="Commence par un numéro existant"
-						required
-					/>
-					<Field label="Libellé" name="label" required />
-				</div>
-				<div><Button variant="secondary">Ajouter le compte</Button></div>
-			</Form>
-		</div>
-	</details>
 </Card>

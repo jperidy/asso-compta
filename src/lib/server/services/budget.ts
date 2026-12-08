@@ -323,10 +323,17 @@ export async function prefillNextBudget(year: number) {
 	return missing.length;
 }
 
-export const listInvestments = () =>
-	db().investmentItem.findMany({
-		orderBy: [{ year: 'asc' }, { family: 'asc' }, { id: 'asc' }]
-	});
+export const listInvestments = async () =>
+	(
+		await db().investmentItem.findMany({
+			include: { assetLines: { select: { amountCents: true } } },
+			orderBy: [{ year: 'asc' }, { family: 'asc' }, { id: 'asc' }]
+		})
+	).map(({ assetLines, ...item }) => ({
+		...item,
+		// What the inventory says was bought for this line of the plan
+		realizedCents: assetLines.reduce((sum, line) => sum + line.amountCents, 0)
+	}));
 
 export interface InvestmentInput {
 	family: string;

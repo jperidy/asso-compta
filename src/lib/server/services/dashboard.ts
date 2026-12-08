@@ -3,6 +3,7 @@ import { expectedCents } from '#lib/domain/sales-import';
 import { db } from '../db';
 import { countOpen } from './bank';
 import { integrityReport } from './integrity';
+import { dueEquipment } from './inventory';
 
 export async function dashboard(now = today(), role?: string) {
 	const organization = await db().organization.findUnique({ where: { id: 1 } });
@@ -74,6 +75,7 @@ export async function dashboard(now = today(), role?: string) {
 	const bank = await db().bankAccount.findFirst({ orderBy: { balanceDate: 'asc' } });
 	return {
 		bankOpen: await countOpen(),
+		dueEquipment: await dueEquipment(now),
 		bankStale: bank && bank.balanceDate < addDays(now, -31) ? bank.balanceDate : null,
 		year,
 		spentCents: spent._sum.amountCents ?? 0,
