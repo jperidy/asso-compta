@@ -35,7 +35,12 @@ export async function verifyPassword(password: string, stored: string) {
 
 export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export async function login(email: string, password: string) {
+/** Counts the failures: five in a row lock the address for a while */
+export async function checkPassword(
+	email: string,
+	password: string,
+	refusal = 'Mot de passe incorrect.'
+) {
 	const key = email.trim().toLowerCase();
 	const attempt = await db().loginAttempt.findUnique({ where: { email: key } });
 	if (attempt?.lockedUntil && attempt.lockedUntil > new Date()) {
@@ -54,9 +59,14 @@ export async function login(email: string, password: string) {
 			create: { email: key, ...data },
 			update: data
 		});
-		throw new BusinessError('Adresse e-mail ou mot de passe incorrect.');
+		throw new BusinessError(refusal);
 	}
 	await db().loginAttempt.deleteMany({ where: { email: key } });
+	return user;
+}
+
+export async function login(email: string, password: string) {
+	const user = await checkPassword(email, password, 'Adresse e-mail ou mot de passe incorrect.');
 	const token = randomBytes(32).toString('hex');
 	await db().session.create({
 		data: {

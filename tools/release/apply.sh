@@ -10,7 +10,7 @@ work=$2
 url=$3
 new="$work/new"
 backups="$HOME/asso-compta-backups"
-items=(build prisma package.json app.cjs prisma.config.mjs release-key.pem VERSION)
+items=(build prisma package.json app.cjs prisma.config.mjs release-key.pem install.sh VERSION)
 
 fail() {
 	echo "ERREUR : $*" >&2

@@ -342,7 +342,9 @@ compte GitHub : « Watch » > « Custom » > « Releases ».
 
 Faire d’abord une sauvegarde dans l’application, puis :
 
-- **cPanel / o2switch** : les deux commandes de l’installation (étape 4). Le script sauvegarde la
+- **cPanel / o2switch, depuis l’application** (installée en 0.1.6 ou plus) : Réglages > « Mettre à
+  jour », puis ressaisir son mot de passe. La page suit l’installation jusqu’au bout.
+- **cPanel / o2switch, au terminal** : les deux commandes de l’installation (étape 4). Le script sauvegarde la
   base et `data/`, met à jour et redémarre ; voir
   [ce qu’il fait et comment revenir en arrière](docs/deployment.md#le-script-installsh).
 - **Serveur Linux** : `sudo systemctl stop asso-compta`, puis `git pull`, `npm ci`,

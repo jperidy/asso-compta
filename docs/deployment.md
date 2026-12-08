@@ -187,6 +187,18 @@ que la version installée est refusée.
 
 Un `DATA_DIR` placé ailleurs que dans le dossier de l’application n’est pas sauvegardé par le script.
 
+### Depuis l’application
+
+Réglages > « Mettre à jour » lance, détaché de l’application, le `install.sh` **inclus dans la
+version installée** (donc couvert par sa signature), avec le numéro de la version annoncée. Il reçoit
+`DATABASE_URL` et aucun autre secret. Réservé aux administrateurs, mot de passe redemandé. Proposé
+seulement si le dossier contient `VERSION`, `release-key.pem` et `install.sh`, et si
+`~/nodevenv/<Application root>/24` existe ; ailleurs, la page affiche les commandes. L’état et le
+journal sont dans `~/asso-compta-update/`. Sans fin au bout de 30 minutes, l’essai est tenu pour
+échoué.
+
+Chaque version publiée doit garder `install.sh` dans son archive : `apply.sh` l’exige.
+
 La page Réglages annonce les nouvelles versions ; son bouton « Vérifier les mises à jour » évite
 d’attendre la vérification quotidienne. Une copie du projet indique son adresse à
 l’application par la même variable `RELEASES_URL`.

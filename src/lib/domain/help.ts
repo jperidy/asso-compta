@@ -122,6 +122,15 @@ export const help: { section: string; items: { question: string; steps: string[]
 		section: 'Comptabilité et administration',
 		items: [
 			{
+				question: 'Comment mettre à jour l’application ?',
+				steps: [
+					'Ouvrez Réglages (réservé aux administrateurs) et cliquez « Vérifier les mises à jour ».',
+					'Si une version est disponible, téléchargez d’abord une sauvegarde.',
+					'Cliquez « Mettre à jour », puis saisissez votre mot de passe. Si le bouton n’existe pas, suivez les commandes affichées.',
+					'Patientez : la page indique la fin de l’installation. Le numéro de version est en bas de cette page d’aide.'
+				]
+			},
+			{
 				question: 'Le cabinet comptable demande les comptes',
 				steps: [
 					'Menu « Comptabilité », choisissez l’exercice.',

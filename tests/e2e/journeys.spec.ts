@@ -688,6 +688,7 @@ test('is accessible on the remaining pages', async () => {
 		'/reglages/comptes/sous-compte',
 		'/reglages/utilisateurs',
 		'/reglages/utilisateurs/1',
+		'/reglages/mise-a-jour',
 		'/aide'
 	]) {
 		await page.goto(path);

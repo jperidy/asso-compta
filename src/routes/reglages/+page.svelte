@@ -22,7 +22,17 @@
 
 <PageHeader title="Réglages" />
 
-{#if data.outdated && data.latest}
+{#if data.run && data.run.state !== 'done'}
+	<p>
+		<a href="/reglages/mise-a-jour">
+			{data.run.state === 'running'
+				? `Mise à jour vers la version ${data.run.to} en cours`
+				: `La mise à jour vers la version ${data.run.to} a échoué`}
+		</a>
+	</p>
+{/if}
+
+{#if data.outdated && data.latest && data.run?.state !== 'running'}
 	<Card title="La version {data.latest.version} est disponible">
 		<p>
 			Vous utilisez la version {data.version}.
@@ -30,16 +40,20 @@
 				Voir ce qui change (nouvel onglet)
 			</a>
 		</p>
-		<p>
-			Avant de mettre à jour, créez et téléchargez une <a href="/reglages/sauvegardes">
-				sauvegarde
-			</a>.
-		</p>
-		{#if data.commands}
-			<p>Puis, dans le terminal du serveur (SSH) :</p>
-			<pre class="bg-surface overflow-x-auto rounded-lg p-3 text-sm">{data.commands}</pre>
+		{#if data.selfUpdate}
+			<div><Button href="/reglages/mise-a-jour">Mettre à jour</Button></div>
 		{:else}
-			<p>La marche à suivre est dans la documentation du projet, « Mettre à jour ».</p>
+			<p>
+				Avant de mettre à jour, créez et téléchargez une <a href="/reglages/sauvegardes">
+					sauvegarde
+				</a>.
+			</p>
+			{#if data.commands}
+				<p>Puis, dans le terminal du serveur (SSH) :</p>
+				<pre class="bg-surface overflow-x-auto rounded-lg p-3 text-sm">{data.commands}</pre>
+			{:else}
+				<p>La marche à suivre est dans la documentation du projet, « Mettre à jour ».</p>
+			{/if}
 		{/if}
 	</Card>
 {/if}

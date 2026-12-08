@@ -104,5 +104,7 @@ l'adresse de la page, ils marchent sans JavaScript.
 - Réglages : vue d’ensemble (e-mail, sauvegardes, nouvelle version), puis menu latéral.
 - « Vérifier les mises à jour », en bas de la vue d’ensemble, interroge le projet sans attendre le
   délai d’un jour.
+- Mettre à jour : Réglages > « Mettre à jour » > mot de passe. La page « Mise à jour » indique que
+  l’installation est en cours, puis son résultat, avec le journal en cas d’échec.
 - Restaurer : Réglages > Sauvegardes > choisir le fichier > garder ou non les comptes actuels >
   saisir RESTAURER.

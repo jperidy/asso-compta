@@ -33,9 +33,11 @@ node -e "new (require('better-sqlite3'))(':memory:')"
 echo "$version" >VERSION
 cp "$key" release-key.pem
 cp tools/release/apply.sh tools/release/backup-db.mjs .
+# The first installation trusts the key embedded in the downloaded script; the copy inside the
+# signed archive is the one the application runs to update itself
+sed -e "/@SIGNING_PUB@/{r $key" -e 'd}' tools/release/install.sh >install.sh
+cp install.sh "$out/install.sh"
 tar -czf "$out/asso-compta-$version.tar.gz" \
-	VERSION release-key.pem apply.sh backup-db.mjs package.json app.cjs prisma.config.mjs build prisma node_modules
-
-# The first installation trusts the key embedded in the downloaded script
-sed -e "/@SIGNING_PUB@/{r $key" -e 'd}' tools/release/install.sh >"$out/install.sh"
+	VERSION release-key.pem install.sh apply.sh backup-db.mjs package.json app.cjs prisma.config.mjs \
+	build prisma node_modules
 (cd "$out" && sha256sum "asso-compta-$version.tar.gz" >SHA256SUMS)
