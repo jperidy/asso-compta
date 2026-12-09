@@ -121,6 +121,15 @@ Une facture peut être payée en plusieurs fois (espèces puis carte, acompte pu
 moyen et son montant. Le reste à payer reste proposé au rapprochement tant qu’il n’est pas couvert, et une opération plus
 petite que la facture se rapproche en « paiement partiel ». Les espèces ne passent pas par la banque.
 
+Quand vous rapprochez à la main une opération dont le libellé ne nomme pas le fournisseur, l’application retient les premiers
+mots significatifs de ce libellé comme « alias » du fournisseur ou du client : la fois suivante, ils comptent comme un nom
+retrouvé. Dans Banque > Opérations, le traitement groupé accepte par défaut les rapprochements évidents (montant exact et
+nom ou numéro retrouvé) ; le menu « Sûreté minimale » permet d’accepter aussi les propositions dont le score atteint un seuil
+(montant à quelques centimes près compris), seules celles qui ont un unique meilleur candidat. Depuis une facture de vente,
+« Rapprocher avec la banque » propose les crédits du compte de même montant, comme pour une dépense. À la saisie d’une
+dépense, un message signale une dépense existante du même fournisseur, même montant et même référence (ou même date), et le
+contrôle des données liste les doublons probables.
+
 Chaque proposition affiche ses raisons. Ces limites ne bloquent rien : « Choisir moi-même une ou plusieurs factures » liste
 tout, avec les filtres « montant exact » et « cité dans le libellé », et l’écart est affiché avant de valider.
 
@@ -143,7 +152,9 @@ remettre, notes. Les documents (convention signée, avenants, courriers) se dép
 convention ») dit quelle convention explique une ligne du relevé : le total reçu ou versé se compare au montant prévu. Le
 rattachement ne comptabilise rien : l’opération garde son traitement. Le tableau de bord signale la fin d’une convention, un
 compte rendu à remettre et un versement attendu qui n’est pas arrivé. Une convention sans document ni opération se supprime ;
-sinon elle se résilie et reste consultable.
+sinon elle se résilie et reste consultable. Une convention peut désigner un financeur du budget : « Rattacher les opérations
+du financeur » rattache en une fois les opérations libres du bon sens dont le libellé reconnaît ce financeur, entre 30 jours
+avant le début et 60 jours après la fin de la convention.
 
 ## Chercher dans les listes
 
@@ -159,6 +170,15 @@ Groupé par ce que l’on fait : **Dépenses** (factures et frais), **Recettes**
 autres recettes et caisse), **Suivi de l’argent** (banque, budget, comptabilité), **Association**
 (contacts, inventaire), puis Réglages et Aide. Les modules désactivés disparaissent, et un titre sans
 entrée aussi.
+
+## Droits des utilisateurs
+
+Réglages > Utilisateurs > choisir la personne : le profil (administrateur, saisie, lecture) fixe le maximum, et
+« Accès par menu » restreint chaque partie (dépenses, devis et factures clients, autres recettes, banque, caisse,
+budget, comptabilité, contacts, conventions, inventaire) à « Aucun accès », « Lecture seule » ou « Lecture et saisie ».
+Une partie sans accès disparaît du menu et du tableau de bord, et ses pages sont refusées ; en lecture seule, les
+pages de saisie et les actions sont refusées. Le tableau de bord, l’aide et le profil restent ouverts à tous, les
+réglages restent réservés aux administrateurs.
 
 ## Réglages et sauvegardes
 

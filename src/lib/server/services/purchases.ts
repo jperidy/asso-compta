@@ -161,6 +161,24 @@ function validate(input: PurchaseInput) {
 	}
 }
 
+/** An earlier expense of the same supplier, amount and invoice number (or date) */
+export async function findDuplicate(
+	input: Pick<PurchaseInput, 'contactId' | 'amountCents' | 'invoiceDate' | 'supplierRef'>
+) {
+	if (!input.contactId) return null;
+	return db().purchase.findFirst({
+		where: {
+			cancelledAt: null,
+			contactId: input.contactId,
+			amountCents: input.amountCents,
+			...(input.supplierRef
+				? { supplierRef: input.supplierRef }
+				: { invoiceDate: input.invoiceDate })
+		},
+		select: { id: true, number: true }
+	});
+}
+
 export const createPurchase = (input: PurchaseInput, payment?: Payment) =>
 	db().$transaction((tx) => createPurchaseIn(tx, input, payment));
 

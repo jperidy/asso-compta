@@ -166,7 +166,9 @@ tied to one agreement (`BankTransaction.agreementId`), of the same sign as the m
 agreement; the line keeps its booking and its budget line. What is received is the sum of those
 lines, compared with the planned amount and the schedule. The records are not accounting documents:
 the accountant's own file stays the reference for the commitment (engagement hors bilan, fonds
-dédiés) of a subsidy, which the application does not compute.
+dédiés) of a subsidy, which the application does not compute. An agreement may name a budget
+funder (`Agreement.funderId`); attaching the recognised transfers only sets `agreementId` on free
+bank lines whose label the funder's words match, inside the agreement period (-30 / +60 days).
 
 ## Inventory and indicative depreciation
 

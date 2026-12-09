@@ -692,6 +692,51 @@ test('keeps an inventory of equipment', async () => {
 	await accessible();
 });
 
+test('pays an expense in two parts from the bank', async () => {
+	await page.goto('/depenses/nouvelle');
+	await page.getByText('Ajouter un nouveau fournisseur').click();
+	await field(/^Nom du nouveau fournisseur/).fill('Chantier naval');
+	await field(/^Objet de la dépense/).fill('Voile neuve');
+	await field(/^Montant total/).fill('100');
+	await choose(/^Catégorie\s\(obligatoire\)/, 'Carburant');
+	await field('Non, elle reste à payer').check();
+	await button('Enregistrer la dépense').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	const record = page.url();
+
+	await page.goto('/banque/importer');
+	await field(/^Relevé bancaire/).setInputFiles({
+		name: 'releve-voile.ofx',
+		mimeType: 'application/x-ofx',
+		buffer: Buffer.from(
+			statement({
+				balance: '1400.00',
+				start: '20270401',
+				end: '20270430',
+				lines: [
+					['P1', '20270410', '-40.00', 'CARTE CHANTIER NAVAL'],
+					['P2', '20270412', '-60.00', 'VIR CHANTIER NAVAL']
+				]
+			})
+		)
+	});
+	await button('Importer le relevé').click();
+	await expect(page.getByRole('status')).toContainText('2 opération(s) importée(s)');
+
+	await page.goto(`${record}/banque`);
+	await accessible();
+	await button(/^Associer en paiement partiel l’opération du .*CARTE CHANTIER NAVAL/).click();
+	await expect(page.getByText('Payée en partie')).toBeVisible();
+	await expect(page.getByText(/il reste 60,00/)).toBeVisible();
+	await accessible();
+
+	await page.goto(`${record}/banque`);
+	await expect(page.getByText(/Reste à rapprocher/)).toBeVisible();
+	await button(/^Associer l’opération du .*VIR CHANTIER NAVAL/).click();
+	await expect(page.getByText(/^Payée le/)).toBeVisible();
+	await accessible();
+});
+
 test('keeps a cash book and counts the cash', async () => {
 	await page.goto('/caisse');
 	await expect(page.getByRole('heading', { level: 1, name: 'Caisse' })).toBeVisible();

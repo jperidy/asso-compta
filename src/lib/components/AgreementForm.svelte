@@ -5,12 +5,14 @@
 
 	interface Props {
 		contacts: { id: number; name: string }[];
+		funders?: { id: number; name: string }[];
 		agreement?: {
 			reference: string;
 			title: string;
 			kind: keyof typeof agreementKinds;
 			incoming: boolean;
 			contactId: number | null;
+			funderId?: number | null;
 			signedDate: string;
 			startDate: string;
 			endDate: string;
@@ -20,7 +22,7 @@
 		};
 	}
 
-	let { contacts, agreement }: Props = $props();
+	let { contacts, funders = [], agreement }: Props = $props();
 </script>
 
 <div class="grid gap-4 sm:grid-cols-2">
@@ -53,6 +55,15 @@
 		value={agreement?.contactId ?? ''}
 		hint="Le financeur ou le partenaire, parmi vos contacts"
 	/>
+	{#if funders.length}
+		<Field
+			label="Financeur du budget"
+			name="funderId"
+			options={[['', 'Aucun'], ...funders.map((f): [number, string] => [f.id, f.name])]}
+			value={agreement?.funderId ?? ''}
+			hint="Pour retrouver automatiquement ses virements parmi les opérations bancaires"
+		/>
+	{/if}
 	<Field
 		label="Sens de l’argent"
 		name="direction"

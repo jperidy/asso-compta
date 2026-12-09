@@ -34,6 +34,7 @@
 	);
 	const options = $derived<[string, string][]>([
 		['', 'Choisir'],
+		['account:53', usualAccounts['53']!],
 		['account:58', usualAccounts['58']!],
 		...ordered.map((c): [string, string] => [
 			`category:${c.id}`,

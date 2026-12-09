@@ -49,6 +49,7 @@
 			options={[['', 'Hors résiliées'], ...Object.entries(agreementStates), ['toutes', 'Toutes']]}
 		/>
 	</FilterForm>
+	<p><a href="/conventions/export">Télécharger la liste (CSV)</a></p>
 	<DataTable
 		caption="Conventions"
 		columns={['Convention', 'Organisme', 'Période', 'Montant prévu', 'Reçu ou versé', 'État']}

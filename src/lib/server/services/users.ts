@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { serializePermissions } from '#lib/domain/permissions';
 import { digest as sessionDigest, hashPassword, verifyPassword } from '../auth';
 import { db } from '../db';
 import { BusinessError } from '../errors';
@@ -13,8 +14,9 @@ const digest = (token: string) => createHash('sha256').update(token).digest('hex
 
 export async function listUsers() {
 	const users = await db().user.findMany({ orderBy: { name: 'asc' } });
-	return users.map(({ id, name, email, role, active, passwordHash }) => ({
+	return users.map(({ id, name, email, role, active, passwordHash, permissions }) => ({
 		id,
+		permissions,
 		name,
 		email,
 		role,
@@ -111,14 +113,22 @@ export async function choosePassword(token: string, password: string) {
 	return user;
 }
 
-export async function updateUser(id: number, role: Role, active: boolean) {
+export async function updateUser(
+	id: number,
+	role: Role,
+	active: boolean,
+	chosen: Record<string, string> = {}
+) {
 	if (role !== 'ADMIN' || !active) {
 		const others = await db().user.count({
 			where: { role: 'ADMIN', active: true, passwordHash: { not: '' }, NOT: { id } }
 		});
 		if (!others) throw new BusinessError('Il faut conserver au moins un administrateur actif.');
 	}
-	await db().user.update({ where: { id }, data: { role, active } });
+	await db().user.update({
+		where: { id },
+		data: { role, active, permissions: serializePermissions(chosen, role) }
+	});
 	if (!active) {
 		await db().session.deleteMany({ where: { userId: id } });
 		await db().userToken.deleteMany({ where: { userId: id } });

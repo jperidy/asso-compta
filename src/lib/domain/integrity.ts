@@ -1,3 +1,4 @@
+import { addDays } from './dates';
 import { totals } from './sales';
 
 export interface CheckEntry {
@@ -13,6 +14,16 @@ export interface CheckEntry {
 }
 
 export interface CheckData {
+	today: string;
+	/** Payments recorded on expenses and invoices, with the entry that posts them */
+	payments: { id: number; entryId: number | null }[];
+	agreements: {
+		id: number;
+		endDate: string;
+		amountCents: number;
+		settledCents: number;
+		cancelled: boolean;
+	}[];
 	years: { id: number; label: string; startDate: string; endDate: string }[];
 	accountCodes: string[];
 	entries: CheckEntry[];
@@ -23,6 +34,9 @@ export interface CheckData {
 		paidCents: number;
 		cancelled: boolean;
 		matched: boolean;
+		contactId?: number | null;
+		supplierRef?: string;
+		invoiceDate?: string;
 	}[];
 	sales: {
 		id: number;
@@ -50,6 +64,29 @@ export interface Finding {
 	count: number;
 	/** Technical references only (numbers, identifiers): no name, label or amount of the association */
 	refs: string[];
+}
+
+/** Expenses that look entered twice: same supplier and amount, with the same invoice number or date */
+export function duplicatePurchases(
+	purchases: {
+		id: number;
+		amountCents: number;
+		cancelled: boolean;
+		contactId?: number | null;
+		supplierRef?: string;
+		invoiceDate?: string;
+	}[]
+) {
+	const groups = new Map<string, number[]>();
+	for (const p of purchases) {
+		if (p.cancelled || !p.contactId) continue;
+		const sign = p.supplierRef
+			? `ref:${p.supplierRef.trim().toUpperCase()}`
+			: `date:${p.invoiceDate}`;
+		const key = `${p.contactId}|${p.amountCents}|${sign}`;
+		groups.set(key, [...(groups.get(key) ?? []), p.id]);
+	}
+	return [...groups.values()].filter((ids) => ids.length > 1);
 }
 
 const shown = 15;
@@ -197,7 +234,86 @@ export function checkIntegrity(data: CheckData): Finding[] {
 			.map((s) => `facture ${s.id}`)
 	];
 
+	const reversed = new Set(
+		data.entries.flatMap((e) => (e.reversesId === null ? [] : [e.reversesId]))
+	);
+	const brokenPayments = data.payments.filter(
+		(p) => p.entryId !== null && (!byId.has(p.entryId) || reversed.has(p.entryId))
+	);
+
+	// The cash account must never hold less than nothing, whatever the day
+	const cashLines = data.entries
+		.map((entry) => ({
+			entry,
+			cents: sum(
+				entry.lines.filter((l) => l.accountCode === '53').map((l) => l.debitCents - l.creditCents)
+			)
+		}))
+		.filter((x) => x.cents !== 0)
+		.sort((a, b) => a.entry.date.localeCompare(b.entry.date) || a.entry.id - b.entry.id);
+	let running = 0;
+	const negativeCash = new Set<string>();
+	for (const { entry, cents } of cashLines) {
+		running += cents;
+		if (running < 0) negativeCash.add(entry.date);
+	}
+
+	// Cash that waited on 471 for too long: nobody tied it to an invoice or an expense
+	const waitingCash = data.entries.filter(
+		(entry) =>
+			entry.sourceType === 'OPERATION' &&
+			entry.reversesId === null &&
+			!reversed.has(entry.id) &&
+			entry.date < addDays(data.today, -90) &&
+			entry.lines.some((l) => l.accountCode === '471') &&
+			entry.lines.some((l) => l.accountCode === '53')
+	);
+
+	const shortAgreements = data.agreements.filter(
+		(a) =>
+			!a.cancelled &&
+			a.amountCents > 0 &&
+			a.endDate &&
+			a.endDate < data.today &&
+			a.settledCents < a.amountCents / 2
+	);
+
 	return [
+		...finding(
+			'payment-entry',
+			'error',
+			'Paiements dont l’écriture est introuvable ou annulée',
+			'Le paiement est enregistré sur la pièce mais son écriture a disparu ou a été contre-passée.',
+			brokenPayments.map((p) => `paiement ${p.id}`)
+		),
+		...finding(
+			'cash-negative',
+			'warning',
+			'Caisse négative',
+			'La caisse ne peut pas contenir moins que zéro : un encaissement en espèces manque, ou une sortie est en trop. Comptez la caisse pour le constater.',
+			[...negativeCash].sort().map((date) => `le ${date}`)
+		),
+		...finding(
+			'cash-waiting',
+			'warning',
+			'Espèces en attente depuis plus de 90 jours',
+			'Ces mouvements de caisse n’ont pas été rattachés à une facture ou à une dépense.',
+			waitingCash.map(entryRef)
+		),
+		...finding(
+			'agreement-short',
+			'warning',
+			'Conventions terminées dont moins de la moitié est reçue ou versée',
+			'Vérifiez que les opérations bancaires sont rattachées, ou que le solde est bien attendu.',
+			shortAgreements.map((a) => `convention ${a.id}`)
+		),
+		...finding(
+			'purchase-duplicate',
+			'warning',
+			'Dépenses qui semblent saisies en double',
+			'Même fournisseur, même montant et même numéro de facture (ou même date). Annulez l’une des deux si c’est un doublon.',
+			duplicatePurchases(data.purchases).map((ids) => `dépenses ${ids.join(', ')}`)
+		),
 		...finding(
 			'entry-unbalanced',
 			'error',

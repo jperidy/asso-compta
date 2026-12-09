@@ -6,6 +6,12 @@ import { nextSequence, post, reverseSource } from './ledger';
 import { payPurchaseIn } from './purchases';
 import { payInvoiceIn } from './sales';
 
+/** Words banks print for a deposit of notes and coins or a withdrawal */
+export const looksLikeCash = (label: string) =>
+	/\b(VERST?|VERSEMENT|DEPOT|DEP\.?|ESPECES?|ESP|REMISE ESP|RETRAIT|DAB|AUTOMATE|GAB)\b/i.test(
+		label.normalize('NFD').replace(/\p{Diacritic}/gu, '')
+	);
+
 export type MovementKind =
 	| 'invoice'
 	| 'expense'
@@ -36,6 +42,8 @@ function kindOf(entry: {
 	const has = (code: string) => entry.lines.some((l) => l.accountCode === code);
 	if (entry.sourceType === 'CASHCOUNT') return 'count';
 	if (entry.sourceType === 'SALE') return 'invoice';
+	// A bank line booked against the cash account: a deposit or a withdrawal
+	if (entry.sourceType === 'BANK') return cash > 0 ? 'withdrawal' : 'deposit';
 	if (entry.sourceType === 'PURCHASE') return 'expense';
 	if (entry.sourceType === 'OPERATION') {
 		if (has(accounts.suspense)) return cash > 0 ? 'pendingIn' : 'pendingOut';
@@ -81,8 +89,31 @@ export async function cashBook() {
 			};
 		})
 		.reverse();
+	// Bank lines that read like cash and are still to be handled: the deposit machine, cash counter...
+	const cashLike = (
+		await db().bankTransaction.findMany({
+			where: {
+				posted: false,
+				ignored: false,
+				archived: false,
+				matches: { none: {} },
+				account: { accountCode: accounts.bank }
+			},
+			orderBy: [{ date: 'desc' }, { id: 'desc' }],
+			take: 500
+		})
+	)
+		.filter((line) => looksLikeCash(line.label))
+		.slice(0, 20)
+		.map((line) => ({
+			id: line.id,
+			date: line.date,
+			label: line.label,
+			amountCents: line.amountCents
+		}));
 	return {
 		balanceCents,
+		cashLike,
 		movements,
 		pending: movements.filter((m) => m.kind === 'pendingIn' || m.kind === 'pendingOut'),
 		counts: counts.map((c) => ({

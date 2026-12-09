@@ -116,4 +116,13 @@ describe('agreements', () => {
 		await agreements.deleteAgreement(other.id);
 		expect((await integrityReport()).text).toContain('Aucune anomalie');
 	});
+
+	it('flags a finished agreement that is mostly unpaid', async () => {
+		const old = await agreements.createAgreement(
+			input({ title: 'Ancienne', startDate: '2025-01-01', endDate: '2025-12-31' })
+		);
+		expect(old.id).toBeGreaterThan(0);
+		const found = (await integrityReport()).findings.map((f) => f.code);
+		expect(found).toContain('agreement-short');
+	});
 });

@@ -2,6 +2,7 @@
 	import Attachments from '#lib/components/Attachments.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
+	import Form from '#lib/components/ui/Form.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -43,6 +44,12 @@
 			<div>
 				<dt class="text-muted text-sm">Organisme</dt>
 				<dd><a href="/contacts/{agreement.contact.id}">{agreement.contact.name}</a></dd>
+			</div>
+		{/if}
+		{#if agreement.funder}
+			<div>
+				<dt class="text-muted text-sm">Financeur du budget</dt>
+				<dd>{agreement.funder.name}</dd>
 			</div>
 		{/if}
 		<div>
@@ -117,6 +124,11 @@
 				{agreement.transactions.length ? 'Gérer les opérations' : 'Rattacher une opération'}
 			</Button>
 			<Button href={carry(`${base}/echeances`)} variant="secondary">Gérer l’échéancier</Button>
+			{#if agreement.funder}
+				<Form action="?/recognise">
+					<Button variant="secondary">Rattacher les opérations de {agreement.funder.name}</Button>
+				</Form>
+			{/if}
 		</div>
 	{/if}
 </Card>

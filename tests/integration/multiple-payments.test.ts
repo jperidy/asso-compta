@@ -122,13 +122,13 @@ describe('an expense paid in several times', () => {
 		expect(await db().journalEntry.count({ where: { sourceType: 'PURCHASE', sourceId: id } })).toBe(
 			3
 		);
-		expect((await integrityReport()).text).toContain('Aucune anomalie');
+		expect((await integrityReport()).errors).toBe(0);
 
 		await purchases.unpayPurchase(id, current.invoicePayments[1]!.id);
 		current = await purchase(id);
 		expect(current.paymentDate).toBeNull();
 		expect(current.invoicePayments).toHaveLength(1);
-		expect((await integrityReport()).text).toContain('Aucune anomalie');
+		expect((await integrityReport()).errors).toBe(0);
 	});
 
 	it('keeps the payments when the amount of a settled expense changes', async () => {
@@ -150,7 +150,7 @@ describe('an expense paid in several times', () => {
 		expect(after.invoicePayments.map((p) => p.amountCents)).toEqual([5500]);
 		expect(after.invoicePayments[0]!.entryId).not.toBe(before.invoicePayments[0]!.entryId);
 		expect(after.paymentDate).toBe('2027-03-02');
-		expect((await integrityReport()).text).toContain('Aucune anomalie');
+		expect((await integrityReport()).errors).toBe(0);
 	});
 });
 
@@ -173,7 +173,7 @@ describe('bank lines paying one expense in parts', () => {
 		current = await purchase(id);
 		expect(current.paymentDate).toBe('2027-03-12');
 		expect((await bank.candidates()).some((c) => c.key === key)).toBe(false);
-		expect((await integrityReport()).text).toContain('Aucune anomalie');
+		expect((await integrityReport()).errors).toBe(0);
 
 		await bank.undo(first.id);
 		current = await purchase(id);
@@ -182,7 +182,7 @@ describe('bank lines paying one expense in parts', () => {
 		expect((await bank.candidates()).find((c) => c.key === key)?.amountCents).toBe(-4000);
 		await bank.undo(second.id);
 		expect((await purchase(id)).invoicePayments).toHaveLength(0);
-		expect((await integrityReport()).text).toContain('Aucune anomalie');
+		expect((await integrityReport()).errors).toBe(0);
 	});
 
 	it('links the card part of an expense also paid in cash, and no more', async () => {
@@ -223,12 +223,12 @@ describe('an invoice paid with several means', () => {
 		doc = await db().salesDocument.findUniqueOrThrow({ where: { id } });
 		expect(doc.status).toBe('PAID');
 		expect(doc.paymentMethod).toBe('CHEQUE');
-		expect((await integrityReport()).text).toContain('Aucune anomalie');
+		expect((await integrityReport()).errors).toBe(0);
 		const paid = await db().invoicePayment.findMany({ where: { salesDocumentId: id } });
 		await sales.unpayInvoice(id, paid[1]!.id);
 		doc = await db().salesDocument.findUniqueOrThrow({ where: { id } });
 		expect(doc.status).toBe('ISSUED');
-		expect((await integrityReport()).text).toContain('Aucune anomalie');
+		expect((await integrityReport()).errors).toBe(0);
 	});
 
 	it('is paid in parts by two bank lines', async () => {
@@ -241,6 +241,15 @@ describe('an invoice paid with several means', () => {
 		await bank.reconcile(second.id, [key]);
 		expect((await db().salesDocument.findUniqueOrThrow({ where: { id } })).status).toBe('PAID');
 		await expect(sales.unpayInvoice(id)).rejects.toThrow('rapproché');
-		expect((await integrityReport()).text).toContain('Aucune anomalie');
+		expect((await integrityReport()).errors).toBe(0);
+	});
+
+	it('is told when a payment has lost its entry', async () => {
+		const id = await expense(2000, 'Corde');
+		await purchases.payPurchase(id, { paymentDate: '2027-03-04', paymentMethod: 'CARD' });
+		const payment = await db().invoicePayment.findFirstOrThrow({ where: { purchaseId: id } });
+		await db().invoicePayment.update({ where: { id: payment.id }, data: { entryId: 999999 } });
+		const found = (await integrityReport()).findings.map((f) => f.code);
+		expect(found).toContain('payment-entry');
 	});
 });

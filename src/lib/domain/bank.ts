@@ -190,6 +190,8 @@ export interface Candidate {
 	dueDate?: string | null;
 	/** Numbers printed on the invoice, which a bank label may repeat */
 	refs?: string[];
+	/** Wordings of earlier bank labels the user tied to this supplier or customer */
+	aliases?: string[];
 }
 
 export const dayGap = (a: string, b: string) =>
@@ -226,9 +228,29 @@ export function cites(label: string, refs: string[] = []) {
 	});
 }
 
+const known = (label: string, aliases: string[] = []) => {
+	const present = new Set(words(label));
+	return aliases.some((alias) => {
+		const wanted = words(alias);
+		return wanted.length > 0 && wanted.every((word) => present.has(word));
+	});
+};
+
+const namedIn = (label: string, candidate: Candidate) =>
+	mentions(label, candidate.name) || known(label, candidate.aliases);
+
+/** The part of a bank label worth remembering for a supplier: its first meaningful words */
+export function aliasOf(label: string) {
+	const kept = normalizeLabel(label)
+		.split(/[^A-Z0-9]+/)
+		.filter((word) => word.length > 2 && !commonWords.has(word) && !/\d{3}/.test(word));
+	const alias = kept.slice(0, 3).join(' ');
+	return alias.length >= 5 ? alias : null;
+}
+
 /** Something other than the amount and the date ties the candidate to the line */
 export const isTied = (line: { label: string }, candidate: Candidate) =>
-	mentions(line.label, candidate.name) || cites(line.label, candidate.refs);
+	namedIn(line.label, candidate) || cites(line.label, candidate.refs);
 
 /** An open invoice older than this is only believable when the label names it */
 const staleAfterDays = 360;
@@ -282,7 +304,7 @@ export function matchScore(
 }
 
 const explain = (line: DatedAmount & { label: string }, candidate: Candidate) => {
-	const named = mentions(line.label, candidate.name);
+	const named = namedIn(line.label, candidate);
 	const cited = cites(line.label, candidate.refs);
 	return {
 		named,
@@ -403,9 +425,17 @@ export function hintFor(
 /** Suggestions safe enough to be accepted in bulk: one tied candidate that no other line wants */
 export function obviousMatches<Line extends DatedAmount & { id: number; label: string }>(
 	lines: Line[],
-	candidates: Candidate[]
+	candidates: Candidate[],
+	minScore?: number
 ) {
 	const found = lines.flatMap((line) => {
+		if (minScore !== undefined) {
+			// A chosen threshold accepts the one best-scored candidate that reaches it, near amounts included
+			const ranked = suggest(line, candidates);
+			const top = ranked[0];
+			if (!top || top.score < minScore || ranked[1]?.score === top.score) return [];
+			return [{ lineId: line.id, key: top.key }];
+		}
 		const suggestions = suggest(line, candidates).filter((c) => c.difference === 0);
 		let tied = suggestions.filter((c) => c.named || c.cited);
 		// Without a name, a payment recorded on the same day is just as telling
@@ -419,6 +449,7 @@ export function obviousMatches<Line extends DatedAmount & { id: number; label: s
 
 /** Accounts offered directly as the nature of an operation */
 export const usualAccounts: Record<string, string> = {
+	'53': 'Caisse : versement ou retrait d’espèces',
 	'58': 'Virement entre mes comptes',
 	'164': 'Emprunt : capital reçu ou remboursé',
 	'6611': 'Emprunt : intérêts'

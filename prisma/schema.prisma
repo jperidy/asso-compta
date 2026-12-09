@@ -130,6 +130,8 @@ model User {
   name         String
   passwordHash String      @default("")
   role         Role        @default(VIEWER)
+  /// Areas where this user has less than the profile allows, e.g. "banque:read,caisse:none"
+  permissions  String      @default("")
   active       Boolean     @default(true)
   sessions     Session[]
   tokens       UserToken[]
@@ -220,6 +222,7 @@ model Contact {
   purchases         Purchase[]
   sales             SalesDocument[]
   agreements        Agreement[]
+  aliases           SupplierAlias[]
 }
 
 model Purchase {
@@ -578,9 +581,10 @@ model InvestmentItem {
 
 /// Who gives subsidies, recognised by words of the bank label
 model Funder {
-  id       Int    @id @default(autoincrement())
-  name     String @unique
-  patterns String
+  id         Int         @id @default(autoincrement())
+  name       String      @unique
+  patterns   String
+  agreements Agreement[]
 }
 
 /// A priced item offered on quotes; a quote copies it, so later price changes never alter it
@@ -712,6 +716,8 @@ model Agreement {
   incoming       Boolean                @default(true)
   contactId      Int?
   contact        Contact?               @relation(fields: [contactId], references: [id])
+  funderId       Int?
+  funder         Funder?                @relation(fields: [funderId], references: [id])
   signedDate     String                 @default("")
   startDate      String                 @default("")
   endDate        String                 @default("")
@@ -735,4 +741,14 @@ model AgreementInstalment {
   dueDate     String
   amountCents Int
   label       String    @default("")
+}
+
+/// Words of a bank label learned from a manual match: they name the contact next time
+model SupplierAlias {
+  id        Int     @id @default(autoincrement())
+  contactId Int
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  pattern   String
+
+  @@unique([contactId, pattern])
 }

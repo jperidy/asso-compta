@@ -27,6 +27,7 @@
 		if (m.sourceType === 'SALE') return `/ventes/${m.sourceId}`;
 		if (m.sourceType === 'CASHCOUNT') return `/caisse/comptage/${m.sourceId}`;
 		if (m.sourceType === 'OPERATION') return `/operations/${m.sourceId}`;
+		if (m.sourceType === 'BANK') return `/banque/operations/${m.sourceId}`;
 		return undefined;
 	}
 	const toJustify = $derived(book.counts.filter((c) => c.needsNote));
@@ -80,6 +81,26 @@
 	</Card>
 {/if}
 
+{#if book.cashLike.length}
+	<Card
+		title="Opérations bancaires qui ressemblent à des espèces"
+		description="Un dépôt à l’automate, un retrait… Ouvrez l’opération et choisissez la nature « Caisse : versement ou retrait d’espèces » ; cochez « Créer ensuite une règle » pour que les suivantes (par exemple « VERST DEPOT AUTOMATE ») soient reconnues seules."
+	>
+		<ul class="divide-line divide-y">
+			{#each book.cashLike as line (line.id)}
+				<li class="flex flex-wrap items-center justify-between gap-3 py-2">
+					<span>{formatDate(line.date)} - {line.label} - <Money cents={line.amountCents} /></span>
+					{#if write}
+						<a href="/banque/operations/{line.id}">
+							Identifier<span class="sr-only"> : {line.label}</span>
+						</a>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	</Card>
+{/if}
+
 {#if book.pending.length}
 	<Card
 		title="Espèces à affecter"
@@ -103,6 +124,7 @@
 {/if}
 
 <Card title="Mouvements">
+	<p><a href="/caisse/export">Télécharger le livre de caisse (CSV)</a></p>
 	<DataTable
 		caption="Mouvements de caisse, du plus récent au plus ancien"
 		columns={['Date', 'Libellé', 'Nature', 'Entrée ou sortie', 'Solde']}

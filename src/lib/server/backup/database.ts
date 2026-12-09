@@ -29,6 +29,8 @@ export const models = [
 	'equipmentCategory',
 	'fleet',
 	'equipment',
+	'funder',
+	'supplierAlias',
 	'agreement',
 	'agreementInstalment',
 	'attachment',
@@ -47,7 +49,6 @@ export const models = [
 	'externalAccountMap',
 	'bankRule',
 	'budget',
-	'funder',
 	'product'
 ] as const;
 

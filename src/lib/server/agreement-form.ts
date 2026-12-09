@@ -10,6 +10,7 @@ export const readAgreement = (data: FormData): AgreementInput => {
 			kind: z.enum(['SUBSIDY', 'PARTNERSHIP', 'PREMISES', 'SERVICE', 'SPONSORSHIP', 'OTHER']),
 			direction: z.enum(['in', 'out']).default('in'),
 			contactId: optionalId,
+			funderId: optionalId,
 			signedDate: optionalDate,
 			startDate: optionalDate,
 			endDate: optionalDate,

@@ -49,6 +49,15 @@ first two: the hourly staff costs they rest on reach the browser of an editor, t
 lists them in the settings stays administrator-only. Changing one's e-mail address asks for the
 current password, as the address receives the reset links.
 
+On top of the role, an administrator can restrict a user per area (`src/lib/domain/permissions.ts`:
+expenses, customer invoices, other revenue, bank, cash, budget, accounting, contacts, agreements,
+inventory): no access, read only, or read and entry. The role is the ceiling, so a viewer never gets
+entry. Only the exceptions are stored (`User.permissions`, e.g. `banque:read,caisse:none`). The hook
+(`src/hooks.server.ts`) refuses a path whose area is `none`, and a write when the level is `read`;
+the menu and the dashboard hide what the user cannot open. Paths outside the areas (dashboard, help,
+profile) stay open to every signed-in user, and settings stay administrator-only. The dashboard
+totals are not filtered by area.
+
 ## Data check
 
 `src/lib/domain/integrity.ts` runs read-only checks on the books: unbalanced or out-of-year entries,

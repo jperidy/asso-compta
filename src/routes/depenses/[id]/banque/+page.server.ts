@@ -12,7 +12,7 @@ export const load = async ({ params, url }) => {
 export const actions = {
 	link: action(async (data, { params, cookies }) => {
 		const { line, partial } = parse({ line: id, partial: text }, data);
-		await reconcile(line, [`purchase:${Number(params.id)}`], true, partial === 'yes');
+		await reconcile(line, [`purchase:${Number(params.id)}`], true, partial === 'yes', true);
 		redirectWith(
 			cookies,
 			cameFrom(data, `/depenses/${params.id}`),

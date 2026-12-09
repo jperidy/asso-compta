@@ -11,10 +11,11 @@ export const load = async ({ url, cookies }) => {
 	const state = isLineState(requested) ? requested : undefined;
 	const search = url.searchParams.get('texte') ?? '';
 	const year = Number(url.searchParams.get('annee')) || undefined;
+	const threshold = Number(url.searchParams.get('seuil')) || undefined;
 	const [overview, lines, obvious, proposals, waiting, candidates, years] = await Promise.all([
 		bank.overview(),
 		bank.listTransactions({ accountId, state, search, year }),
-		bank.obvious(),
+		bank.obvious(threshold),
 		bank.ruleProposals(),
 		bank.listTransactions({ state: 'a-traiter' }),
 		bank.candidates(),
@@ -44,6 +45,7 @@ export const load = async ({ url, cookies }) => {
 		search,
 		year,
 		years,
+		threshold,
 		pages,
 		obvious: obvious.map((m) => preview(m.lineId, names.get(m.key)!)),
 		hints,
@@ -54,8 +56,8 @@ export const load = async ({ url, cookies }) => {
 };
 
 export const actions = {
-	reconcile: action(async () => {
-		const count = await bank.reconcileObvious();
+	reconcile: action(async (_, { url }) => {
+		const count = await bank.reconcileObvious(Number(url.searchParams.get('seuil')) || undefined);
 		return { done: `${count} opération(s) rapprochée(s).` };
 	}),
 	rules: action(async () => {

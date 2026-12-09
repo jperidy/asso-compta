@@ -7,6 +7,7 @@
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import { roles } from '#lib/domain/labels';
 	import { isEnabled } from '#lib/domain/modules';
+	import { canSee } from '#lib/domain/permissions';
 
 	let { data, children } = $props();
 
@@ -57,7 +58,11 @@
 		)
 			.map(({ title, links }) => ({
 				title,
-				links: links.filter(([href]) => isEnabled(href, data.disabledModules))
+				links: links.filter(
+					([href]) =>
+						isEnabled(href, data.disabledModules) &&
+						(!data.user || canSee(data.user.role, data.user.permissions, href))
+				)
 			}))
 			.filter(({ links }) => links.length)
 	);

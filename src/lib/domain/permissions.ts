@@ -1,0 +1,79 @@
+export type Level = 'none' | 'read' | 'write';
+
+export interface Area {
+	id: string;
+	label: string;
+	/** Pages that belong to the area, by prefix */
+	paths: string[];
+}
+
+/** What a user can be given or refused, one entry per menu; settings are always for administrators */
+export const areas: Area[] = [
+	{ id: 'depenses', label: 'Dépenses', paths: ['/depenses'] },
+	{ id: 'ventes', label: 'Devis et factures clients', paths: ['/ventes'] },
+	{ id: 'recettes', label: 'Autres recettes', paths: ['/operations'] },
+	{ id: 'banque', label: 'Banque', paths: ['/banque'] },
+	{ id: 'caisse', label: 'Caisse', paths: ['/caisse'] },
+	{ id: 'budget', label: 'Budget', paths: ['/budget'] },
+	{ id: 'comptabilite', label: 'Comptabilité et exports', paths: ['/exports'] },
+	{ id: 'contacts', label: 'Contacts', paths: ['/contacts'] },
+	{ id: 'conventions', label: 'Conventions', paths: ['/conventions'] },
+	{ id: 'inventaire', label: 'Inventaire', paths: ['/inventaire'] }
+];
+
+export const levels: Record<Level, string> = {
+	none: 'Aucun accès',
+	read: 'Lecture seule',
+	write: 'Lecture et saisie'
+};
+
+const rank: Record<Level, number> = { none: 0, read: 1, write: 2 };
+
+/** The most a profile allows, whatever the areas say */
+const ceiling = (role: string): Level =>
+	role === 'VIEWER' ? 'read' : role === 'ADMIN' || role === 'EDITOR' ? 'write' : 'none';
+
+const isLevel = (value: string): value is Level => Object.hasOwn(rank, value);
+
+export function parsePermissions(value: string) {
+	const found: Record<string, Level> = {};
+	for (const part of value.split(',')) {
+		const [id, level] = part.trim().split(':');
+		if (id && level && isLevel(level) && areas.some((area) => area.id === id)) found[id] = level;
+	}
+	return found;
+}
+
+/** Only the exceptions are kept: an area left at the ceiling of the profile needs no entry */
+export function serializePermissions(chosen: Record<string, string>, role: string) {
+	const top = ceiling(role);
+	return areas
+		.flatMap(({ id }) => {
+			const level = chosen[id];
+			return level && isLevel(level) && rank[level] < rank[top] ? [`${id}:${level}`] : [];
+		})
+		.join(',');
+}
+
+export const areaOf = (path: string) =>
+	areas.find((area) =>
+		area.paths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+	);
+
+/** The level of a user on an area: the profile caps what the area grants */
+export function levelOn(role: string, permissions: string, areaId: string): Level {
+	const top = ceiling(role);
+	if (role === 'ADMIN') return top;
+	const chosen = parsePermissions(permissions)[areaId] ?? top;
+	return rank[chosen] < rank[top] ? chosen : top;
+}
+
+/** The level that decides whether a path may be opened; paths outside the areas are always open */
+export function levelForPath(role: string, permissions: string, path: string): Level {
+	const area = areaOf(path);
+	return area ? levelOn(role, permissions, area.id) : ceiling(role);
+}
+
+/** Whether a link of the menu or a dashboard task should be shown */
+export const canSee = (role: string, permissions: string, path: string) =>
+	levelForPath(role, permissions, path.split('?')[0]!) !== 'none';

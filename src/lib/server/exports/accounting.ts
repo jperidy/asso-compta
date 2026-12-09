@@ -8,6 +8,7 @@ import { db } from '../db';
 import { getOrganization } from '../services/directory';
 import { storage } from '../storage';
 import { bankCsv } from './bank';
+import { cashCsv } from './cash';
 
 export async function ledgerRows(fiscalYearId: number): Promise<FecRow[]> {
 	const [entries, accounts] = await Promise.all([
@@ -155,6 +156,7 @@ export async function accountantArchive(fiscalYearId: number) {
 		'balance.csv': strToU8(trialBalanceCsv(rows)),
 		'compte-de-resultat-provisoire.csv': strToU8(incomeStatementCsv(rows)),
 		'operations-bancaires.csv': strToU8(await bankCsv({ year: Number(year.endDate.slice(0, 4)) })),
+		'livre-de-caisse.csv': strToU8(await cashCsv(year.startDate, year.endDate)),
 		'LISEZMOI.txt': strToU8(
 			[
 				`${organization.name} - exercice ${year.label} (${year.startDate} au ${year.endDate})`,

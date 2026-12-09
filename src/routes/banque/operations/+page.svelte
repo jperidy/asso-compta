@@ -24,7 +24,7 @@
 	const batches = $derived(
 		[
 			{
-				action: '?/reconcile',
+				action: data.threshold ? `?/reconcile&seuil=${data.threshold}` : '?/reconcile',
 				label: 'Accepter les rapprochements évidents',
 				variant: 'primary' as const,
 				lines: data.obvious
@@ -41,11 +41,23 @@
 
 <PageHeader back={['/banque', 'Banque']} title="Opérations bancaires"></PageHeader>
 
-{#if batches.length}
+{#if batches.length || data.threshold}
 	<Card
 		title="Traitement groupé"
 		description="Commencez par les rapprochements : les règles ne touchent pas aux opérations qui peuvent régler une facture."
 	>
+		<form method="get" class="flex flex-wrap items-end gap-2 text-sm">
+			<label>
+				Sûreté minimale des propositions
+				<select name="seuil" class={fullControl} value={String(data.threshold ?? '')}>
+					<option value="">Évidentes seulement (montant exact, nom ou référence retrouvés)</option>
+					<option value="130">Score 130 : très probables</option>
+					<option value="100">Score 100 : probables</option>
+					<option value="80">Score 80 : plausibles, à relire</option>
+				</select>
+			</label>
+			<Button variant="secondary">Appliquer</Button>
+		</form>
 		{#each batches as batch (batch.action)}
 			<details>
 				<summary class="cursor-pointer font-medium">

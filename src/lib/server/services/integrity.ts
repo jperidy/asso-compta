@@ -8,7 +8,7 @@ import { sendMail } from './mail';
 import pkg from '../../../../package.json' with { type: 'json' };
 
 async function load(): Promise<CheckData> {
-	const [years, accounts, entries, purchases, sales] = await Promise.all([
+	const [years, accounts, entries, purchases, sales, payments, agreements] = await Promise.all([
 		db().fiscalYear.findMany(),
 		db().account.findMany({ select: { code: true } }),
 		db().journalEntry.findMany({
@@ -28,6 +28,9 @@ async function load(): Promise<CheckData> {
 			select: {
 				id: true,
 				amountCents: true,
+				contactId: true,
+				supplierRef: true,
+				invoiceDate: true,
 				invoicePayments: { select: { amountCents: true } },
 				cancelledAt: true,
 				bankMatches: { select: { id: true } }
@@ -51,15 +54,37 @@ async function load(): Promise<CheckData> {
 				invoicePayments: { select: { amountCents: true } },
 				bankMatches: { select: { id: true } }
 			}
+		}),
+		db().invoicePayment.findMany({ select: { id: true, entryId: true } }),
+		db().agreement.findMany({
+			select: {
+				id: true,
+				endDate: true,
+				amountCents: true,
+				cancelledAt: true,
+				transactions: { select: { amountCents: true } }
+			}
 		})
 	]);
 	return {
+		today: today(),
+		payments,
+		agreements: agreements.map((a) => ({
+			id: a.id,
+			endDate: a.endDate,
+			amountCents: a.amountCents,
+			cancelled: a.cancelledAt !== null,
+			settledCents: a.transactions.reduce((sum, t) => sum + Math.abs(t.amountCents), 0)
+		})),
 		years,
 		accountCodes: accounts.map((a) => a.code),
 		entries,
 		purchases: purchases.map((p) => ({
 			id: p.id,
 			amountCents: p.amountCents,
+			contactId: p.contactId,
+			supplierRef: p.supplierRef,
+			invoiceDate: p.invoiceDate,
 			paidCents: paidOf(p.invoicePayments),
 			cancelled: p.cancelledAt !== null,
 			matched: p.bankMatches.length > 0

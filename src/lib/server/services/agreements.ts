@@ -1,4 +1,5 @@
-import { isIsoDate } from '#lib/domain/dates';
+import { addDays, isIsoDate } from '#lib/domain/dates';
+import { funderOf } from '#lib/domain/funders';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import type { AgreementKind } from '../generated/prisma/client';
@@ -9,6 +10,7 @@ export interface AgreementInput {
 	kind: AgreementKind;
 	incoming: boolean;
 	contactId: number | null;
+	funderId?: number | null;
 	signedDate: string;
 	startDate: string;
 	endDate: string;
@@ -30,7 +32,12 @@ function validate(input: AgreementInput) {
 
 export const listAgreements = () =>
 	db().agreement.findMany({
-		include: { contact: true, instalments: true, transactions: { select: { amountCents: true } } },
+		include: {
+			contact: true,
+			funder: true,
+			instalments: true,
+			transactions: { select: { amountCents: true } }
+		},
 		orderBy: [{ startDate: 'desc' }, { id: 'desc' }]
 	});
 
@@ -39,6 +46,7 @@ export const getAgreement = (id: number) =>
 		where: { id },
 		include: {
 			contact: true,
+			funder: true,
 			instalments: { orderBy: [{ dueDate: 'asc' }, { id: 'asc' }] },
 			attachments: true,
 			transactions: { include: { account: true }, orderBy: [{ date: 'asc' }, { id: 'asc' }] }
@@ -60,6 +68,28 @@ export async function updateAgreement(id: number, input: AgreementInput) {
 		);
 	}
 	return db().agreement.update({ where: { id }, data: input });
+}
+
+/** Free bank lines whose wording names the agreement's funder, within its period, are tied to it */
+export async function attachRecognised(id: number) {
+	const agreement = await db().agreement.findUniqueOrThrow({
+		where: { id },
+		include: { funder: true }
+	});
+	if (agreement.cancelledAt) throw new BusinessError('Cette convention est résiliée.');
+	if (!agreement.funder) throw new BusinessError('Choisissez d’abord un financeur.');
+	const from = agreement.startDate ? addDays(agreement.startDate, -30) : '';
+	const until = agreement.endDate ? addDays(agreement.endDate, 60) : '9999-12-31';
+	const lines = (await freeLines(agreement.incoming)).filter(
+		(line) => funderOf(line.label, [agreement.funder!]) && line.date >= from && line.date <= until
+	);
+	if (lines.length) {
+		await db().bankTransaction.updateMany({
+			where: { id: { in: lines.map((l) => l.id) } },
+			data: { agreementId: id }
+		});
+	}
+	return lines.length;
 }
 
 export const setCancelled = (id: number, cancelled: boolean) =>

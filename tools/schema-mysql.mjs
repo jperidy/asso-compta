@@ -14,7 +14,7 @@ const long = {
 		quoteConditions: 'VarChar(2000)',
 		smtpPassword: 'VarChar(1000)'
 	},
-	User: { passwordHash: 'VarChar(500)' },
+	User: { passwordHash: 'VarChar(500)', permissions: 'VarChar(500)' },
 	Category: { explanation: 'VarChar(2000)', keywords: 'VarChar(2000)' },
 	Contact: { address: 'VarChar(500)', notes: 'VarChar(2000)' },
 	Purchase: { label: 'VarChar(500)' },

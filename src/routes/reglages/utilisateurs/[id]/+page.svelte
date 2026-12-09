@@ -5,9 +5,11 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { roles } from '#lib/domain/labels';
+	import { areas, levels, parsePermissions } from '#lib/domain/permissions';
 
 	let { data } = $props();
 	const account = $derived(data.account);
+	const chosen = $derived(parsePermissions(account.permissions));
 </script>
 
 <PageHeader
@@ -23,6 +25,23 @@
 			<label class="flex gap-2">
 				<input type="checkbox" name="active" checked={account.active} /> Actif
 			</label>
+			<fieldset class="flex flex-col gap-3">
+				<legend class="font-medium">Accès par menu</legend>
+				<p class="text-muted text-sm">
+					Le profil fixe le maximum : « Lecture » ne permet jamais la saisie. Un administrateur a
+					accès à tout. « Aucun accès » masque le menu et refuse ses pages.
+				</p>
+				{#each areas as area (area.id)}
+					<Field
+						label={area.label}
+						name="area-{area.id}"
+						options={Object.entries(levels).filter(
+							([level]) => account.role !== 'VIEWER' || level !== 'write'
+						)}
+						value={chosen[area.id] ?? (account.role === 'VIEWER' ? 'read' : 'write')}
+					/>
+				{/each}
+			</fieldset>
 		{/key}
 		<div class="flex flex-wrap gap-2">
 			<Button>Enregistrer</Button>

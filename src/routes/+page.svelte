@@ -9,13 +9,19 @@
 	import { formatDate } from '#lib/domain/dates';
 	import { isEnabled } from '#lib/domain/modules';
 	import { withOrigin } from '#lib/domain/navigation';
+	import { levelForPath } from '#lib/domain/permissions';
 	import { saleReference } from '#lib/domain/sales';
 
 	let { data } = $props();
-	const bankOn = $derived(isEnabled('/banque', data.disabledModules));
+	const levelOf = (path: string) =>
+		data.user ? levelForPath(data.user.role, data.user.permissions, path) : 'none';
+	const seen = (path: string) => levelOf(path.split('?')[0]!) !== 'none';
+	const bankOn = $derived(isEnabled('/banque', data.disabledModules) && seen('/banque'));
 	const bankOpen = $derived(bankOn ? data.bankOpen : 0);
 	const bankStale = $derived(bankOn ? data.bankStale : null);
-	const due = $derived(isEnabled('/inventaire', data.disabledModules) ? data.dueEquipment : []);
+	const due = $derived(
+		isEnabled('/inventaire', data.disabledModules) && seen('/inventaire') ? data.dueEquipment : []
+	);
 
 	interface Task {
 		href: string;
@@ -119,7 +125,7 @@
 			{ title: 'Brouillons à terminer', list: '/ventes', tasks: sales(data.drafts) },
 			{ title: 'Catégories à vérifier', list: '/depenses', tasks: purchases(data.toReview) },
 			{ title: 'Justificatifs manquants', list: '/depenses', tasks: purchases(data.missingFiles) }
-		].filter((group) => group.tasks.length)
+		].filter((group) => group.tasks.length && seen(group.list))
 	);
 
 	const urgency = (due: string) =>
@@ -128,9 +134,15 @@
 </script>
 
 <PageHeader title="Tableau de bord" description="L’essentiel et ce qui reste à faire.">
-	<Button href="/depenses/nouvelle">Ajouter une dépense</Button>
-	<Button href="/ventes/nouveau?type=devis" variant="secondary">Créer un devis</Button>
-	<Button href="/ventes/nouveau?type=factures" variant="secondary">Créer une facture client</Button>
+	{#if levelOf('/depenses') === 'write'}
+		<Button href="/depenses/nouvelle">Ajouter une dépense</Button>
+	{/if}
+	{#if levelOf('/ventes') === 'write'}
+		<Button href="/ventes/nouveau?type=devis" variant="secondary">Créer un devis</Button>
+		<Button href="/ventes/nouveau?type=factures" variant="secondary">
+			Créer une facture client
+		</Button>
+	{/if}
 </PageHeader>
 
 <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">

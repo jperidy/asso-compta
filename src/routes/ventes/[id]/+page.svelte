@@ -126,6 +126,9 @@
 				<Button href={carry(`/ventes/${sale.id}/reglement`)}>
 					{sale.invoicePayments.length ? 'Ajouter un règlement' : 'Enregistrer le règlement'}
 				</Button>
+				<Button href={carry(`/ventes/${sale.id}/banque`)} variant="secondary">
+					Rapprocher avec la banque
+				</Button>
 			</div>
 			{#if !sale.invoicePayments.length}
 				<Confirm
@@ -140,6 +143,9 @@
 			<div>
 				<Button href={carry(`/ventes/${sale.id}/reglement`)} variant="secondary">
 					Corriger les règlements
+				</Button>
+				<Button href={carry(`/ventes/${sale.id}/banque`)} variant="secondary">
+					Rapprocher avec la banque
 				</Button>
 			</div>
 		{:else}

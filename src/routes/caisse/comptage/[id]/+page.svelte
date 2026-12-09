@@ -31,6 +31,9 @@
 	{:else}
 		<p>Aucun écart.</p>
 	{/if}
+	<p>
+		<a href="/caisse/comptage/{count.id}/proces-verbal">Voir le procès-verbal d’arrêté de caisse</a>
+	</p>
 	{#if write && !count.cancelledAt && count.gapCents}
 		<Form action="?/explain">
 			<Field

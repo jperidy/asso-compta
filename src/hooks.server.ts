@@ -8,6 +8,7 @@ import { sessionCookie } from '#lib/server/session';
 import { requiredAccess } from '#lib/server/access';
 import { disabledModules, isSetupComplete } from '#lib/server/organization';
 import { isEnabled } from '#lib/domain/modules';
+import { levelForPath } from '#lib/domain/permissions';
 
 export const handle: Handle = async ({ event, resolve }) => {
 	if (building) return resolve(event);
@@ -24,6 +25,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (access === 'admin' && role !== 'ADMIN') error(403, 'Réservé aux administrateurs.');
 		if (access === 'write' && role === 'VIEWER') {
 			error(403, 'Votre profil permet uniquement la consultation.');
+		}
+		const level = levelForPath(role, event.locals.user.permissions, path);
+		if (level === 'none') error(403, 'Vous n’avez pas accès à cette partie de l’application.');
+		if (access === 'write' && level === 'read') {
+			error(403, 'Vous disposez uniquement de la consultation sur cette partie.');
 		}
 		if (role === 'ADMIN' && !['/bienvenue', '/deconnexion'].includes(path)) {
 			if (!(await isSetupComplete())) redirect(303, '/bienvenue');

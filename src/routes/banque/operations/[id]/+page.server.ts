@@ -46,6 +46,8 @@ export const actions = {
 		await bank.reconcile(
 			lineId(params),
 			data.getAll('key').map((key) => text.parse(key)),
+			true,
+			false,
 			true
 		);
 		redirectWith(cookies, listPath(cookies), 'Opération rapprochée.');

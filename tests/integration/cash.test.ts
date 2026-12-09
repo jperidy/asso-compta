@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '#lib/server/db';
+import { toFec } from '#lib/domain/fec';
+import { accountantArchive, ledgerRows } from '#lib/server/exports/accounting';
+import { cashCsv } from '#lib/server/exports/cash';
+import * as bank from '#lib/server/services/bank';
 import * as cash from '#lib/server/services/cash';
+import { looksLikeCash } from '#lib/server/services/cash';
 import * as operations from '#lib/server/services/operations';
 import { saveContact } from '#lib/server/services/directory';
 import { integrityReport } from '#lib/server/services/integrity';
@@ -158,5 +163,77 @@ describe('the cash book', () => {
 		expect(book.counts.some((c) => c.id === over.id)).toBe(false);
 		await expect(cash.cancelCount(over.id)).rejects.toThrow('déjà annulé');
 		expect((await integrityReport()).text).toContain('Aucune anomalie');
+	});
+
+	it('warns about a negative cash account and about cash waiting for too long', async () => {
+		const found = async () => (await integrityReport()).findings.map((f) => f.code);
+		expect(await found()).not.toContain('cash-negative');
+		await operations.recordPendingCash(
+			{ date: '2026-01-05', label: 'Espèces sans suite', amountCents: 100, method: 'CASH' },
+			'in'
+		);
+		expect(await found()).toContain('cash-waiting');
+		await operations.recordPendingCash(
+			{ date: '2026-01-04', label: 'Sortie sans entrée', amountCents: 500000, method: 'CASH' },
+			'out'
+		);
+		expect(await found()).toContain('cash-negative');
+	});
+
+	it('reaches the accountant: FEC, cash book and archive', async () => {
+		const year = await db().fiscalYear.findFirstOrThrow({
+			where: { startDate: { lte: '2027-03-10' } },
+			orderBy: { startDate: 'desc' }
+		});
+		const rows = await ledgerRows(year.id);
+		const fec = toFec(rows);
+		expect(rows.some((r) => r.journal === 'CA' && r.accountCode === '53')).toBe(true);
+		expect(fec).toContain('CC-00002');
+		const csv = await cashCsv(year.startDate, year.endDate);
+		expect(csv).toContain('Écart de comptage');
+		expect(csv).toContain('Facture encaissée');
+		const { content } = await accountantArchive(year.id);
+		expect(Buffer.from(content).includes(Buffer.from('livre-de-caisse.csv'))).toBe(true);
+	});
+
+	it('identifies deposits of cash on the bank statement, by hand then by a rule', async () => {
+		const account = await db().bankAccount.create({
+			data: {
+				bankId: '1',
+				branchId: '1',
+				number: '1',
+				name: 'Compte',
+				accountCode: '512',
+				balanceCents: 0,
+				balanceDate: '2027-03-01',
+				knownSince: '2027-01-01'
+			}
+		});
+		const make = (fitid: string, date: string, amountCents: number, label: string) =>
+			db().bankTransaction.create({
+				data: { accountId: account.id, fitid, date, amountCents, label }
+			});
+		const first = await make('V1', '2027-04-02', 20000, 'VERST DEPOT AUTOMATE 02/04');
+		await make('V2', '2027-04-09', 15000, 'VERST DEPOT AUTOMATE 09/04');
+		const before = await cash.cashBook();
+		expect(before.cashLike.map((l) => l.label)).toContain('VERST DEPOT AUTOMATE 02/04');
+
+		await bank.classify(first.id, [{ accountCode: '53', amountCents: 20000 }]);
+		await bank.saveRule({
+			pattern: 'VERST DEPOT AUTOMATE',
+			categoryId: null,
+			accountCode: '53',
+			budgetLineId: null
+		});
+		expect(await bank.applyRules()).toBe(1);
+
+		const after = await cash.cashBook();
+		expect(after.cashLike.map((l) => l.label)).not.toContain('VERST DEPOT AUTOMATE 09/04');
+		expect(after.balanceCents).toBe(before.balanceCents - 35000);
+		expect(
+			after.movements.filter((m) => m.sourceType === 'BANK' && m.kind === 'deposit')
+		).toHaveLength(2);
+		expect(looksLikeCash('RETRAIT DAB PARIS')).toBe(true);
+		expect(looksLikeCash('PRLV ASSURANCE')).toBe(false);
 	});
 });
