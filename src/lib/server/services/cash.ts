@@ -1,16 +1,12 @@
 import { accounts, transfer } from '#lib/domain/accounting';
+import { looksLikeCash, parseCashWords } from '#lib/domain/cash-words';
 import { formatDate } from '#lib/domain/dates';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
+import { cashWordsText } from '../organization';
 import { nextSequence, post, reverseSource } from './ledger';
 import { payPurchaseIn } from './purchases';
 import { payInvoiceIn } from './sales';
-
-/** Words banks print for a deposit of notes and coins or a withdrawal */
-export const looksLikeCash = (label: string) =>
-	/\b(VERST?|VERSEMENT|DEPOT|DEP\.?|ESPECES?|ESP|REMISE ESP|RETRAIT|DAB|AUTOMATE|GAB)\b/i.test(
-		label.normalize('NFD').replace(/\p{Diacritic}/gu, '')
-	);
 
 export type MovementKind =
 	| 'invoice'
@@ -53,6 +49,50 @@ function kindOf(entry: {
 	return 'other';
 }
 
+/** Imported history lines identified as cash movements: they post nothing */
+export const identifiedHistory = () =>
+	db().bankTransaction.findMany({
+		where: { archived: true, cashTransfer: true },
+		orderBy: [{ date: 'desc' }, { id: 'desc' }]
+	});
+
+export const refuseCashProposal = (id: number, refused = true) =>
+	db().bankTransaction.update({ where: { id }, data: { cashRefused: refused } });
+
+export const refusedProposals = () =>
+	db().bankTransaction.findMany({
+		where: { cashRefused: true },
+		orderBy: [{ date: 'desc' }, { id: 'desc' }]
+	});
+
+export const clearIdentification = (id: number) =>
+	db().bankTransaction.update({ where: { id }, data: { cashTransfer: false } });
+
+/** Every bank line still to be handled that reads like cash: the deposit machine, a withdrawal... */
+export async function cashTransferSuggestions() {
+	const lines = await db().bankTransaction.findMany({
+		where: {
+			posted: false,
+			ignored: false,
+			cashTransfer: false,
+			cashRefused: false,
+			matches: { none: {} },
+			account: { accountCode: accounts.bank }
+		},
+		orderBy: [{ date: 'desc' }, { id: 'desc' }]
+	});
+	const words = parseCashWords(await cashWordsText());
+	return lines
+		.filter((line) => looksLikeCash(line.label, words))
+		.map((line) => ({
+			id: line.id,
+			date: line.date,
+			label: line.label,
+			amountCents: line.amountCents,
+			history: line.archived
+		}));
+}
+
 export async function cashBook() {
 	const [entries, counts, balanceCents] = await Promise.all([
 		db().journalEntry.findMany({
@@ -89,28 +129,7 @@ export async function cashBook() {
 			};
 		})
 		.reverse();
-	// Bank lines that read like cash and are still to be handled: the deposit machine, cash counter...
-	const cashLike = (
-		await db().bankTransaction.findMany({
-			where: {
-				posted: false,
-				ignored: false,
-				archived: false,
-				matches: { none: {} },
-				account: { accountCode: accounts.bank }
-			},
-			orderBy: [{ date: 'desc' }, { id: 'desc' }],
-			take: 500
-		})
-	)
-		.filter((line) => looksLikeCash(line.label))
-		.slice(0, 20)
-		.map((line) => ({
-			id: line.id,
-			date: line.date,
-			label: line.label,
-			amountCents: line.amountCents
-		}));
+	const cashLike = (await cashTransferSuggestions()).filter((line) => !line.history).slice(0, 20);
 	return {
 		balanceCents,
 		cashLike,

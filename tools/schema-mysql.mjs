@@ -12,7 +12,8 @@ const long = {
 		latePaymentTerms: 'VarChar(1000)',
 		bankDetails: 'VarChar(1000)',
 		quoteConditions: 'VarChar(2000)',
-		smtpPassword: 'VarChar(1000)'
+		smtpPassword: 'VarChar(1000)',
+		cashWords: 'VarChar(1000)'
 	},
 	User: { passwordHash: 'VarChar(500)', permissions: 'VarChar(500)' },
 	Category: { explanation: 'VarChar(2000)', keywords: 'VarChar(2000)' },

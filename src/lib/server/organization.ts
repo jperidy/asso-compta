@@ -1,5 +1,7 @@
+import { defaultCashWords, parseCashWords } from '#lib/domain/cash-words';
 import { parseDisabled, serializeDisabled } from '#lib/domain/modules';
 import { db } from './db';
+import { BusinessError } from './errors';
 
 export async function organizationView() {
 	const { logo, logoMimeType, ...organization } = await db().organization.findUniqueOrThrow({
@@ -43,3 +45,20 @@ export async function setDisabledModules(ids: string[]) {
 	});
 	cached = undefined;
 }
+
+export async function cashWordsText() {
+	const row = await db().organization.findUnique({
+		where: { id: 1 },
+		select: { cashWords: true }
+	});
+	return row?.cashWords ?? defaultCashWords;
+}
+
+export async function setCashWords(text: string) {
+	const words = parseCashWords(text);
+	if (words.join(', ').length > 1000) throw new BusinessError('La liste est trop longue.');
+	await db().organization.update({ where: { id: 1 }, data: { cashWords: words.join(', ') } });
+}
+
+export const resetCashWords = () =>
+	db().organization.update({ where: { id: 1 }, data: { cashWords: defaultCashWords } });

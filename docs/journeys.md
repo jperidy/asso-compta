@@ -141,6 +141,11 @@ d’une note de frais, ou « à affecter » en attendant le justificatif). Les e
 Caisse ou le tableau de bord. « Versement ou retrait en banque » se rapproche ensuite d’une ligne du relevé. « Compter la
 caisse » remet le montant à ce qui est réellement en main : l’écart est enregistré (charge ou produit divers) et reste « à
 justifier » jusqu’à ce qu’on l’explique. Un comptage se refait ou s’annule à tout moment.
+Les mots qui font reconnaître un dépôt ou un retrait d’espèces dans un libellé de banque (VERST, DEPOT, RETRAIT, AUTOMATE…) se règlent dans Réglages > Caisse ; la liste d’origine peut être rétablie. Une opération proposée à tort se refuse avec « Pas des espèces ».
+La page « Mouvement entre la caisse et la banque » liste les opérations du relevé qui ressemblent à des espèces
+(versement, dépôt, retrait, automate…) avec « Valider » pour chacune ou « Tout valider » pour tout le relevé : un crédit
+devient un dépôt de la caisse vers la banque, un débit un retrait. Elle liste aussi les mouvements déjà enregistrés. Les
+lignes d’historique repris à l’import sont proposées aussi, mais « Valider » ne fait que les identifier comme mouvements de caisse (aucune écriture, pas d’effet sur le solde de la caisse) ; elles se listent sous « Historique identifié » et l’identification peut être retirée. Celles qui tombent dans un exercice ouvert peuvent ensuite être comptabilisées en caisse (« Comptabiliser en caisse ») : le côté caisse est écrit en face du compte d’attente 471, sans toucher à la banque, pour que le solde de la caisse tienne compte des dépôts de l’exercice.
 
 ## Conventions
 

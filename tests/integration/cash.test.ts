@@ -5,7 +5,9 @@ import { accountantArchive, ledgerRows } from '#lib/server/exports/accounting';
 import { cashCsv } from '#lib/server/exports/cash';
 import * as bank from '#lib/server/services/bank';
 import * as cash from '#lib/server/services/cash';
-import { looksLikeCash } from '#lib/server/services/cash';
+import { defaultCashWords, looksLikeCash, parseCashWords } from '#lib/domain/cash-words';
+import { resetCashWords, setCashWords } from '#lib/server/organization';
+const defaults = parseCashWords(defaultCashWords);
 import * as operations from '#lib/server/services/operations';
 import { saveContact } from '#lib/server/services/directory';
 import { integrityReport } from '#lib/server/services/integrity';
@@ -233,7 +235,126 @@ describe('the cash book', () => {
 		expect(
 			after.movements.filter((m) => m.sourceType === 'BANK' && m.kind === 'deposit')
 		).toHaveLength(2);
-		expect(looksLikeCash('RETRAIT DAB PARIS')).toBe(true);
-		expect(looksLikeCash('PRLV ASSURANCE')).toBe(false);
+		expect(looksLikeCash('RETRAIT DAB PARIS', defaults)).toBe(true);
+		expect(looksLikeCash('PRLV ASSURANCE', defaults)).toBe(false);
+	});
+
+	it('validates every cash-like line of the statement at once', async () => {
+		const account = await db().bankAccount.findFirstOrThrow();
+		const make = (fitid: string, date: string, amountCents: number, label: string) =>
+			db().bankTransaction.create({
+				data: { accountId: account.id, fitid, date, amountCents, label }
+			});
+		const deposit = await make('W1', '2027-05-02', 12000, 'REMISE ESPECES AUTOMATE');
+		const withdrawal = await make('W2', '2027-05-03', -4000, 'RETRAIT DAB PARIS');
+		await make('W3', '2027-05-04', -999, 'PRLV ASSURANCE');
+		const waiting = await cash.cashTransferSuggestions();
+		expect(waiting.map((l) => l.id).sort()).toEqual([deposit.id, withdrawal.id].sort());
+		const before = (await cash.cashBook()).balanceCents;
+		expect(await bank.validateCashTransfers()).toBe(2);
+		expect(await cash.cashTransferSuggestions()).toEqual([]);
+		expect((await cash.cashBook()).balanceCents).toBe(before - 12000 + 4000);
+		expect(await bank.validateCashTransfers()).toBe(0);
+	});
+
+	it('only marks imported history lines, without any entry', async () => {
+		const account = await db().bankAccount.findFirstOrThrow();
+		const old = await db().bankTransaction.create({
+			data: {
+				accountId: account.id,
+				fitid: 'H1',
+				date: '2024-02-02',
+				amountCents: -8000,
+				label: 'RETRAIT DAB HISTORIQUE',
+				archived: true
+			}
+		});
+		const entries = await db().journalEntry.count();
+		const before = (await cash.cashBook()).balanceCents;
+		expect((await cash.cashTransferSuggestions()).map((l) => l.id)).toContain(old.id);
+		expect((await cash.cashBook()).cashLike.map((l) => l.id)).not.toContain(old.id);
+		expect(await bank.validateCashTransfers()).toBe(1);
+		expect(await db().journalEntry.count()).toBe(entries);
+		expect((await cash.cashBook()).balanceCents).toBe(before);
+		expect((await cash.identifiedHistory()).map((l) => l.id)).toEqual([old.id]);
+		expect(await cash.cashTransferSuggestions()).toEqual([]);
+		await cash.clearIdentification(old.id);
+		expect((await cash.cashTransferSuggestions()).map((l) => l.id)).toEqual([old.id]);
+	});
+
+	it('does not take a transfer between own accounts for cash, and lets a proposal be refused', async () => {
+		expect(looksLikeCash('VIR ASS CENTRE Transfert Livret A vers CC 1147015.0', defaults)).toBe(
+			false
+		);
+		expect(looksLikeCash('VERST DEPOT AUTOMATE 02/04', defaults)).toBe(true);
+		const account = await db().bankAccount.findFirstOrThrow();
+		const line = await db().bankTransaction.create({
+			data: {
+				accountId: account.id,
+				fitid: 'R1',
+				date: '2027-06-01',
+				amountCents: 5000,
+				label: 'DEPOT DIVERS'
+			}
+		});
+		expect((await cash.cashTransferSuggestions()).map((l) => l.id)).toContain(line.id);
+		await cash.refuseCashProposal(line.id);
+		expect((await cash.cashTransferSuggestions()).map((l) => l.id)).not.toContain(line.id);
+		expect((await cash.refusedProposals()).map((l) => l.id)).toEqual([line.id]);
+		await cash.refuseCashProposal(line.id, false);
+		expect((await cash.cashTransferSuggestions()).map((l) => l.id)).toContain(line.id);
+		await cash.refuseCashProposal(line.id);
+	});
+
+	it('takes the words that identify cash from the settings', async () => {
+		const account = await db().bankAccount.findFirstOrThrow();
+		const line = await db().bankTransaction.create({
+			data: {
+				accountId: account.id,
+				fitid: 'S1',
+				date: '2027-07-01',
+				amountCents: 3000,
+				label: 'Remise bizarre PIECES'
+			}
+		});
+		expect((await cash.cashTransferSuggestions()).map((l) => l.id)).not.toContain(line.id);
+		await setCashWords('pièces\nremise esp');
+		expect((await cash.cashTransferSuggestions()).map((l) => l.id)).toContain(line.id);
+		expect(looksLikeCash('REMISE ESP AUTOMATE', parseCashWords('Remise  esp'))).toBe(true);
+		expect(looksLikeCash('VERSEMENT', parseCashWords('VERS'))).toBe(false);
+		await resetCashWords();
+		expect((await cash.cashTransferSuggestions()).map((l) => l.id)).not.toContain(line.id);
+	});
+
+	it('books the cash side of identified history inside an open fiscal year only', async () => {
+		const account = await db().bankAccount.findFirstOrThrow();
+		const make = (fitid: string, date: string, amountCents: number) =>
+			db().bankTransaction.create({
+				data: {
+					accountId: account.id,
+					fitid,
+					date,
+					amountCents,
+					label: 'VERST DEPOT AUTOMATE',
+					archived: true,
+					cashTransfer: true
+				}
+			});
+		const inside = await make('B1', '2027-02-02', 7000);
+		await make('B2', '2019-02-02', 2000);
+		expect(await bank.countBookableHistory()).toBe(1);
+		const before = (await cash.cashBook()).balanceCents;
+		expect(await bank.bookHistoryCash()).toBe(1);
+		expect((await cash.cashBook()).balanceCents).toBe(before - 7000);
+		const entry = await db().journalEntry.findFirstOrThrow({
+			where: { sourceType: 'BANK', sourceId: inside.id },
+			include: { lines: true }
+		});
+		expect(entry.lines.map((l) => [l.accountCode, l.debitCents, l.creditCents]).sort()).toEqual([
+			['471', 7000, 0],
+			['53', 0, 7000]
+		]);
+		expect(await bank.countBookableHistory()).toBe(0);
+		expect(await bank.bookHistoryCash()).toBe(0);
 	});
 });

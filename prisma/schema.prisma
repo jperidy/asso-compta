@@ -107,6 +107,8 @@ model Organization {
   receiptsFrom          String    @default("")
   // Modules switched off, by name, separated by commas; none by default
   disabledModules       String    @default("")
+  /// Words of a bank label that point to a deposit or a withdrawal of cash
+  cashWords             String    @default("VERST, VERSEMENT, DEPOT, DEP, ESPECES, ESPECE, ESP, REMISE ESP, RETRAIT, DAB, AUTOMATE, GAB")
   setupCompletedAt      DateTime?
   smtpHost              String    @default("")
   smtpPort              Int       @default(587)
@@ -451,6 +453,10 @@ model BankTransaction {
   payments        SalesPayment[]
   agreementId     Int?
   agreement       Agreement?       @relation(fields: [agreementId], references: [id])
+  /// An imported history line identified as a deposit or withdrawal of cash: nothing is posted
+  cashTransfer    Boolean          @default(false)
+  /// A proposal of cash movement the user refused: it is not proposed again
+  cashRefused     Boolean          @default(false)
   assetLines      AssetLine[]
   equipmentEvents EquipmentEvent[]
 

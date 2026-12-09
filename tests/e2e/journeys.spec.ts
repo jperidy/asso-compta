@@ -863,6 +863,7 @@ test('is accessible on the remaining pages', async () => {
 		'/reglages',
 		'/reglages/association',
 		'/reglages/modules',
+		'/reglages/caisse',
 		'/reglages/documents',
 		'/reglages/prix',
 		'/reglages/comptes',

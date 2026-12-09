@@ -25,6 +25,7 @@ import type { Statement } from '#lib/domain/ofx';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { post, reverseSource } from './ledger';
+import { cashTransferSuggestions } from './cash';
 import { payPurchaseIn, unpayPurchaseIn } from './purchases';
 import { payInvoiceIn, unpayInvoiceIn } from './sales';
 
@@ -685,6 +686,82 @@ async function classifyIn(tx: Tx, id: number, allocations: Allocation[]) {
 
 export const classify = (id: number, allocations: Allocation[]) =>
 	db().$transaction((tx) => classifyIn(tx, id, allocations));
+
+/** Identified history lines that fall in an open fiscal year and are not in the books yet */
+async function bookableHistory() {
+	const years = await db().fiscalYear.findMany({ where: { closed: false } });
+	const lines = await db().bankTransaction.findMany({
+		where: { archived: true, cashTransfer: true, posted: false },
+		orderBy: [{ date: 'asc' }, { id: 'asc' }]
+	});
+	return lines.filter((line) =>
+		years.some((y) => line.date >= y.startDate && line.date <= y.endDate)
+	);
+}
+
+export const countBookableHistory = async () => (await bookableHistory()).length;
+
+/**
+ * Books the cash side of identified history lines of an open fiscal year: the cash account against
+ * the waiting account 471. The bank side is not touched, as the history is already in the bank balance.
+ */
+export async function bookHistoryCash() {
+	const lines = await bookableHistory();
+	await db().$transaction(
+		async (tx) => {
+			for (const line of lines) {
+				const amount = Math.abs(line.amountCents);
+				const cash = { accountCode: accounts.cash };
+				const waiting = { accountCode: accounts.suspense };
+				await post(
+					tx,
+					{
+						journal: 'CA',
+						date: line.date,
+						label: line.label,
+						pieceRef: `BQ-${String(line.id).padStart(5, '0')}`,
+						pieceDate: line.date,
+						lines:
+							line.amountCents > 0
+								? transfer(waiting, cash, amount)
+								: transfer(cash, waiting, amount)
+					},
+					source(line.id)
+				);
+				await tx.bankTransaction.update({ where: { id: line.id }, data: { posted: true } });
+			}
+		},
+		{ timeout: 120000 }
+	);
+	return lines.length;
+}
+
+/**
+ * Books bank lines as a transfer between the bank and the cash: a credit is a deposit, a debit a
+ * withdrawal. Without a choice, every line of the statement that reads like cash is taken; those
+ * of the imported history are only marked, with no entry.
+ */
+export async function validateCashTransfers(ids?: number[]) {
+	const wanted = ids ?? (await cashTransferSuggestions()).map((line) => line.id);
+	await db().$transaction(
+		async (tx) => {
+			for (const id of wanted) {
+				const line = await tx.bankTransaction.findUniqueOrThrow({ where: { id } });
+				// Imported history books nothing: the line is only marked as a cash movement
+				if (line.archived && !line.posted) {
+					await tx.bankTransaction.update({ where: { id }, data: { cashTransfer: true } });
+					continue;
+				}
+				await untouched(tx, id);
+				await classifyIn(tx, id, [
+					{ accountCode: accounts.cash, amountCents: Math.abs(line.amountCents) }
+				]);
+			}
+		},
+		{ timeout: 120000 }
+	);
+	return wanted.length;
+}
 
 export async function ignore(id: number) {
 	await db().$transaction(async (tx) => {

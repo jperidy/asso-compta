@@ -81,7 +81,10 @@
 			action="?/undo"
 		/>
 	{:else if data.line.archived}
-		<p class="text-muted">Opération reprise de l’historique : elle ne se comptabilise pas.</p>
+		<p class="text-muted">
+			Opération reprise de l’historique : elle ne se comptabilise pas.
+			{#if data.line.cashTransfer}Identifiée comme mouvement de caisse.{/if}
+		</p>
 	{:else if !data.open}
 		<Confirm
 			label="Annuler le traitement"

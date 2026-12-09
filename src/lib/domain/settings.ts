@@ -29,6 +29,9 @@ export const settingsGroups = [
 	},
 	{
 		title: 'Application',
-		pages: [{ href: '/reglages/modules', label: 'Modules', about: 'Parties affichées' }]
+		pages: [
+			{ href: '/reglages/modules', label: 'Modules', about: 'Parties affichées' },
+			{ href: '/reglages/caisse', label: 'Caisse', about: 'Mots qui signalent des espèces' }
+		]
 	}
 ];
