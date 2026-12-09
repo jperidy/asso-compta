@@ -200,6 +200,12 @@ describe('exports', () => {
 		expect(toCsv(['a'], [['=1+1'], ['x;"y"'], [-3]])).toBe('﻿a\r\n\'=1+1\r\n"x;""y"""\r\n-3\r\n');
 	});
 
+	it('keeps negative amounts written as text numeric', () => {
+		expect(toCsv(['a'], [['-12,50'], ['-0.5'], ['-abc'], ['-1+1']])).toBe(
+			"﻿a\r\n-12,50\r\n-0.5\r\n'-abc\r\n'-1+1\r\n"
+		);
+	});
+
 	it('computes a provisional result', () => {
 		const statement = incomeStatement([
 			{ accountCode: '606', accountLabel: '', debitCents: 400, creditCents: 0 },

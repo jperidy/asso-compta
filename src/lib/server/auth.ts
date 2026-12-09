@@ -33,6 +33,9 @@ export async function verifyPassword(password: string, stored: string) {
 	return timingSafeEqual(actual, expected);
 }
 
+// Checked when the account does not exist or has no password yet, so that the answer takes as long
+const absentPassword = hashPassword('a password nobody has');
+
 export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** Counts the failures: five in a row lock the address for a while */
@@ -47,7 +50,10 @@ export async function checkPassword(
 		throw new BusinessError('Trop de tentatives. Réessayez dans quelques minutes.');
 	}
 	const user = await db().user.findUnique({ where: { email: key } });
-	if (!user?.active || !(await verifyPassword(password, user.passwordHash))) {
+	const absent = await absentPassword;
+	const stored = user?.passwordHash.includes(':') ? user.passwordHash : absent;
+	const correct = await verifyPassword(password, stored);
+	if (!user?.active || !correct || stored === absent) {
 		const failures = (attempt?.failures ?? 0) + 1;
 		const locked = failures >= maximumFailures;
 		const data = {

@@ -50,6 +50,7 @@
 			<Field
 				label="Un message pour le mainteneur (facultatif)"
 				name="note"
+				placeholder="Ex. ce que vous faisiez quand l’anomalie est apparue"
 				multiline
 				bind:value={note}
 			/>

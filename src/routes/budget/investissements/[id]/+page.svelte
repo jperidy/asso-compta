@@ -22,8 +22,20 @@
 		<Form action="?/save">
 			<input type="hidden" name="from" value={data.from} />
 			<div class="grid gap-3 sm:grid-cols-3">
-				<Field label="Famille" name="family" value={item?.family} required />
-				<Field label="Désignation" name="label" value={item?.label} required />
+				<Field
+					label="Famille"
+					name="family"
+					placeholder="Ex. Flotte"
+					value={item?.family}
+					required
+				/>
+				<Field
+					label="Désignation"
+					name="label"
+					placeholder="Ex. Remorque pour deux bateaux"
+					value={item?.label}
+					required
+				/>
 				<Field
 					label="Nature"
 					name="nature"
@@ -55,7 +67,12 @@
 					value={item ? toDecimalString(item.unitPriceCents) : ''}
 					required
 				/>
-				<Field label="Financement" name="funding" value={item?.funding} />
+				<Field
+					label="Financement"
+					name="funding"
+					placeholder="Ex. Subvention régionale"
+					value={item?.funding}
+				/>
 				<Field
 					label="Durée d’amortissement (ans)"
 					name="depreciationYears"

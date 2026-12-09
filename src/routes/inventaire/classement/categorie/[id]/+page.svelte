@@ -16,7 +16,14 @@
 
 <Card>
 	<Form action="?/save">
-		<Field label="Nom" name="name" value={data.category?.name ?? ''} required maxlength={190} />
+		<Field
+			label="Nom"
+			name="name"
+			placeholder="Ex. Voiliers"
+			value={data.category?.name ?? ''}
+			required
+			maxlength={190}
+		/>
 		<div class="flex flex-wrap gap-2">
 			<Button>Enregistrer</Button>
 			<Button href="/inventaire/classement" variant="secondary">Annuler</Button>

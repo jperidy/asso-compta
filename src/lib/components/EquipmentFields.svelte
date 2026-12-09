@@ -26,7 +26,14 @@
 </script>
 
 <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-	<Field label="Désignation" name="name" value={item?.name ?? name} required maxlength={450} />
+	<Field
+		label="Désignation"
+		name="name"
+		placeholder="Ex. Voilier Optimist n° 12"
+		value={item?.name ?? name}
+		required
+		maxlength={450}
+	/>
 	{#if !object}
 		<Field
 			label="Catégorie ou flotte"
@@ -72,4 +79,10 @@
 		hint="Contrôle à refaire ou date de péremption"
 	/>
 </div>
-<Field label="Observations" name="notes" multiline value={item?.notes} />
+<Field
+	label="Observations"
+	name="notes"
+	placeholder="Ex. état, particularités"
+	multiline
+	value={item?.notes}
+/>

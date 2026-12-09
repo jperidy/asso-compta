@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Attachments from '#lib/components/Attachments.svelte';
+	import PaymentList from '#lib/components/PaymentList.svelte';
 	import SaleStatus from '#lib/components/SaleStatus.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -8,13 +9,17 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { carry, origin } from '#lib/components/origin';
 	import { formatDate } from '#lib/domain/dates';
+	import { originLabel } from '#lib/domain/navigation';
 	import { documentKinds } from '#lib/domain/labels';
 	import { toDecimalString } from '#lib/domain/money';
+	import { remainingOf } from '#lib/domain/payments';
 	import { formatQuantity, lineTotal } from '#lib/domain/sales';
 
 	let { data } = $props();
 	const sale = $derived(data.sale);
+	const leftToPay = $derived(remainingOf(sale.totalCents, sale.invoicePayments));
 	const write = $derived(data.user?.role !== 'VIEWER');
 	const draft = $derived(sale.status === 'DRAFT');
 	const quote = $derived(sale.kind === 'QUOTE');
@@ -22,7 +27,9 @@
 </script>
 
 <PageHeader
-	back={[`/ventes?type=${sale.kind === 'QUOTE' ? 'devis' : 'factures'}`, 'Liste']}
+	back={origin()
+		? [origin()!, originLabel(origin()!)]
+		: [`/ventes?type=${sale.kind === 'QUOTE' ? 'devis' : 'factures'}`, 'Liste']}
 	title="{documentKinds[sale.kind]} {sale.number ?? sale.externalRef ?? '(brouillon)'}"
 >
 	{#if !external}
@@ -83,18 +90,21 @@
 		{#if draft}
 			<p>
 				Relisez le document. Une fois validé, il reçoit son numéro définitif et ne peut plus être
-				modifié.
+				modifié ni supprimé. Tant qu’il n’est pas validé, vous pouvez le supprimer.
 			</p>
 			<div class="flex flex-wrap items-start gap-3">
 				{#if quote}
-					<Button href="/ventes/{sale.id}/preparer" variant="secondary">
+					<Button href={carry(`/ventes/${sale.id}/preparer`)} variant="secondary">
 						Modifier les produits et le prix
 					</Button>
 				{/if}
-				<Button href="/ventes/{sale.id}/modifier" variant="secondary">
+				<Button href={carry(`/ventes/${sale.id}/modifier`)} variant="secondary">
 					{quote ? 'Modifier le client et la prestation' : 'Modifier'}
 				</Button>
 				<Form action="?/issue"><Button>Valider et numéroter</Button></Form>
+				<Button href={carry(`/ventes/${sale.id}/supprimer`)} variant="danger">
+					{quote ? 'Supprimer ce devis' : 'Supprimer le brouillon'}
+				</Button>
 			</div>
 		{:else if quote && (sale.status === 'ISSUED' || sale.status === 'ACCEPTED')}
 			<p>Quand le client a répondu, indiquez sa réponse ou créez la facture.</p>
@@ -106,18 +116,30 @@
 				<Form action="?/refuse"><Button variant="danger">Devis refusé</Button></Form>
 			</div>
 		{:else if sale.kind === 'INVOICE' && sale.status === 'ISSUED'}
-			<p>Le règlement est arrivé ?</p>
-			<div><Button href="/ventes/{sale.id}/reglement">Enregistrer le règlement</Button></div>
-			<Confirm
-				action="?/creditNote"
-				label="Annuler la facture"
-				explanation="Un avoir du même montant sera créé et numéroté."
-			/>
+			{#if sale.invoicePayments.length}
+				<p>Réglée en partie : il reste <Money cents={leftToPay} /> à encaisser.</p>
+				<PaymentList payments={sale.invoicePayments} />
+			{:else}
+				<p>Le règlement est arrivé ?</p>
+			{/if}
+			<div>
+				<Button href={carry(`/ventes/${sale.id}/reglement`)}>
+					{sale.invoicePayments.length ? 'Ajouter un règlement' : 'Enregistrer le règlement'}
+				</Button>
+			</div>
+			{#if !sale.invoicePayments.length}
+				<Confirm
+					action="?/creditNote"
+					label="Annuler la facture"
+					explanation="Un avoir du même montant sera créé et numéroté."
+				/>
+			{/if}
 		{:else if sale.status === 'PAID' && sale.paymentDate}
 			<p>Réglée le {formatDate(sale.paymentDate)}.</p>
+			<PaymentList payments={sale.invoicePayments} />
 			<div>
-				<Button href="/ventes/{sale.id}/reglement" variant="secondary">
-					Corriger le règlement
+				<Button href={carry(`/ventes/${sale.id}/reglement`)} variant="secondary">
+					Corriger les règlements
 				</Button>
 			</div>
 		{:else}
@@ -131,7 +153,9 @@
 		title="Contrôle du prix"
 		description="Compare le prix demandé à ce que la prestation coûte."
 	>
-		<div><Button href="/ventes/{sale.id}/prix" variant="secondary">Contrôler le prix</Button></div>
+		<div>
+			<Button href={carry(`/ventes/${sale.id}/prix`)} variant="secondary">Contrôler le prix</Button>
+		</div>
 	</Card>
 {/if}
 
@@ -139,7 +163,9 @@
 	<Card title="Fichiers joints (devis signé, courrier…)">
 		<Attachments attachments={sale.attachments} empty="Aucun fichier." readonly />
 		<div>
-			<Button href="/ventes/{sale.id}/fichiers" variant="secondary">Ajouter un fichier</Button>
+			<Button href={carry(`/ventes/${sale.id}/fichiers`)} variant="secondary">
+				Ajouter un fichier
+			</Button>
 		</div>
 	</Card>
 {/if}

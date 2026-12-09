@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { remainingOf } from '#lib/domain/payments';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -7,6 +8,7 @@
 	import StatTile from '#lib/components/ui/StatTile.svelte';
 	import { formatDate } from '#lib/domain/dates';
 	import { isEnabled } from '#lib/domain/modules';
+	import { withOrigin } from '#lib/domain/navigation';
 	import { saleReference } from '#lib/domain/sales';
 
 	let { data } = $props();
@@ -18,24 +20,36 @@
 	interface Task {
 		href: string;
 		title: string;
-		cents: number;
+		cents?: number;
 		due?: string;
 		dueLabel?: string;
 	}
 
-	const purchases = (list: typeof data.toPay, withDue = false): Task[] =>
+	const purchases = (
+		list: Omit<(typeof data.toPay)[number], 'invoicePayments'>[],
+		withDue = false
+	): Task[] =>
 		list.map((p) => ({
-			href: `/depenses/${p.id}`,
+			href: withOrigin(`/depenses/${p.id}`, '/'),
 			title: `${p.contact?.name ?? p.claimantName} - ${p.label}`,
-			cents: p.amountCents,
+			cents: remainingOf(
+				p.amountCents,
+				(p as { invoicePayments?: { amountCents: number }[] }).invoicePayments ?? []
+			),
 			due: withDue ? (p.dueDate ?? undefined) : undefined,
 			dueLabel: 'À payer avant le'
 		}));
-	const sales = (list: typeof data.drafts, dueLabel?: string): Task[] =>
+	const sales = (
+		list: Pick<(typeof data.drafts)[number], keyof (typeof data.drafts)[number]>[],
+		dueLabel?: string
+	): Task[] =>
 		list.map((s) => ({
-			href: `/ventes/${s.id}`,
+			href: withOrigin(`/ventes/${s.id}`, '/'),
 			title: `${saleReference(s)} - ${s.contact.name} - ${s.subject}`,
-			cents: s.totalCents,
+			cents: remainingOf(
+				s.totalCents,
+				(s as { invoicePayments?: { amountCents: number }[] }).invoicePayments ?? []
+			),
 			due: dueLabel ? s.dueDate : undefined,
 			dueLabel
 		}));
@@ -47,7 +61,7 @@
 			tasks: data.externalOpen
 				.filter((s) => s.externalSystem === system)
 				.map((s): Task => ({
-					href: `/ventes/${s.id}`,
+					href: withOrigin(`/ventes/${s.id}`, '/'),
 					title: `${saleReference(s)} - ${s.contact.name} - ${s.subject}`,
 					cents: s.remainingCents
 				}))
@@ -56,9 +70,13 @@
 
 	const groups = $derived(
 		[
-			{ title: 'Factures à payer', list: '/depenses?a-payer', tasks: purchases(data.toPay, true) },
 			{
-				title: 'Factures à encaisser',
+				title: 'Factures fournisseurs à payer',
+				list: '/depenses?a-payer',
+				tasks: purchases(data.toPay, true)
+			},
+			{
+				title: 'Factures clients à encaisser',
 				list: '/ventes?type=factures',
 				tasks: sales(data.toCollect, 'Échéance le')
 			},
@@ -68,6 +86,36 @@
 				list: '/ventes?type=devis',
 				tasks: sales(data.quotes, 'Valable jusqu’au')
 			},
+			{
+				title: 'Écarts de caisse à justifier',
+				list: '/caisse',
+				tasks: data.cashToJustify.map((c): Task => ({
+					href: withOrigin(`/caisse/comptage/${c.id}`, '/'),
+					title: `Comptage du ${formatDate(c.date)}`,
+					cents: c.gapCents
+				}))
+			},
+			{
+				title: 'Espèces à affecter',
+				list: '/caisse',
+				tasks: data.cashPending.map((m): Task => ({
+					href: withOrigin(`/caisse/${m.sourceId}/affecter`, '/'),
+					title: m.label,
+					cents: Math.abs(m.cents)
+				}))
+			},
+			{
+				title: 'Conventions à suivre',
+				list: '/conventions',
+				tasks: (isEnabled('/conventions', data.disabledModules) ? data.agreementReminders : []).map(
+					(r): Task => ({
+						href: withOrigin(`/conventions/${r.id}`, '/'),
+						title: r.title,
+						due: r.date,
+						dueLabel: `${r.text} :`
+					})
+				)
+			},
 			{ title: 'Brouillons à terminer', list: '/ventes', tasks: sales(data.drafts) },
 			{ title: 'Catégories à vérifier', list: '/depenses', tasks: purchases(data.toReview) },
 			{ title: 'Justificatifs manquants', list: '/depenses', tasks: purchases(data.missingFiles) }
@@ -76,13 +124,13 @@
 
 	const urgency = (due: string) =>
 		due < data.today ? 'late' : due <= data.soon ? 'soon' : 'later';
-	const total = (tasks: Task[]) => tasks.reduce((sum, task) => sum + task.cents, 0);
+	const total = (tasks: Task[]) => tasks.reduce((sum, task) => sum + (task.cents ?? 0), 0);
 </script>
 
 <PageHeader title="Tableau de bord" description="L’essentiel et ce qui reste à faire.">
 	<Button href="/depenses/nouvelle">Ajouter une dépense</Button>
 	<Button href="/ventes/nouveau?type=devis" variant="secondary">Créer un devis</Button>
-	<Button href="/ventes/nouveau?type=factures" variant="secondary">Créer une facture</Button>
+	<Button href="/ventes/nouveau?type=factures" variant="secondary">Créer une facture client</Button>
 </PageHeader>
 
 <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -164,7 +212,9 @@
 <div class="grid items-start gap-4 xl:grid-cols-2">
 	{#each groups as group (group.title)}
 		<Card title="{group.title} ({group.tasks.length})">
-			<p class="text-muted text-sm">Total : <Money cents={total(group.tasks)} /></p>
+			{#if group.tasks.some((task) => task.cents !== undefined)}
+				<p class="text-muted text-sm">Total : <Money cents={total(group.tasks)} /></p>
+			{/if}
 			<ul class="divide-line divide-y">
 				{#each group.tasks.slice(0, 8) as task (task.href)}
 					<li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -182,7 +232,7 @@
 										: ''}{task.dueLabel} {formatDate(task.due)}"
 								/>
 							{/if}
-							<Money cents={task.cents} />
+							{#if task.cents !== undefined}<Money cents={task.cents} />{/if}
 						</span>
 					</li>
 				{/each}

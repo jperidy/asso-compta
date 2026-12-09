@@ -44,7 +44,13 @@
 	hint="Laisser vide pour une facture d’un fournisseur"
 	value={purchase?.claimantName}
 />
-<Field label="Objet de la dépense" name="label" value={purchase?.label} required />
+<Field
+	label="Objet de la dépense"
+	name="label"
+	placeholder="Ex. Essence pour les bateaux"
+	value={purchase?.label}
+	required
+/>
 <div class="grid gap-4 sm:grid-cols-2">
 	<Field
 		label="Montant total (€)"

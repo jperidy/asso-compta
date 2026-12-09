@@ -19,7 +19,7 @@
 	{#if data.mailReady}
 		<Form>
 			<div class="grid items-start gap-4 sm:grid-cols-3">
-				<Field label="Nom" name="name" required />
+				<Field label="Nom" name="name" placeholder="Prénom Nom" required />
 				<Field label="Adresse e-mail" name="email" type="email" required />
 				<Field label="Profil" name="role" options={Object.entries(roles)} value="EDITOR" />
 			</div>

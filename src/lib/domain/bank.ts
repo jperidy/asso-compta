@@ -180,12 +180,22 @@ export interface Candidate {
 	name: string;
 	/** Positive when money comes in, negative when it goes out */
 	amountCents: number;
+	/** The payment date when there is one, else the date of the invoice */
 	date: string;
 	paid: boolean;
+	/** Part of amountCents already paid by another means than cash, same sign: only linked */
+	settledCents?: number;
+	/** The date of the invoice, paid or not */
+	issued?: string;
+	dueDate?: string | null;
+	/** Numbers printed on the invoice, which a bank label may repeat */
+	refs?: string[];
 }
 
 export const dayGap = (a: string, b: string) =>
 	Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+
+const signedDays = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 
 const commonWords = new Set(
 	'AVEC CHEZ DES DEVIS FACTURE FAC FRAIS LES NOTE PAR POUR PRLV SAS SARL SEPA SUR TICKET VIR'.split(
@@ -205,35 +215,96 @@ const mentions = (label: string, name: string) => {
 	return words(name).some((word) => present.has(word)) || (glued.length > 4 && present.has(glued));
 };
 
-export function plausible(line: DatedAmount, candidate: Candidate) {
+const squeezed = (text: string) => normalizeLabel(text).replace(/[^A-Z0-9]/g, '');
+
+/** An invoice number repeated in the label ties the operation to that invoice, whatever the name */
+export function cites(label: string, refs: string[] = []) {
+	const text = squeezed(label);
+	return refs.some((ref) => {
+		const wanted = squeezed(ref);
+		return wanted.length >= 5 && /\d{3}/.test(wanted) && text.includes(wanted);
+	});
+}
+
+/** Something other than the amount and the date ties the candidate to the line */
+export const isTied = (line: { label: string }, candidate: Candidate) =>
+	mentions(line.label, candidate.name) || cites(line.label, candidate.refs);
+
+/** An open invoice older than this is only believable when the label names it */
+const staleAfterDays = 360;
+
+export function plausible(line: DatedAmount & { label?: string }, candidate: Candidate) {
 	if (Math.sign(candidate.amountCents) !== Math.sign(line.amountCents)) return false;
-	// A recorded payment must be close to the bank date, an open invoice only has to exist
-	return candidate.paid
-		? dayGap(line.date, candidate.date) <= 10
-		: candidate.date <= addDays(line.date, 7);
+	// A recorded payment must be close to the bank date
+	if (candidate.paid) return dayGap(line.date, candidate.date) <= 10;
+	// An open invoice must exist, and an old one needs more than its amount
+	if (candidate.date > addDays(line.date, 7)) return false;
+	return (
+		dayGap(line.date, candidate.date) <= staleAfterDays ||
+		(line.label !== undefined && isTied({ label: line.label }, candidate))
+	);
 }
 
 /** A payment may differ from its invoice by a few cents (rounding, currency conversion) */
 export const gapToleranceCents = 10;
 
+/** How much the dates say: paid close to the bank date, or an open invoice settled on time */
+function dateScore(line: DatedAmount, candidate: Candidate) {
+	if (candidate.paid) {
+		const gap = dayGap(line.date, candidate.date);
+		return gap <= 1 ? 20 : gap <= 3 ? 12 : 5;
+	}
+	const issued = candidate.issued ?? candidate.date;
+	const sinceInvoice = signedDays(issued, line.date);
+	// Paid before the invoice was dated: possible (advance, direct debit), but less likely
+	if (sinceInvoice < 0) return -10;
+	if (candidate.dueDate) {
+		const late = signedDays(candidate.dueDate, line.date);
+		if (Math.abs(late) <= 5) return 15;
+		return late > 0 ? -Math.min(20, Math.round(late / 6)) : 5;
+	}
+	return sinceInvoice <= 60 ? 10 : sinceInvoice <= 120 ? 0 : -10;
+}
+
+/** Likelihood of a candidate for a line, to order what is proposed: bigger is likelier */
+export function matchScore(
+	line: DatedAmount,
+	candidate: Candidate,
+	tied: { named: boolean; cited: boolean }
+) {
+	const difference = Math.abs(line.amountCents - candidate.amountCents);
+	return (
+		(difference === 0 ? 100 : 60 - difference * 2) +
+		(tied.cited ? 60 : 0) +
+		(tied.named ? 30 : 0) +
+		dateScore(line, candidate)
+	);
+}
+
+const explain = (line: DatedAmount & { label: string }, candidate: Candidate) => {
+	const named = mentions(line.label, candidate.name);
+	const cited = cites(line.label, candidate.refs);
+	return {
+		named,
+		cited,
+		score: matchScore(line, candidate, { named, cited }),
+		gap: dayGap(line.date, candidate.date),
+		difference: line.amountCents - candidate.amountCents
+	};
+};
+
 export function suggest(line: DatedAmount & { label: string }, candidates: Candidate[]) {
 	return (
 		candidates
 			.filter((c) => plausible(line, c))
-			.map((candidate) => ({
-				...candidate,
-				named: mentions(line.label, candidate.name),
-				gap: dayGap(line.date, candidate.date),
-				difference: line.amountCents - candidate.amountCents
-			}))
-			// A different amount is only believable when the label names the supplier
-			.filter((c) => c.difference === 0 || (c.named && Math.abs(c.difference) <= gapToleranceCents))
-			.sort(
-				(a, b) =>
-					Number(b.difference === 0) - Number(a.difference === 0) ||
-					Number(b.named) - Number(a.named) ||
-					a.gap - b.gap
+			.map((candidate) => ({ ...candidate, ...explain(line, candidate) }))
+			// A different amount is only believable when the label names the supplier or the invoice
+			.filter(
+				(c) =>
+					c.difference === 0 ||
+					((c.named || c.cited) && Math.abs(c.difference) <= gapToleranceCents)
 			)
+			.sort((a, b) => b.score - a.score || a.gap - b.gap)
 	);
 }
 
@@ -243,7 +314,7 @@ export function groupings(line: DatedAmount & { label: string }, candidates: Can
 		.filter(
 			(c) =>
 				plausible(line, c) &&
-				mentions(line.label, c.name) &&
+				isTied(line, c) &&
 				Math.sign(c.amountCents) === Math.sign(line.amountCents)
 		)
 		.sort((a, b) => dayGap(line.date, a.date) - dayGap(line.date, b.date))
@@ -271,18 +342,43 @@ export function groupings(line: DatedAmount & { label: string }, candidates: Can
 export function rankCandidates(line: DatedAmount & { label: string }, candidates: Candidate[]) {
 	return candidates
 		.filter((c) => Math.sign(c.amountCents) === Math.sign(line.amountCents))
-		.map((candidate) => ({
-			...candidate,
-			named: mentions(line.label, candidate.name),
-			gap: dayGap(line.date, candidate.date),
-			difference: line.amountCents - candidate.amountCents
-		}))
+		.map((candidate) => ({ ...candidate, ...explain(line, candidate) }))
 		.sort(
 			(a, b) =>
+				Number(b.cited) - Number(a.cited) ||
 				Number(b.named) - Number(a.named) ||
 				Math.abs(a.difference) - Math.abs(b.difference) ||
 				a.gap - b.gap
 		);
+}
+
+/** Bank operations of an expense, the likeliest first: the invoice number, the supplier, the date */
+export function rankLines<Line extends DatedAmount & { label: string; reference?: string }>(
+	expense: { name: string; refs: string[]; date: string },
+	lines: Line[]
+) {
+	const tied = (line: Line) => ({
+		cited: cites(`${line.label} ${line.reference ?? ''}`, expense.refs),
+		named: mentions(line.label, expense.name)
+	});
+	return lines
+		.map((line) => ({ line, ...tied(line), gap: dayGap(line.date, expense.date) }))
+		.sort(
+			(a, b) =>
+				Number(b.cited) - Number(a.cited) || Number(b.named) - Number(a.named) || a.gap - b.gap
+		)
+		.map(({ line, cited, named }) => ({ ...line, cited, named }));
+}
+
+/** Why a candidate is proposed, in words, for the person who has to decide */
+export function whyProposed(
+	candidate: Candidate & { named?: boolean; cited?: boolean; difference?: number }
+) {
+	const reasons: string[] = [];
+	if (candidate.difference === 0) reasons.push('même montant');
+	if (candidate.cited) reasons.push('numéro de facture retrouvé dans le libellé');
+	if (candidate.named) reasons.push('nom retrouvé dans le libellé');
+	return reasons;
 }
 
 export interface Hint {
@@ -304,17 +400,18 @@ export function hintFor(
 	return group ? { kind: 'group', text: group.items.map((item) => item.name).join(' + ') } : null;
 }
 
-/** Suggestions safe enough to be accepted in bulk: one named candidate that no other line wants */
+/** Suggestions safe enough to be accepted in bulk: one tied candidate that no other line wants */
 export function obviousMatches<Line extends DatedAmount & { id: number; label: string }>(
 	lines: Line[],
 	candidates: Candidate[]
 ) {
 	const found = lines.flatMap((line) => {
 		const suggestions = suggest(line, candidates).filter((c) => c.difference === 0);
-		let named = suggestions.filter((c) => c.named);
+		let tied = suggestions.filter((c) => c.named || c.cited);
 		// Without a name, a payment recorded on the same day is just as telling
-		if (!named.length) named = suggestions.filter((c) => c.paid && c.gap <= 1);
-		const best = named.filter((c) => c.gap === Math.min(...named.map((n) => n.gap)));
+		if (!tied.length) tied = suggestions.filter((c) => c.paid && c.gap <= 1);
+		const top = Math.max(...tied.map((c) => c.score));
+		const best = tied.filter((c) => c.score === top);
 		return best.length === 1 ? [{ lineId: line.id, key: best[0]!.key }] : [];
 	});
 	return found.filter((match) => found.filter((m) => m.key === match.key).length === 1);

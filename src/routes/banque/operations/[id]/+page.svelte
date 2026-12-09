@@ -10,8 +10,10 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { useMounted } from '#lib/components/ui/mounted.svelte';
-	import { suggestPattern } from '#lib/domain/bank';
+	import { suggestPattern, whyProposed } from '#lib/domain/bank';
+	import { carry } from '#lib/components/origin';
 	import { formatDate } from '#lib/domain/dates';
+	import { isEnabled } from '#lib/domain/modules';
 	import { receiptMethods } from '#lib/domain/labels';
 
 	let { data } = $props();
@@ -53,7 +55,7 @@
 							{match.salesDocument.number} - {match.salesDocument.contact.name}
 						</a>
 					{:else if !data.line.payments.length}
-						<a href="/operations">Mouvement saisi dans « Recettes et caisse »</a>
+						<a href="/operations">Mouvement saisi dans « Autres recettes » ou dans la caisse</a>
 					{/if}
 				</li>
 			{/each}
@@ -89,6 +91,26 @@
 	{/if}
 </Card>
 
+{#if isEnabled('/conventions', data.disabledModules) && !data.line.ignored && data.line.account.accountCode === '512'}
+	<Card
+		title="Convention"
+		description="Une subvention ou un partenariat explique-t-il cette opération ? Le rattachement ne change pas le traitement comptable."
+	>
+		{#if data.line.agreement}
+			<p><a href="/conventions/{data.line.agreement.id}">{data.line.agreement.title}</a></p>
+		{:else}
+			<p class="text-muted">Aucune convention rattachée.</p>
+		{/if}
+		{#if data.user?.role !== 'VIEWER'}
+			<div>
+				<Button href={carry(`/banque/operations/${data.line.id}/convention`)} variant="secondary">
+					{data.line.agreement ? 'Changer ou détacher la convention' : 'Rattacher à une convention'}
+				</Button>
+			</div>
+		{/if}
+	</Card>
+{/if}
+
 {#if data.open || data.booked}
 	{#if data.choices.length}
 		<Card
@@ -109,7 +131,11 @@
 								<a href={href(suggestion.key)}>{suggestion.name}</a>
 								<span class="text-muted block text-sm">
 									{suggestion.paid ? 'Payée ou saisie le' : 'À régler, datée du'}
-									{formatDate(suggestion.date)}
+									{formatDate(suggestion.date)}{#if !suggestion.paid && suggestion.dueDate},
+										échéance le {formatDate(suggestion.dueDate)}{/if}
+									{#if whyProposed(suggestion).length}
+										· {whyProposed(suggestion).join(', ')}
+									{/if}
 									{#if suggestion.difference}
 										- facture de <Money cents={suggestion.amountCents} />, écart de
 										<Money cents={Math.abs(suggestion.difference)} /> enregistré à part

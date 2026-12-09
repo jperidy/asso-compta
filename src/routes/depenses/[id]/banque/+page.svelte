@@ -8,14 +8,16 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { fullControl } from '#lib/components/ui/styles';
 	import { gapToleranceCents } from '#lib/domain/bank';
+	import { carry } from '#lib/components/origin';
 	import { formatDate } from '#lib/domain/dates';
 
 	let { data } = $props();
 	const purchase = $derived(data.purchase);
+	const left = $derived(data.bank.left);
 </script>
 
 <PageHeader
-	back={[`/depenses/${purchase.id}`, `Dépense ${purchase.number}`]}
+	back={[carry(`/depenses/${purchase.id}`), `Dépense ${purchase.number}`]}
 	title="Rapprocher avec la banque"
 	description="{purchase.contact?.name ?? purchase.claimantName} - {purchase.label}"
 />
@@ -27,14 +29,19 @@
 	amountCents: number;
 	posted: boolean;
 	archived: boolean;
+	named?: boolean;
+	cited?: boolean;
 })}
-	{@const difference = line.amountCents + purchase.amountCents}
+	{@const difference = line.amountCents + left}
 	{@const usable = Math.abs(difference) <= gapToleranceCents}
+	{@const part = left > 0 && line.amountCents < 0 && -line.amountCents < left - gapToleranceCents}
 	<li class="flex flex-wrap items-center justify-between gap-3 py-2">
 		<span>
 			<a href="/banque/operations/{line.id}">{formatDate(line.date)} - {line.label}</a>
 			<span class="text-muted block text-sm">
 				<Money cents={-line.amountCents} />
+				{#if line.cited}- numéro de facture retrouvé dans le libellé{/if}
+				{#if line.named}- nom retrouvé dans le libellé{/if}
 				{#if usable && difference}
 					- écart de <Money cents={Math.abs(difference)} />, enregistré à part
 				{/if}
@@ -42,26 +49,28 @@
 				{#if line.archived && !line.posted}- reprise de l’historique{/if}
 			</span>
 		</span>
-		{#if !usable}
+		{#if !usable && !part}
 			<span class="text-muted max-w-xs text-sm">
-				Écart de <Money cents={Math.abs(difference)} /> : trop important, un paiement partiel n’est pas
-				géré.
+				Écart de <Money cents={Math.abs(difference)} /> : l’opération dépasse ce qui reste à payer.
 			</span>
 		{:else}
 			<Form action="?/link">
 				<input type="hidden" name="line" value={line.id} />
+				{#if part}<input type="hidden" name="partial" value="yes" />{/if}
 				<Button
 					variant="secondary"
-					aria-label="Associer l’opération du {formatDate(line.date)}, {line.label}"
+					aria-label="{part
+						? 'Associer en paiement partiel'
+						: 'Associer'} l’opération du {formatDate(line.date)}, {line.label}"
 				>
-					Associer
+					{part ? 'Paiement partiel' : 'Associer'}
 				</Button>
 			</Form>
 		{/if}
 	</li>
 {/snippet}
 
-{#if purchase.paymentMethod === 'CASH'}
+{#if !left && !data.bank.linked.length}
 	<p>Une dépense payée en espèces n’a pas d’opération bancaire.</p>
 {:else}
 	{@const { linked, open, booked, choices } = data.bank}
@@ -71,21 +80,26 @@
 		title="Opération bancaire"
 		description="L’associer prouve que la dépense a été payée, à la date de la banque."
 	>
-		{#if linked}
+		{#each linked as line (line.id)}
 			<p>
-				<a href="/banque/operations/{linked.id}">
-					{formatDate(linked.date)} - {linked.label}
+				<a href="/banque/operations/{line.id}">
+					{formatDate(line.date)} - {line.label}
 				</a>
-				- <Money cents={linked.amountCents} />
+				- <Money cents={line.amountCents} />
 			</p>
 			<Confirm
 				action="?/unlink"
 				label="Dissocier l’opération"
-				explanation="Si le paiement venait de cette association, la dépense redevient « à payer »."
+				context="du {formatDate(line.date)}, {line.label}"
+				explanation="Si le paiement venait de cette association, il est annulé et la dépense redevient « à payer »."
 			>
-				<input type="hidden" name="line" value={linked.id} />
+				<input type="hidden" name="line" value={line.id} />
 			</Confirm>
-		{:else}
+		{/each}
+		{#if left}
+			{#if linked.length}
+				<p>Reste à rapprocher : <Money cents={left} />.</p>
+			{/if}
 			{#if proposed.size}
 				<h3 class="font-medium">Opérations proposées</h3>
 				<ul class="divide-line divide-y">

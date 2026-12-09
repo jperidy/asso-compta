@@ -2,6 +2,8 @@
 	import { button } from './styles';
 	import { useMounted } from './mounted.svelte';
 	import type { Snippet } from 'svelte';
+	import { origin } from '../origin';
+	import { originParam } from '#lib/domain/navigation';
 
 	let { submit = 'Filtrer', children }: { submit?: string; children: Snippet } = $props();
 
@@ -15,10 +17,13 @@
 			form.requestSubmit();
 		};
 		const change = (event: Event) => {
-			if (event.target instanceof HTMLSelectElement) send();
+			const hidden = event.target instanceof HTMLInputElement && event.target.type === 'hidden';
+			if (event.target instanceof HTMLSelectElement || hidden) send();
 		};
 		const type = (event: Event) => {
+			// The text of a list being searched is not a filter yet
 			if (!(event.target instanceof HTMLInputElement)) return;
+			if (event.target.getAttribute('role') === 'combobox') return;
 			clearTimeout(timer);
 			timer = setTimeout(send, 300);
 		};
@@ -39,6 +44,7 @@
 	data-sveltekit-replacestate
 	{@attach auto}
 >
+	{#if origin()}<input type="hidden" name={originParam} value={origin()} />{/if}
 	{@render children()}
 	{#if !mounted.current}<button class="{button} bg-white">{submit}</button>{/if}
 </form>

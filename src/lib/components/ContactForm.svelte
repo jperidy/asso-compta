@@ -29,7 +29,13 @@
 
 <Form>
 	<div class="grid gap-4 sm:grid-cols-2">
-		<Field label="Nom" name="name" value={contact?.name} required />
+		<Field
+			label="Nom"
+			name="name"
+			placeholder="Nom ou raison sociale"
+			value={contact?.name}
+			required
+		/>
 		<Field
 			label="Type"
 			name="kind"
@@ -49,7 +55,13 @@
 			value={contact?.defaultCategoryId}
 		/>
 	</div>
-	<Field label="Notes" name="notes" multiline value={contact?.notes} />
+	<Field
+		label="Notes"
+		name="notes"
+		placeholder="Ex. horaires, personne à joindre"
+		multiline
+		value={contact?.notes}
+	/>
 	<div class="flex flex-wrap gap-2">
 		<Button>Enregistrer</Button>
 		{#if cancel}<Button href={cancel} variant="secondary">Annuler</Button>{/if}

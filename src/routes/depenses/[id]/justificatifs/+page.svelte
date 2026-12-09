@@ -2,13 +2,14 @@
 	import Attachments from '#lib/components/Attachments.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { carry } from '#lib/components/origin';
 
 	let { data } = $props();
 	const purchase = $derived(data.purchase);
 </script>
 
 <PageHeader
-	back={[`/depenses/${purchase.id}`, `Dépense ${purchase.number}`]}
+	back={[carry(`/depenses/${purchase.id}`), `Dépense ${purchase.number}`]}
 	title="Justificatifs de la dépense"
 />
 

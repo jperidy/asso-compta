@@ -14,7 +14,13 @@
 </script>
 
 <div class="grid items-start gap-4 sm:grid-cols-2">
-	<Field label="Nom de l’association" name="name" value={String(o.name ?? '')} required />
+	<Field
+		label="Nom de l’association"
+		name="name"
+		placeholder="Ex. Association de voile de la baie"
+		value={String(o.name ?? '')}
+		required
+	/>
 	<AddressFields
 		address={String(o.address ?? '')}
 		zipCode={String(o.zipCode ?? '')}

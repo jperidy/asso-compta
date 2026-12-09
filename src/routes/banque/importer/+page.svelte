@@ -1,9 +1,12 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import ExampleFiles from '#lib/components/ui/ExampleFiles.svelte';
 	import FileDrop from '#lib/components/ui/FileDrop.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+
+	import { bankExample } from '#lib/domain/examples';
 
 	let { form } = $props();
 </script>
@@ -32,6 +35,7 @@
 			<Button href="/banque" variant="secondary">Annuler</Button>
 		</div>
 	</Form>
+	<ExampleFiles files={bankExample} />
 	<p class="text-muted text-sm">
 		L’import ne crée aucune écriture comptable : elles viennent ensuite, opération par opération.
 	</p>

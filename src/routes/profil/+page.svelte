@@ -21,6 +21,7 @@
 			<Field
 				label="Nom et prénom"
 				name="name"
+				placeholder="Prénom Nom"
 				value={data.profile.name}
 				autocomplete="name"
 				required

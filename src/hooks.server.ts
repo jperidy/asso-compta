@@ -40,6 +40,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	response.headers.set('x-content-type-options', 'nosniff');
 	response.headers.set('referrer-policy', 'same-origin');
 	response.headers.set('x-frame-options', 'DENY');
+	response.headers.set('permissions-policy', 'geolocation=(), microphone=(), payment=()');
+	if (event.url.protocol === 'https:') {
+		response.headers.set('strict-transport-security', 'max-age=15552000');
+	}
 	response.headers.set('cache-control', 'no-store');
 	// A private tool: no search engine should list it, PDF and downloads included
 	response.headers.set('x-robots-tag', 'noindex, nofollow');

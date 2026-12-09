@@ -18,7 +18,7 @@
 <Card>
 	<Form action="?/save">
 		<div class="grid gap-3 sm:grid-cols-2">
-			<Field label="Nom" name="name" value={funder?.name} required />
+			<Field label="Nom" name="name" placeholder="Ex. Mairie" value={funder?.name} required />
 			<Field
 				label="Mots du libellé"
 				name="patterns"

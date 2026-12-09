@@ -17,6 +17,6 @@ export const actions = {
 		);
 		const record = direction === 'deposit' ? recordCashDeposit : recordCashWithdrawal;
 		await record({ ...input, amountCents: amount, method: 'CASH' });
-		redirectWith(cookies, '/operations', 'Mouvement enregistré.');
+		redirectWith(cookies, '/caisse', 'Mouvement enregistré.');
 	})
 };

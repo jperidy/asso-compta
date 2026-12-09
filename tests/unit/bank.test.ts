@@ -7,9 +7,11 @@ import {
 	bestRule,
 	loanSplit,
 	newLines,
+	cites,
 	groupings,
 	hintFor,
 	rankCandidates,
+	rankLines,
 	obviousMatches,
 	suggest,
 	suggestPattern,
@@ -243,6 +245,46 @@ describe('matching', () => {
 		expect(obviousMatches([{ ...debit, label: 'VIR INCONNU' }], [bill])).toEqual([]);
 		// Neither part of a word nor a common word identifies a supplier
 		expect(obviousMatches([{ ...debit, label: 'VIR STATIONNEMENT DU' }], [bill])).toEqual([]);
+	});
+
+	it('ties an operation to an invoice by the number repeated in the label', () => {
+		const numbered = { ...bill, name: 'Fournisseur sans rapport', refs: ['F-2027-0456'] };
+		const line = { ...debit, label: 'VIR SEPA FACT F2027-0456' };
+		expect(suggest(line, [numbered]).map((c) => c.cited)).toEqual([true]);
+		expect(obviousMatches([line], [numbered])).toEqual([{ lineId: 1, key: 'purchase:1' }]);
+		// A number that is too short to mean anything ties nothing
+		expect(cites('VIR 12 34', ['12'])).toBe(false);
+		// The number also allows the few cents of difference
+		expect(suggest({ ...line, amountCents: -9995 }, [numbered]).map((c) => c.difference)).toEqual([
+			5
+		]);
+	});
+
+	it('does not offer an old open invoice for its amount alone', () => {
+		const old = { ...bill, date: '2026-01-01', issued: '2026-01-01' };
+		expect(suggest({ ...debit, label: 'VIR INCONNU' }, [old])).toEqual([]);
+		expect(suggest(debit, [old]).map((c) => c.key)).toEqual(['purchase:1']);
+		// The manual list still shows it
+		expect(rankCandidates({ ...debit, label: 'VIR INCONNU' }, [old])).toHaveLength(1);
+	});
+
+	it('puts first what the dates and the due date support', () => {
+		const onTime = { ...bill, key: 'purchase:2', name: 'Autre', dueDate: '2027-03-05' };
+		const early = { ...bill, key: 'purchase:3', name: 'Autre', dueDate: '2027-06-30' };
+		const line = { ...debit, label: 'VIR INCONNU' };
+		expect(suggest(line, [early, onTime]).map((c) => c.key)).toEqual(['purchase:2', 'purchase:3']);
+		const paidTheSameDay = { ...bill, key: 'purchase:4', paid: true, date: '2027-03-05' };
+		expect(suggest(debit, [bill, paidTheSameDay])[0]!.key).toBe('purchase:4');
+	});
+
+	it('puts first the bank operations that name the supplier or the invoice', () => {
+		const lines = [
+			{ id: 1, date: '2027-03-01', amountCents: -10000, label: 'PRLV AUTRE' },
+			{ id: 2, date: '2027-03-20', amountCents: -10000, label: 'VIR STATION DU PORT' },
+			{ id: 3, date: '2027-03-25', amountCents: -10000, label: 'VIR FACT F-2027-0456' }
+		];
+		const expense = { name: 'Station du port', refs: ['F-2027-0456'], date: '2027-03-01' };
+		expect(rankLines(expense, lines).map((l) => l.id)).toEqual([3, 2, 1]);
 	});
 
 	it('proposes the part of a label that comes back every month', () => {

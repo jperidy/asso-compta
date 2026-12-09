@@ -48,7 +48,8 @@ export async function post(
 export async function reverseSource(
 	tx: Tx,
 	source: { type: string; id: number },
-	journals?: string[]
+	journals?: string[],
+	entryIds?: number[]
 ) {
 	const entries = await tx.journalEntry.findMany({
 		where: {
@@ -56,7 +57,8 @@ export async function reverseSource(
 			sourceId: source.id,
 			reversesId: null,
 			reversedBy: null,
-			...(journals && { journal: { in: journals } })
+			...(journals && { journal: { in: journals } }),
+			...(entryIds && { id: { in: entryIds } })
 		},
 		include: { lines: true, fiscalYear: true },
 		orderBy: { id: 'asc' }

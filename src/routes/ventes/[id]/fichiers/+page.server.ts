@@ -1,6 +1,6 @@
 import { BusinessError } from '#lib/server/errors';
 import { redirectWith } from '#lib/server/flash';
-import { action, files } from '#lib/server/forms';
+import { action, cameFrom, files } from '#lib/server/forms';
 import { saleOr404, saleTitle } from '#lib/server/sale-page';
 import { attach } from '#lib/server/services/attachments';
 
@@ -14,6 +14,6 @@ export const actions = {
 		const list = files(data);
 		if (!list.length) throw new BusinessError('Choisissez un fichier.');
 		for (const file of list) await attach({ salesDocumentId: Number(params.id) }, file);
-		redirectWith(cookies, `/ventes/${params.id}`, 'Fichier ajouté.');
+		redirectWith(cookies, cameFrom(data, `/ventes/${params.id}`), 'Fichier ajouté.');
 	})
 };

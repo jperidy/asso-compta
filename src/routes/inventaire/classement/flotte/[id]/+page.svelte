@@ -16,7 +16,14 @@
 
 <Card>
 	<Form action="?/save">
-		<Field label="Nom" name="name" value={data.fleet?.name ?? ''} required maxlength={190} />
+		<Field
+			label="Nom"
+			name="name"
+			placeholder="Ex. Flotte de l’école de voile"
+			value={data.fleet?.name ?? ''}
+			required
+			maxlength={190}
+		/>
 		<Field
 			label="Catégorie"
 			name="categoryId"

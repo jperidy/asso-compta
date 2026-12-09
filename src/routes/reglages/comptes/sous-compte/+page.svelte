@@ -24,7 +24,7 @@
 				hint="Commence par un numéro existant"
 				required
 			/>
-			<Field label="Libellé" name="label" required />
+			<Field label="Libellé" name="label" placeholder="Ex. Entretien des moteurs" required />
 		</div>
 		<div class="flex flex-wrap gap-2">
 			<Button>Ajouter le compte</Button>

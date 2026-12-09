@@ -59,3 +59,8 @@ Config lives in `vite.config.ts` (no `svelte.config.js`), `$lib` is replaced by 
 1. `npm run verify` and the E2E tests pass.
 2. Review with `/review-change` (code, security, accounting, accessibility).
 3. Documentation updated in the same change.
+4. `package.json` is already at the version the next tag will carry. A tag cannot be moved or reused, and
+   the release workflow refuses a tag that differs from `package.json`. So the first change made after
+   a tag raises the version (`npm version X.Y.Z --no-git-tag-version`, which also updates the lock file),
+   once and not per commit; later changes before that tag leave it alone. Never tag or push without the
+   owner's approval.

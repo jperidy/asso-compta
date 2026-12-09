@@ -1,10 +1,12 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import { isIsoDate } from '#lib/domain/dates';
+import { localPath, originParam, withOrigin } from '#lib/domain/navigation';
 import { today } from '#lib/domain/dates';
 import { parseHundredths } from '#lib/domain/money';
 import { formats, isIban, matches, type FormatName } from '#lib/domain/validation';
 import { BusinessError } from './errors';
+import { redirectWith } from './flash';
 
 export const text = z.string().trim().max(2000).default('');
 export const required = z.string().trim().min(1, 'Ce champ est obligatoire.').max(500);
@@ -92,13 +94,27 @@ export function parse<T extends z.ZodRawShape>(shape: T, data: FormData) {
 export const files = (data: FormData, name = 'files') =>
 	data.getAll(name).filter((value): value is File => value instanceof File && value.size > 0);
 
+/** Where a task started from a list or the dashboard ends, otherwise the given page */
+export const cameFrom = (data: FormData, fallback: string) =>
+	localPath(data.get(originParam)) ?? fallback;
+
+/** A page of the same task: the way back is kept */
+export const keepOrigin = (data: FormData, path: string) =>
+	withOrigin(path, localPath(data.get(originParam)));
+
 export function action<Event extends RequestEvent, Result>(
 	handler: (data: FormData, event: Event) => Promise<Result>
 ) {
 	return async (event: Event) => {
 		const data = await event.request.formData();
 		try {
-			return await handler(data, event);
+			const result = await handler(data, event);
+			// A task begun from a list or the dashboard ends there, so that the next one can be handled
+			const origin = localPath(data.get(originParam));
+			if (origin && result && typeof result === 'object' && 'done' in result) {
+				redirectWith(event.cookies, origin, String(result.done));
+			}
+			return result;
 		} catch (error) {
 			if (error instanceof z.ZodError) {
 				const errors: Record<string, string> = {};

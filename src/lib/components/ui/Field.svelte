@@ -6,6 +6,8 @@
 	import type { Snippet } from 'svelte';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import SearchSelect from './SearchSelect.svelte';
+	import { useMounted } from './mounted.svelte';
+	import { placeholderFor } from '#lib/domain/placeholders';
 
 	interface Props extends HTMLInputAttributes {
 		label: string;
@@ -32,6 +34,9 @@
 	// Longer lists get a search box
 	const searchFrom = 10;
 	const uid = $props.id();
+	const mounted = useMounted();
+	let revealed = $state(false);
+	const hint_ = $derived(rest.placeholder ?? placeholderFor(name, format, rest.type ?? undefined));
 	const error = $derived(page.form?.errors?.[name] as string | undefined);
 	const submitted = $derived(page.form?.values?.[name] as string | undefined);
 	const current = $derived(browser ? (value ?? '') : (submitted ?? value ?? ''));
@@ -79,24 +84,40 @@
 			{name}
 			class={fullControl}
 			rows="3"
+			placeholder={hint_}
 			aria-invalid={error ? true : undefined}
 			aria-describedby={describedBy}>{current}</textarea
 		>
 	{:else}
-		<input
-			{...rest}
-			{@attach restrict(format)}
-			inputmode={format ? formats[format].inputmode : rest.inputmode}
-			pattern={format ? formats[format].pattern : rest.pattern}
-			title={format ? formats[format].message : rest.title}
-			id={uid}
-			{name}
-			class={fullControl}
-			value={rest.type === 'file' ? undefined : current}
-			aria-invalid={error ? true : undefined}
-			aria-describedby={describedBy}
-			oninput={(event) => (value = event.currentTarget.value)}
-		/>
+		<div class="relative">
+			<input
+				{...rest}
+				{@attach restrict(format)}
+				type={rest.type === 'password' && revealed ? 'text' : rest.type}
+				placeholder={hint_}
+				inputmode={format ? formats[format].inputmode : rest.inputmode}
+				pattern={format ? formats[format].pattern : rest.pattern}
+				title={format ? formats[format].message : rest.title}
+				id={uid}
+				{name}
+				class={[fullControl, rest.type === 'password' && mounted.current && 'pr-24']}
+				value={rest.type === 'file' ? undefined : current}
+				aria-invalid={error ? true : undefined}
+				aria-describedby={describedBy}
+				oninput={(event) => (value = event.currentTarget.value)}
+			/>
+			{#if rest.type === 'password' && mounted.current}
+				<!-- Typing blind is how typos get into a password: let the person look -->
+				<button
+					type="button"
+					class="text-primary-dark absolute inset-y-1 right-1 cursor-pointer rounded-md px-3 text-sm font-medium hover:bg-primary-soft"
+					aria-label="{revealed ? 'Masquer' : 'Afficher'} le mot de passe"
+					onclick={() => (revealed = !revealed)}
+				>
+					{revealed ? 'Masquer' : 'Afficher'}
+				</button>
+			{/if}
+		</div>
 	{/if}
 	<div>
 		{#if hint}<p id="{uid}-hint" class="text-muted text-sm">{hint}</p>{/if}

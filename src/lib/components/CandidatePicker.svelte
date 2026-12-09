@@ -4,10 +4,10 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import { useMounted } from '#lib/components/ui/mounted.svelte';
 	import { fullControl } from '#lib/components/ui/styles';
-	import { gapToleranceCents, matchesSearch, type Candidate } from '#lib/domain/bank';
+	import { gapToleranceCents, matchesSearch, whyProposed, type Candidate } from '#lib/domain/bank';
 	import { formatDate } from '#lib/domain/dates';
 
-	type Choice = Candidate & { named: boolean };
+	type Choice = Candidate & { named: boolean; cited: boolean; difference: number };
 
 	let {
 		choices,
@@ -18,17 +18,24 @@
 	const mounted = useMounted();
 	let chosen = $state<string[]>([]);
 	let filter = $state('');
+	let onlyTied = $state(false);
+	let onlyExact = $state(false);
 
 	const total = $derived(
 		choices.filter((c) => chosen.includes(c.key)).reduce((sum, c) => sum + c.amountCents, 0)
 	);
 	const difference = $derived(amountCents - total);
 	const acceptable = $derived(chosen.length > 0 && Math.abs(difference) <= gapToleranceCents);
-	const shown = (choice: Choice) =>
+	const matchesFilter = (choice: Choice) =>
 		!filter.trim() ||
-		chosen.includes(choice.key) ||
 		matchesSearch(choice.name, filter) ||
 		(Math.abs(choice.amountCents) / 100).toFixed(2).includes(filter.trim().replace(',', '.'));
+	// What was chosen stays in view, whatever the filters say
+	const shown = (choice: Choice) =>
+		chosen.includes(choice.key) ||
+		(matchesFilter(choice) &&
+			(!onlyTied || choice.named || choice.cited) &&
+			(!onlyExact || Math.abs(choice.difference) <= gapToleranceCents));
 </script>
 
 <Form action="?/reconcile" class="flex flex-col gap-3">
@@ -40,6 +47,14 @@
 				Fournisseur, libellé ou montant. Les éléments cochés restent affichés.
 			</span>
 		</label>
+		<div class="flex flex-wrap gap-x-6 gap-y-2">
+			<label class="flex gap-2">
+				<input type="checkbox" bind:checked={onlyExact} /> Même montant seulement
+			</label>
+			<label class="flex gap-2">
+				<input type="checkbox" bind:checked={onlyTied} /> Nom ou numéro retrouvé seulement
+			</label>
+		</div>
 	{/if}
 	<fieldset class="flex flex-col gap-2">
 		<legend class="font-medium">
@@ -55,7 +70,11 @@
 							{formatDate(choice.date)} - {choice.name} - <Money cents={choice.amountCents} />
 							<span class="text-muted block text-sm">
 								{choice.paid ? 'Déjà payée ou saisie' : 'À payer'}
-								{#if choice.named}- nom retrouvé dans le libellé de l’opération{/if}
+								{#if !choice.paid && choice.dueDate}, échéance le {formatDate(choice.dueDate)}{/if}
+								{#if whyProposed(choice).length}· {whyProposed(choice).join(', ')}{/if}
+								{#if choice.difference && choice.difference !== 0}
+									· écart de <Money cents={Math.abs(choice.difference)} />
+								{/if}
 							</span>
 						</span>
 					</label>

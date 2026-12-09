@@ -14,6 +14,7 @@
 		<Field
 			label="Nom du produit"
 			name="name"
+			placeholder="Ex. Location de kayak"
 			value={product?.name}
 			hint="C’est la désignation qui figurera sur le devis"
 			required

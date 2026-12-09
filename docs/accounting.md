@@ -122,6 +122,52 @@ gift-voucher products, the share of revenue that belongs to the next year (credi
 the revenue account). Each kind is one miscellaneous-operations entry (OD) on the last day of the
 year, reversed the next day; cancelling it reverses both. The revenue report is before these entries.
 
+## Payments in several times
+
+An expense or an invoice made here can be paid in several payments (cash then card, a cheque
+and a card, a deposit and the balance). Each payment (`InvoicePayment`) has its own date, method and
+amount, and posts its own entry on 512 or 53 against the supplier or the customer; cancelling one
+reverses that entry only. The document is paid once the payments cover it: `paymentDate` and
+`paymentMethod` on the document then follow the last payment, and `status` becomes PAID for an
+invoice. Amounts are in the sign of the document. Payments of orders taken in an outside tool stay
+in `SalesPayment`.
+
+A bank link (`BankMatch`) covers an amount of the document and may be one of several. What a bank line
+can still take is the total, less cash payments (cash never reaches the bank), less what links already
+cover; the document stays on offer until that is zero. Linking an amount already paid by another
+means only links; the rest is paid on the date of the line, and undoing the link cancels that payment.
+A line smaller than the one document chosen is a partial payment only when asked for: the difference is
+not a gap to book. Gaps of a few cents are still booked on 658 or 758.
+
+## Cash book
+
+The cash account is 53 (journal CA). Its balance is the sum of its journal lines, so it always equals
+what came in less what went out: invoices paid in cash (debit 53, credit 411), expenses paid in cash
+(debit 401 or 467, credit 53), income without invoice, deposits to and withdrawals from the bank
+(512 against 53, which a bank line can be matched to like any manual movement).
+
+Cash whose reason is not known yet waits on 471, "compte d'attente" (debit 53 credit 471 when
+received, debit 471 credit 53 when paid out). Tying it to an invoice or an expense cancels that
+entry and records an ordinary cash payment of the same amount on the date of the movement.
+
+A count (`CashCount`) takes the amount really in hand. The books are never edited: the difference
+with the balance of that day is posted, a shortfall on 658 (debit) and a surplus on 758 (credit), the
+same accounts as the few cents of settlement gaps. The explanation is kept with the count; a gap with
+no explanation is listed as "à justifier" on the dashboard. Cancelling a count reverses its entry.
+Sources: the PCG (ANC, règlement 2014-03, consolidated at 1 January 2026) gives 658 and 758 as the
+miscellaneous operating charges and products; practice books cash differences there
+(https://www.swapn.fr/blog/caisse-comptabilite). To be confirmed by the accountant, in particular for
+a count that shows a large or repeated gap.
+
+## Agreements
+
+Agreements (subsidies, partnerships, premises lent, sponsorship) post nothing. A bank line can be
+tied to one agreement (`BankTransaction.agreementId`), of the same sign as the money of the
+agreement; the line keeps its booking and its budget line. What is received is the sum of those
+lines, compared with the planned amount and the schedule. The records are not accounting documents:
+the accountant's own file stays the reference for the commitment (engagement hors bilan, fonds
+dédiés) of a subsidy, which the application does not compute.
+
 ## Inventory and indicative depreciation
 
 The inventory posts no entry; the accountant's asset register remains the reference. Values are shown

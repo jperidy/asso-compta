@@ -10,6 +10,14 @@ même une page pour ajouter ou modifier.
   > « Posons les produits » > « Contrôlons le prix » > relire > Valider et numéroter > PDF >
   > Transformer en facture > Valider > Enregistrer le règlement. Chaque étape se passe ou se reprend :
   > Devis > le brouillon > « Modifier les produits et le prix ».
+- **Devis d’essai** : tant qu’il est un brouillon (pas encore « Valider et numéroter »), un devis ou une
+  facture se supprime : le brouillon > Supprimer. Il n’a ni numéro ni destinataire, la numérotation ne
+  change pas. Une fois validé, un devis ne se supprime plus ; une facture s’annule par un avoir.
+- **Traiter les tâches l’une après l’autre** : depuis le tableau de bord ou une liste filtrée, ouvrir une
+  fiche, faire l’action (payer, valider, ajouter un justificatif…) : on revient à l’endroit de départ,
+  avec la confirmation. Le lien « Retour » de la fiche y mène aussi. Technique : l’adresse porte
+  `?origine=…` (un chemin de l’application, jamais une adresse extérieure), les formulaires le
+  renvoient, `cameFrom` redirige.
 - **Produits** : Devis > Produits > Ajouter (nom, unité, prix). Dans l’étape « Posons les produits » :
   « Ajouter un produit du catalogue » (fenêtre) ou « Garder comme produit » sur une ligne libre.
   Le prix est copié dans le devis : le changer dans le catalogue ne touche que les prochains devis.
@@ -98,6 +106,45 @@ Réglages, Contrôles (administrateurs). Le tableau de bord signale les anomalie
 expliquée avec ses numéros techniques ; le rapport est affiché tel qu'il serait envoyé, puis envoyé au
 mainteneur (si `MAINTAINER_EMAIL` et l'e-mail sont configurés) ou téléchargé.
 
+## Comment une opération est rapprochée
+
+Pour chaque opération bancaire non rapprochée, les factures et mouvements déjà saisis sont classés par un score :
+
+- le montant : exact en premier, sinon un écart de quelques centimes (à vérifier) ;
+- le numéro de la facture cité dans le libellé de la banque (+ fort) et le fournisseur nommé ;
+- les dates : pour une facture déjà payée, l’écart avec la date de l’opération ; pour une facture ouverte, la date de facture
+  et l’échéance (avant la facture : peu probable ; près de l’échéance : probable ; très en retard : moins probable) ;
+- les lignes déjà rapprochées avec une autre opération bancaire ne sont jamais proposées ;
+- une facture ouverte vieille de plus de 360 jours n’est proposée que si le montant ou le numéro la désigne.
+
+Une facture peut être payée en plusieurs fois (espèces puis carte, acompte puis solde) : chaque paiement a sa date, son
+moyen et son montant. Le reste à payer reste proposé au rapprochement tant qu’il n’est pas couvert, et une opération plus
+petite que la facture se rapproche en « paiement partiel ». Les espèces ne passent pas par la banque.
+
+Chaque proposition affiche ses raisons. Ces limites ne bloquent rien : « Choisir moi-même une ou plusieurs factures » liste
+tout, avec les filtres « montant exact » et « cité dans le libellé », et l’écart est affiché avant de valider.
+
+## Caisse
+
+Suivi de l’argent > Caisse : le montant en caisse est calculé à partir des mouvements. « Espèces reçues » (règlement d’une
+facture, recette sans facture, ou « à affecter » si l’on ne sait pas encore) et « Espèces versées » (paiement d’une dépense ou
+d’une note de frais, ou « à affecter » en attendant le justificatif). Les espèces à affecter se rattachent plus tard depuis la
+Caisse ou le tableau de bord. « Versement ou retrait en banque » se rapproche ensuite d’une ligne du relevé. « Compter la
+caisse » remet le montant à ce qui est réellement en main : l’écart est enregistré (charge ou produit divers) et reste « à
+justifier » jusqu’à ce qu’on l’explique. Un comptage se refait ou s’annule à tout moment.
+
+## Conventions
+
+Module « Conventions » (désactivable dans Réglages > Modules), dans le menu Association. Une convention est une fiche :
+titre, type (subvention, partenariat, mise à disposition de locaux ou de matériel, prestation, mécénat, autre), organisme
+(un contact), sens de l’argent (reçu ou versé), montant prévu, dates de signature, de début et de fin, date du compte rendu à
+remettre, notes. Les documents (convention signée, avenants, courriers) se déposent depuis « Gérer les documents ». Un
+échéancier liste les versements prévus. « Rattacher une opération » (ou, depuis une opération bancaire, « Rattacher à une
+convention ») dit quelle convention explique une ligne du relevé : le total reçu ou versé se compare au montant prévu. Le
+rattachement ne comptabilise rien : l’opération garde son traitement. Le tableau de bord signale la fin d’une convention, un
+compte rendu à remettre et un versement attendu qui n’est pas arrivé. Une convention sans document ni opération se supprime ;
+sinon elle se résilie et reste consultable.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ
@@ -105,6 +152,13 @@ Dépenses, devis et factures, contacts, produits, recettes, catégories et achat
 avec un exemple en grisé. Dépenses : catégorie ; devis et factures : statut ; contacts : client ou
 fournisseur ; produits : proposés ou masqués ; catégories : dépense ou recette. Les filtres passent par
 l'adresse de la page, ils marchent sans JavaScript.
+
+## Menu
+
+Groupé par ce que l’on fait : **Dépenses** (factures et frais), **Recettes** (devis, factures clients,
+autres recettes et caisse), **Suivi de l’argent** (banque, budget, comptabilité), **Association**
+(contacts, inventaire), puis Réglages et Aide. Les modules désactivés disparaissent, et un titre sans
+entrée aussi.
 
 ## Réglages et sauvegardes
 

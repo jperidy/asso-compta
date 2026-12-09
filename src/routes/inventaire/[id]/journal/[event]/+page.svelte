@@ -33,6 +33,7 @@
 				<Field
 					label="Ce qui s’est passé"
 					name="label"
+					placeholder="Ex. Révision annuelle"
 					value={event?.label}
 					required
 					maxlength={450}
@@ -45,7 +46,13 @@
 				/>
 			</div>
 			<InvoiceLink invoice={data.invoice} />
-			<Field label="Précisions" name="notes" multiline value={event?.notes} />
+			<Field
+				label="Précisions"
+				name="notes"
+				placeholder="Ex. pièces changées, prestataire"
+				multiline
+				value={event?.notes}
+			/>
 		{/key}
 		<div class="flex flex-wrap gap-2">
 			<Button>Enregistrer</Button>

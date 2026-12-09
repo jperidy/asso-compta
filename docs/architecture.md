@@ -18,6 +18,11 @@ one association. SQLite or MySQL/MariaDB holds the data; attachments go to local
 Known limit: five failed sign-ins lock an account for 15 minutes, so someone who knows an address
 can lock it on purpose.
 
+A sign-in attempt takes as long whether or not the address has an account (a dummy hash is checked
+otherwise), so response times do not reveal which addresses exist. Links sent by e-mail are built from
+`ORIGIN`: without it, the adapter trusts the `Host` header and a forged one would poison them, so
+`ORIGIN` is mandatory on a server. HTTPS responses carry `Strict-Transport-Security`.
+
 Known limit: `npm audit` reports a high severity issue in `effect`, pulled in by the Prisma
 command line tool (used for migrations only). Re-check at each upgrade.
 

@@ -5,10 +5,11 @@
 	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { carry } from '#lib/components/origin';
 
 	let { data } = $props();
 	const purchase = $derived(data.purchase);
-	const base = $derived(`/depenses/${purchase.id}`);
+	const base = $derived(carry(`/depenses/${purchase.id}`));
 </script>
 
 <PageHeader

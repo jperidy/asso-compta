@@ -11,7 +11,7 @@
 </script>
 
 <PageHeader
-	back={['/operations', 'Recettes et caisse']}
+	back={['/operations', 'Autres recettes']}
 	title="Recette sans facture"
 	description="Subvention, don, cotisation, vente au comptoir…"
 />
@@ -28,7 +28,12 @@
 				required
 			/>
 			<Field label="Montant (€)" name="amount" format="decimal" required />
-			<Field label="Libellé" name="label" required />
+			<Field
+				label="Libellé"
+				name="label"
+				placeholder="Ex. Cotisation, don, vente à la buvette"
+				required
+			/>
 			<Field
 				label="Catégorie"
 				name="categoryId"

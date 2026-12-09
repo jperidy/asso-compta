@@ -27,6 +27,7 @@
 			accept="image/jpeg,image/png,image/webp"
 			hint="JPEG, PNG ou WebP, 10 Mo au plus"
 			required
+			camera
 		/>
 		<div class="flex flex-wrap gap-2">
 			<Button>Enregistrer la photo</Button>

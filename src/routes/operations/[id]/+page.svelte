@@ -9,7 +9,7 @@
 	let { data } = $props();
 </script>
 
-<PageHeader back={['/operations', 'Recettes et caisse']} title="Annuler une opération" />
+<PageHeader back={['/operations', 'Autres recettes']} title="Annuler une opération" />
 
 <Card>
 	<p>{formatDate(data.date)} - {data.label} - <Money cents={data.amountCents} /></p>

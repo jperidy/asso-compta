@@ -12,10 +12,10 @@
 	const write = $derived(data.user?.role !== 'VIEWER');
 </script>
 
-<PageHeader title="Recettes et caisse">
+<PageHeader title="Autres recettes">
 	{#if write}
 		<Button href="/operations/recette">Enregistrer une recette</Button>
-		<Button href="/operations/mouvement" variant="secondary">Mouvement caisse et banque</Button>
+		<Button href="/operations/mouvement" variant="secondary">Versement ou retrait de caisse</Button>
 	{/if}
 </PageHeader>
 

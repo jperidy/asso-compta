@@ -203,7 +203,9 @@ describe('bank statements', () => {
 		const before = await bank.operationsFor(purchase!);
 		expect(before.open.length).toBeGreaterThan(0);
 		await bank.reconcile(before.open[0]!.id, [`purchase:${purchase!.id}`]);
-		expect((await bank.operationsFor(purchase!)).linked?.id).toBe(before.open[0]!.id);
+		expect((await bank.operationsFor(purchase!)).linked.map((l) => l.id)).toEqual([
+			before.open[0]!.id
+		]);
 		await bank.undo(before.open[0]!.id);
 	});
 

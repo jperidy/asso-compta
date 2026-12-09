@@ -27,6 +27,13 @@ export const modules: AppModule[] = [
 		paths: ['/inventaire']
 	},
 	{
+		id: 'conventions',
+		label: 'Conventions',
+		description:
+			'Subventions, partenariats et autres conventions : documents, dates, montants, versements reçus.',
+		paths: ['/conventions']
+	},
+	{
 		id: 'ventes-externes',
 		label: 'Ventes d’un outil externe',
 		description: 'Reprise des commandes et paiements d’un outil de billetterie ou de réservation.',

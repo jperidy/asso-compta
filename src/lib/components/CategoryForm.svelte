@@ -36,7 +36,7 @@
 <Form action="?/saveCategory">
 	<input type="hidden" name="category" value={category?.id ?? ''} />
 	<div class="grid items-start gap-4 sm:grid-cols-2">
-		<Field label="Nom" name="label" value={category?.label} required />
+		<Field label="Nom" name="label" placeholder="Ex. Carburant" value={category?.label} required />
 		<Field
 			label="Type"
 			name="kind"

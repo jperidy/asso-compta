@@ -7,6 +7,7 @@ import {
 	type Party
 } from '#lib/domain/accounting';
 import { addDays, today } from '#lib/domain/dates';
+import { isSettled, lastPayment, remainingOf } from '#lib/domain/payments';
 import { formatNumber, totals } from '#lib/domain/sales';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
@@ -51,7 +52,8 @@ export const getSale = (id: number) =>
 			lines: { orderBy: { position: 'asc' } },
 			attachments: true,
 			source: true,
-			derived: true
+			derived: true,
+			invoicePayments: { orderBy: [{ date: 'asc' }, { id: 'asc' }] }
 		}
 	});
 
@@ -341,7 +343,10 @@ export async function invoiceFromQuote(id: number) {
 export async function cancelInvoice(id: number) {
 	return db().$transaction(async (tx) => {
 		const invoice = await inStatus(tx, id, 'ISSUED');
-		if (invoice.kind !== 'INVOICE')
+		if (
+			invoice.kind !== 'INVOICE' ||
+			(await tx.invoicePayment.count({ where: { salesDocumentId: id } }))
+		)
 			throw new BusinessError('Seule une facture non réglée peut être annulée.');
 		const issueDate = today();
 		const creditNote = await tx.salesDocument.create({
@@ -356,18 +361,19 @@ export async function cancelInvoice(id: number) {
 export const payInvoice = (id: number, payment: Payment) =>
 	db().$transaction((tx) => payInvoiceIn(tx, id, payment));
 
-export async function payInvoiceIn(tx: Tx, id: number, payment: Payment) {
+/** Records one payment; the invoice is paid once the payments cover its total */
+export async function payInvoiceIn(tx: Tx, id: number, payment: Payment, matchId?: number) {
 	const invoice = await inStatus(tx, id, 'ISSUED');
 	if (invoice.kind !== 'INVOICE') throw new BusinessError('Seule une facture peut être encaissée.');
-	await tx.salesDocument.update({
-		where: { id },
-		data: {
-			status: 'PAID',
-			paymentDate: payment.paymentDate,
-			paymentMethod: payment.paymentMethod
-		}
-	});
-	await post(
+	const before = await tx.invoicePayment.findMany({ where: { salesDocumentId: id } });
+	const left = remainingOf(invoice.totalCents, before);
+	const amountCents = payment.amountCents ?? left;
+	if (amountCents <= 0 || amountCents > left) {
+		throw new BusinessError(
+			'Le montant encaissé doit être positif et ne pas dépasser le reste dû.'
+		);
+	}
+	const entry = await post(
 		tx,
 		{
 			journal: treasuryJournal(payment.paymentMethod),
@@ -378,30 +384,62 @@ export async function payInvoiceIn(tx: Tx, id: number, payment: Payment) {
 			lines: transfer(
 				{ accountCode: treasuryAccount(payment.paymentMethod) },
 				client(invoice.contact),
-				invoice.totalCents
+				amountCents
 			)
 		},
 		source(id)
 	);
+	const row = await tx.invoicePayment.create({
+		data: {
+			salesDocumentId: id,
+			date: payment.paymentDate,
+			method: payment.paymentMethod,
+			amountCents,
+			reference: payment.paymentReference ?? '',
+			entryId: entry.id,
+			matchId: matchId ?? null
+		}
+	});
+	await settle(tx, id);
+	return row;
 }
 
-export const unpayInvoice = (id: number) =>
+/** The invoice is paid, with the date and method of its last payment, once the payments cover it */
+async function settle(tx: Tx, id: number) {
+	const invoice = await tx.salesDocument.findUniqueOrThrow({ where: { id } });
+	const payments = await tx.invoicePayment.findMany({ where: { salesDocumentId: id } });
+	const last = isSettled(invoice.totalCents, payments) ? lastPayment(payments) : undefined;
+	await tx.salesDocument.update({
+		where: { id },
+		data: {
+			status: last ? 'PAID' : 'ISSUED',
+			paymentDate: last?.date ?? null,
+			paymentMethod: last?.method ?? null
+		}
+	});
+}
+
+/** Cancels one payment, or all of them */
+export const unpayInvoice = (id: number, paymentId?: number) =>
 	db().$transaction(async (tx) => {
 		if (await tx.bankMatch.count({ where: { salesDocumentId: id } })) {
 			throw new BusinessError(
 				'Ce règlement est rapproché d’une opération bancaire : annulez d’abord le rapprochement.'
 			);
 		}
-		await unpayInvoiceIn(tx, id);
+		await unpayInvoiceIn(tx, id, paymentId);
 	});
 
-export async function unpayInvoiceIn(tx: Tx, id: number) {
-	await inStatus(tx, id, 'PAID');
-	await reverseSource(tx, source(id), ['BQ', 'CA']);
-	await tx.salesDocument.update({
-		where: { id },
-		data: { status: 'ISSUED', paymentDate: null, paymentMethod: null }
+export async function unpayInvoiceIn(tx: Tx, id: number, paymentId?: number) {
+	await inStatus(tx, id, 'PAID', 'ISSUED');
+	const payments = await tx.invoicePayment.findMany({
+		where: { salesDocumentId: id, ...(paymentId && { id: paymentId }) }
 	});
+	if (!payments.length) throw new BusinessError('Il n’y a aucun règlement à annuler.');
+	const entryIds = payments.flatMap((p) => (p.entryId ? [p.entryId] : []));
+	if (entryIds.length) await reverseSource(tx, source(id), ['BQ', 'CA'], entryIds);
+	await tx.invoicePayment.deleteMany({ where: { id: { in: payments.map((p) => p.id) } } });
+	await settle(tx, id);
 }
 
 export async function setSequenceStart(kind: SalesKind, year: string, next: number) {

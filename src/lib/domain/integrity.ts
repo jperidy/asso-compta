@@ -19,7 +19,8 @@ export interface CheckData {
 	purchases: {
 		id: number;
 		amountCents: number;
-		paid: boolean;
+		/** What the payments recorded here cover */
+		paidCents: number;
 		cancelled: boolean;
 		matched: boolean;
 	}[];
@@ -36,6 +37,8 @@ export interface CheckData {
 		sourceId: number | null;
 		/** Money received, a customer's own credit apart */
 		receivedCents: number;
+		/** What the payments recorded here cover, for an invoice made here */
+		paidCents: number;
 	}[];
 }
 
@@ -142,7 +145,7 @@ export function checkIntegrity(data: CheckData): Finding[] {
 		suppliers.some((prefix) => code.startsWith(prefix))
 	);
 	const wrongPurchases = data.purchases.filter((purchase) => {
-		const expected = purchase.cancelled || purchase.paid ? 0 : purchase.amountCents;
+		const expected = purchase.cancelled ? 0 : purchase.amountCents - purchase.paidCents;
 		return (owed.get(purchase.id) ?? 0) !== expected;
 	});
 
@@ -161,7 +164,7 @@ export function checkIntegrity(data: CheckData): Finding[] {
 			return billed.reduce((sum, d) => sum + owedOn(d.id), owedOn(sale.id)) !== expected;
 		}
 		if (sale.kind !== 'INVOICE' || !['ISSUED', 'PAID'].includes(sale.status)) return false;
-		return owedOn(sale.id) !== (sale.status === 'PAID' ? 0 : sale.totalCents);
+		return owedOn(sale.id) !== sale.totalCents - sale.paidCents;
 	});
 
 	const wrongTotals = data.sales.filter(
@@ -187,10 +190,10 @@ export function checkIntegrity(data: CheckData): Finding[] {
 
 	const staleMatches = [
 		...data.purchases
-			.filter((p) => p.matched && !p.paid && !p.cancelled)
+			.filter((p) => p.matched && p.paidCents === 0 && !p.cancelled)
 			.map((p) => `dépense ${p.id}`),
 		...data.sales
-			.filter((s) => s.matched && s.kind === 'INVOICE' && s.status !== 'PAID')
+			.filter((s) => s.matched && s.kind === 'INVOICE' && s.paidCents === 0)
 			.map((s) => `facture ${s.id}`)
 	];
 

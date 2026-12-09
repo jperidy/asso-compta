@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { origin } from '../origin';
+	import { originParam } from '#lib/domain/navigation';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -36,6 +38,7 @@
 		};
 	}}
 >
+	{#if origin()}<input type="hidden" name={originParam} value={origin()} />{/if}
 	{@render children()}
 	<span class="sr-only" aria-live="polite">{busy ? 'Traitement en cours…' : ''}</span>
 </form>

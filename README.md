@@ -2,6 +2,7 @@
 
 Gestion des factures, devis et écritures pour les associations non soumises à la TVA.
 
+- Caisse : suivi des espèces, comptage et écarts
 - Banque : import OFX, soldes et courbe de trésorerie, rapprochement, règles de classement
 - Budget de trésorerie, comparaison avec l’année précédente, plan d’investissement
 - Reprise d’un historique tenu dans un tableur, par fichiers CSV
@@ -12,6 +13,7 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Inventaire du matériel : une fiche par équipement (photos, documents, journal des réparations), objets composés,
   catégories et flottes,
   immobilisations et amortissements indicatifs
+- Conventions (subventions, partenariats) : documents, échéancier, versements rattachés à la banque
 - Modules activables selon les besoins
 - Tableau de bord et liste « À faire »
 - Invitations et mot de passe oublié par e-mail, parcours de première configuration
@@ -21,6 +23,9 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Rôles : administrateur, saisie, lecture
 
 Ce logiciel ne produit pas de bilan et ne remplace pas un cabinet comptable.
+
+Limites connues : un seul compte bancaire courant (512) est géré pour le rapprochement ; un paiement
+partiel ou en plusieurs fois ne se rapproche pas encore avec plusieurs opérations bancaires.
 Voir [docs/accounting.md](docs/accounting.md) pour ce qui reste à faire valider.
 
 ## Sommaire

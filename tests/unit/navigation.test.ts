@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { localPath, originLabel, withOrigin } from '#lib/domain/navigation';
+import { placeholderFor } from '#lib/domain/placeholders';
+
+describe('origin of a task', () => {
+	it('only accepts paths of this application', () => {
+		expect(localPath('/')).toBe('/');
+		expect(localPath('/ventes?type=devis&statut=ISSUED')).toBe('/ventes?type=devis&statut=ISSUED');
+		for (const value of [
+			'//evil.example',
+			'/\\evil.example',
+			'https://evil.example',
+			'javascript:alert(1)',
+			'ventes',
+			'/ a',
+			'',
+			null,
+			42
+		]) {
+			expect(localPath(value), String(value)).toBeNull();
+		}
+	});
+
+	it('adds the origin to a link, whatever its query', () => {
+		expect(withOrigin('/ventes/3', '/')).toBe('/ventes/3?origine=%2F');
+		expect(withOrigin('/ventes/3?x=1', '/depenses?a-payer=on')).toBe(
+			'/ventes/3?x=1&origine=%2Fdepenses%3Fa-payer%3Don'
+		);
+		expect(withOrigin('/ventes/3', null)).toBe('/ventes/3');
+	});
+
+	it('names where the way back leads', () => {
+		expect(originLabel('/')).toBe('Tableau de bord');
+		expect(originLabel('/depenses?a-payer=on')).toBe('Dépenses');
+		expect(originLabel('/ventes?type=devis')).toBe('Liste');
+	});
+});
+
+describe('examples in empty fields', () => {
+	it('gives one to what has a typical value, and none to passwords and dates', () => {
+		expect(placeholderFor('email')).toContain('@');
+		expect(placeholderFor('amount', 'decimal')).toBe('0,00');
+		expect(placeholderFor('password', undefined, 'password')).toBeUndefined();
+		expect(placeholderFor('date', undefined, 'date')).toBeUndefined();
+		expect(placeholderFor('unknownName')).toBeUndefined();
+	});
+});

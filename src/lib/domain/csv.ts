@@ -1,6 +1,9 @@
 const escape = (value: string | number) => {
 	const text = String(value);
-	const safe = typeof value === 'string' && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+	// A spreadsheet runs what starts like a formula; a plain negative amount is only a number
+	const number = /^-\d+([.,]\d+)?$/.test(text);
+	const safe =
+		typeof value === 'string' && !number && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 	return /[";\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 };
 

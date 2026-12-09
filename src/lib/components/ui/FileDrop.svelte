@@ -9,12 +9,14 @@
 		hint?: string;
 		multiple?: boolean;
 		required?: boolean;
+		camera?: boolean;
 	}
 
-	let { label, name, accept, hint, multiple, required }: Props = $props();
+	let { label, name, accept, hint, multiple, required, camera }: Props = $props();
 
 	const uid = $props.id();
 	let input = $state<HTMLInputElement>();
+	let shot = $state<HTMLInputElement>();
 	let over = $state(false);
 	let selected = $state.raw<{ name: string; size: number; preview: string }[]>([]);
 
@@ -27,6 +29,17 @@
 			size: Math.max(1, Math.round(file.size / 1024)),
 			preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : ''
 		}));
+	}
+
+	// The phone camera hands its picture to the real field, which stays the one submitted
+	function takeShot() {
+		const file = shot?.files?.[0];
+		if (!file || !input) return;
+		const files = new DataTransfer();
+		files.items.add(file);
+		input.files = files.files;
+		shot!.value = '';
+		show();
 	}
 
 	function clear() {
@@ -66,6 +79,25 @@
 			ondrop={() => (over = false)}
 		/>
 	</div>
+	{#if camera}
+		<input
+			bind:this={shot}
+			type="file"
+			accept="image/*"
+			capture="environment"
+			tabindex="-1"
+			aria-hidden="true"
+			class="hidden"
+			onchange={takeShot}
+		/>
+		<button
+			type="button"
+			class="border-primary text-primary hover:bg-primary-soft self-start rounded-lg border px-3 py-2 font-medium"
+			onclick={() => shot?.click()}
+		>
+			Prendre une photo avec l’appareil
+		</button>
+	{/if}
 	<ul class="flex flex-col gap-2" aria-live="polite">
 		{#each selected as file (file.name)}
 			<li class="border-line flex items-center gap-3 rounded-lg border bg-white p-2">

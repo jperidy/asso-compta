@@ -1,3 +1,4 @@
+import { paidOf } from '#lib/domain/payments';
 import { checkIntegrity, formatReport, type CheckData } from '#lib/domain/integrity';
 import { today } from '#lib/domain/dates';
 import { isMysql, db } from '../db';
@@ -27,9 +28,9 @@ async function load(): Promise<CheckData> {
 			select: {
 				id: true,
 				amountCents: true,
-				paymentDate: true,
+				invoicePayments: { select: { amountCents: true } },
 				cancelledAt: true,
-				bankMatch: { select: { id: true } }
+				bankMatches: { select: { id: true } }
 			}
 		}),
 		db().salesDocument.findMany({
@@ -47,7 +48,8 @@ async function load(): Promise<CheckData> {
 					where: { method: { not: 'CUSTOMER_CREDIT' } },
 					select: { amountCents: true }
 				},
-				bankMatch: { select: { id: true } }
+				invoicePayments: { select: { amountCents: true } },
+				bankMatches: { select: { id: true } }
 			}
 		})
 	]);
@@ -58,13 +60,14 @@ async function load(): Promise<CheckData> {
 		purchases: purchases.map((p) => ({
 			id: p.id,
 			amountCents: p.amountCents,
-			paid: p.paymentDate !== null,
+			paidCents: paidOf(p.invoicePayments),
 			cancelled: p.cancelledAt !== null,
-			matched: p.bankMatch !== null
+			matched: p.bankMatches.length > 0
 		})),
-		sales: sales.map(({ bankMatch, externalSystem, payments, ...sale }) => ({
+		sales: sales.map(({ bankMatches, externalSystem, payments, invoicePayments, ...sale }) => ({
 			...sale,
-			matched: bankMatch !== null,
+			matched: bankMatches.length > 0,
+			paidCents: paidOf(invoicePayments),
 			external: externalSystem !== '',
 			receivedCents: payments.reduce((sum, payment) => sum + payment.amountCents, 0)
 		}))

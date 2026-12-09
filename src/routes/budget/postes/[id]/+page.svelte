@@ -22,8 +22,19 @@
 		<Form>
 			<input type="hidden" name="year" value={data.year ?? ''} />
 			<div class="grid gap-3 sm:grid-cols-2">
-				<Field label="Nom du poste" name="name" value={line?.name} required />
-				<Field label="Groupe" name="section" value={line?.section} />
+				<Field
+					label="Nom du poste"
+					name="name"
+					placeholder="Ex. Carburant"
+					value={line?.name}
+					required
+				/>
+				<Field
+					label="Groupe"
+					name="section"
+					placeholder="Ex. Charges d’exploitation"
+					value={line?.section}
+				/>
 				<Field
 					label="Place dans le compte de résultat"
 					name="role"

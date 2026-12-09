@@ -3,11 +3,13 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
+	import ExampleFiles from '#lib/components/ui/ExampleFiles.svelte';
 	import FileDrop from '#lib/components/ui/FileDrop.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatDate } from '#lib/domain/dates';
+	import { salesExample } from '#lib/domain/examples';
 	import { receiptMethods } from '#lib/domain/labels';
 
 	let { data, form } = $props();
@@ -118,6 +120,7 @@
 				<Field
 					label="Nom de l’outil de vente"
 					name="system"
+					placeholder="Ex. OuiRésa"
 					hint="Les ventes sont retrouvées sous ce nom : gardez le même d’un import à l’autre."
 					required
 				/>
@@ -127,6 +130,7 @@
 			{/each}
 			<div><Button variant={preview ? 'secondary' : 'primary'}>Analyser</Button></div>
 		</Form>
+		<ExampleFiles files={salesExample[tool.id] ?? salesExample.standard!} />
 	</Card>
 {/if}
 

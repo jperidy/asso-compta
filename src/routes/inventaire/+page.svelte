@@ -4,6 +4,7 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
+	import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -139,15 +140,12 @@
 	{#if data.total}
 		<FilterForm>
 			<SearchField label="Rechercher" placeholder="Nom, numéro de série…" value={data.search} />
-			<label class="flex flex-col gap-1">
-				<span class="font-medium">Catégorie ou flotte</span>
-				<select name="classement" class={fullControl}>
-					<option value="">Toutes</option>
-					{#each data.classes as [value, label] (value)}
-						<option {value} selected={data.choice === value}>{label}</option>
-					{/each}
-				</select>
-			</label>
+			<FilterSelect
+				label="Catégorie ou flotte"
+				name="classement"
+				value={data.choice}
+				options={[['', 'Toutes'], ...data.classes]}
+			/>
 			<label class="flex flex-col gap-1">
 				<span class="font-medium">État</span>
 				<select name="etat" class={fullControl}>

@@ -32,6 +32,7 @@
 				<Field
 					label="Libellé"
 					name="label"
+					placeholder="Ex. Moteur hors-bord"
 					value={line?.label ?? invoice?.label}
 					required
 					maxlength={450}
@@ -46,6 +47,7 @@
 				<Field
 					label="Catégorie"
 					name="family"
+					placeholder="Ex. Moteurs"
 					value={line?.family ?? data.family}
 					list="{uid}-families"
 				/>
@@ -63,7 +65,13 @@
 			/>
 			<InvoiceLink {invoice} />
 			<EquipmentPicker equipment={data.equipment} selected={data.selected} />
-			<Field label="Observations" name="notes" multiline value={line?.notes} />
+			<Field
+				label="Observations"
+				name="notes"
+				placeholder="Ex. état, particularités"
+				multiline
+				value={line?.notes}
+			/>
 		{/key}
 		<div class="flex flex-wrap gap-2">
 			<Button>Enregistrer</Button>

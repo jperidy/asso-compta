@@ -2,10 +2,12 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
+	import ExampleFiles from '#lib/components/ui/ExampleFiles.svelte';
 	import FileDrop from '#lib/components/ui/FileDrop.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { expenseExample, starterExample } from '#lib/domain/examples';
 
 	let { data, form } = $props();
 
@@ -35,6 +37,7 @@
 		</div>
 		<Button>Reprendre ces fichiers</Button>
 	</Form>
+	<ExampleFiles files={starterExample} />
 	{#if form && 'results' in form}
 		<ul class="list-disc pl-5">
 			{#each form.results as result (result)}<li>{result}</li>{/each}
@@ -59,6 +62,7 @@
 		/>
 		<div><Button variant="secondary">Analyser</Button></div>
 	</Form>
+	<ExampleFiles files={expenseExample} />
 </Card>
 
 {#if preview}

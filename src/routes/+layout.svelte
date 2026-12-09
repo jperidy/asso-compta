@@ -13,21 +13,53 @@
 	let open = $state(false);
 	afterNavigate(() => (open = false));
 
-	const links = $derived(
-		[
-			['/', 'Tableau de bord', 'home'],
-			['/depenses', 'Dépenses', 'receipt'],
-			['/ventes?type=devis', 'Devis', 'quote'],
-			['/ventes?type=factures', 'Factures', 'invoice'],
-			['/operations', 'Recettes et caisse', 'wallet'],
-			['/banque', 'Banque', 'bank'],
-			['/budget', 'Budget', 'chart'],
-			['/inventaire', 'Inventaire', 'box'],
-			['/contacts', 'Contacts', 'users'],
-			['/exports', 'Comptabilité', 'book'],
-			...(data.user?.role === 'ADMIN' ? [['/reglages', 'Réglages', 'settings']] : []),
-			['/aide', 'Aide', 'help']
-		].filter(([href]) => isEnabled(href!, data.disabledModules)) as [string, string, IconName][]
+	type Link = [href: string, label: string, icon: IconName];
+
+	// Grouped by what the person is doing: spending, earning, following the money, the association
+	const sections = $derived(
+		(
+			[
+				{ title: '', links: [['/', 'Tableau de bord', 'home']] },
+				{ title: 'Dépenses', links: [['/depenses', 'Factures et frais', 'receipt']] },
+				{
+					title: 'Recettes',
+					links: [
+						['/ventes?type=devis', 'Devis', 'quote'],
+						['/ventes?type=factures', 'Factures clients', 'invoice'],
+						['/operations', 'Autres recettes', 'invoice']
+					]
+				},
+				{
+					title: 'Suivi de l’argent',
+					links: [
+						['/banque', 'Banque', 'bank'],
+						['/caisse', 'Caisse', 'wallet'],
+						['/budget', 'Budget', 'chart'],
+						['/exports', 'Comptabilité', 'book']
+					]
+				},
+				{
+					title: 'Association',
+					links: [
+						['/contacts', 'Contacts', 'users'],
+						['/conventions', 'Conventions', 'file'],
+						['/inventaire', 'Inventaire', 'box']
+					]
+				},
+				{
+					title: '',
+					links: [
+						...(data.user?.role === 'ADMIN' ? [['/reglages', 'Réglages', 'settings']] : []),
+						['/aide', 'Aide', 'help']
+					]
+				}
+			] as { title: string; links: Link[] }[]
+		)
+			.map(({ title, links }) => ({
+				title,
+				links: links.filter(([href]) => isEnabled(href, data.disabledModules))
+			}))
+			.filter(({ links }) => links.length)
 	);
 
 	const current = (href: string) => {
@@ -79,20 +111,25 @@
 				]}
 			>
 				<nav aria-label="Menu principal">
-					<ul class="flex flex-col gap-1">
-						{#each links as [href, label, icon] (href)}
-							<li>
-								<a
-									{href}
-									aria-current={current(href)}
-									class="text-muted hover:bg-surface hover:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-dark flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition aria-[current=page]:font-semibold"
-								>
-									<Icon name={icon} />
-									{label}
-								</a>
-							</li>
-						{/each}
-					</ul>
+					{#each sections as { title, links }, index (index)}
+						{#if title}
+							<p class="text-muted mt-4 px-3 pb-1 text-xs font-semibold uppercase">{title}</p>
+						{/if}
+						<ul class={['flex flex-col gap-1', !title && index > 0 && 'mt-4']}>
+							{#each links as [href, label, icon] (href)}
+								<li>
+									<a
+										{href}
+										aria-current={current(href)}
+										class="text-muted hover:bg-surface hover:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-dark flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition aria-[current=page]:font-semibold"
+									>
+										<Icon name={icon} />
+										{label}
+									</a>
+								</li>
+							{/each}
+						</ul>
+					{/each}
 				</nav>
 				<form
 					method="POST"

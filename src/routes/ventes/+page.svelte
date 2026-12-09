@@ -12,6 +12,8 @@
 	import { saleReference } from '#lib/domain/sales';
 	import YearFilter from '#lib/components/YearFilter.svelte';
 	import { formatDate } from '#lib/domain/dates';
+	import { here } from '#lib/components/origin';
+	import { withOrigin } from '#lib/domain/navigation';
 
 	let { data } = $props();
 	const quotes = $derived(data.kind === 'QUOTE');
@@ -21,7 +23,7 @@
 	const type = $derived(quotes ? 'devis' : 'factures');
 </script>
 
-<PageHeader title={quotes ? 'Devis' : 'Factures et avoirs'}>
+<PageHeader title={quotes ? 'Devis' : 'Factures clients et avoirs'}>
 	{#if quotes}<Button href="/ventes/produits" variant="secondary">Produits</Button>{:else}<Button
 			href="/ventes/chiffre-affaires"
 			variant="secondary"
@@ -31,7 +33,7 @@
 			<Button href="/ventes/import" variant="secondary">Importer des ventes</Button>
 		{/if}{/if}
 	<Button href="/ventes/nouveau?type={type}">
-		{quotes ? 'Créer un devis' : 'Créer une facture'}
+		{quotes ? 'Créer un devis' : 'Créer une facture client'}
 	</Button>
 </PageHeader>
 
@@ -56,7 +58,7 @@
 		empty="Aucun document ne correspond."
 	>
 		{#snippet cells(sale)}
-			<td><a href="/ventes/{sale.id}">{saleReference(sale)}</a></td>
+			<td><a href={withOrigin(`/ventes/${sale.id}`, here())}>{saleReference(sale)}</a></td>
 			<td>{formatDate(sale.issueDate)}</td>
 			<td>{sale.contact.name}<br />{sale.subject}</td>
 			<td class="text-right">

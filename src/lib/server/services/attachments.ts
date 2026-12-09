@@ -20,7 +20,11 @@ export function detectType(content: Buffer) {
 }
 
 export async function attach(
-	target: { purchaseId: number } | { salesDocumentId: number } | { equipmentId: number },
+	target:
+		| { purchaseId: number }
+		| { salesDocumentId: number }
+		| { equipmentId: number }
+		| { agreementId: number },
 	file: File,
 	{ isPhoto = false } = {}
 ) {

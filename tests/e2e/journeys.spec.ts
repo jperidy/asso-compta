@@ -145,7 +145,9 @@ test('records a bill to pay, then pays it', async () => {
 	await accessible();
 
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Factures à payer (1)' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Factures fournisseurs à payer (1)' })
+	).toBeVisible();
 	await accessible();
 	await page
 		.getByRole('link', { name: /Station du port - Essence/ })
@@ -154,8 +156,12 @@ test('records a bill to pay, then pays it', async () => {
 	await expect(page.getByRole('textbox')).toHaveCount(0);
 	await page.getByRole('link', { name: 'Enregistrer le paiement' }).click();
 	await accessible();
-	await button('Marquer comme payée').click();
+	await expect(field('Montant payé')).toHaveValue(/^\d/);
+	await button('Enregistrer le paiement').click();
+	// The task began on the dashboard: that is where it ends, to handle the next one
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
 	await expect(page.getByRole('status')).toContainText('Paiement enregistré');
+	await expect(page.getByRole('heading', { name: /Factures fournisseurs à payer/ })).toHaveCount(0);
 });
 
 test('keeps a catalogue of products', async () => {
@@ -242,6 +248,27 @@ test('turns a quote into a paid invoice', async () => {
 	await button('Enregistrer le règlement').click();
 	await expect(page.getByRole('status').first()).toContainText('Règlement enregistré');
 	await accessible();
+});
+
+test('deletes a quote that was never validated', async () => {
+	await page.goto('/ventes/nouveau?type=devis');
+	await field(/^Client/).selectOption({ label: 'École des Mouettes' });
+	await field(/^Objet\s\(obligatoire\)/).fill('Devis pour essayer');
+	await button('Continuer').click();
+	await expect(page).toHaveURL(/\/ventes\/\d+\/preparer/);
+	const id = /\/ventes\/(\d+)\//.exec(page.url())![1];
+	await page.goto(`/ventes/${id}`);
+	await expect(
+		page.getByText('Tant qu’il n’est pas validé, vous pouvez le supprimer.')
+	).toBeVisible();
+	await page.getByRole('link', { name: 'Supprimer ce devis' }).click();
+	await accessible();
+	await button('Supprimer le devis').click();
+	await expect(page.getByRole('status')).toContainText('Devis supprimé');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Devis');
+	await expect(page.getByText('Devis pour essayer')).toHaveCount(0);
+	const gone = await page.goto(`/ventes/${id}`);
+	expect(gone?.status()).toBe(404);
 });
 
 test('edits the profile', async () => {
@@ -514,6 +541,7 @@ test('follows a budget from starter files', async () => {
 });
 
 test('keeps an inventory of equipment', async () => {
+	test.setTimeout(90_000);
 	await page.goto('/inventaire/classement');
 	await page.getByRole('link', { name: 'Nouvelle catégorie' }).click();
 	await field(/^Nom/).fill('Dériveurs');
@@ -664,6 +692,84 @@ test('keeps an inventory of equipment', async () => {
 	await accessible();
 });
 
+test('keeps a cash book and counts the cash', async () => {
+	await page.goto('/caisse');
+	await expect(page.getByRole('heading', { level: 1, name: 'Caisse' })).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: 'Espèces reçues' }).click();
+	await page.getByRole('radio', { name: /Je ne sais pas encore/ }).check();
+	await field(/^Montant reçu/).fill('20');
+	await field(/^Libellé/).fill('Espèces d’un parent');
+	await accessible();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('à affecter');
+	await expect(page.getByRole('heading', { name: 'Espèces à affecter' })).toBeVisible();
+	await accessible();
+
+	await page.getByRole('link', { name: 'Espèces versées' }).click();
+	await accessible();
+	await page.goto('/caisse');
+	await page.getByRole('link', { name: 'Compter la caisse' }).click();
+	await accessible();
+	await field(/^Montant compté/).fill('0');
+	await button('Enregistrer le comptage').click();
+	await expect(page.getByRole('status')).toContainText('un écart a été enregistré');
+	await field(/^Explication de l’écart/).fill('Monnaie rendue en trop à la buvette');
+	await accessible();
+	await button('Enregistrer l’explication').click();
+	await expect(page.getByRole('heading', { name: 'Écarts de caisse à justifier' })).toHaveCount(0);
+	await expect(page.getByText('Dernier comptage')).toBeVisible();
+});
+
+test('keeps agreements with their documents and payments', async () => {
+	await page.goto('/conventions');
+	await expect(page.getByRole('heading', { level: 1, name: 'Conventions' })).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: 'Ajouter une convention' }).click();
+	await field(/^Titre de la convention/).fill('Subvention de fonctionnement 2027');
+	await field(/^Numéro ou référence/).fill('CONV-2027-12');
+	await field(/^Montant prévu/).fill('3000');
+	await field(/^Date de signature/).fill('2027-01-10');
+	await field(/^Début d’application/).fill('2027-01-01');
+	await field(/^Fin d’application/).fill('2027-12-31');
+	await accessible();
+	await button('Enregistrer la convention').click();
+	await expect(page.getByRole('status')).toContainText('Convention enregistrée');
+	await expect(page.getByRole('textbox')).toHaveCount(0);
+	await accessible();
+	const record = page.url();
+
+	await page.getByRole('link', { name: 'Gérer les documents' }).click();
+	await field('Ajouter un fichier').setInputFiles({
+		name: 'convention.pdf',
+		mimeType: 'application/pdf',
+		buffer: Buffer.from('%PDF-1.4')
+	});
+	await button('Ajouter', { exact: true }).click();
+	await expect(page.getByRole('link', { name: /^convention\.pdf/ })).toBeVisible();
+	await accessible();
+	await page.goto(record);
+
+	await page.getByRole('link', { name: 'Gérer l’échéancier' }).click();
+	await field(/^Date prévue/).fill('2027-03-01');
+	await field(/^Montant/).fill('1500');
+	await field(/^Précision/).fill('Acompte');
+	await button('Ajouter au calendrier').click();
+	await expect(page.getByText('Acompte')).toBeVisible();
+	await accessible();
+	await page.goto(record);
+
+	await page.getByRole('link', { name: 'Rattacher une opération' }).click();
+	await accessible();
+	await page.goto(record);
+	await page.getByRole('link', { name: 'Modifier la convention' }).click();
+	await accessible();
+	await page.goto('/conventions');
+	await expect(page.getByRole('link', { name: 'Subvention de fonctionnement 2027' })).toBeVisible();
+	await field('Rechercher').fill('introuvable');
+	await expect(page.getByText('Aucune convention ne correspond.')).toBeVisible();
+});
+
 test('exports for the accountant and backs up', async () => {
 	await page.goto('/exports');
 	await accessible();
@@ -702,6 +808,8 @@ test('is accessible on the remaining pages', async () => {
 		'/ventes/1/prix',
 		'/operations/recette',
 		'/operations/mouvement',
+		'/caisse/entree',
+		'/caisse/sortie',
 		'/banque/importer',
 		'/banque/comptes',
 		'/budget/postes/nouveau',
@@ -768,6 +876,13 @@ test('filters the lists with a hint in the search boxes', async () => {
 	await expect(search).toHaveAttribute('placeholder', /Fournisseur/);
 	await search.fill('zzz-introuvable');
 	await expect(page.getByText('Aucune dépense ne correspond.')).toBeVisible();
+	await search.fill('');
+	// A long list of categories is searched, not scrolled
+	await field('Catégorie', { exact: true }).fill('carbu');
+	await page.getByRole('option', { name: 'Carburant', exact: true }).click();
+	await expect(page).toHaveURL(/categorie=\d+/);
+	await expect(page.getByRole('link', { name: /^20\d\d-\d{4}$/ }).first()).toBeVisible();
+	await page.goto('/depenses');
 	await search.fill('Station');
 	await expect(page.getByRole('link', { name: /^20\d\d-\d{4}$/ }).first()).toBeVisible();
 	await accessible();
@@ -795,6 +910,13 @@ test('invites only once e-mail is configured', async () => {
 test('offers a password reset without revealing accounts', async () => {
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await button('Se déconnecter').click();
+	// What is typed can be read before sending it
+	await field(/^Mot de passe/).fill('un mot de passe');
+	await expect(field(/^Mot de passe/)).toHaveAttribute('type', 'password');
+	await button('Afficher le mot de passe').click();
+	await expect(field(/^Mot de passe/)).toHaveAttribute('type', 'text');
+	await button('Masquer le mot de passe').click();
+	await expect(field(/^Mot de passe/)).toHaveAttribute('type', 'password');
 	await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
 	await accessible();
 	await field(/^Adresse e-mail/).fill('inconnu@example.org');

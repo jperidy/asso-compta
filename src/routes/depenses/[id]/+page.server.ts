@@ -6,7 +6,7 @@ export const load = async ({ params }) => {
 	const purchase = await purchaseOr404(params.id);
 	return {
 		purchase,
-		linked: (await operationsFor(purchase, '')).linked,
+		bank: await operationsFor(purchase, ''),
 		inventory: await purchaseLinks(purchase.id)
 	};
 };

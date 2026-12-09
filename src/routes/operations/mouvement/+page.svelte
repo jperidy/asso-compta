@@ -7,17 +7,20 @@
 	import { today } from '#lib/domain/dates';
 </script>
 
-<PageHeader
-	back={['/operations', 'Recettes et caisse']}
-	title="Mouvement entre la caisse et la banque"
-/>
+<PageHeader back={['/caisse', 'Caisse']} title="Mouvement entre la caisse et la banque" />
 
 <Card>
 	<Form>
 		<div class="grid gap-4 sm:grid-cols-2">
 			<Field label="Date" name="date" type="date" max={today()} value={today()} required />
 			<Field label="Montant (€)" name="amount" format="decimal" required />
-			<Field label="Libellé" name="label" value="Dépôt d’espèces" required />
+			<Field
+				label="Libellé"
+				name="label"
+				placeholder="Ex. Dépôt à la banque, retrait de monnaie"
+				value="Dépôt d’espèces"
+				required
+			/>
 			<Field
 				label="Sens"
 				name="direction"

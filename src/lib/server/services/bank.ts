@@ -11,12 +11,14 @@ import {
 	gapToleranceCents,
 	obviousMatches,
 	plausible,
+	rankLines,
 	sumHistories,
 	type Candidate,
 	dayGap,
 	type LineState
 } from '#lib/domain/bank';
 import { formatDate } from '#lib/domain/dates';
+import { bankShare, lastPayment } from '#lib/domain/payments';
 import type { Statement } from '#lib/domain/ofx';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
@@ -192,6 +194,7 @@ export const getTransaction = (id: number) =>
 		where: { id },
 		include: {
 			account: true,
+			agreement: true,
 			matches: {
 				include: {
 					purchase: { include: { contact: true } },
@@ -208,22 +211,16 @@ export const candidates = () => db().$transaction(candidatesIn);
 async function candidatesIn(tx: Tx): Promise<Candidate[]> {
 	const [purchases, sales, operations, matched] = await Promise.all([
 		tx.purchase.findMany({
-			where: {
-				cancelledAt: null,
-				bankMatch: null,
-				OR: [{ paymentMethod: null }, { paymentMethod: { not: 'CASH' } }]
-			},
-			include: { contact: true }
+			where: { cancelledAt: null },
+			include: { contact: true, invoicePayments: true, bankMatches: true }
 		}),
 		tx.salesDocument.findMany({
 			where: {
 				kind: 'INVOICE',
 				status: { in: ['ISSUED', 'PAID'] },
-				externalSystem: '',
-				bankMatch: null,
-				OR: [{ paymentMethod: null }, { paymentMethod: { not: 'CASH' } }]
+				externalSystem: ''
 			},
-			include: { contact: true }
+			include: { contact: true, invoicePayments: true, bankMatches: true }
 		}),
 		tx.journalEntry.findMany({
 			where: {
@@ -237,21 +234,50 @@ async function candidatesIn(tx: Tx): Promise<Candidate[]> {
 		tx.bankMatch.findMany({ where: { operationId: { not: null } } })
 	]);
 	const taken = new Set(matched.map((m) => m.operationId));
+	// A document stays on offer while bank lines have not covered what the bank must receive or pay
+	const share = (
+		totalCents: number,
+		payments: { amountCents: number; method: string; date: string; id: number }[],
+		matches: { amountCents: number }[]
+	) => ({
+		...bankShare({ totalCents, payments, matches }),
+		last: lastPayment(payments)?.date
+	});
 	return [
-		...purchases.map((p) => ({
-			key: `purchase:${p.id}`,
-			name: `${p.contact?.name ?? p.claimantName} ${p.label}`,
-			amountCents: -p.amountCents,
-			date: p.paymentDate ?? p.invoiceDate,
-			paid: Boolean(p.paymentDate)
-		})),
-		...sales.map((s) => ({
-			key: `sale:${s.id}`,
-			name: `${s.contact.name} ${s.number}`,
-			amountCents: s.totalCents,
-			date: s.paymentDate ?? s.issueDate,
-			paid: Boolean(s.paymentDate)
-		})),
+		...purchases.flatMap((p) => {
+			const held = share(p.amountCents, p.invoicePayments, p.bankMatches);
+			if (!held.bankableCents) return [];
+			return [
+				{
+					key: `purchase:${p.id}`,
+					name: `${p.contact?.name ?? p.claimantName} ${p.label}`,
+					amountCents: -held.bankableCents,
+					date: held.last ?? p.invoiceDate,
+					paid: !held.unpaidCents,
+					settledCents: -held.settledCents,
+					issued: p.invoiceDate,
+					dueDate: p.dueDate,
+					refs: p.supplierRef ? [p.supplierRef] : []
+				}
+			];
+		}),
+		...sales.flatMap((s) => {
+			const held = share(s.totalCents, s.invoicePayments, s.bankMatches);
+			if (!held.bankableCents) return [];
+			return [
+				{
+					key: `sale:${s.id}`,
+					name: `${s.contact.name} ${s.number}`,
+					amountCents: held.bankableCents,
+					date: held.last ?? s.issueDate,
+					paid: !held.unpaidCents,
+					settledCents: held.settledCents,
+					issued: s.issueDate,
+					dueDate: s.dueDate,
+					refs: s.number ? [s.number] : []
+				}
+			];
+		}),
 		...operations.flatMap((entry) => {
 			const bank = entry.lines.find((line) => line.accountCode === accounts.bank);
 			if (!bank || taken.has(entry.sourceId)) return [];
@@ -275,14 +301,25 @@ export async function operationsFor(
 		amountCents: number;
 		invoiceDate: string;
 		paymentDate: string | null;
+		supplierRef?: string;
+		claimantName?: string;
+		contact?: { name: string } | null;
 	},
 	search = ''
 ) {
-	const match = await db().bankMatch.findUnique({
+	const linkedMatches = await db().bankMatch.findMany({
 		where: { purchaseId: purchase.id },
-		include: { transaction: true }
+		include: { transaction: true },
+		orderBy: { id: 'asc' }
 	});
-	if (match) return { linked: match.transaction, open: [], booked: [], choices: [] };
+	const held = bankShare({
+		totalCents: purchase.amountCents,
+		payments: await db().invoicePayment.findMany({ where: { purchaseId: purchase.id } }),
+		matches: linkedMatches
+	});
+	const left = held.bankableCents;
+	const linked = linkedMatches.map((m) => m.transaction);
+	if (!left) return { linked, left, open: [], booked: [], choices: [] };
 	const reference = purchase.paymentDate ?? purchase.invoiceDate;
 	const all = await db().bankTransaction.findMany({
 		where: {
@@ -292,9 +329,15 @@ export async function operationsFor(
 			account: { accountCode: accounts.bank }
 		}
 	});
-	const close = all
-		.filter((line) => Math.abs(line.amountCents + purchase.amountCents) <= gapToleranceCents)
-		.sort((a, b) => dayGap(a.date, reference) - dayGap(b.date, reference));
+	const expense = {
+		name: purchase.contact?.name ?? purchase.claimantName ?? '',
+		refs: purchase.supplierRef ? [purchase.supplierRef] : [],
+		date: reference
+	};
+	const close = rankLines(
+		expense,
+		all.filter((line) => Math.abs(line.amountCents + left) <= gapToleranceCents)
+	);
 	const digits = search.trim().replace(',', '.');
 	const wanted = all
 		.filter(
@@ -303,18 +346,17 @@ export async function operationsFor(
 				(digits !== '' && (Math.abs(line.amountCents) / 100).toFixed(2).includes(digits))
 		)
 		.sort((a, b) => dayGap(a.date, reference) - dayGap(b.date, reference));
-	const shown = search.trim()
-		? wanted
-		: all.sort((a, b) => dayGap(a.date, reference) - dayGap(b.date, reference));
+	const shown = search.trim() ? wanted : rankLines(expense, all);
 	return {
-		linked: null,
+		linked,
+		left,
 		open: close
 			.filter((line) => !line.posted && (!line.archived || dayGap(line.date, reference) <= 90))
 			.slice(0, 8),
 		booked: close.filter((line) => line.posted && dayGap(line.date, reference) <= 45),
 		choices: shown.slice(0, 30).map((line) => ({
 			...line,
-			difference: line.amountCents + purchase.amountCents
+			difference: line.amountCents + left
 		}))
 	};
 }
@@ -389,7 +431,13 @@ async function assertReplaceable(tx: Tx, id: number) {
 }
 
 /** A line already booked without invoice can be reconciled instead: its booking is cancelled */
-async function reconcileIn(tx: Tx, id: number, keys: string[], replaceBooking = false) {
+async function reconcileIn(
+	tx: Tx,
+	id: number,
+	keys: string[],
+	replaceBooking = false,
+	partial = false
+) {
 	if (replaceBooking) {
 		const current = await tx.bankTransaction.findUniqueOrThrow({
 			where: { id },
@@ -416,34 +464,53 @@ async function reconcileIn(tx: Tx, id: number, keys: string[], replaceBooking = 
 	if (!chosen.length || chosen.some((c) => !c)) {
 		throw new BusinessError('Choisissez des éléments à rapprocher encore disponibles.');
 	}
-	const gap = line.amountCents - chosen.reduce((sum, c) => sum + c!.amountCents, 0);
+	const wanted = chosen as Candidate[];
+	const total = wanted.reduce((sum, c) => sum + c.amountCents, 0);
+	// A line smaller than the one invoice chosen pays a part of it: the rest stays to be paid
+	const only = wanted.length === 1 ? wanted[0]! : undefined;
+	const isPartial =
+		partial &&
+		only !== undefined &&
+		!only.key.startsWith('operation:') &&
+		Math.sign(line.amountCents) === Math.sign(only.amountCents) &&
+		Math.abs(line.amountCents) < Math.abs(only.amountCents) - gapToleranceCents;
+	const gap = isPartial ? 0 : line.amountCents - total;
 	if (Math.abs(gap) > gapToleranceCents) {
 		throw new BusinessError(
 			'Le total des éléments choisis ne correspond pas au montant de l’opération.'
 		);
 	}
-	const payment = { paymentDate: line.date, paymentMethod: guessMethod(line.label) };
-	for (const { key, paid } of chosen as Candidate[]) {
-		const [type, raw] = key.split(':');
+	let paidNow = false;
+	for (const candidate of wanted) {
+		const [type, raw] = candidate.key.split(':');
 		const target = Number(raw);
-		if (type === 'purchase') {
-			if (!paid) await payPurchaseIn(tx, target, payment);
-		} else if (type === 'sale') {
-			if (!paid) await payInvoiceIn(tx, target, payment);
-		}
+		const share = isPartial ? line.amountCents : candidate.amountCents;
+		// What the bank line carries of the document, in the sign of the document
+		const covered = type === 'purchase' ? -share : share;
+		const alreadyPaid = Math.min(Math.abs(covered), Math.abs(candidate.settledCents ?? 0));
+		const toPay = covered - Math.sign(covered) * alreadyPaid;
 		await sortByNature(tx, id, await matchedAccount(tx, type!, target));
-		await tx.bankMatch.create({
+		const match = await tx.bankMatch.create({
 			data: {
 				transactionId: id,
-				paidByMatch: !paid,
+				paidByMatch: toPay !== 0,
+				amountCents: type === 'operation' ? 0 : covered,
 				...(type === 'purchase' && { purchaseId: target }),
 				...(type === 'sale' && { salesDocumentId: target }),
 				...(type === 'operation' && { operationId: target })
 			}
 		});
+		if (toPay === 0) continue;
+		paidNow = true;
+		const payment = {
+			paymentDate: line.date,
+			paymentMethod: guessMethod(line.label),
+			amountCents: toPay
+		};
+		if (type === 'purchase') await payPurchaseIn(tx, target, payment, match.id);
+		if (type === 'sale') await payInvoiceIn(tx, target, payment, match.id);
 	}
 	// Imported history and invoices already paid book nothing: their cents stay where they were
-	const paidNow = (chosen as Candidate[]).some((c) => !c.paid);
 	if (gap && paidNow && !line.archived) await bookGap(tx, line, gap);
 }
 
@@ -470,8 +537,8 @@ async function bookGap(tx: Tx, line: { id: number; date: string; label: string }
 	await tx.bankTransaction.update({ where: { id: line.id }, data: { posted: true } });
 }
 
-export const reconcile = (id: number, keys: string[], replaceBooking = false) =>
-	db().$transaction((tx) => reconcileIn(tx, id, keys, replaceBooking));
+export const reconcile = (id: number, keys: string[], replaceBooking = false, partial = false) =>
+	db().$transaction((tx) => reconcileIn(tx, id, keys, replaceBooking, partial));
 
 export async function obvious() {
 	const [lines, available] = await Promise.all([
@@ -557,10 +624,11 @@ async function undoIn(tx: Tx, id: number) {
 		include: { matches: true }
 	});
 	for (const match of line.matches) {
+		// The payment made by the link is undone first: it points to the link
+		const made = await tx.invoicePayment.findUnique({ where: { matchId: match.id } });
+		if (made && match.purchaseId) await unpayPurchaseIn(tx, match.purchaseId, made.id);
+		if (made && match.salesDocumentId) await unpayInvoiceIn(tx, match.salesDocumentId, made.id);
 		await tx.bankMatch.delete({ where: { id: match.id } });
-		if (!match.paidByMatch) continue;
-		if (match.purchaseId) await unpayPurchaseIn(tx, match.purchaseId);
-		if (match.salesDocumentId) await unpayInvoiceIn(tx, match.salesDocumentId);
 	}
 	await tx.salesPayment.updateMany({
 		where: { transactionId: id },

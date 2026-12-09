@@ -1,18 +1,22 @@
 <script lang="ts">
 	import Attachments from '#lib/components/Attachments.svelte';
+	import PaymentList from '#lib/components/PaymentList.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { carry, origin } from '#lib/components/origin';
 	import { formatDate } from '#lib/domain/dates';
+	import { originLabel } from '#lib/domain/navigation';
 	import { isEnabled } from '#lib/domain/modules';
-	import { paymentMethods } from '#lib/domain/labels';
+	import { remainingOf } from '#lib/domain/payments';
 
 	let { data } = $props();
 	const purchase = $derived(data.purchase);
 	const write = $derived(data.user?.role !== 'VIEWER');
 	const editable = $derived(write && !purchase.cancelledAt);
 	const base = $derived(`/depenses/${purchase.id}`);
+	const left = $derived(remainingOf(purchase.amountCents, purchase.invoicePayments));
 	const linkedItems = $derived([
 		...new Map(
 			[
@@ -27,8 +31,13 @@
 	);
 </script>
 
-<PageHeader back={['/depenses', 'Dépenses']} title="Dépense {purchase.number}">
-	{#if editable}<Button href="{base}/modifier" variant="secondary">Modifier la dépense</Button>{/if}
+<PageHeader
+	back={origin() ? [origin()!, originLabel(origin()!)] : ['/depenses', 'Dépenses']}
+	title="Dépense {purchase.number}"
+>
+	{#if editable}<Button href={carry(`${base}/modifier`)} variant="secondary">
+			Modifier la dépense
+		</Button>{/if}
 </PageHeader>
 
 <Card>
@@ -39,40 +48,50 @@
 	<p>Facture du {formatDate(purchase.invoiceDate)} · {purchase.category.label}</p>
 	{#if purchase.cancelledAt}
 		<p>Cette dépense est annulée. Les écritures correspondantes ont été contre-passées.</p>
-	{:else if purchase.paymentDate && purchase.paymentMethod}
-		<p>
-			Payée le {formatDate(purchase.paymentDate)} ({paymentMethods[purchase.paymentMethod]})
-		</p>
-		{#if editable}
-			<div><Button href="{base}/paiement" variant="secondary">Corriger le paiement</Button></div>
-		{/if}
 	{:else}
-		<p>À payer.</p>
+		{#if purchase.paymentDate}
+			<p>Payée le {formatDate(purchase.paymentDate)}.</p>
+		{:else if purchase.invoicePayments.length}
+			<p>Payée en partie : il reste <Money cents={left} /> à payer.</p>
+		{:else}
+			<p>À payer.</p>
+		{/if}
+		<PaymentList payments={purchase.invoicePayments} />
 		{#if editable}
-			<div><Button href="{base}/paiement">Enregistrer le paiement</Button></div>
+			<div>
+				<Button
+					href={carry(`${base}/paiement`)}
+					variant={purchase.paymentDate ? 'secondary' : 'primary'}
+				>
+					{#if purchase.paymentDate}Corriger les paiements{:else if purchase.invoicePayments.length}Ajouter
+						un paiement{:else}Enregistrer le paiement{/if}
+				</Button>
+			</div>
 		{/if}
 	{/if}
 </Card>
 
-{#if !purchase.cancelledAt && purchase.paymentMethod !== 'CASH'}
+{#if !purchase.cancelledAt && (data.bank.left || data.bank.linked.length)}
 	<Card
 		title="Opération bancaire"
 		description="L’associer prouve que la dépense a été payée, à la date de la banque."
 	>
-		{#if data.linked}
-			<p>
-				<a href="/banque/operations/{data.linked.id}">
-					{formatDate(data.linked.date)} - {data.linked.label}
-				</a>
-				- <Money cents={data.linked.amountCents} />
-			</p>
+		{#if data.bank.linked.length}
+			<ul class="list-disc pl-5">
+				{#each data.bank.linked as line (line.id)}
+					<li>
+						<a href="/banque/operations/{line.id}">{formatDate(line.date)} - {line.label}</a>
+						- <Money cents={line.amountCents} />
+					</li>
+				{/each}
+			</ul>
 		{:else}
 			<p class="text-muted">Aucune opération associée.</p>
 		{/if}
 		{#if editable}
 			<div>
-				<Button href="{base}/banque" variant="secondary">
-					{data.linked ? 'Dissocier l’opération' : 'Associer une opération'}
+				<Button href={carry(`${base}/banque`)} variant="secondary">
+					{data.bank.linked.length ? 'Gérer les opérations associées' : 'Associer une opération'}
 				</Button>
 			</div>
 		{/if}
@@ -111,7 +130,9 @@
 	<Attachments attachments={purchase.attachments} readonly />
 	{#if write}
 		<div>
-			<Button href="{base}/justificatifs" variant="secondary">Ajouter un justificatif</Button>
+			<Button href={carry(`${base}/justificatifs`)} variant="secondary">
+				Ajouter un justificatif
+			</Button>
 		</div>
 	{/if}
 </Card>

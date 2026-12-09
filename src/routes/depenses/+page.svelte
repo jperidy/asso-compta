@@ -3,18 +3,23 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
+	import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
-	import { fullControl } from '#lib/components/ui/styles';
 	import Pager from '#lib/components/ui/Pager.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import YearFilter from '#lib/components/YearFilter.svelte';
 	import { formatDate } from '#lib/domain/dates';
+	import { here } from '#lib/components/origin';
+	import { withOrigin } from '#lib/domain/navigation';
 
 	let { data } = $props();
 </script>
 
-<PageHeader title="Dépenses">
+<PageHeader
+	title="Dépenses"
+	description="Factures reçues des fournisseurs et notes de frais à rembourser."
+>
 	<Button href="/depenses/nouvelle">Ajouter une dépense</Button>
 </PageHeader>
 
@@ -25,17 +30,12 @@
 			placeholder="Fournisseur, objet, numéro de pièce…"
 			value={data.search}
 		/>
-		<label class="flex flex-col gap-1">
-			<span class="font-medium">Catégorie</span>
-			<select name="categorie" class={fullControl}>
-				<option value="">Toutes</option>
-				{#each data.categories as category (category.id)}
-					<option value={category.id} selected={category.id === data.categoryId}>
-						{category.label}
-					</option>
-				{/each}
-			</select>
-		</label>
+		<FilterSelect
+			label="Catégorie"
+			name="categorie"
+			value={data.categoryId ?? ''}
+			options={[['', 'Toutes'], ...data.categories.map((c): [number, string] => [c.id, c.label])]}
+		/>
 		<label class="flex gap-2 py-2">
 			<input type="checkbox" name="a-payer" checked={data.unpaid} /> Seulement à payer
 		</label>
@@ -47,7 +47,7 @@
 		empty="Aucune dépense ne correspond."
 	>
 		{#snippet cells(p)}
-			<td><a href="/depenses/{p.id}">{p.number}</a></td>
+			<td><a href={withOrigin(`/depenses/${p.id}`, here())}>{p.number}</a></td>
 			<td>{formatDate(p.invoiceDate)}</td>
 			<td>{p.contact?.name ?? `Note de frais ${p.claimantName}`}<br />{p.label}</td>
 			<td>{p.category.label}</td>

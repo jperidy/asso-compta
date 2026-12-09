@@ -147,6 +147,7 @@
 			<Field
 				label="Précisions à faire figurer sur le document"
 				name="notes"
+				placeholder="Ex. repas non compris, matériel fourni"
 				multiline
 				value={sale?.notes}
 			/>

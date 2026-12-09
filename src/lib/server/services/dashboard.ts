@@ -2,6 +2,8 @@ import { addDays, today } from '#lib/domain/dates';
 import { expectedCents } from '#lib/domain/sales-import';
 import { db } from '../db';
 import { countOpen } from './bank';
+import { reminders, settledCents } from '#lib/domain/agreements';
+import { cashBook } from './cash';
 import { integrityReport } from './integrity';
 import { dueEquipment } from './inventory';
 
@@ -10,12 +12,12 @@ export async function dashboard(now = today(), role?: string) {
 	const [toPay, toCollect, drafts, quotes, toReview, missingFiles] = await Promise.all([
 		db().purchase.findMany({
 			where: { paymentDate: null, cancelledAt: null },
-			include: { contact: true },
+			include: { contact: true, invoicePayments: true },
 			orderBy: { dueDate: 'asc' }
 		}),
 		db().salesDocument.findMany({
 			where: { kind: 'INVOICE', status: 'ISSUED', externalSystem: '' },
-			include: { contact: true },
+			include: { contact: true, invoicePayments: true },
 			orderBy: { dueDate: 'asc' }
 		}),
 		db().salesDocument.findMany({ where: { status: 'DRAFT' }, include: { contact: true } }),
@@ -73,7 +75,23 @@ export async function dashboard(now = today(), role?: string) {
 		}))
 		.filter((sale) => sale.remainingCents > 0);
 	const bank = await db().bankAccount.findFirst({ orderBy: { balanceDate: 'asc' } });
+	const cash = await cashBook();
+	const agreements = await db().agreement.findMany({
+		where: { cancelledAt: null },
+		include: { instalments: true, transactions: { select: { amountCents: true } } }
+	});
 	return {
+		agreementReminders: agreements
+			.flatMap((agreement) =>
+				reminders(agreement, settledCents(agreement.transactions), now).map((r) => ({
+					id: agreement.id,
+					title: agreement.title,
+					...r
+				}))
+			)
+			.sort((a, b) => a.date.localeCompare(b.date)),
+		cashToJustify: cash.counts.filter((c) => c.needsNote),
+		cashPending: cash.pending,
 		bankOpen: await countOpen(),
 		dueEquipment: await dueEquipment(now),
 		bankStale: bank && bank.balanceDate < addDays(now, -31) ? bank.balanceDate : null,

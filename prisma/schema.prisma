@@ -40,6 +40,15 @@ enum ContactKind {
   BOTH
 }
 
+enum AgreementKind {
+  SUBSIDY
+  PARTNERSHIP
+  PREMISES
+  SERVICE
+  SPONSORSHIP
+  OTHER
+}
+
 enum PaymentMethod {
   TRANSFER
   CARD
@@ -210,6 +219,7 @@ model Contact {
   active            Boolean         @default(true)
   purchases         Purchase[]
   sales             SalesDocument[]
+  agreements        Agreement[]
 }
 
 model Purchase {
@@ -232,7 +242,8 @@ model Purchase {
   cancelledAt      DateTime?
   createdAt        DateTime         @default(now())
   attachments      Attachment[]
-  bankMatch        BankMatch?
+  bankMatches      BankMatch[]
+  invoicePayments  InvoicePayment[]
   assetLines       AssetLine[]
   equipmentEvents  EquipmentEvent[]
 }
@@ -267,7 +278,8 @@ model SalesDocument {
   createdAt           DateTime        @default(now())
   lines               SalesLine[]
   attachments         Attachment[]
-  bankMatch           BankMatch?
+  bankMatches         BankMatch[]
+  invoicePayments     InvoicePayment[]
   // Sales entered by an outside selling tool: its name, the order reference and its invoice numbers
   externalSystem      String          @default("")
   externalRef         String?
@@ -349,6 +361,8 @@ model Attachment {
   salesDocument   SalesDocument? @relation(fields: [salesDocumentId], references: [id])
   equipmentId     Int?
   equipment       Equipment?     @relation(fields: [equipmentId], references: [id])
+  agreementId     Int?
+  agreement       Agreement?     @relation(fields: [agreementId], references: [id])
   fileName        String
   mimeType        String
   size            Int
@@ -432,6 +446,8 @@ model BankTransaction {
   budgetSource    String           @default("")
   matches         BankMatch[]
   payments        SalesPayment[]
+  agreementId     Int?
+  agreement       Agreement?       @relation(fields: [agreementId], references: [id])
   assetLines      AssetLine[]
   equipmentEvents EquipmentEvent[]
 
@@ -439,16 +455,45 @@ model BankTransaction {
   @@index([date])
 }
 
+/// A share of a bank line taken by an invoice, an expense or a manual movement
 model BankMatch {
   id              Int             @id @default(autoincrement())
   transactionId   Int
   transaction     BankTransaction @relation(fields: [transactionId], references: [id])
-  purchaseId      Int?            @unique
+  purchaseId      Int?
   purchase        Purchase?       @relation(fields: [purchaseId], references: [id])
-  salesDocumentId Int?            @unique
+  salesDocumentId Int?
   salesDocument   SalesDocument?  @relation(fields: [salesDocumentId], references: [id])
   operationId     Int?            @unique
+  // What this link covers of the invoice, in cents (positive); 0 for a manual movement
+  amountCents     Int             @default(0)
   paidByMatch     Boolean         @default(false)
+  // The payment recorded by the link, undone with it
+  payment         InvoicePayment?
+
+  @@index([purchaseId])
+  @@index([salesDocumentId])
+}
+
+/// A payment of an expense or of an invoice made here; several can settle one document
+model InvoicePayment {
+  id              Int            @id @default(autoincrement())
+  purchaseId      Int?
+  purchase        Purchase?      @relation(fields: [purchaseId], references: [id])
+  salesDocumentId Int?
+  salesDocument   SalesDocument? @relation(fields: [salesDocumentId], references: [id])
+  date            String
+  method          PaymentMethod
+  // In the sign of the document it pays
+  amountCents     Int
+  reference       String         @default("")
+  // The journal entry of this payment, reversed when the payment is cancelled
+  entryId         Int?
+  matchId         Int?           @unique
+  match           BankMatch?     @relation(fields: [matchId], references: [id])
+
+  @@index([purchaseId])
+  @@index([salesDocumentId])
 }
 
 model BankRule {
@@ -644,4 +689,50 @@ model EquipmentEvent {
   notes         String             @default("")
 
   @@index([equipmentId])
+}
+
+/// A count of the cash on hand. The gap with the books is posted; the note explains it
+model CashCount {
+  id            Int       @id @default(autoincrement())
+  date          String
+  expectedCents Int
+  countedCents  Int
+  note          String    @default("")
+  cancelledAt   DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+/// A signed agreement with an outside body: a subsidy, a partnership, premises lent, a sponsorship
+model Agreement {
+  id             Int                    @id @default(autoincrement())
+  reference      String                 @default("")
+  title          String
+  kind           AgreementKind
+  // Whether the money, if any, comes to the association; otherwise the association pays
+  incoming       Boolean                @default(true)
+  contactId      Int?
+  contact        Contact?               @relation(fields: [contactId], references: [id])
+  signedDate     String                 @default("")
+  startDate      String                 @default("")
+  endDate        String                 @default("")
+  // When the funder expects the account of how the money was used
+  reportDueDate  String                 @default("")
+  // 0 for an agreement that moves no money
+  amountCents    Int                    @default(0)
+  notes          String                 @default("")
+  cancelledAt    DateTime?
+  createdAt      DateTime               @default(now())
+  instalments    AgreementInstalment[]
+  attachments    Attachment[]
+  transactions   BankTransaction[]
+}
+
+/// A payment the agreement plans, to compare with what the bank received
+model AgreementInstalment {
+  id          Int       @id @default(autoincrement())
+  agreementId Int
+  agreement   Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  dueDate     String
+  amountCents Int
+  label       String    @default("")
 }

@@ -41,6 +41,12 @@ export async function recordIncome(input: OperationInput, categoryId: number) {
 	);
 }
 
+/** Cash that moved before anyone knows why: it waits on 471 until it is tied to an invoice */
+export const recordPendingCash = (input: OperationInput, direction: 'in' | 'out') =>
+	direction === 'in'
+		? record(input, 'CA', accounts.cash, accounts.suspense)
+		: record(input, 'CA', accounts.suspense, accounts.cash);
+
 export const recordCashDeposit = (input: OperationInput) =>
 	record(input, 'BQ', accounts.bank, accounts.cash);
 

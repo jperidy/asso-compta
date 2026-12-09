@@ -7,6 +7,7 @@ import {
 	type Party
 } from '#lib/domain/accounting';
 import { addDays } from '#lib/domain/dates';
+import { isSettled, lastPayment, remainingOf } from '#lib/domain/payments';
 import { formatNumber } from '#lib/domain/sales';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
@@ -29,6 +30,8 @@ export interface Payment {
 	paymentDate: string;
 	paymentMethod: PaymentMethod;
 	paymentReference?: string;
+	/** Part of the document paid; the whole of what is left when absent */
+	amountCents?: number;
 }
 
 const source = (id: number) => ({ type: 'PURCHASE', id });
@@ -72,25 +75,83 @@ async function postInvoice(tx: Tx, id: number) {
 	);
 }
 
-async function postPayment(tx: Tx, id: number) {
+/** Records a payment of an expense and posts it; the document is settled once the payments cover it */
+async function addPayment(tx: Tx, id: number, payment: Payment, matchId: number | null = null) {
 	const { purchase, party, label } = await context(tx, id);
-	if (!purchase.paymentDate || !purchase.paymentMethod) return;
-	await post(
+	const before = await tx.invoicePayment.findMany({ where: { purchaseId: id } });
+	const left = remainingOf(purchase.amountCents, before);
+	const amountCents = payment.amountCents ?? left;
+	if (
+		amountCents === 0 ||
+		Math.sign(amountCents) !== Math.sign(purchase.amountCents) ||
+		Math.abs(amountCents) > Math.abs(left)
+	) {
+		throw new BusinessError(
+			'Le montant payé doit être positif et ne pas dépasser le reste à payer.'
+		);
+	}
+	const entry = await post(
 		tx,
 		{
-			journal: treasuryJournal(purchase.paymentMethod),
-			date: purchase.paymentDate,
+			journal: treasuryJournal(payment.paymentMethod),
+			date: payment.paymentDate,
 			label: `Règlement ${label}`,
 			pieceRef: purchase.number,
 			pieceDate: purchase.invoiceDate,
-			lines: transfer(
-				party,
-				{ accountCode: treasuryAccount(purchase.paymentMethod) },
-				purchase.amountCents
-			)
+			lines: transfer(party, { accountCode: treasuryAccount(payment.paymentMethod) }, amountCents)
 		},
 		source(id)
 	);
+	const row = await tx.invoicePayment.create({
+		data: {
+			purchaseId: id,
+			date: payment.paymentDate,
+			method: payment.paymentMethod,
+			amountCents,
+			reference: payment.paymentReference ?? '',
+			entryId: entry.id,
+			matchId
+		}
+	});
+	await settle(tx, id);
+	return row;
+}
+
+/** The date and method kept on the expense tell it is paid in full: they follow its payments */
+async function settle(tx: Tx, id: number) {
+	const purchase = await tx.purchase.findUniqueOrThrow({ where: { id } });
+	const payments = await tx.invoicePayment.findMany({ where: { purchaseId: id } });
+	const last = isSettled(purchase.amountCents, payments) ? lastPayment(payments) : undefined;
+	await tx.purchase.update({
+		where: { id },
+		data: {
+			paymentDate: last?.date ?? null,
+			paymentMethod: last?.method ?? null,
+			paymentReference: last?.reference ?? ''
+		}
+	});
+}
+
+/** The invoice entries were reversed and posted again: each payment gets its entry back */
+async function repost(
+	tx: Tx,
+	id: number,
+	payment: { id: number; date: string; method: PaymentMethod; amountCents: number }
+) {
+	const { purchase, party, label } = await context(tx, id);
+	const entry = await post(
+		tx,
+		{
+			journal: treasuryJournal(payment.method),
+			date: payment.date,
+			label: `Règlement ${label}`,
+			pieceRef: purchase.number,
+			pieceDate: purchase.invoiceDate,
+			lines: transfer(party, { accountCode: treasuryAccount(payment.method) }, payment.amountCents)
+		},
+		source(id)
+	);
+	await tx.invoicePayment.update({ where: { id: payment.id }, data: { entryId: entry.id } });
 }
 
 function validate(input: PurchaseInput) {
@@ -111,13 +172,18 @@ export async function createPurchaseIn(tx: Tx, input: PurchaseInput, payment?: P
 		data: {
 			...input,
 			dueDate: input.dueDate ?? addDays(input.invoiceDate, 30),
-			number,
-			...payment
+			number
 		}
 	});
 	await postInvoice(tx, purchase.id);
-	await postPayment(tx, purchase.id);
-	return purchase;
+	if (payment) {
+		await addPayment(tx, purchase.id, {
+			paymentDate: payment.paymentDate,
+			paymentMethod: payment.paymentMethod,
+			paymentReference: payment.paymentReference
+		});
+	}
+	return tx.purchase.findUniqueOrThrow({ where: { id: purchase.id } });
 }
 
 async function assertNotReconciled(tx: Tx, purchaseId: number) {
@@ -147,7 +213,19 @@ export async function updatePurchase(id: number, input: PurchaseInput) {
 			'categoryId'
 		] as const;
 		const changed = accountingFields.some((field) => before[field] !== input[field]);
-		if (before.amountCents !== input.amountCents) await assertNotReconciled(tx, id);
+		const payments = await tx.invoicePayment.findMany({
+			where: { purchaseId: id },
+			orderBy: { id: 'asc' }
+		});
+		if (before.amountCents !== input.amountCents) {
+			await assertNotReconciled(tx, id);
+			const whole = payments.length === 1 && isSettled(before.amountCents, payments);
+			if (payments.length && !whole) {
+				throw new BusinessError(
+					'Cette facture a déjà des paiements partiels : annulez-les avant de changer le montant.'
+				);
+			}
+		}
 		if (changed) await reverseSource(tx, source(id));
 		await tx.purchase.update({
 			where: { id },
@@ -155,7 +233,12 @@ export async function updatePurchase(id: number, input: PurchaseInput) {
 		});
 		if (changed) {
 			await postInvoice(tx, id);
-			await postPayment(tx, id);
+			for (const payment of payments) {
+				const amountCents = payments.length === 1 ? input.amountCents : payment.amountCents;
+				await tx.invoicePayment.update({ where: { id: payment.id }, data: { amountCents } });
+				await repost(tx, id, { ...payment, amountCents });
+			}
+			await settle(tx, id);
 		}
 	});
 }
@@ -163,26 +246,29 @@ export async function updatePurchase(id: number, input: PurchaseInput) {
 export const payPurchase = (id: number, payment: Payment) =>
 	db().$transaction((tx) => payPurchaseIn(tx, id, payment));
 
-export async function payPurchaseIn(tx: Tx, id: number, payment: Payment) {
+export async function payPurchaseIn(tx: Tx, id: number, payment: Payment, matchId?: number) {
 	const purchase = await editable(tx, id);
 	if (purchase.paymentDate) throw new BusinessError('Cette facture est déjà payée.');
-	await tx.purchase.update({ where: { id }, data: payment });
-	await postPayment(tx, id);
+	return addPayment(tx, id, payment, matchId ?? null);
 }
 
-export const unpayPurchase = (id: number) =>
+/** Cancels one payment, or all of them; a payment made by a bank link goes with the link */
+export const unpayPurchase = (id: number, paymentId?: number) =>
 	db().$transaction(async (tx) => {
 		await assertNotReconciled(tx, id);
-		await unpayPurchaseIn(tx, id);
+		await unpayPurchaseIn(tx, id, paymentId);
 	});
 
-export async function unpayPurchaseIn(tx: Tx, id: number) {
+export async function unpayPurchaseIn(tx: Tx, id: number, paymentId?: number) {
 	await editable(tx, id);
-	await reverseSource(tx, source(id), ['BQ', 'CA']);
-	await tx.purchase.update({
-		where: { id },
-		data: { paymentDate: null, paymentMethod: null, paymentReference: '' }
+	const payments = await tx.invoicePayment.findMany({
+		where: { purchaseId: id, ...(paymentId && { id: paymentId }) }
 	});
+	if (paymentId && !payments.length) throw new BusinessError('Ce paiement n’existe plus.');
+	const entryIds = payments.flatMap((p) => (p.entryId ? [p.entryId] : []));
+	if (entryIds.length) await reverseSource(tx, source(id), ['BQ', 'CA'], entryIds);
+	await tx.invoicePayment.deleteMany({ where: { id: { in: payments.map((p) => p.id) } } });
+	await settle(tx, id);
 }
 
 export async function cancelPurchase(id: number) {
@@ -207,5 +293,10 @@ export const listPurchases = (filter: { from?: string; to?: string; unpaid?: boo
 export const getPurchase = (id: number) =>
 	db().purchase.findUnique({
 		where: { id },
-		include: { contact: true, category: true, attachments: true }
+		include: {
+			contact: true,
+			category: true,
+			attachments: true,
+			invoicePayments: { orderBy: [{ date: 'asc' }, { id: 'asc' }] }
+		}
 	});
