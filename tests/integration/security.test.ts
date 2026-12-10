@@ -85,6 +85,9 @@ describe('authentication', () => {
 			'/inventaire/classement/flotte/nouvelle',
 			'/inventaire/3/journal/9',
 			'/depenses/3/paiement',
+			'/depenses/3/ventilation',
+			'/depenses/3/abandon',
+			'/conventions/3/solder',
 			'/ventes/3/reglement',
 			'/budget/financeurs/nouveau',
 			'/operations/recette'
@@ -92,6 +95,9 @@ describe('authentication', () => {
 			expect(requiredAccess(path, 'GET')).toBe('write');
 		}
 		expect(requiredAccess('/inventaire/3', 'GET')).toBe('read');
+		for (const path of ['/reglages/axe', '/reglages/verrouillage', '/reglages/ouverture']) {
+			expect(requiredAccess(path, 'POST')).toBe('admin');
+		}
 		expect(['ADMIN', 'EDITOR', 'VIEWER', undefined].map(canEstimateCosts)).toEqual([
 			true,
 			true,

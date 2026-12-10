@@ -196,6 +196,17 @@ Found through secondary sources only, to read in the official text before any de
   closed period is recorded on the first day of the open period, with its original date mentioned.
 - Subsidies recognised at the notification (account 441 / 74): to confirm in ANC 2018-06.
 
+## Closing, opening and year-end entries
+
+All the accounts below come from the chart of accounts of the application and have to be confirmed by the accountant (see "To be confirmed by an accountant").
+
+- **Closing a fiscal year** is final. One entry in the OD journal, dated the first day of the next year (source `CARRYFORWARD`), carries every balance sheet account (classes 1 to 5) forward; the result of the year (the net of classes 6 and 7) goes to 120 (surplus) or 129 (deficit). Its allocation to 110 or 119 is decided by the general assembly and entered afterwards.
+- **Corrections after a closing** never reopen the year: a reversal lands on the first day of the open year and its label recalls the date of the original entry.
+- **Opening balances** (settings): one OD entry; what is missing to balance it goes to 110 (credit) or 119 (debit).
+- **Depreciation** (`/exports/amortissements`): straight line from the inventory schedule, one OD entry at the end of the year, debit 6811, credit 28 followed by the digits of the asset account (2154 gives 28154). Not reversed on the first day of the next year.
+- **Waiving an expense claim** (abandon de frais): the debt to the person (467) is settled against 75412 "Abandons de frais par les bénévoles", through a payment of method `WAIVER`. The tax receipt is not produced by the application.
+- **Period lock**: no entry can be posted, reversed or reconciled on or before the locked date; a bank statement with new lines inside the lock is refused.
+
 ## To be confirmed by an accountant
 
 None of the following has been validated by a professional.
