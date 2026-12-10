@@ -1,0 +1,1 @@
+ALTER TABLE `FiscalYear` ADD COLUMN `closedAt` DATETIME(3) NULL;

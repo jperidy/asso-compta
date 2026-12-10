@@ -4,7 +4,6 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
-	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatDate } from '#lib/domain/dates';
@@ -127,16 +126,20 @@
 			</Button>
 		</Card>
 		<Card title="Clôture">
-			<p>Un exercice clôturé n’accepte plus d’écritures.</p>
-			<Form action="?/close">
-				<input type="hidden" name="year" value={data.year.id} />
-				<input type="hidden" name="closed" value={data.year.closed ? 'no' : 'yes'} />
-				<div>
-					<Button variant="secondary">
-						{data.year.closed ? 'Rouvrir l’exercice' : 'Clôturer l’exercice'}
-					</Button>
-				</div>
-			</Form>
+			<p>
+				{#if data.year.closed}
+					Cet exercice est clôturé : il ne se rouvre pas, ses corrections se font au premier jour de
+					l’exercice ouvert.
+				{:else}
+					Une clôture est définitive : l’exercice n’accepte plus d’écritures et le report à nouveau
+					ouvre le suivant.
+				{/if}
+			</p>
+			{#if !data.year.closed}
+				<Button href="/exports/cloture?exercice={data.year.id}" variant="secondary">
+					Préparer la clôture
+				</Button>
+			{/if}
 		</Card>
 	{/if}
 {/if}

@@ -1,5 +1,5 @@
 import { assertBalanced, reverseLines, type Draft } from '#lib/domain/accounting';
-import { fiscalYearBounds, formatDate, isIsoDate, today } from '#lib/domain/dates';
+import { addDays, fiscalYearBounds, formatDate, isIsoDate, today } from '#lib/domain/dates';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { isLocked, lockMessage } from '#lib/domain/lock';
@@ -82,13 +82,17 @@ export async function reverseSource(
 		orderBy: { id: 'asc' }
 	});
 	for (const entry of entries) {
-		const date = entry.fiscalYear.closed ? today() : entry.date;
+		const date = entry.fiscalYear.closed
+			? await firstOpenDay(tx, entry.fiscalYear.endDate)
+			: entry.date;
 		await post(
 			tx,
 			{
 				journal: entry.journal as Draft['journal'],
 				date,
-				label: `Annulation : ${entry.label}`,
+				label: entry.fiscalYear.closed
+					? `Annulation (écriture du ${formatDate(entry.date)}) : ${entry.label}`
+					: `Annulation : ${entry.label}`,
 				pieceRef: entry.pieceRef,
 				pieceDate: entry.pieceDate,
 				lines: reverseLines(
@@ -107,6 +111,18 @@ export async function reverseSource(
 	}
 }
 
+/** A closed year is never reopened: its corrections land on the first day of the year that is open */
+async function firstOpenDay(tx: Tx, closedEnd: string) {
+	let day = addDays(closedEnd, 1);
+	for (;;) {
+		const year = await tx.fiscalYear.findFirst({
+			where: { startDate: { lte: day }, endDate: { gte: day } }
+		});
+		if (!year?.closed) return day;
+		day = addDays(year.endDate, 1);
+	}
+}
+
 export async function nextSequence(tx: Tx, key: string) {
 	const sequence = await tx.sequence.upsert({
 		where: { key },
@@ -117,9 +133,6 @@ export async function nextSequence(tx: Tx, key: string) {
 }
 
 export const listFiscalYears = () => db().fiscalYear.findMany({ orderBy: { startDate: 'desc' } });
-
-export const setFiscalYearClosed = (id: number, closed: boolean) =>
-	db().fiscalYear.update({ where: { id }, data: { closed } });
 
 // Years are only stored once something is posted to them, yet quotes and drafts need a filter too
 export async function listPeriods(now = today()) {

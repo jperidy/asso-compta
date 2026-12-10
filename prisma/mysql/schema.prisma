@@ -183,6 +183,7 @@ model FiscalYear {
   startDate String         @unique
   endDate   String
   closed    Boolean        @default(false)
+  closedAt  DateTime?
   entries   JournalEntry[]
 }
 

@@ -172,6 +172,8 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Contrôles de la caisse** (Caisse > Contrôles) : entrées et sorties sans explication, versements ou retraits à retrouver en banque, écarts de comptage non expliqués. Au-delà du délai réglé dans Réglages > Caisse (10 jours par défaut), un mouvement est « en retard » et le tableau de bord le signale.
 
+- **Clôture de l’exercice** (Comptabilité > Préparer la clôture, administrateur) : liste de contrôle (mois verrouillés, aucun brouillon, banque et caisse traitées), puis confirmation en tapant l’exercice. La clôture est définitive ; le report à nouveau est passé au premier jour de l’exercice suivant (résultat en 120 ou 129). Une erreur découverte plus tard se corrige par une écriture à cette date, avec la mention de la date d’origine.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

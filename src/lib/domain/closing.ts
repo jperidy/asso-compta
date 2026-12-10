@@ -1,0 +1,35 @@
+import type { Line } from './accounting';
+
+export interface AccountNet {
+	accountCode: string;
+	netCents: number;
+}
+
+const profitAccount = '120';
+const lossAccount = '129';
+
+const isResultAccount = (code: string) => code.startsWith('6') || code.startsWith('7');
+
+const asLine = (accountCode: string, netCents: number): Line =>
+	netCents > 0
+		? { accountCode, debitCents: netCents, creditCents: 0 }
+		: { accountCode, debitCents: 0, creditCents: -netCents };
+
+/** The entry that opens the next year: balance sheet accounts as they stand, the year's result in 12 */
+export function carryForward(balances: AccountNet[]): Line[] {
+	const sheet = balances.filter((b) => !isResultAccount(b.accountCode) && b.netCents !== 0);
+	const net = balances
+		.filter((b) => isResultAccount(b.accountCode))
+		.reduce((sum, b) => sum + b.netCents, 0);
+	const lines = sheet.map((b) => asLine(b.accountCode, b.netCents));
+	if (net !== 0) lines.push(asLine(net < 0 ? profitAccount : lossAccount, net));
+	return lines;
+}
+
+export interface ChecklistItem {
+	id: string;
+	label: string;
+	ok: boolean;
+	detail: string;
+	href: string;
+}

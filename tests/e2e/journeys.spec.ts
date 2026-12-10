@@ -1027,6 +1027,15 @@ test('sets the delay before a cash alert and reads the cash controls', async () 
 	await expect(page.getByText('Au-delà de 5 jours')).toBeVisible();
 });
 
+test('shows what stands in the way of closing the year', async () => {
+	await page.goto('/exports');
+	await page.getByRole('link', { name: 'Préparer la clôture' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: /^Clôturer l’exercice/ })).toBeVisible();
+	await expect(page.getByText('Tous les mois sont verrouillés')).toBeVisible();
+	await expect(button('Clôturer l’exercice')).toBeDisabled();
+	await accessible();
+});
+
 test('the data check finds nothing wrong after the journeys', async () => {
 	await page.goto('/reglages/controles');
 	await expect(page.getByRole('heading', { name: 'Tout est cohérent' })).toBeVisible();

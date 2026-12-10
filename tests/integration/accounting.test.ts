@@ -8,7 +8,7 @@ import { attach, readAttachment } from '#lib/server/services/attachments';
 import { dashboard } from '#lib/server/services/dashboard';
 import { importExpenses } from '#lib/server/services/expense-import';
 import { saveContact } from '#lib/server/services/directory';
-import { listPeriods, setFiscalYearClosed } from '#lib/server/services/ledger';
+import { listPeriods } from '#lib/server/services/ledger';
 import * as operations from '#lib/server/services/operations';
 import * as products from '#lib/server/services/products';
 import * as purchases from '#lib/server/services/purchases';
@@ -130,9 +130,9 @@ describe('purchases', () => {
 		expect(await balanceOf('53')).toBe(-500);
 
 		const year = await db().fiscalYear.findFirstOrThrow({ where: { label: '2027' } });
-		await setFiscalYearClosed(year.id, true);
+		await db().fiscalYear.update({ where: { id: year.id }, data: { closed: true } });
 		await expect(purchases.createPurchase(purchase())).rejects.toThrow(/clôturé/);
-		await setFiscalYearClosed(year.id, false);
+		await db().fiscalYear.update({ where: { id: year.id }, data: { closed: false } });
 		await expect(purchases.createPurchase(purchase({ amountCents: 0 }))).rejects.toThrow(/nul/);
 		await expect(purchases.createPurchase(purchase({ contactId: null }))).rejects.toThrow(
 			/fournisseur/
