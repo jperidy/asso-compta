@@ -20,6 +20,7 @@ import {
 	type LineState
 } from '#lib/domain/bank';
 import { formatDate } from '#lib/domain/dates';
+import { isLocked, lockMessage } from '#lib/domain/lock';
 import { bankShare, lastPayment } from '#lib/domain/payments';
 import type { Statement } from '#lib/domain/ofx';
 import { db, type Tx } from '../db';
@@ -48,6 +49,10 @@ export function importStatements(statements: Statement[]) {
 			let created = 0;
 			let skipped = 0;
 			const warnings: string[] = [];
+			const { lockedUntil } = await tx.organization.findUniqueOrThrow({
+				where: { id: 1 },
+				select: { lockedUntil: true }
+			});
 			// Current accounts first, so that one of them gets the main ledger account
 			for (const statement of [...statements].sort((a, b) => +a.savings - +b.savings)) {
 				const { bankId, branchId, number, balanceCents, balanceDate } = statement;
@@ -97,6 +102,12 @@ export function importStatements(statements: Statement[]) {
 				}
 				const existing = await tx.bankTransaction.findMany({ where: { accountId: account.id } });
 				const lines = newLines(statement.lines, existing);
+				const locked = lines.filter((line) => isLocked(line.date, lockedUntil));
+				if (locked.length) {
+					throw new BusinessError(
+						`${locked.length} opération(s) du relevé tombent dans une période verrouillée : ${lockMessage(lockedUntil)}`
+					);
+				}
 				const history = existing.filter((line) => line.fitid.startsWith(historyPrefix));
 				const sorter = await budgetSorter(tx);
 				for (const line of lines) {

@@ -125,4 +125,21 @@ describe('agreements', () => {
 		const found = (await integrityReport()).findings.map((f) => f.code);
 		expect(found).toContain('agreement-short');
 	});
+
+	it('settles an agreement, keeps the value in kind, and reopens it', async () => {
+		const created = await agreements.createAgreement(
+			input({ title: 'Prêt de salle', inKindCents: 120000, amountCents: 0 })
+		);
+		expect((await agreements.getAgreement(created.id))?.inKindCents).toBe(120000);
+		await expect(agreements.settleAgreement(created.id, 'demain', '')).rejects.toThrow('date');
+		await agreements.settleAgreement(created.id, '2027-06-30', '2027-06-15');
+		const settled = await agreements.getAgreement(created.id);
+		expect([settled?.settledDate, settled?.reportSentDate]).toEqual(['2027-06-30', '2027-06-15']);
+		await agreements.unsettleAgreement(created.id);
+		expect((await agreements.getAgreement(created.id))?.settledDate).toBe('');
+		await agreements.setCancelled(created.id, true);
+		await expect(agreements.settleAgreement(created.id, '2027-06-30', '')).rejects.toThrow(
+			'résiliée'
+		);
+	});
 });

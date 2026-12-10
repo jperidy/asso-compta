@@ -11,7 +11,8 @@ export const accounts = {
 	loan: '164',
 	loanInterest: '6611',
 	gapExpense: '658',
-	gapIncome: '758'
+	gapIncome: '758',
+	waivedExpenses: '75412'
 } as const;
 
 export const journals = {
@@ -48,9 +49,10 @@ export interface Party {
 }
 
 export const treasuryAccount = (method: string) =>
-	method === 'CASH' ? accounts.cash : accounts.bank;
+	method === 'WAIVER' ? accounts.waivedExpenses : method === 'CASH' ? accounts.cash : accounts.bank;
 
-export const treasuryJournal = (method: string): 'BQ' | 'CA' => (method === 'CASH' ? 'CA' : 'BQ');
+export const treasuryJournal = (method: string): 'BQ' | 'CA' | 'OD' =>
+	method === 'WAIVER' ? 'OD' : method === 'CASH' ? 'CA' : 'BQ';
 
 export const auxiliaryCode = (prefix: 'F' | 'C', id: number) =>
 	`${prefix}${String(id).padStart(5, '0')}`;

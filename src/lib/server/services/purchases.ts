@@ -369,6 +369,17 @@ export async function setPurchaseLines(id: number, lines: SplitLine[]) {
 	});
 }
 
+/** The person who advanced the money gives it up: the debt is settled against a gift to the association */
+export const waiveClaim = (id: number, date: string) =>
+	db().$transaction(async (tx) => {
+		const purchase = await editable(tx, id);
+		if (!purchase.claimantName) {
+			throw new BusinessError('Seule une note de frais peut faire l’objet d’un abandon.');
+		}
+		if (purchase.paymentDate) throw new BusinessError('Cette note est déjà réglée.');
+		return addPayment(tx, id, { paymentDate: date, paymentMethod: 'WAIVER' });
+	});
+
 export const payPurchase = (id: number, payment: Payment) =>
 	db().$transaction((tx) => payPurchaseIn(tx, id, payment));
 
@@ -392,7 +403,7 @@ export async function unpayPurchaseIn(tx: Tx, id: number, paymentId?: number) {
 	});
 	if (paymentId && !payments.length) throw new BusinessError('Ce paiement n’existe plus.');
 	const entryIds = payments.flatMap((p) => (p.entryId ? [p.entryId] : []));
-	if (entryIds.length) await reverseSource(tx, source(id), ['BQ', 'CA'], entryIds);
+	if (entryIds.length) await reverseSource(tx, source(id), ['BQ', 'CA', 'OD'], entryIds);
 	await tx.invoicePayment.deleteMany({ where: { id: { in: payments.map((p) => p.id) } } });
 	await settle(tx, id);
 }

@@ -56,6 +56,7 @@ enum PaymentMethod {
   DIRECT_DEBIT
   CHEQUE
   CASH
+  WAIVER
 }
 
 enum SalesKind {
@@ -805,6 +806,12 @@ model Agreement {
   // 0 for an agreement that moves no money
   amountCents    Int                    @default(0)
   notes          String                 @default("") @db.VarChar(2000)
+  /// Day the agreement was closed off: nothing more is expected from it
+  settledDate    String                 @default("")
+  /// Day the account of the use of the money was handed over
+  reportSentDate String                 @default("")
+  /// Value of what was given without money (premises, equipment, volunteers)
+  inKindCents    Int                    @default(0)
   cancelledAt    DateTime?
   createdAt      DateTime               @default(now())
   instalments    AgreementInstalment[]

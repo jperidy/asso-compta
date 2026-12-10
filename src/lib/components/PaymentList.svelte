@@ -2,13 +2,13 @@
 	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import { formatDate } from '#lib/domain/dates';
-	import { paymentMethods } from '#lib/domain/labels';
+	import { invoiceMethods } from '#lib/domain/labels';
 
 	interface Props {
 		payments: {
 			id: number;
 			date: string;
-			method: keyof typeof paymentMethods;
+			method: keyof typeof invoiceMethods;
 			amountCents: number;
 			reference: string;
 			matchId: number | null;
@@ -25,7 +25,7 @@
 		{#each payments as payment (payment.id)}
 			<li class="flex flex-wrap items-center justify-between gap-3 py-2">
 				<span>
-					{formatDate(payment.date)} - {paymentMethods[payment.method]} -
+					{formatDate(payment.date)} - {invoiceMethods[payment.method]} -
 					<Money cents={payment.amountCents} />
 					{#if payment.reference}<span class="text-muted">({payment.reference})</span>{/if}
 				</span>
@@ -35,7 +35,7 @@
 					<Confirm
 						action="?/unpay"
 						label="Annuler ce paiement"
-						context="du {formatDate(payment.date)}, {paymentMethods[payment.method]}"
+						context="du {formatDate(payment.date)}, {invoiceMethods[payment.method]}"
 						explanation="Le paiement et son écriture sont annulés ; le reste à payer augmente."
 					>
 						<input type="hidden" name="payment" value={payment.id} />

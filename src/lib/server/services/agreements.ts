@@ -16,12 +16,15 @@ export interface AgreementInput {
 	endDate: string;
 	reportDueDate: string;
 	amountCents: number;
+	inKindCents?: number;
 	notes: string;
 }
 
 function validate(input: AgreementInput) {
 	if (!input.title.trim()) throw new BusinessError('Donnez un titre à la convention.');
-	if (input.amountCents < 0) throw new BusinessError('Le montant ne peut pas être négatif.');
+	if (input.amountCents < 0 || (input.inKindCents ?? 0) < 0) {
+		throw new BusinessError('Un montant ne peut pas être négatif.');
+	}
 	for (const date of [input.signedDate, input.startDate, input.endDate, input.reportDueDate]) {
 		if (date && !isIsoDate(date)) throw new BusinessError('Date invalide.');
 	}
@@ -94,6 +97,17 @@ export async function attachRecognised(id: number) {
 
 export const setCancelled = (id: number, cancelled: boolean) =>
 	db().agreement.update({ where: { id }, data: { cancelledAt: cancelled ? new Date() : null } });
+
+export async function settleAgreement(id: number, settledDate: string, reportSentDate: string) {
+	if (!isIsoDate(settledDate)) throw new BusinessError('Indiquez la date de solde.');
+	if (reportSentDate && !isIsoDate(reportSentDate)) throw new BusinessError('Date invalide.');
+	const agreement = await db().agreement.findUniqueOrThrow({ where: { id } });
+	if (agreement.cancelledAt) throw new BusinessError('Cette convention est résiliée.');
+	return db().agreement.update({ where: { id }, data: { settledDate, reportSentDate } });
+}
+
+export const unsettleAgreement = (id: number) =>
+	db().agreement.update({ where: { id }, data: { settledDate: '' } });
 
 /** Only an agreement with nothing attached can go: otherwise it is cancelled, and its history kept */
 export async function deleteAgreement(id: number) {

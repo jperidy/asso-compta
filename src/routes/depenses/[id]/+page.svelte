@@ -84,6 +84,11 @@
 					{#if purchase.paymentDate}Corriger les paiements{:else if purchase.invoicePayments.length}Ajouter
 						un paiement{:else}Enregistrer le paiement{/if}
 				</Button>
+				{#if purchase.claimantName && !purchase.paymentDate}
+					<Button href={carry(`${base}/abandon`)} variant="secondary">
+						Abandonner le remboursement
+					</Button>
+				{/if}
 			</div>
 		{/if}
 	{/if}

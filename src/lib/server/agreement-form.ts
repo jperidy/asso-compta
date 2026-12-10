@@ -20,15 +20,21 @@ export const readAgreement = (data: FormData): AgreementInput => {
 				.default('')
 				.transform((value) => value || '0')
 				.pipe(hundredths),
+			inKind: z
+				.string()
+				.default('')
+				.transform((value) => value || '0')
+				.pipe(hundredths),
 			notes: text
 		},
 		data
 	);
-	const { direction, amount, ...rest } = input;
+	const { direction, amount, inKind, ...rest } = input;
 	return {
 		...rest,
 		incoming: direction === 'in',
 		amountCents: amount,
+		inKindCents: inKind,
 		signedDate: rest.signedDate ?? '',
 		startDate: rest.startDate ?? '',
 		endDate: rest.endDate ?? '',

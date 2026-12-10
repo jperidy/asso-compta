@@ -6,6 +6,8 @@ export const paymentMethods = {
 	CASH: 'Espèces'
 } as const;
 
+export const invoiceMethods = { ...paymentMethods, WAIVER: 'Abandon de frais' } as const;
+
 export const receiptMethods = {
 	...paymentMethods,
 	HOLIDAY_VOUCHER: 'Chèque vacances',

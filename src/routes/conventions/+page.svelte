@@ -8,18 +8,11 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
-	import { agreementKinds, agreementStates } from '#lib/domain/agreements';
+	import { agreementKinds, agreementStates, agreementTones } from '#lib/domain/agreements';
 	import { formatDate } from '#lib/domain/dates';
 
 	let { data } = $props();
 	const write = $derived(data.user?.role !== 'VIEWER');
-	const tones = {
-		draft: 'warning',
-		upcoming: 'info',
-		running: 'good',
-		ended: 'neutral',
-		cancelled: 'bad'
-	} as const;
 </script>
 
 <PageHeader
@@ -75,7 +68,7 @@
 			<td class="text-right">
 				{#if a.settledCents}<Money cents={a.settledCents} />{/if}
 			</td>
-			<td><Badge tone={tones[a.state]} text={agreementStates[a.state]} /></td>
+			<td><Badge tone={agreementTones[a.state]} text={agreementStates[a.state]} /></td>
 		{/snippet}
 	</DataTable>
 </Card>

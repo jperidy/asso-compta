@@ -7,7 +7,7 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { carry, origin } from '#lib/components/origin';
-	import { agreementKinds, agreementStates } from '#lib/domain/agreements';
+	import { agreementKinds, agreementStates, agreementTones } from '#lib/domain/agreements';
 	import { formatDate } from '#lib/domain/dates';
 	import { originLabel } from '#lib/domain/navigation';
 
@@ -15,13 +15,6 @@
 	const agreement = $derived(data.agreement);
 	const write = $derived(data.user?.role !== 'VIEWER');
 	const base = $derived(`/conventions/${agreement.id}`);
-	const tones = {
-		draft: 'warning',
-		upcoming: 'info',
-		running: 'good',
-		ended: 'neutral',
-		cancelled: 'bad'
-	} as const;
 	const left = $derived(Math.max(0, agreement.amountCents - data.settledCents));
 </script>
 
@@ -36,7 +29,7 @@
 
 <Card>
 	<p>
-		<Badge tone={tones[data.state]} text={agreementStates[data.state]} />
+		<Badge tone={agreementTones[data.state]} text={agreementStates[data.state]} />
 		{agreementKinds[agreement.kind]}{agreement.reference ? ` · ${agreement.reference}` : ''}
 	</p>
 	<dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
@@ -67,6 +60,24 @@
 				{/if}
 			</dd>
 		</div>
+		{#if agreement.inKindCents}
+			<div>
+				<dt class="text-muted text-sm">Contributions en nature</dt>
+				<dd><Money cents={agreement.inKindCents} /></dd>
+			</div>
+		{/if}
+		{#if agreement.settledDate}
+			<div>
+				<dt class="text-muted text-sm">Soldée le</dt>
+				<dd>{formatDate(agreement.settledDate)}</dd>
+			</div>
+		{/if}
+		{#if agreement.reportSentDate}
+			<div>
+				<dt class="text-muted text-sm">Compte rendu remis le</dt>
+				<dd>{formatDate(agreement.reportSentDate)}</dd>
+			</div>
+		{/if}
 		{#if agreement.reportDueDate}
 			<div>
 				<dt class="text-muted text-sm">Compte rendu à remettre avant le</dt>
@@ -124,6 +135,9 @@
 				{agreement.transactions.length ? 'Gérer les opérations' : 'Rattacher une opération'}
 			</Button>
 			<Button href={carry(`${base}/echeances`)} variant="secondary">Gérer l’échéancier</Button>
+			<Button href={carry(`${base}/solder`)} variant="secondary">
+				{agreement.settledDate ? 'Rouvrir la convention' : 'Solder la convention'}
+			</Button>
 			{#if agreement.funder}
 				<Form action="?/recognise">
 					<Button variant="secondary">Rattacher les opérations de {agreement.funder.name}</Button>

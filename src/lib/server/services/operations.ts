@@ -11,7 +11,12 @@ export interface OperationInput {
 	method: PaymentMethod;
 }
 
-async function record(input: OperationInput, journal: 'BQ' | 'CA', debit: string, credit: string) {
+async function record(
+	input: OperationInput,
+	journal: 'BQ' | 'CA' | 'OD',
+	debit: string,
+	credit: string
+) {
 	if (input.amountCents <= 0) throw new BusinessError('Le montant doit être positif.');
 	await db().$transaction(async (tx) => {
 		const id = await nextSequence(tx, 'operation');

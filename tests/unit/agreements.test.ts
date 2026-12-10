@@ -47,4 +47,15 @@ describe('agreements', () => {
 		]);
 		expect(reminders({ ...agreement, cancelledAt: new Date() }, 0, '2027-03-15')).toEqual([]);
 	});
+
+	it('stops reminding once settled or once the report is handed over', () => {
+		const due = { ...agreement, reportDueDate: '2027-04-01' };
+		expect(agreementState({ ...agreement, settledDate: '2027-06-01' }, '2027-07-01')).toBe(
+			'settled'
+		);
+		expect(reminders({ ...due, settledDate: '2027-06-01' }, 0, '2027-03-15')).toEqual([]);
+		expect(
+			reminders({ ...due, reportSentDate: '2027-03-20' }, 150000, '2027-03-25').map((r) => r.text)
+		).toEqual([]);
+	});
 });

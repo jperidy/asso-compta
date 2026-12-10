@@ -174,6 +174,12 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Clôture de l’exercice** (Comptabilité > Préparer la clôture, administrateur) : liste de contrôle (mois verrouillés, aucun brouillon, banque et caisse traitées), puis confirmation en tapant l’exercice. La clôture est définitive ; le report à nouveau est passé au premier jour de l’exercice suivant (résultat en 120 ou 129). Une erreur découverte plus tard se corrige par une écriture à cette date, avec la mention de la date d’origine.
 
+- **Solder une convention** (fiche de la convention > Solder) : date de solde et date du compte rendu remis ; les rappels s’arrêtent, la convention peut être rouverte. La valeur des contributions en nature (locaux, matériel) s’indique à titre d’estimation dans la fiche.
+
+- **Abandon de frais** (note de frais non réglée > Abandonner le remboursement) : la personne renonce au remboursement ; la dette (467) est soldée contre un don (75412). L’application ne produit pas le reçu fiscal.
+
+- **Import bancaire et verrou** : un relevé dont des opérations nouvelles tombent dans une période verrouillée est refusé en entier, avec le motif ; déverrouillez ou retirez ces lignes.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

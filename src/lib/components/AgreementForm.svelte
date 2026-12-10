@@ -18,6 +18,7 @@
 			endDate: string;
 			reportDueDate: string;
 			amountCents: number;
+			inKindCents?: number;
 			notes: string;
 		};
 	}
@@ -79,6 +80,13 @@
 		format="decimal"
 		hint="Laisser vide si la convention ne prévoit aucun montant"
 		value={agreement?.amountCents ? toDecimalString(agreement.amountCents) : ''}
+	/>
+	<Field
+		label="Valeur des contributions en nature (€)"
+		name="inKind"
+		format="decimal"
+		hint="Locaux, matériel ou temps mis à disposition sans argent : estimation facultative"
+		value={agreement?.inKindCents ? toDecimalString(agreement.inKindCents) : ''}
 	/>
 	<Field
 		label="Date de signature"

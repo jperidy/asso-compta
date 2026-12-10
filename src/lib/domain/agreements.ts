@@ -16,12 +16,23 @@ export const agreementStates = {
 	upcoming: 'Pas encore commencée',
 	running: 'En cours',
 	ended: 'Terminée',
+	settled: 'Soldée',
 	cancelled: 'Résiliée'
 } as const;
 
 export type AgreementState = keyof typeof agreementStates;
 
+export const agreementTones = {
+	draft: 'warning',
+	upcoming: 'info',
+	running: 'good',
+	ended: 'neutral',
+	settled: 'neutral',
+	cancelled: 'bad'
+} as const;
+
 interface Dated {
+	settledDate?: string;
 	signedDate: string;
 	startDate: string;
 	endDate: string;
@@ -31,6 +42,7 @@ interface Dated {
 /** Where an agreement stands on a day; dates left empty never end it nor delay it */
 export function agreementState(agreement: Dated, now: string): AgreementState {
 	if (agreement.cancelledAt) return 'cancelled';
+	if (agreement.settledDate) return 'settled';
 	if (!agreement.signedDate) return 'draft';
 	if (agreement.startDate && now < agreement.startDate) return 'upcoming';
 	if (agreement.endDate && now > agreement.endDate) return 'ended';
@@ -51,6 +63,7 @@ export interface Reminder {
 export function reminders(
 	agreement: Dated & {
 		reportDueDate: string;
+		reportSentDate?: string;
 		amountCents: number;
 		instalments: { dueDate: string; amountCents: number }[];
 	},
@@ -58,7 +71,7 @@ export function reminders(
 	now: string,
 	horizonDays = 60
 ): Reminder[] {
-	if (agreement.cancelledAt) return [];
+	if (agreement.cancelledAt || agreement.settledDate) return [];
 	const limit = addDays(now, horizonDays);
 	const found: Reminder[] = [];
 	const add = (text: string, date: string) => {
@@ -67,7 +80,8 @@ export function reminders(
 	if (agreement.signedDate && agreement.endDate && agreement.endDate >= now) {
 		add('Fin de la convention', agreement.endDate);
 	}
-	if (agreement.reportDueDate) add('Compte rendu à remettre', agreement.reportDueDate);
+	if (agreement.reportDueDate && !agreement.reportSentDate)
+		add('Compte rendu à remettre', agreement.reportDueDate);
 	// Planned payments are cumulative: they are due as long as the total received falls short
 	let planned = 0;
 	for (const instalment of [...agreement.instalments].sort((a, b) =>

@@ -807,6 +807,14 @@ test('keeps agreements with their documents and payments', async () => {
 	await page.getByRole('link', { name: 'Rattacher une opération' }).click();
 	await accessible();
 	await page.goto(record);
+	await page.getByRole('link', { name: 'Solder la convention' }).click();
+	await accessible();
+	await button('Solder la convention').click();
+	await expect(page.getByRole('status')).toContainText('Convention soldée');
+	await expect(page.getByText('Soldée', { exact: true }).first()).toBeVisible();
+	await page.getByRole('link', { name: 'Rouvrir la convention' }).click();
+	await button('Rouvrir la convention').click();
+	await expect(page.getByRole('status')).toContainText('Convention rouverte');
 	await page.getByRole('link', { name: 'Modifier la convention' }).click();
 	await accessible();
 	await page.goto('/conventions');
@@ -1034,6 +1042,21 @@ test('shows what stands in the way of closing the year', async () => {
 	await expect(page.getByText('Tous les mois sont verrouillés')).toBeVisible();
 	await expect(button('Clôturer l’exercice')).toBeDisabled();
 	await accessible();
+});
+
+test('lets a volunteer waive an expense claim as a gift', async () => {
+	await page.goto('/depenses/nouvelle');
+	await field(/^Note de frais : personne à rembourser/).fill('Camille Test');
+	await field(/^Objet de la dépense/).fill('Colle et pinceaux');
+	await field(/^Montant total/).fill('25');
+	await choose(/^Catégorie\s\(obligatoire\)/, 'Carburant');
+	await field('Non, elle reste à payer').check();
+	await button('Enregistrer la dépense').click();
+	await page.getByRole('link', { name: 'Abandonner le remboursement' }).click();
+	await accessible();
+	await button('Enregistrer l’abandon de frais').click();
+	await expect(page.getByRole('status')).toContainText('Abandon de frais enregistré');
+	await expect(page.getByText('Abandon de frais -')).toBeVisible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {
