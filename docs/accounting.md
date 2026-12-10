@@ -184,6 +184,18 @@ on entry into service, prorated): BOFiP BOI-BIC-AMT-20-10,
 https://bofip.impots.gouv.fr/doctrine/BOI-BIC-AMT-20-10 . The day count reproduces the schedule an
 accounting firm produced for one association; it is a convention, to be confirmed for another.
 
+## Sources to verify for the target journeys
+
+Found through secondary sources only, to read in the official text before any development
+(see `docs/parcours-cibles.md`):
+
+- Closing entries (accruals, prepaid and deferred items, extourne on the first day of the next year): general
+  principles, accounts 486 and 487 for prepaid expenses and deferred income.
+- Irreversibility of validated entries and entries dated in a closed period: PCG art. 921-3 and
+  BOI-CF-IOR-60-40-20 (https://bofip.impots.gouv.fr/doctrine/BOI-CF-IOR-60-40-20), which say an entry for a
+  closed period is recorded on the first day of the open period, with its original date mentioned.
+- Subsidies recognised at the notification (account 441 / 74): to confirm in ANC 2018-06.
+
 ## To be confirmed by an accountant
 
 None of the following has been validated by a professional.

@@ -376,7 +376,7 @@ Pour publier une nouvelle version, voir
 ## Documentation
 
 [Architecture](docs/architecture.md), [comptabilité](docs/accounting.md),
-[accessibilité](docs/accessibility.md), [parcours](docs/journeys.md),
+[accessibilité](docs/accessibility.md), [parcours](docs/journeys.md), [parcours cibles](docs/parcours-cibles.md), [notifications](docs/notifications.md),
 [exploitation](docs/deployment.md).
 
 Licence [AGPL-3.0-or-later](LICENSE).

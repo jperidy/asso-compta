@@ -1,5 +1,7 @@
 # Parcours
 
+> Ce document décrit l’application actuelle. Les parcours repensés (proposition en cours de validation) sont dans [parcours-cibles.md](parcours-cibles.md).
+
 Une page qui affiche une fiche (dépense, devis ou facture, contact, matériel) ne contient aucun champ :
 chaque changement a sa page, par un bouton, et l’on revient ensuite sur la fiche. Les listes ouvrent de
 même une page pour ajouter ou modifier.
