@@ -170,6 +170,8 @@ avant le début et 60 jours après la fin de la convention.
 - **Archives** (Réglages > Archives) : copie en lecture seule des opérations d’avant une date (banque, dépenses, ventes, règlements, caisse), consultable et exportable depuis le menu Archives.
 - **Répartir une dépense** : une facture peut porter plusieurs lignes (catégorie, axe, période concernée). La somme des lignes doit égaler le total ; les écritures sont recomptabilisées. L’**axe d’analyse** (Réglages > Axe d’analyse) est un second regard facultatif (activité, projet, site) choisi par ligne.
 
+- **Contrôles de la caisse** (Caisse > Contrôles) : entrées et sorties sans explication, versements ou retraits à retrouver en banque, écarts de comptage non expliqués. Au-delà du délai réglé dans Réglages > Caisse (10 jours par défaut), un mouvement est « en retard » et le tableau de bord le signale.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

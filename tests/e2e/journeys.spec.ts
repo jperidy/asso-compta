@@ -866,6 +866,7 @@ test('is accessible on the remaining pages', async () => {
 		'/reglages/caisse',
 		'/reglages/verrouillage',
 		'/reglages/axe',
+		'/caisse/controles',
 		'/reglages/archives',
 		'/reglages/documents',
 		'/reglages/prix',
@@ -1012,6 +1013,18 @@ test('splits a bill over several categories with an analysis axis', async () => 
 	await expect(page.getByRole('status')).toContainText('Répartition enregistrée');
 	await expect(page.getByText('Peinture')).toBeVisible();
 	await accessible();
+});
+
+test('sets the delay before a cash alert and reads the cash controls', async () => {
+	await page.goto('/reglages/caisse');
+	await field(/^Nombre de jours/).fill('5');
+	await button('Enregistrer le délai').click();
+	await expect(page.getByRole('status')).toContainText('Délai enregistré');
+	await page.goto('/caisse/controles');
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Contrôles de la caisse' })
+	).toBeVisible();
+	await expect(page.getByText('Au-delà de 5 jours')).toBeVisible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

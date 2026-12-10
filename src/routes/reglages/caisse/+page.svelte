@@ -32,3 +32,15 @@
 		<Button variant="secondary">Rétablir la liste d’origine</Button>
 	</Form>
 </Card>
+
+<Card
+	title="Délai avant alerte"
+	description="Une entrée ou une sortie d’espèces sans explication passe en alerte au bout de ce nombre de jours."
+>
+	<Form action="?/alert">
+		{#key data.days}
+			<Field label="Nombre de jours" name="days" type="number" value={data.days} required />
+		{/key}
+		<div><Button>Enregistrer le délai</Button></div>
+	</Form>
+</Card>

@@ -23,6 +23,7 @@
 			accept="application/pdf,image/jpeg,image/png,image/webp"
 			hint="PDF ou photo, 10 Mo au plus"
 			multiple
+			camera
 		/>
 	</Card>
 	<Card title="2. Les informations">

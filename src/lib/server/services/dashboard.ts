@@ -3,7 +3,7 @@ import { expectedCents } from '#lib/domain/sales-import';
 import { db } from '../db';
 import { countOpen } from './bank';
 import { reminders, settledCents } from '#lib/domain/agreements';
-import { cashBook } from './cash';
+import { cashBook, cashControls } from './cash';
 import { integrityReport } from './integrity';
 import { dueEquipment } from './inventory';
 
@@ -92,6 +92,7 @@ export async function dashboard(now = today(), role?: string) {
 			.sort((a, b) => a.date.localeCompare(b.date)),
 		cashToJustify: cash.counts.filter((c) => c.needsNote),
 		cashPending: cash.pending,
+		cashLate: (await cashControls(now)).late,
 		bankOpen: await countOpen(),
 		dueEquipment: await dueEquipment(now),
 		bankStale: bank && bank.balanceDate < addDays(now, -31) ? bank.balanceDate : null,

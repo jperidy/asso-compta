@@ -105,8 +105,10 @@
 				}))
 			},
 			{
-				title: 'Espèces à affecter',
-				list: '/caisse',
+				title: data.cashLate
+					? `Espèces à affecter (dont ${data.cashLate} en retard)`
+					: 'Espèces à affecter',
+				list: '/caisse/controles',
 				queue: 'caisse' as const,
 				tasks: data.cashPending.map((m): Task => ({
 					href: withOrigin(`/caisse/${m.sourceId}/affecter`, '/'),

@@ -112,6 +112,8 @@ model Organization {
   lockedUntil           String    @default("")
   /// What the analysis axis is called here (activity, project, section...); empty: no axis
   axisLabel             String    @default("Activité")
+  /// Days after which a cash movement still without a reason raises an alert
+  cashAlertDays         Int       @default(10)
   /// Words of a bank label that point to a deposit or a withdrawal of cash
   cashWords             String    @default("VERST, VERSEMENT, DEPOT, DEP, ESPECES, ESPECE, ESP, REMISE ESP, RETRAIT, DAB, AUTOMATE, GAB") @db.VarChar(1000)
   setupCompletedAt      DateTime?

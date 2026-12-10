@@ -43,6 +43,7 @@
 		<Button href="/operations/mouvement" variant="secondary">Versement ou retrait en banque</Button>
 		<Button href="/caisse/comptage" variant="secondary">Compter la caisse</Button>
 	{/if}
+	<Button href="/caisse/controles" variant="secondary">Contrôles</Button>
 </PageHeader>
 
 <Card title="Dans la caisse">

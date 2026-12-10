@@ -62,3 +62,18 @@ export async function setCashWords(text: string) {
 
 export const resetCashWords = () =>
 	db().organization.update({ where: { id: 1 }, data: { cashWords: defaultCashWords } });
+
+export async function cashAlertDays() {
+	const row = await db().organization.findUnique({
+		where: { id: 1 },
+		select: { cashAlertDays: true }
+	});
+	return row?.cashAlertDays ?? 10;
+}
+
+export async function setCashAlertDays(days: number) {
+	if (!Number.isInteger(days) || days < 1 || days > 365) {
+		throw new BusinessError('Indiquez un nombre de jours entre 1 et 365.');
+	}
+	await db().organization.update({ where: { id: 1 }, data: { cashAlertDays: days } });
+}
