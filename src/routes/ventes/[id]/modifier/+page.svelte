@@ -18,6 +18,7 @@
 		contacts={data.contacts}
 		categories={data.categories}
 		issuer={data.issuer}
+		axis={data.axis}
 		scope={data.sale.kind === 'QUOTE' ? 'details' : 'full'}
 		sale={data.sale}
 	/>

@@ -125,6 +125,12 @@
 				Préparer les régularisations
 			</Button>
 		</Card>
+		<Card title="Par axe d’analyse">
+			<p>Recettes et dépenses de l’exercice par activité, projet ou site.</p>
+			<Button href="/exports/axe?exercice={data.year.id}" variant="secondary">
+				Voir le résultat par axe
+			</Button>
+		</Card>
 		<Card title="Amortissements">
 			<p>La dotation de l’exercice, d’après les valeurs de l’inventaire.</p>
 			<Button href="/exports/amortissements?exercice={data.year.id}" variant="secondary">

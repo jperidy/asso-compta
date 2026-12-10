@@ -35,6 +35,7 @@ export interface SaleInput {
 	minParticipants: number | null;
 	discountBasisPoints: number;
 	notes: string;
+	axisValueId?: number | null;
 	lines: SaleLineInput[];
 }
 
@@ -93,14 +94,14 @@ async function prepare(tx: Tx, kind: SalesKind, input: SaleInput) {
 	}
 	const organization = await tx.organization.findUniqueOrThrow({ where: { id: 1 } });
 	const delay = kind === 'QUOTE' ? organization.quoteValidityDays : organization.paymentDelayDays;
-	const { lines, ...data } = input;
+	const { lines, axisValueId, ...data } = input;
 	return {
 		data: {
 			...data,
 			dueDate: input.dueDate ?? addDays(input.issueDate, delay),
 			totalCents: totals(lines, input.discountBasisPoints).totalCents
 		},
-		lines: lines.map((line, position) => ({ ...line, position }))
+		lines: lines.map((line, position) => ({ ...line, position, axisValueId: axisValueId ?? null }))
 	};
 }
 
@@ -311,12 +312,13 @@ const copyOf = (document: Loaded) => ({
 	sourceId: document.id,
 	lines: {
 		create: document.lines.map(
-			({ position, designation, quantityHundredths, unit, unitPriceCents }) => ({
+			({ position, designation, quantityHundredths, unit, unitPriceCents, axisValueId }) => ({
 				position,
 				designation,
 				quantityHundredths,
 				unit,
-				unitPriceCents
+				unitPriceCents,
+				axisValueId
 			})
 		)
 	}

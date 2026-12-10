@@ -16,6 +16,7 @@
 		contacts: ({ id: number } & Recipient)[];
 		categories: { id: number; label: string }[];
 		issuer: Issuer;
+		axis?: { label: string; values: { id: number; name: string }[] } | null;
 		sale?: {
 			contactId: number;
 			categoryId: number;
@@ -30,6 +31,7 @@
 			discountBasisPoints: number;
 			notes: string;
 			lines: {
+				axisValueId?: number | null;
 				designation: string;
 				quantityHundredths: number;
 				unit: string;
@@ -38,7 +40,7 @@
 		};
 	}
 
-	let { kind, scope = 'full', contacts, categories, issuer, sale }: Props = $props();
+	let { kind, scope = 'full', contacts, categories, issuer, axis, sale }: Props = $props();
 
 	// The form is seeded once from the record being edited, then owned by the user
 	// svelte-ignore state_referenced_locally
@@ -98,6 +100,14 @@
 					options={categories.map((c): [number, string] => [c.id, c.label])}
 					value={sale?.categoryId ?? categories.find((c) => c.label.startsWith('Prestations'))?.id}
 				/>
+				{#if axis && scope === 'full'}
+					<Field
+						label={axis.label}
+						name="axisValueId"
+						options={[['', 'Aucune'], ...axis.values.map((v): [number, string] => [v.id, v.name])]}
+						value={sale?.lines[0]?.axisValueId ?? ''}
+					/>
+				{/if}
 				<Field
 					label="Date du document"
 					name="issueDate"

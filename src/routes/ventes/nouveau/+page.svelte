@@ -29,6 +29,7 @@
 			contacts={data.contacts}
 			categories={data.categories}
 			issuer={data.issuer}
+			axis={data.axis}
 		/>
 	{/key}
 	<Button>{quote ? 'Continuer' : 'Enregistrer et relire'}</Button>

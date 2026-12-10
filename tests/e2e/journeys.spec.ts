@@ -1023,6 +1023,12 @@ test('splits a bill over several categories with an analysis axis', async () => 
 	await expect(page.getByRole('status')).toContainText('Répartition enregistrée');
 	await expect(page.getByText('Peinture')).toBeVisible();
 	await accessible();
+	await page.goto('/exports/axe');
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Résultat par Activité' })
+	).toBeVisible();
+	await expect(page.getByRole('row', { name: /Sans axe/ })).toBeVisible();
+	await accessible();
 });
 
 test('sets the delay before a cash alert and reads the cash controls', async () => {

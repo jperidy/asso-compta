@@ -183,6 +183,8 @@ avant le début et 60 jours après la fin de la convention.
 - **Soldes d’ouverture** (Réglages > Soldes d’ouverture) : au démarrage, banque, caisse, créances, dettes, emprunts et autres comptes d’après le dernier bilan, en une écriture d’ouverture ; l’écart est porté au report à nouveau (110 ou 119).
 - **Dotations aux amortissements** (Comptabilité > Préparer les dotations) : l’usure des valeurs de l’inventaire est passée en une écriture en fin d’exercice (6811 / 28…), et la clôture la réclame.
 
+- **Résultat par axe** (Comptabilité > Voir le résultat par axe) : recettes, dépenses et résultat de l’exercice par valeur de l’axe d’analyse ; les lignes sans valeur sont regroupées à part. L’axe se choisit sur chaque ligne d’une dépense répartie, et pour toute la facture sur le formulaire de vente.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

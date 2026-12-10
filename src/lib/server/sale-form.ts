@@ -1,4 +1,5 @@
 import { parseHundredths } from '#lib/domain/money';
+import { axisChoices } from './services/axis';
 import { BusinessError } from './errors';
 import {
 	date,
@@ -90,21 +91,27 @@ export async function readSaleDetails(data: FormData): Promise<SaleDetails> {
 }
 
 export async function readSale(data: FormData): Promise<SaleInput> {
-	const { discount } = parse({ discount: optionalHundredths }, data);
+	const { discount, axisValueId } = parse(
+		{ discount: optionalHundredths, axisValueId: optionalId },
+		data
+	);
 	return {
 		...(await readSaleDetails(data)),
 		discountBasisPoints: discount,
+		axisValueId,
 		lines: readLines(data)
 	};
 }
 
 export async function saleOptions() {
-	const [contacts, categories, issuer] = await Promise.all([
+	const [contacts, categories, issuer, axis] = await Promise.all([
 		listContacts(),
 		listCategories('INCOME'),
-		organizationView()
+		organizationView(),
+		axisChoices()
 	]);
 	return {
+		axis,
 		contacts: contacts.filter((c) => c.kind !== 'SUPPLIER' && c.active),
 		categories,
 		issuer
