@@ -1,0 +1,45 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { db } from '#lib/server/db';
+import { cancelOpening, openingPosted, postOpening } from '#lib/server/services/opening';
+import { freshDatabase } from './setup';
+
+let context: Awaited<ReturnType<typeof freshDatabase>>;
+
+beforeAll(async () => {
+	context = await freshDatabase();
+});
+afterAll(() => context.dispose());
+
+const balanceOf = async (code: string) => {
+	const lines = await db().journalLine.findMany({ where: { accountCode: code } });
+	return lines.reduce((sum, line) => sum + line.debitCents - line.creditCents, 0);
+};
+
+describe('opening balances', () => {
+	it('refuses nothing to post and unknown accounts', async () => {
+		await expect(postOpening('2026-01-01', [])).rejects.toThrow('au moins un solde');
+		await expect(
+			postOpening('2026-01-01', [{ accountCode: '999999', side: 'debit', cents: 100 }])
+		).rejects.toThrow('Compte inconnu');
+	});
+
+	it('posts the balances once, carrying the rest forward', async () => {
+		await postOpening('2026-01-01', [
+			{ accountCode: '512', side: 'debit', cents: 90000 },
+			{ accountCode: '53', side: 'debit', cents: 5000 },
+			{ accountCode: '401', side: 'credit', cents: 20000 }
+		]);
+		expect(await openingPosted()).toBe(true);
+		expect(await balanceOf('512')).toBe(90000);
+		expect(await balanceOf('110')).toBe(-75000);
+		await expect(
+			postOpening('2026-01-01', [{ accountCode: '512', side: 'debit', cents: 1 }])
+		).rejects.toThrow('déjà saisis');
+	});
+
+	it('can be cancelled and entered again', async () => {
+		await cancelOpening();
+		expect(await openingPosted()).toBe(false);
+		expect(await balanceOf('512')).toBe(0);
+	});
+});

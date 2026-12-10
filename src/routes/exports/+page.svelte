@@ -125,6 +125,12 @@
 				Préparer les régularisations
 			</Button>
 		</Card>
+		<Card title="Amortissements">
+			<p>La dotation de l’exercice, d’après les valeurs de l’inventaire.</p>
+			<Button href="/exports/amortissements?exercice={data.year.id}" variant="secondary">
+				Préparer les dotations
+			</Button>
+		</Card>
 		<Card title="Clôture">
 			<p>
 				{#if data.year.closed}

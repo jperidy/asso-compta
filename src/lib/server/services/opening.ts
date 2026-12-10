@@ -1,0 +1,41 @@
+import { openingLines, type OpeningRow } from '#lib/domain/opening';
+import { isIsoDate } from '#lib/domain/dates';
+import { db } from '../db';
+import { BusinessError } from '../errors';
+import { post, reverseSource } from './ledger';
+
+const source = { type: 'OPENING', id: 1 };
+
+export const openingPosted = async () =>
+	(await db().journalEntry.count({
+		where: { sourceType: 'OPENING', reversesId: null, reversedBy: null }
+	})) > 0;
+
+export async function postOpening(date: string, rows: OpeningRow[]) {
+	if (!isIsoDate(date)) throw new BusinessError('Indiquez la date d’ouverture.');
+	if (await openingPosted()) throw new BusinessError('Les soldes d’ouverture sont déjà saisis.');
+	if (rows.some((row) => row.cents < 0))
+		throw new BusinessError('Un montant ne peut pas être négatif.');
+	const lines = openingLines(rows);
+	if (!lines.length) throw new BusinessError('Saisissez au moins un solde.');
+	const codes = [...new Set(lines.map((line) => line.accountCode))];
+	const known = await db().account.findMany({ where: { code: { in: codes } } });
+	const unknown = codes.filter((code) => !known.some((account) => account.code === code));
+	if (unknown.length) throw new BusinessError(`Compte inconnu : ${unknown.join(', ')}.`);
+	await db().$transaction((tx) =>
+		post(
+			tx,
+			{
+				journal: 'OD',
+				date,
+				label: 'Soldes d’ouverture',
+				pieceRef: 'AN-OUVERTURE',
+				pieceDate: date,
+				lines
+			},
+			source
+		)
+	);
+}
+
+export const cancelOpening = () => db().$transaction((tx) => reverseSource(tx, source, ['OD']));

@@ -5,6 +5,7 @@ import { db } from '../db';
 import { BusinessError } from '../errors';
 import { recordActivity } from './activity';
 import { cashControls } from './cash';
+import { proposeDepreciation } from './depreciation';
 import { post } from './ledger';
 
 const plural = (count: number, one: string, many: string) =>
@@ -13,7 +14,7 @@ const plural = (count: number, one: string, many: string) =>
 export async function closingChecklist(yearId: number): Promise<ChecklistItem[]> {
 	const year = await db().fiscalYear.findUniqueOrThrow({ where: { id: yearId } });
 	const { lockedUntil } = await db().organization.findUniqueOrThrow({ where: { id: 1 } });
-	const [drafts, bank, cash] = await Promise.all([
+	const [drafts, bank, cash, depreciation] = await Promise.all([
 		db().salesDocument.count({ where: { status: 'DRAFT' } }),
 		db().bankTransaction.count({
 			where: {
@@ -24,8 +25,10 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 				matches: { none: {} }
 			}
 		}),
-		cashControls(year.endDate)
+		cashControls(year.endDate),
+		proposeDepreciation(yearId)
 	]);
+	const depreciationLeft = depreciation.posted ? 0 : depreciation.accounts.length;
 	const waitingCash = cash.entries.length + cash.exits.length + cash.unexplainedCounts.length;
 	return [
 		{
@@ -58,6 +61,13 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 			ok: waitingCash === 0,
 			detail: plural(waitingCash, 'mouvement à expliquer', 'mouvements à expliquer'),
 			href: '/caisse/controles'
+		},
+		{
+			id: 'depreciation',
+			label: 'Les dotations aux amortissements sont passées',
+			ok: depreciationLeft === 0,
+			detail: plural(depreciationLeft, 'catégorie à amortir', 'catégories à amortir'),
+			href: `/exports/amortissements?exercice=${yearId}`
 		}
 	];
 }

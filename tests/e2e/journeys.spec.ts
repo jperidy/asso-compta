@@ -875,6 +875,8 @@ test('is accessible on the remaining pages', async () => {
 		'/reglages/verrouillage',
 		'/reglages/axe',
 		'/caisse/controles',
+		'/reglages/ouverture',
+		'/exports/amortissements',
 		'/reglages/archives',
 		'/reglages/documents',
 		'/reglages/prix',
@@ -1057,6 +1059,16 @@ test('lets a volunteer waive an expense claim as a gift', async () => {
 	await button('Enregistrer l’abandon de frais').click();
 	await expect(page.getByRole('status')).toContainText('Abandon de frais enregistré');
 	await expect(page.getByText('Abandon de frais -')).toBeVisible();
+});
+
+test('enters the opening balances once', async () => {
+	await page.goto('/reglages/ouverture');
+	await field(/^Banque \(compte 512\)/).fill('1000');
+	await field(/^Fournisseurs à payer/).fill('250');
+	await button('Enregistrer les soldes d’ouverture').click();
+	await expect(page.getByRole('status')).toContainText('Soldes d’ouverture enregistrés');
+	await expect(page.getByText('Les soldes d’ouverture sont saisis')).toBeVisible();
+	await accessible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

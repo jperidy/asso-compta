@@ -180,6 +180,9 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Import bancaire et verrou** : un relevé dont des opérations nouvelles tombent dans une période verrouillée est refusé en entier, avec le motif ; déverrouillez ou retirez ces lignes.
 
+- **Soldes d’ouverture** (Réglages > Soldes d’ouverture) : au démarrage, banque, caisse, créances, dettes, emprunts et autres comptes d’après le dernier bilan, en une écriture d’ouverture ; l’écart est porté au report à nouveau (110 ou 119).
+- **Dotations aux amortissements** (Comptabilité > Préparer les dotations) : l’usure des valeurs de l’inventaire est passée en une écriture en fin d’exercice (6811 / 28…), et la clôture la réclame.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

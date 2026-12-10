@@ -31,6 +31,11 @@ export const settingsGroups = [
 				about: 'Copier les années passées'
 			},
 			{ href: '/reglages/controles', label: 'Contrôles', about: 'Cohérence des écritures' },
+			{
+				href: '/reglages/ouverture',
+				label: 'Soldes d’ouverture',
+				about: 'Point de départ des comptes'
+			},
 			{ href: '/reglages/verrouillage', label: 'Verrouillage', about: 'Figer les mois contrôlés' }
 		]
 	},
