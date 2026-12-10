@@ -16,6 +16,7 @@ export const areas: Area[] = [
 	{ id: 'caisse', label: 'Caisse', paths: ['/caisse'] },
 	{ id: 'budget', label: 'Budget', paths: ['/budget'] },
 	{ id: 'comptabilite', label: 'Comptabilité et exports', paths: ['/exports'] },
+	{ id: 'archives', label: 'Archives', paths: ['/archives'] },
 	{ id: 'contacts', label: 'Contacts', paths: ['/contacts'] },
 	{ id: 'conventions', label: 'Conventions', paths: ['/conventions'] },
 	{ id: 'inventaire', label: 'Inventaire', paths: ['/inventaire'] }

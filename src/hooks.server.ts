@@ -9,6 +9,7 @@ import { requiredAccess } from '#lib/server/access';
 import { disabledModules, isSetupComplete } from '#lib/server/organization';
 import { isEnabled } from '#lib/domain/modules';
 import { levelForPath } from '#lib/domain/permissions';
+import { runAs } from '#lib/server/actor';
 
 export const handle: Handle = async ({ event, resolve }) => {
 	if (building) return resolve(event);
@@ -42,7 +43,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// Never beside a write, a restore least of all
 	if (event.locals.user && event.request.method === 'GET') void backupIfDue();
 
-	const response = await resolve(event);
+	const { user } = event.locals;
+	const response = await runAs(user ? { id: user.id, name: user.name } : null, () =>
+		resolve(event)
+	);
 	response.headers.set('x-content-type-options', 'nosniff');
 	response.headers.set('referrer-policy', 'same-origin');
 	response.headers.set('x-frame-options', 'DENY');

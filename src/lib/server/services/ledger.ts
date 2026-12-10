@@ -2,9 +2,20 @@ import { assertBalanced, reverseLines, type Draft } from '#lib/domain/accounting
 import { fiscalYearBounds, formatDate, isIsoDate, today } from '#lib/domain/dates';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
+import { isLocked, lockMessage } from '#lib/domain/lock';
+import { recordActivity } from './activity';
+
+export async function assertOpen(tx: Tx, date: string) {
+	const { lockedUntil } = await tx.organization.findUniqueOrThrow({
+		where: { id: 1 },
+		select: { lockedUntil: true }
+	});
+	if (isLocked(date, lockedUntil)) throw new BusinessError(lockMessage(lockedUntil));
+}
 
 export async function fiscalYearFor(tx: Tx, date: string) {
 	if (!isIsoDate(date)) throw new BusinessError('Date invalide.');
+	await assertOpen(tx, date);
 	const existing = await tx.fiscalYear.findFirst({
 		where: { startDate: { lte: date }, endDate: { gte: date } }
 	});
@@ -32,7 +43,7 @@ export async function post(
 		_max: { number: true }
 	});
 	const { lines, ...entry } = draft;
-	return tx.journalEntry.create({
+	const created = await tx.journalEntry.create({
 		data: {
 			...entry,
 			fiscalYearId: fiscalYear.id,
@@ -43,6 +54,13 @@ export async function post(
 			lines: { create: lines }
 		}
 	});
+	await recordActivity(tx, {
+		action: reversesId ? 'REVERSE' : 'POST',
+		entityType: source.type,
+		entityId: source.id,
+		detail: `${draft.journal} ${fiscalYear.label}-${created.number} ${draft.label}`
+	});
+	return created;
 }
 
 export async function reverseSource(

@@ -1,10 +1,16 @@
 import { error, redirect } from '@sveltejs/kit';
+import { axisChoices } from './services/axis';
 import { listCategories, listContacts } from './services/directory';
 import { getPurchase } from './services/purchases';
 
 export async function purchaseOptions() {
-	const [contacts, categories] = await Promise.all([listContacts(), listCategories('EXPENSE')]);
+	const [contacts, categories, axis] = await Promise.all([
+		listContacts(),
+		listCategories('EXPENSE'),
+		axisChoices()
+	]);
 	return {
+		axis,
 		contacts: contacts.filter((c) => c.kind !== 'CLIENT' && c.active),
 		categories
 	};

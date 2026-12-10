@@ -1,6 +1,7 @@
 import {
 	accounts,
 	auxiliaryCode,
+	splitInvoice,
 	transfer,
 	treasuryAccount,
 	treasuryJournal,
@@ -9,6 +10,7 @@ import {
 import { addDays } from '#lib/domain/dates';
 import { isSettled, lastPayment, remainingOf } from '#lib/domain/payments';
 import { formatNumber } from '#lib/domain/sales';
+import { mainCategoryId, splitProblem, type SplitLine } from '#lib/domain/ventilation';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import type { PaymentMethod } from '../generated/prisma/client';
@@ -23,6 +25,9 @@ export interface PurchaseInput {
 	dueDate: string | null;
 	amountCents: number;
 	categoryId: number;
+	/** Where the amount is shared over several categories; the single category otherwise */
+	lines?: SplitLine[];
+	axisValueId?: number | null;
 	needsReview: boolean;
 }
 
@@ -39,14 +44,21 @@ const source = (id: number) => ({ type: 'PURCHASE', id });
 async function context(tx: Tx, id: number) {
 	const purchase = await tx.purchase.findUniqueOrThrow({
 		where: { id },
-		include: { contact: true, category: true }
+		include: {
+			contact: true,
+			category: true,
+			lines: { include: { category: true }, orderBy: { position: 'asc' } }
+		}
 	});
+	const assetOnly = purchase.lines.length
+		? purchase.lines.every((line) => line.category.isAsset)
+		: purchase.category.isAsset;
 	let party: Party;
 	if (purchase.claimantName) {
 		party = { accountCode: accounts.expenseClaims, auxLabel: purchase.claimantName };
 	} else if (purchase.contact) {
 		party = {
-			accountCode: purchase.category.isAsset ? accounts.assetSupplier : accounts.supplier,
+			accountCode: assetOnly ? accounts.assetSupplier : accounts.supplier,
 			auxCode: auxiliaryCode('F', purchase.contact.id),
 			auxLabel: purchase.contact.name
 		};
@@ -69,7 +81,16 @@ async function postInvoice(tx: Tx, id: number) {
 			label,
 			pieceRef: purchase.number,
 			pieceDate: purchase.invoiceDate,
-			lines: transfer({ accountCode: purchase.category.accountCode }, party, purchase.amountCents)
+			lines: splitInvoice(
+				purchase.lines.length
+					? purchase.lines.map((line) => ({
+							accountCode: line.category.accountCode,
+							cents: line.amountCents
+						}))
+					: [{ accountCode: purchase.category.accountCode, cents: purchase.amountCents }],
+				party,
+				purchase.amountCents
+			)
 		},
 		source(id)
 	);
@@ -154,8 +175,35 @@ async function repost(
 	await tx.invoicePayment.update({ where: { id: payment.id }, data: { entryId: entry.id } });
 }
 
+const linesOf = (input: PurchaseInput): SplitLine[] =>
+	input.lines ?? [
+		{
+			label: '',
+			amountCents: input.amountCents,
+			categoryId: input.categoryId,
+			axisValueId: input.axisValueId ?? null,
+			serviceStart: '',
+			serviceEnd: ''
+		}
+	];
+
+const purchaseData = ({ lines, axisValueId, ...input }: PurchaseInput) => {
+	void lines;
+	void axisValueId;
+	return input;
+};
+
+async function writeLines(tx: Tx, purchaseId: number, lines: SplitLine[]) {
+	await tx.purchaseLine.deleteMany({ where: { purchaseId } });
+	await tx.purchaseLine.createMany({
+		data: lines.map((line, index) => ({ ...line, purchaseId, position: index + 1 }))
+	});
+}
+
 function validate(input: PurchaseInput) {
 	if (input.amountCents === 0) throw new BusinessError('Le montant ne peut pas être nul.');
+	const problem = splitProblem(input.amountCents, linesOf(input));
+	if (problem) throw new BusinessError(problem);
 	if (input.dueDate && input.dueDate < input.invoiceDate) {
 		throw new BusinessError('L’échéance ne peut pas précéder la date de la facture.');
 	}
@@ -186,13 +234,16 @@ export async function createPurchaseIn(tx: Tx, input: PurchaseInput, payment?: P
 	validate(input);
 	const year = (await fiscalYearFor(tx, input.invoiceDate)).label;
 	const number = formatNumber('', year, await nextSequence(tx, `purchase:${year}`));
+	const lines = linesOf(input);
 	const purchase = await tx.purchase.create({
 		data: {
-			...input,
+			...purchaseData(input),
+			categoryId: mainCategoryId(lines),
 			dueDate: input.dueDate ?? addDays(input.invoiceDate, 30),
 			number
 		}
 	});
+	await writeLines(tx, purchase.id, lines);
 	await postInvoice(tx, purchase.id);
 	if (payment) {
 		await addPayment(tx, purchase.id, {
@@ -218,10 +269,44 @@ async function editable(tx: Tx, id: number) {
 	return purchase;
 }
 
-export async function updatePurchase(id: number, input: PurchaseInput) {
-	validate(input);
+/** An expense shared over several categories keeps its shares when the rest of the form is saved */
+async function withKeptLines(
+	tx: Tx,
+	before: { id: number; amountCents: number; categoryId: number },
+	input: PurchaseInput
+): Promise<PurchaseInput> {
+	if (input.lines) return input;
+	const existing = await tx.purchaseLine.findMany({
+		where: { purchaseId: before.id },
+		orderBy: { position: 'asc' }
+	});
+	if (existing.length <= 1) return input;
+	if (before.amountCents !== input.amountCents) {
+		throw new BusinessError(
+			'Cette dépense est répartie sur plusieurs catégories : modifiez d’abord la répartition.'
+		);
+	}
+	return {
+		...input,
+		categoryId: before.categoryId,
+		lines: existing.map(
+			({ label, amountCents, categoryId, axisValueId, serviceStart, serviceEnd }) => ({
+				label,
+				amountCents,
+				categoryId,
+				axisValueId,
+				serviceStart,
+				serviceEnd
+			})
+		)
+	};
+}
+
+export async function updatePurchase(id: number, requested: PurchaseInput) {
 	await db().$transaction(async (tx) => {
 		const before = await editable(tx, id);
+		const input = await withKeptLines(tx, before, requested);
+		validate(input);
 		const accountingFields = [
 			'contactId',
 			'claimantName',
@@ -230,7 +315,8 @@ export async function updatePurchase(id: number, input: PurchaseInput) {
 			'amountCents',
 			'categoryId'
 		] as const;
-		const changed = accountingFields.some((field) => before[field] !== input[field]);
+		const changed =
+			Boolean(requested.lines) || accountingFields.some((field) => before[field] !== input[field]);
 		const payments = await tx.invoicePayment.findMany({
 			where: { purchaseId: id },
 			orderBy: { id: 'asc' }
@@ -245,10 +331,16 @@ export async function updatePurchase(id: number, input: PurchaseInput) {
 			}
 		}
 		if (changed) await reverseSource(tx, source(id));
+		const lines = linesOf(input);
 		await tx.purchase.update({
 			where: { id },
-			data: { ...input, dueDate: input.dueDate ?? before.dueDate }
+			data: {
+				...purchaseData(input),
+				categoryId: mainCategoryId(lines),
+				dueDate: input.dueDate ?? before.dueDate
+			}
 		});
+		await writeLines(tx, id, lines);
 		if (changed) {
 			await postInvoice(tx, id);
 			for (const payment of payments) {
@@ -258,6 +350,22 @@ export async function updatePurchase(id: number, input: PurchaseInput) {
 			}
 			await settle(tx, id);
 		}
+	});
+}
+
+export async function setPurchaseLines(id: number, lines: SplitLine[]) {
+	const purchase = await db().purchase.findUniqueOrThrow({ where: { id } });
+	await updatePurchase(id, {
+		contactId: purchase.contactId,
+		claimantName: purchase.claimantName,
+		label: purchase.label,
+		supplierRef: purchase.supplierRef,
+		invoiceDate: purchase.invoiceDate,
+		dueDate: purchase.dueDate,
+		amountCents: purchase.amountCents,
+		categoryId: purchase.categoryId,
+		needsReview: purchase.needsReview,
+		lines
 	});
 }
 
@@ -314,6 +422,7 @@ export const getPurchase = (id: number) =>
 		include: {
 			contact: true,
 			category: true,
+			lines: { include: { category: true, axisValue: true }, orderBy: { position: 'asc' } },
 			attachments: true,
 			invoicePayments: { orderBy: [{ date: 'asc' }, { id: 'asc' }] }
 		}

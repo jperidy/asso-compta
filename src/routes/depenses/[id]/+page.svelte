@@ -35,9 +35,10 @@
 	back={origin() ? [origin()!, originLabel(origin()!)] : ['/depenses', 'Dépenses']}
 	title="Dépense {purchase.number}"
 >
-	{#if editable}<Button href={carry(`${base}/modifier`)} variant="secondary">
-			Modifier la dépense
-		</Button>{/if}
+	{#if editable}
+		<Button href={carry(`${base}/ventilation`)} variant="secondary">Répartir</Button>
+		<Button href={carry(`${base}/modifier`)} variant="secondary">Modifier la dépense</Button>
+	{/if}
 </PageHeader>
 
 <Card>
@@ -45,7 +46,24 @@
 		<strong>{purchase.contact?.name ?? `Note de frais ${purchase.claimantName}`}</strong> -
 		{purchase.label} - <Money cents={purchase.amountCents} />
 	</p>
-	<p>Facture du {formatDate(purchase.invoiceDate)} · {purchase.category.label}</p>
+	<p>
+		Facture du {formatDate(purchase.invoiceDate)}
+		{#if purchase.lines.length < 2}· {purchase.category.label}{/if}
+	</p>
+	{#if purchase.lines.length > 1 || purchase.lines[0]?.axisValue}
+		<ul class="list-disc pl-5">
+			{#each purchase.lines as line (line.id)}
+				<li>
+					{line.label || line.category.label} · {line.category.label}
+					{#if line.axisValue}· {line.axisValue.name}{/if}
+					{#if line.serviceStart}· du {formatDate(line.serviceStart)} au {formatDate(
+							line.serviceEnd
+						)}{/if}
+					- <Money cents={line.amountCents} />
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	{#if purchase.cancelledAt}
 		<p>Cette dépense est annulée. Les écritures correspondantes ont été contre-passées.</p>
 	{:else}

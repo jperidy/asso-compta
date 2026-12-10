@@ -20,7 +20,13 @@
 <Card>
 	<Form action="?/update">
 		{#key purchase.id}
-			<PurchaseForm contacts={data.contacts} categories={data.categories} {purchase} />
+			<PurchaseForm
+				contacts={data.contacts}
+				categories={data.categories}
+				axis={data.axis}
+				split={purchase.lines.length > 1}
+				purchase={{ ...purchase, axisValueId: purchase.lines[0]?.axisValueId }}
+			/>
 		{/key}
 		<div class="flex flex-wrap gap-2">
 			<Button>Enregistrer les modifications</Button>

@@ -9,6 +9,8 @@
 	interface Props {
 		contacts: { id: number; name: string; defaultCategoryId: number | null }[];
 		categories: Suggestible[];
+		split?: boolean;
+		axis?: { label: string; values: { id: number; name: string }[] } | null;
 		purchase?: {
 			contactId: number | null;
 			claimantName: string;
@@ -18,11 +20,12 @@
 			dueDate: string | null;
 			amountCents: number;
 			categoryId: number;
+			axisValueId?: number | null;
 			needsReview: boolean;
 		};
 	}
 
-	let { contacts, categories, purchase }: Props = $props();
+	let { contacts, categories, axis, split = false, purchase }: Props = $props();
 
 	// The form is seeded once from the record being edited, then owned by the user
 	// svelte-ignore state_referenced_locally
@@ -80,7 +83,23 @@
 		value={purchase?.dueDate}
 	/>
 </div>
-<CategoryPicker {categories} bind:value={categoryId} />
+{#if split}
+	<input type="hidden" name="categoryId" value={purchase?.categoryId} />
+	<p class="bg-surface rounded-md p-3">
+		Cette dépense est répartie sur plusieurs catégories : la répartition se modifie sur sa propre
+		page.
+	</p>
+{:else}
+	<CategoryPicker {categories} bind:value={categoryId} />
+{/if}
+{#if axis && !split}
+	<Field
+		label={axis.label}
+		name="axisValueId"
+		options={[['', 'Aucune'], ...axis.values.map((v): [number, string] => [v.id, v.name])]}
+		value={purchase?.axisValueId ?? ''}
+	/>
+{/if}
 <label class="flex gap-2">
 	<input type="checkbox" name="needsReview" checked={purchase?.needsReview} />
 	Je ne suis pas sûr·e de la catégorie (à vérifier)

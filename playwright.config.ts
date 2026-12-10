@@ -11,6 +11,7 @@ export default defineConfig({
 		command: `rm -rf ${data} && mkdir -p ${data} && npx prisma migrate deploy && node build`,
 		url: `http://localhost:${port}/installation`,
 		reuseExistingServer: false,
+		timeout: 300_000,
 		env: {
 			PORT: String(port),
 			ORIGIN: `http://localhost:${port}`,

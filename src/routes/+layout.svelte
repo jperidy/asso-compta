@@ -3,6 +3,7 @@
 	import '../app.css';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import QueueBanner from '#lib/components/QueueBanner.svelte';
 	import Toasts from '#lib/components/ui/Toasts.svelte';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import { roles } from '#lib/domain/labels';
@@ -36,7 +37,8 @@
 						['/banque', 'Banque', 'bank'],
 						['/caisse', 'Caisse', 'wallet'],
 						['/budget', 'Budget', 'chart'],
-						['/exports', 'Comptabilité', 'book']
+						['/exports', 'Comptabilité', 'book'],
+						['/archives', 'Archives', 'box']
 					]
 				},
 				{
@@ -61,6 +63,7 @@
 				links: links.filter(
 					([href]) =>
 						isEnabled(href, data.disabledModules) &&
+						(href !== '/archives' || data.hasArchives) &&
 						(!data.user || canSee(data.user.role, data.user.permissions, href))
 				)
 			}))
@@ -129,7 +132,14 @@
 										class="text-muted hover:bg-surface hover:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-dark flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition aria-[current=page]:font-semibold"
 									>
 										<Icon name={icon} />
-										{label}
+										<span class="flex-1">{label}</span>
+										{#if data.counters[href]}
+											<span
+												class="bg-primary rounded-full px-2 py-0.5 text-xs font-semibold text-white tabular-nums"
+											>
+												{data.counters[href]}<span class="sr-only"> à traiter</span>
+											</span>
+										{/if}
 									</a>
 								</li>
 							{/each}
@@ -166,6 +176,7 @@
 			bare ? 'max-w-xl' : 'max-w-6xl'
 		]}
 	>
+		{#if data.queue}<QueueBanner {...data.queue} />{/if}
 		{@render children()}
 	</main>
 </div>

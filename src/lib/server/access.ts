@@ -8,7 +8,7 @@ const formPages = [
 	/^\/inventaire\/(nouveau|factures|valeurs\/(nouvelle|\d+))$/,
 	/^\/inventaire\/\d+\/(modifier|photo|documents|rattacher|elements|journal\/\w+)$/,
 	/^\/inventaire\/classement\/(categorie|flotte)\/\w+$/,
-	/^\/depenses\/\d+\/(modifier|paiement|banque|justificatifs)$/,
+	/^\/depenses\/\d+\/(modifier|ventilation|paiement|banque|justificatifs)$/,
 	/^\/ventes\/\d+\/(reglement|prix|fichiers)$/,
 	/^\/contacts\/\d+\/modifier$/,
 	/^\/budget\/(investissements|financeurs)\/(nouveau|\d+)$/,

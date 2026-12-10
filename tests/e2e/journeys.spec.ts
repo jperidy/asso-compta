@@ -864,6 +864,9 @@ test('is accessible on the remaining pages', async () => {
 		'/reglages/association',
 		'/reglages/modules',
 		'/reglages/caisse',
+		'/reglages/verrouillage',
+		'/reglages/axe',
+		'/reglages/archives',
 		'/reglages/documents',
 		'/reglages/prix',
 		'/reglages/comptes',
@@ -906,6 +909,109 @@ test('is accessible on the remaining pages', async () => {
 			)
 			.toBeLessThanOrEqual(0);
 	}
+});
+
+test('handles the bills to pay one after the other from the dashboard', async () => {
+	for (const [supplier, subject] of [
+		['Quai du nord', 'Cordages'],
+		['Quai du sud', 'Peinture']
+	]) {
+		await page.goto('/depenses/nouvelle');
+		await page.getByText('Ajouter un nouveau fournisseur').click();
+		await field(/^Nom du nouveau fournisseur/).fill(supplier!);
+		await field(/^Objet de la dépense/).fill(subject!);
+		await field(/^Montant total/).fill('40');
+		await choose(/^Catégorie\s\(obligatoire\)/, 'Carburant');
+		await field('Non, elle reste à payer').check();
+		await button('Enregistrer la dépense').click();
+		await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	}
+	await page.goto('/');
+	await expect(
+		page.getByRole('heading', { name: /Factures fournisseurs à payer \(2\)/ })
+	).toBeVisible();
+	await page.getByRole('link', { name: 'Tout traiter à la suite' }).first().click();
+	const banner = page.getByRole('complementary', { name: 'Traitement à la suite' });
+	await expect(banner).toContainText('2 dossiers restants');
+	await accessible();
+	await page.getByRole('link', { name: 'Enregistrer le paiement' }).click();
+	await button('Enregistrer le paiement').click();
+	await expect(banner).toContainText('dernier dossier');
+	await expect(banner.getByRole('link', { name: 'Passer à un autre' })).toHaveCount(0);
+	await page.getByRole('link', { name: 'Enregistrer le paiement' }).click();
+	await button('Enregistrer le paiement').click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
+	await expect(page.getByRole('status')).toContainText('Tout est traité');
+});
+
+test('locks a closed month, then unlocks it with a reason', async () => {
+	await page.goto('/reglages/verrouillage');
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Verrouillage des périodes' })
+	).toBeVisible();
+	await expect(page.getByText('Aucun verrou')).toBeVisible();
+	await accessible();
+	const now = new Date();
+	const lastMonthEnd = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 0));
+	const label = lastMonthEnd.toISOString().slice(0, 10).split('-').reverse().join('/');
+	await choose(/^Verrouiller jusqu’à la fin du mois du/, label);
+	await button('Verrouiller').click();
+	await expect(page.getByRole('status')).toContainText('Période verrouillée');
+	await expect(page.getByText(`Verrouillé jusqu’au ${label}`)).toBeVisible();
+	await accessible();
+	await field(/^Motif/).fill('Facture oubliée');
+	await button('Retirer le verrou').click();
+	await expect(page.getByText('Aucun verrou', { exact: true })).toBeVisible();
+	await expect(page.getByText(/: Facture oubliée$/)).toBeVisible();
+});
+
+test('copies the old years into read-only archives and searches them', async () => {
+	await page.goto('/reglages/archives');
+	await accessible();
+	await field(/^Copier ce qui précède le/).fill('2999-12-31');
+	await button('Copier dans les archives').click();
+	await expect(page.getByRole('status')).toContainText('copiés');
+	await page.goto('/archives');
+	await expect(page.getByRole('heading', { level: 1, name: 'Archives' })).toBeVisible();
+	await accessible();
+	await field(/^Rechercher/).fill('zzz-introuvable');
+	await expect(page.getByText('Aucun enregistrement ne correspond.')).toBeVisible();
+});
+
+test('splits a bill over several categories with an analysis axis', async () => {
+	await page.goto('/reglages/axe');
+	await accessible();
+	await field(/^Nom de l’axe/).fill('Activité');
+	await button('Enregistrer le nom').click();
+	await expect(page.getByRole('status')).toContainText('Axe enregistré');
+	await field(/^Nouvelle valeur/).fill('Voile scolaire');
+	await button('Ajouter la valeur').click();
+	await expect(page.getByRole('status')).toContainText('Valeur ajoutée');
+	await page.goto('/depenses/nouvelle');
+	await page.getByText('Ajouter un nouveau fournisseur').click();
+	await field(/^Nom du nouveau fournisseur/).fill('Comptoir marin');
+	await field(/^Objet de la dépense/).fill('Commande mixte');
+	await field(/^Montant total/).fill('100');
+	await choose(/^Catégorie\s\(obligatoire\)/, 'Carburant');
+	await field('Non, elle reste à payer').check();
+	await button('Enregistrer la dépense').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	await page.getByRole('link', { name: 'Répartir' }).click();
+	await accessible();
+	await field('Montant (€)').first().fill('60');
+	await field('Libellé').nth(1).fill('Peinture');
+	await field('Montant (€)').nth(1).fill('30');
+	await field(/^Catégorie$/)
+		.nth(1)
+		.fill('Carburant');
+	await page.getByRole('option', { name: 'Carburant', exact: true }).click();
+	await button('Enregistrer la répartition').click();
+	await expect(page.getByRole('alert')).toContainText('Il reste');
+	await field('Montant (€)').nth(1).fill('40');
+	await button('Enregistrer la répartition').click();
+	await expect(page.getByRole('status')).toContainText('Répartition enregistrée');
+	await expect(page.getByText('Peinture')).toBeVisible();
+	await accessible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

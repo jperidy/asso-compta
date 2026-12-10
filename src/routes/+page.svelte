@@ -10,6 +10,7 @@
 	import { isEnabled } from '#lib/domain/modules';
 	import { withOrigin } from '#lib/domain/navigation';
 	import { levelForPath } from '#lib/domain/permissions';
+	import { queueHref } from '#lib/domain/queues';
 	import { saleReference } from '#lib/domain/sales';
 
 	let { data } = $props();
@@ -79,11 +80,13 @@
 			{
 				title: 'Factures fournisseurs à payer',
 				list: '/depenses?a-payer',
+				queue: 'depenses-a-payer' as const,
 				tasks: purchases(data.toPay, true)
 			},
 			{
 				title: 'Factures clients à encaisser',
 				list: '/ventes?type=factures',
+				queue: 'factures-a-encaisser' as const,
 				tasks: sales(data.toCollect, 'Échéance le')
 			},
 			...external,
@@ -104,6 +107,7 @@
 			{
 				title: 'Espèces à affecter',
 				list: '/caisse',
+				queue: 'caisse' as const,
 				tasks: data.cashPending.map((m): Task => ({
 					href: withOrigin(`/caisse/${m.sourceId}/affecter`, '/'),
 					title: m.label,
@@ -122,9 +126,24 @@
 					})
 				)
 			},
-			{ title: 'Brouillons à terminer', list: '/ventes', tasks: sales(data.drafts) },
-			{ title: 'Catégories à vérifier', list: '/depenses', tasks: purchases(data.toReview) },
-			{ title: 'Justificatifs manquants', list: '/depenses', tasks: purchases(data.missingFiles) }
+			{
+				title: 'Brouillons à terminer',
+				list: '/ventes',
+				queue: 'brouillons' as const,
+				tasks: sales(data.drafts)
+			},
+			{
+				title: 'Catégories à vérifier',
+				list: '/depenses',
+				queue: 'categories' as const,
+				tasks: purchases(data.toReview)
+			},
+			{
+				title: 'Justificatifs manquants',
+				list: '/depenses',
+				queue: 'justificatifs' as const,
+				tasks: purchases(data.missingFiles)
+			}
 		].filter((group) => group.tasks.length && seen(group.list))
 	);
 
@@ -187,6 +206,7 @@
 	<Card title="Banque">
 		{#if bankOpen}
 			<p><a href="/banque/operations?etat=a-traiter">{bankOpen} opération(s) à traiter</a></p>
+			<div><Button href={queueHref('banque')}>Les traiter à la suite</Button></div>
 		{/if}
 		{#if bankStale}
 			<p>
@@ -252,6 +272,11 @@
 			{#if group.tasks.length > 8}<p class="text-muted text-sm">
 					Et {group.tasks.length - 8} autre(s). <a href={group.list}>Voir la liste complète</a>
 				</p>{/if}
+			{#if 'queue' in group && group.queue && levelOf(group.list.split('?')[0]!) === 'write'}
+				<div>
+					<Button href={queueHref(group.queue)} variant="secondary">Tout traiter à la suite</Button>
+				</div>
+			{/if}
 		</Card>
 	{/each}
 </div>

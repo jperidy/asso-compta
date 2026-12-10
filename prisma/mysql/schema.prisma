@@ -108,6 +108,10 @@ model Organization {
   receiptsFrom          String    @default("")
   // Modules switched off, by name, separated by commas; none by default
   disabledModules       String    @default("")
+  /// Nothing is created, changed, cancelled or matched on or before this day; empty: no lock
+  lockedUntil           String    @default("")
+  /// What the analysis axis is called here (activity, project, section...); empty: no axis
+  axisLabel             String    @default("Activité")
   /// Words of a bank label that point to a deposit or a withdrawal of cash
   cashWords             String    @default("VERST, VERSEMENT, DEPOT, DEP, ESPECES, ESPECE, ESP, REMISE ESP, RETRAIT, DAB, AUTOMATE, GAB") @db.VarChar(1000)
   setupCompletedAt      DateTime?
@@ -204,6 +208,17 @@ model Category {
   sales       SalesDocument[]
   contacts    Contact[]
   bankRules   BankRule[]
+  purchaseLines PurchaseLine[]
+}
+
+/// One value of the analysis axis, e.g. an activity; a line of a document may carry one
+model AxisValue {
+  id         Int            @id @default(autoincrement())
+  name       String         @unique
+  active     Boolean        @default(true)
+  position   Int            @default(0)
+  purchaseLines PurchaseLine[]
+  salesLines SalesLine[]
 }
 
 model Contact {
@@ -252,6 +267,25 @@ model Purchase {
   invoicePayments  InvoicePayment[]
   assetLines       AssetLine[]
   equipmentEvents  EquipmentEvent[]
+  lines            PurchaseLine[]
+}
+
+/// A share of an expense with its own category, axis value and period concerned; the shares add up to the amount
+model PurchaseLine {
+  id           Int        @id @default(autoincrement())
+  purchaseId   Int
+  purchase     Purchase   @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  position     Int
+  label        String     @default("") @db.VarChar(500)
+  amountCents  Int
+  categoryId   Int
+  category     Category   @relation(fields: [categoryId], references: [id])
+  axisValueId  Int?
+  axisValue    AxisValue? @relation(fields: [axisValueId], references: [id], onDelete: SetNull)
+  serviceStart String     @default("")
+  serviceEnd   String     @default("")
+
+  @@index([purchaseId])
 }
 
 model SalesDocument {
@@ -311,6 +345,8 @@ model SalesLine {
   serviceEnd         String        @default("")
   accountCode        String        @default("")
   productType        String        @default("")
+  axisValueId        Int?
+  axisValue          AxisValue?    @relation(fields: [axisValueId], references: [id], onDelete: SetNull)
 }
 
 /// One file import from a selling tool, kept to refuse a second import of the same data
@@ -410,6 +446,39 @@ model JournalLine {
   auxLabel    String       @default("") @db.VarChar(500)
   debitCents  Int          @default(0)
   creditCents Int          @default(0)
+}
+
+/// Who did what and when, never edited
+model ActivityLog {
+  id         Int      @id @default(autoincrement())
+  at         DateTime @default(now())
+  userId     Int?
+  userName   String   @default("")
+  action     String
+  entityType String   @default("")
+  entityId   Int?
+  detail     String   @default("") @db.VarChar(1000)
+
+  @@index([entityType, entityId])
+  @@index([at])
+}
+
+/// An operation of the years before the books started here: searched, never changed
+model ArchivedRecord {
+  id          Int    @id @default(autoincrement())
+  kind        String
+  sourceId    Int
+  date        String
+  label       String @db.VarChar(500)
+  amountCents Int
+  account     String @default("")
+  party       String @default("")
+  category    String @default("")
+  reference   String @default("")
+  note        String @default("") @db.VarChar(1000)
+
+  @@unique([kind, sourceId])
+  @@index([date])
 }
 
 model Sequence {

@@ -537,7 +537,7 @@ tient les comptes de l'association (Paheko n'était qu'un test) (plus de tableur
 1. Réglages > Installation : association, exercice (1er janvier 2026), utilisateurs.
 2. **Soldes d'ouverture au 31/12/2025** : chaque compte bancaire, la caisse, et, si le cabinet les fournit, les
    soldes de créances et de dettes (clients, fournisseurs, emprunts), les immobilisations et les
-   amortissements déjà pratiqués (balance de clôture 2025). **À obtenir** : la balance ou le bilan 2025.
+   amortissements déjà pratiqués (balance de clôture 2025). **À obtenir** : la balance ou le bilan 2025 (le diaporama « Comptes CNR » du bureau, mars 2026, ne contient que le compte de résultat 2020-2025 et un tableau de flux de trésorerie ; il donne les disponibilités au 31/12/2025, 90 446,47 €, qui servent de contrôle pour les soldes de banque et de caisse, mais pas les créances, dettes, immobilisations ni capitaux propres).
 3. Plan comptable, catégories, axe d'analyse, correspondance des codes OuiRésa, produits, bateaux et matériel.
 4. **Rejouer 2026** dans le nouveau modèle, mois par mois : relevés de banque (les mois anciens passent par l'outil
    de reprise de tableur existant, une seule fois ; l'OFX ne couvre que 90 jours), ventes OuiRésa, caisse, dépenses.

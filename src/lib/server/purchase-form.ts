@@ -59,6 +59,7 @@ export async function readPurchase(data: FormData): Promise<PurchaseInput> {
 			dueDate: optionalDate,
 			amount: hundredths,
 			categoryId: id,
+			axisValueId: optionalId,
 			needsReview: checkbox
 		},
 		data

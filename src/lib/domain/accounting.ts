@@ -68,6 +68,19 @@ export function transfer(debit: Party, credit: Party, amountCents: number): Line
 	}));
 }
 
+/** An invoice split over accounts: one line per share, one line for the whole owed to (or by) the party */
+export function splitInvoice(
+	shares: { accountCode: string; cents: number }[],
+	party: Party,
+	totalCents: number
+): Line[] {
+	const accountLines = shares.map(
+		(share) => transfer({ accountCode: share.accountCode }, party, share.cents)[0]!
+	);
+	const partyLine = transfer({ accountCode: shares[0]!.accountCode }, party, totalCents)[1]!;
+	return [...accountLines, partyLine];
+}
+
 export function assertBalanced(lines: Line[]) {
 	const debit = lines.reduce((sum, line) => sum + line.debitCents, 0);
 	const credit = lines.reduce((sum, line) => sum + line.creditCents, 0);

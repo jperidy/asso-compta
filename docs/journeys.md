@@ -163,6 +163,13 @@ sinon elle se résilie et reste consultable. Une convention peut désigner un fi
 du financeur » rattache en une fois les opérations libres du bon sens dont le libellé reconnaît ce financeur, entre 30 jours
 avant le début et 60 jours après la fin de la convention.
 
+## Traiter à la suite, verrouiller, archiver, répartir
+
+- **Traiter à la suite** : le menu affiche, pour Dépenses, Ventes, Caisse, Banque et Inventaire, le nombre d’éléments à traiter. Les boutons « Tout traiter à la suite » du tableau de bord ouvrent le premier dossier d’une file (`/traiter/<file>`) ; un bandeau permet de passer à un autre dossier ou d’arrêter, et la file se termine sur le tableau de bord.
+- **Verrouillage** (Réglages > Verrouillage) : jusqu’à la fin d’un mois contrôlé, plus aucune écriture ne se crée, ne se contre-passe ni ne se rapproche. Retirer ou reculer le verrou demande un motif, conservé dans le journal d’activité.
+- **Archives** (Réglages > Archives) : copie en lecture seule des opérations d’avant une date (banque, dépenses, ventes, règlements, caisse), consultable et exportable depuis le menu Archives.
+- **Répartir une dépense** : une facture peut porter plusieurs lignes (catégorie, axe, période concernée). La somme des lignes doit égaler le total ; les écritures sont recomptabilisées. L’**axe d’analyse** (Réglages > Axe d’analyse) est un second regard facultatif (activité, projet, site) choisi par ligne.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

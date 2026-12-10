@@ -19,6 +19,9 @@ const long = {
 	Category: { explanation: 'VarChar(2000)', keywords: 'VarChar(2000)' },
 	Contact: { address: 'VarChar(500)', notes: 'VarChar(2000)' },
 	Purchase: { label: 'VarChar(500)' },
+	ActivityLog: { detail: 'VarChar(1000)' },
+	PurchaseLine: { label: 'VarChar(500)' },
+	ArchivedRecord: { label: 'VarChar(500)', note: 'VarChar(1000)' },
 	SalesDocument: {
 		subject: 'VarChar(500)',
 		location: 'VarChar(500)',
