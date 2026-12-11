@@ -430,6 +430,8 @@ model Attachment {
   equipment       Equipment?     @relation(fields: [equipmentId], references: [id])
   agreementId     Int?
   agreement       Agreement?     @relation(fields: [agreementId], references: [id])
+  receiptId       Int?
+  receipt         DonationReceipt? @relation(fields: [receiptId], references: [id], onDelete: SetNull)
   draftId         Int?
   draft           ExpenseDraft?  @relation(fields: [draftId], references: [id], onDelete: SetNull)
   fileName        String @db.VarChar(500)
@@ -440,6 +442,16 @@ model Attachment {
   // The picture of an equipment record, shown apart from its documents
   isPhoto         Boolean        @default(false)
   createdAt       DateTime       @default(now())
+}
+
+/// The tax receipt issued for a gift booked as an operation: its number and its file
+model DonationReceipt {
+  id          Int          @id @default(autoincrement())
+  operationId Int          @unique
+  number      String       @unique
+  issuedOn    String
+  createdAt   DateTime     @default(now())
+  attachments Attachment[]
 }
 
 /// An expense kept aside with the least known, to be completed later; it counts for nothing in the books

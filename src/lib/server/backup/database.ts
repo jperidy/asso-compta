@@ -41,6 +41,7 @@ export const models = [
 	'agreement',
 	'agreementInstalment',
 	'expenseDraft',
+	'donationReceipt',
 	'attachment',
 	'journalEntry',
 	'journalLine',

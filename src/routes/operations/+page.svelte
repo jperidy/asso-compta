@@ -14,6 +14,7 @@
 </script>
 
 <PageHeader title="Autres recettes">
+	<Button href="/operations/recus" variant="secondary">Dons et reçus</Button>
 	{#if write}
 		<Button href="/operations/recette">Enregistrer une recette</Button>
 		<Button href="/operations/mouvement" variant="secondary">Versement ou retrait de caisse</Button>

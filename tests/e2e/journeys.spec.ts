@@ -879,6 +879,7 @@ test('is accessible on the remaining pages', async () => {
 			'/depenses',
 			'/depenses/brouillons',
 			'/banque/virements',
+			'/operations/recus',
 			'/caisse/cheques',
 			'/budget/hypotheses/calculs',
 			'/budget/hypotheses/calculs/nouveau',
@@ -1199,6 +1200,25 @@ test('keeps an expense as a draft and completes it later', async () => {
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
 	await page.goto('/depenses/brouillons');
 	await expect(page.getByRole('cell', { name: 'Peinture coque', exact: true })).toHaveCount(0);
+});
+
+test('keeps the tax receipt of a gift', async () => {
+	await page.goto('/operations/recette');
+	await field('Montant (€)').fill('50');
+	await field('Libellé').fill('Don de Mme Exemple');
+	await field('Catégorie').selectOption({ label: 'Dons' });
+	await field('Moyen de paiement').selectOption({ label: 'Virement' });
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status').first()).toContainText('Recette enregistrée');
+	await page.goto('/operations/recus');
+	await expect(page.getByText('Sans reçu')).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: /^Enregistrer le reçu/ }).click();
+	await accessible();
+	await field(/^Numéro du reçu/).fill('RF-2026-001');
+	await button('Enregistrer le reçu').click();
+	await expect(page.getByRole('status').first()).toContainText('Reçu enregistré');
+	await expect(page.getByText('Reçu n° RF-2026-001')).toBeVisible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

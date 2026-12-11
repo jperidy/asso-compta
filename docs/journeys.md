@@ -233,6 +233,10 @@ La page Comptabilité rappelle la date du dernier export de l'exercice (archive,
 
 Un utilisateur peut recevoir le profil « Cabinet comptable » : il consulte pièces, écritures, journal, grand livre, balance et exports, télécharge les fichiers, et ne peut rien créer ni modifier. Comme pour « Lecture », l'accès se restreint encore par partie du menu.
 
+## Dons et reçus fiscaux
+
+Autres recettes > Dons et reçus liste les dons et le mécénat enregistrés comme recettes (comptes 7541 et 7542), avec la mention « Sans reçu » tant qu'aucun reçu n'est noté. Le reçu est établi au modèle officiel hors de l'application ; on y enregistre son numéro (unique), sa date et son fichier. L'application ne produit pas encore le reçu : le modèle officiel et les conditions restent à vérifier à la source.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

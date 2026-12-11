@@ -12,6 +12,7 @@ const formPages = [
 	/^\/depenses\/brouillons\/\d+\/refuser$/,
 	/^\/ventes\/\d+\/(reglement|acompte|prix|fichiers|classement)$/,
 	/^\/conventions\/\d+\/solder$/,
+	/^\/operations\/recus\/\d+$/,
 	/^\/exports\/validation$/,
 	/^\/emprunts\/(nouveau|\d+\/(modifier|echeances))$/,
 	/^\/contacts\/\d+\/modifier$/,
