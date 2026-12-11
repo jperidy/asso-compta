@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canWrite } from '#lib/domain/permissions';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -16,7 +17,7 @@
 	import { classLabel, equipmentStates } from '#lib/domain/inventory';
 
 	let { data } = $props();
-	const write = $derived(data.user?.role !== 'VIEWER');
+	const write = $derived(canWrite(data.user?.role));
 	const tones = { IN_SERVICE: 'good', OUT_OF_SERVICE: 'warning', DISPOSED: 'neutral' } as const;
 </script>
 

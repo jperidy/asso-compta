@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canWrite } from '#lib/domain/permissions';
 	import BudgetNav from '#lib/components/BudgetNav.svelte';
 	import StatementTable from '#lib/components/StatementTable.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -50,7 +51,7 @@
 		data.asOf
 	)}. Recettes positives, dépenses négatives."
 >
-	{#if data.user?.role !== 'VIEWER'}
+	{#if canWrite(data.user?.role)}
 		<Button href="/budget/postes/nouveau?annee={data.year}" variant="secondary">
 			Ajouter un poste
 		</Button>

@@ -44,4 +44,12 @@ describe('user permissions', () => {
 		const stored = await db().user.findUniqueOrThrow({ where: { id: userId } });
 		expect(stored.permissions).toBe('');
 	});
+
+	it('gives the accountant profile read access only', async () => {
+		await users.updateUser(userId, 'ACCOUNTANT', true, {});
+		const session = await db().user.findUniqueOrThrow({ where: { id: userId } });
+		expect(session.role).toBe('ACCOUNTANT');
+		expect(levelForPath(session.role, session.permissions, '/exports')).toBe('read');
+		expect(levelForPath(session.role, session.permissions, '/depenses/nouvelle')).toBe('read');
+	});
 });

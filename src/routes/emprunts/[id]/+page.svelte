@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canWrite } from '#lib/domain/permissions';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
@@ -9,7 +10,7 @@
 
 	let { data } = $props();
 	const loan = $derived(data.loan);
-	const write = $derived(data.user?.role !== 'VIEWER');
+	const write = $derived(canWrite(data.user?.role));
 	const base = $derived(`/emprunts/${loan.id}`);
 </script>
 

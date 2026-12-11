@@ -31,9 +31,12 @@ export const levels: Record<Level, string> = {
 
 const rank: Record<Level, number> = { none: 0, read: 1, write: 2 };
 
+/** Profiles that may create and change things; the others only read */
+export const canWrite = (role?: string) => role === 'ADMIN' || role === 'EDITOR';
+
 /** The most a profile allows, whatever the areas say */
 const ceiling = (role: string): Level =>
-	role === 'VIEWER' ? 'read' : role === 'ADMIN' || role === 'EDITOR' ? 'write' : 'none';
+	canWrite(role) ? 'write' : role === 'VIEWER' || role === 'ACCOUNTANT' ? 'read' : 'none';
 
 const isLevel = (value: string): value is Level => Object.hasOwn(rank, value);
 

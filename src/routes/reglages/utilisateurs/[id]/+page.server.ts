@@ -18,7 +18,10 @@ export const actions = {
 		redirectWith(cookies, '/reglages/utilisateurs', 'Invitation renvoyée.');
 	}),
 	update: action(async (data, { params, cookies }) => {
-		const input = parse({ role: z.enum(['ADMIN', 'EDITOR', 'VIEWER']), active: checkbox }, data);
+		const input = parse(
+			{ role: z.enum(['ADMIN', 'EDITOR', 'VIEWER', 'ACCOUNTANT']), active: checkbox },
+			data
+		);
 		const chosen = Object.fromEntries(
 			areas.map(({ id }) => [id, String(data.get(`area-${id}`) ?? '')])
 		);

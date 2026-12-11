@@ -9,6 +9,7 @@ import {
 	trialBalanceCsv
 } from '#lib/server/exports/accounting';
 import { db } from '#lib/server/db';
+import { recordExport } from '#lib/server/services/export-log';
 import { getOrganization } from '#lib/server/services/directory';
 
 const csv = {
@@ -29,6 +30,8 @@ export const GET = async ({ url }) => {
 	});
 	if (!year) error(404, 'Exercice introuvable.');
 	const format = url.searchParams.get('format') ?? '';
+	if (format === 'archive' || format === 'fec' || format in csv)
+		await recordExport(year.id, format);
 	if (format === 'archive') {
 		const archive = await accountantArchive(year.id);
 		return download(new Uint8Array(archive.content), archive.fileName, 'application/zip');

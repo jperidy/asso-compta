@@ -12,7 +12,7 @@ export const actions = {
 			{
 				name: required,
 				email: z.email('Adresse invalide.'),
-				role: z.enum(['ADMIN', 'EDITOR', 'VIEWER'])
+				role: z.enum(['ADMIN', 'EDITOR', 'VIEWER', 'ACCOUNTANT'])
 			},
 			data
 		);

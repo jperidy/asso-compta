@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canWrite } from '#lib/domain/permissions';
 	import YearChart from '#lib/components/YearChart.svelte';
 	import BalanceChart from '#lib/components/BalanceChart.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -8,7 +9,7 @@
 	import { formatDate } from '#lib/domain/dates';
 
 	let { data } = $props();
-	const write = $derived(data.user?.role !== 'VIEWER');
+	const write = $derived(canWrite(data.user?.role));
 
 	const last = $derived(data.accounts.map((a) => a.balanceDate).sort()[0]);
 </script>

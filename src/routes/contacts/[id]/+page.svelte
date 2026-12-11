@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canWrite } from '#lib/domain/permissions';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
@@ -30,7 +31,7 @@
 </script>
 
 <PageHeader back={['/contacts', 'Contacts']} title={contact.name}>
-	{#if data.user?.role !== 'VIEWER'}
+	{#if canWrite(data.user?.role)}
 		<Button href="/contacts/{contact.id}/modifier">Modifier la fiche</Button>
 	{/if}
 </PageHeader>

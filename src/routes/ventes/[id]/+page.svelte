@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canWrite } from '#lib/domain/permissions';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import PaymentList from '#lib/components/PaymentList.svelte';
 	import SaleStatus from '#lib/components/SaleStatus.svelte';
@@ -21,7 +22,7 @@
 	let { data } = $props();
 	const sale = $derived(data.sale);
 	const leftToPay = $derived(remainingOf(sale.totalCents, sale.invoicePayments));
-	const write = $derived(data.user?.role !== 'VIEWER');
+	const write = $derived(canWrite(data.user?.role));
 	const draft = $derived(sale.status === 'DRAFT');
 	const quote = $derived(sale.kind === 'QUOTE');
 	const external = $derived(sale.externalSystem);

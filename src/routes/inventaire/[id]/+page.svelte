@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canWrite } from '#lib/domain/permissions';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -13,7 +14,7 @@
 
 	let { data } = $props();
 	const item = $derived(data.item);
-	const write = $derived(data.user?.role !== 'VIEWER');
+	const write = $derived(canWrite(data.user?.role));
 	const base = $derived(`/inventaire/${item.id}`);
 	const total = $derived(item.lines.reduce((sum, line) => sum + line.shareCents, 0));
 	const net = $derived(item.lines.reduce((sum, line) => sum + line.netCents, 0));

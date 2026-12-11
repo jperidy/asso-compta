@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	areaOf,
+	canWrite,
 	canSee,
 	levelForPath,
 	levelOn,
@@ -12,6 +13,9 @@ describe('user permissions', () => {
 	it('keeps the profile as the ceiling', () => {
 		expect(levelOn('EDITOR', '', 'banque')).toBe('write');
 		expect(levelOn('VIEWER', '', 'banque')).toBe('read');
+		expect(levelOn('ACCOUNTANT', 'banque:write', 'banque')).toBe('read');
+		expect(canWrite('ACCOUNTANT')).toBe(false);
+		expect(canWrite('EDITOR')).toBe(true);
 		expect(levelOn('VIEWER', 'banque:write', 'banque')).toBe('read');
 		expect(levelOn('EDITOR', 'banque:read', 'banque')).toBe('read');
 		expect(levelOn('EDITOR', 'banque:none', 'banque')).toBe('none');

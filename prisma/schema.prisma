@@ -27,6 +27,7 @@ enum Role {
   ADMIN
   EDITOR
   VIEWER
+  ACCOUNTANT
 }
 
 enum CategoryKind {

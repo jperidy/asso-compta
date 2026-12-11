@@ -854,10 +854,15 @@ test('keeps agreements with their documents and payments', async () => {
 
 test('exports for the accountant and backs up', async () => {
 	await page.goto('/exports');
+	await expect(page.getByText('Aucun export de cet exercice')).toBeVisible();
 	await accessible();
 	const download = page.waitForEvent('download');
 	await page.getByRole('link', { name: 'Télécharger l’archive complète' }).click();
 	expect((await download).suggestedFilename()).toMatch(/\.zip$/);
+	await page.goto('/exports');
+	await expect(page.getByRole('status').filter({ hasText: 'Dernier export' })).toContainText(
+		'rien n’a changé depuis'
+	);
 	await page.goto('/reglages/sauvegardes');
 	await button('Sauvegarder maintenant').click();
 	await expect(

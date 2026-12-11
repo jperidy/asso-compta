@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canWrite } from '#lib/domain/permissions';
 	import CandidatePicker from '#lib/components/CandidatePicker.svelte';
 	import BankStatus from '#lib/components/BankStatus.svelte';
 	import TargetFields from '#lib/components/TargetFields.svelte';
@@ -104,7 +105,7 @@
 		{:else}
 			<p class="text-muted">Aucune convention rattachée.</p>
 		{/if}
-		{#if data.user?.role !== 'VIEWER'}
+		{#if canWrite(data.user?.role)}
 			<div>
 				<Button href={carry(`/banque/operations/${data.line.id}/convention`)} variant="secondary">
 					{data.line.agreement ? 'Changer ou détacher la convention' : 'Rattacher à une convention'}

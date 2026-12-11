@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canWrite } from '#lib/domain/permissions';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -36,9 +37,9 @@
 						label={area.label}
 						name="area-{area.id}"
 						options={Object.entries(levels).filter(
-							([level]) => account.role !== 'VIEWER' || level !== 'write'
+							([level]) => canWrite(account.role) || level !== 'write'
 						)}
-						value={chosen[area.id] ?? (account.role === 'VIEWER' ? 'read' : 'write')}
+						value={chosen[area.id] ?? (canWrite(account.role) ? 'write' : 'read')}
 					/>
 				{/each}
 			</fieldset>

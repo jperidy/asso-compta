@@ -225,6 +225,14 @@ Un acompte reçu sur un devis se propose à une ligne de banque comme une factur
 
 Un chèque encaissé sur une facture ou un acompte reste « en main » (compte 5112) : Caisse > Chèques en main liste ceux qui n'ont pas encore été déposés. On coche ceux d'un même dépôt et on enregistre la remise : une écriture de banque les fait passer du 5112 au 512, et la ligne du relevé s'y rapproche comme un versement. Annuler la remise remet les chèques en main ; un chèque remis ne s'annule pas avant sa remise. Les règlements rapprochés directement d'une ligne de banque ne passent pas par le 5112.
 
+## Ce qui a changé depuis le dernier export
+
+La page Comptabilité rappelle la date du dernier export de l'exercice (archive, FEC ou CSV) et le nombre d'écritures saisies depuis, pour savoir s'il faut renvoyer les fichiers au cabinet.
+
+## Profil Cabinet
+
+Un utilisateur peut recevoir le profil « Cabinet comptable » : il consulte pièces, écritures, journal, grand livre, balance et exports, télécharge les fichiers, et ne peut rien créer ni modifier. Comme pour « Lecture », l'accès se restreint encore par partie du menu.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

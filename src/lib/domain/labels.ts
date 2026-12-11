@@ -35,7 +35,12 @@ export const salesStatuses = {
 	CANCELLED: 'Annulé'
 } as const;
 
-export const roles = { ADMIN: 'Administrateur', EDITOR: 'Saisie', VIEWER: 'Lecture' } as const;
+export const roles = {
+	ADMIN: 'Administrateur',
+	EDITOR: 'Saisie',
+	VIEWER: 'Lecture',
+	ACCOUNTANT: 'Cabinet comptable'
+} as const;
 
 export const units = [
 	'participant',
