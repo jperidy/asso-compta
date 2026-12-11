@@ -11,7 +11,14 @@ export const load = async () => ({
 
 export const actions = {
 	create: action(async () => {
-		await createBackup();
+		try {
+			await createBackup();
+		} catch (error) {
+			if (error instanceof BusinessError) throw error;
+			throw new BusinessError(
+				'La sauvegarde n’a pas pu être enregistrée : le stockage est inaccessible. Vérifiez qu’il est démarré.'
+			);
+		}
 		return { done: 'Sauvegarde créée.' };
 	}),
 	restore: action(async (data) => {
