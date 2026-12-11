@@ -39,6 +39,27 @@ describe('cheques paid in late', () => {
 	});
 });
 
+describe('payments taken long before the bank line', () => {
+	it('falls back on the whole year when the usual delay finds nothing', () => {
+		const { auto } = matchCredits(
+			[credit(5, '2026-12-03', 4200, 'REMISE CB 1 - NB0001/2')],
+			[payment(1, '2026-03-01', 4200)]
+		);
+		expect(auto).toEqual([{ creditId: 5, paymentIds: [1] }]);
+	});
+
+	it('does not let the fallback take what a nearer credit needs', () => {
+		const { auto } = matchCredits(
+			[
+				credit(5, '2026-12-03', 4200, 'REMISE CB 1 - NB0001/2'),
+				credit(6, '2026-12-20', 4200, 'REMISE CB 1 - NB0001/3')
+			],
+			[payment(1, '2026-12-19', 4200)]
+		);
+		expect(auto).toEqual([{ creditId: 6, paymentIds: [1] }]);
+	});
+});
+
 describe('classifying bank credits', () => {
 	it('reads the number of payments a remittance states', () => {
 		expect(classifyCredit('REMISE CB 5673124015 - NB0003/062791')).toMatchObject({
@@ -126,10 +147,14 @@ describe('matching payments to the bank', () => {
 		]);
 	});
 
-	it('does not mix methods and respects the date window', () => {
+	it('does not mix methods and ignores payments after the bank line or over a year before', () => {
 		const { auto, unmatched } = matchCredits(
 			[credit(10, '2027-03-02', 500, 'REMISE CB 1 - NB0001/1')],
-			[payment(1, '2027-03-01', 500, 'CHEQUE'), payment(2, '2027-01-01', 500)]
+			[
+				payment(1, '2027-03-01', 500, 'CHEQUE'),
+				payment(2, '2026-01-01', 500),
+				payment(3, '2027-03-10', 500)
+			]
 		);
 		expect(auto).toEqual([]);
 		expect(unmatched).toEqual([10]);

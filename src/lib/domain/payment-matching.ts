@@ -23,6 +23,8 @@ export interface Remittance {
 	daysBefore: number;
 }
 
+const yearDays = 365;
+
 const rules: { pattern: RegExp; method: ReceiptMethodCode; daysBefore: number }[] = [
 	{ pattern: /REMISE CB.*?NB0*(\d+)/i, method: 'CARD', daysBefore: 10 },
 	{ pattern: /REMISE CB/i, method: 'CARD', daysBefore: 10 },
@@ -144,14 +146,14 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 	const used = new Map<string, number>();
 	const free = (kind: Kind) => kind.members.length - (used.get(kind.key) ?? 0);
 
-	const options = (credit: BankCredit, remittance: Remittance) => {
+	const optionsWithin = (credit: BankCredit, remittance: Remittance, daysBefore: number) => {
 		const day = dayNumber(credit.date);
 		const reachable = (kind: Kind) =>
 			kind.members.some(
 				(payment) =>
 					payment.method === remittance.method &&
 					dayNumber(payment.date) <= day + 1 &&
-					dayNumber(payment.date) >= day - remittance.daysBefore
+					dayNumber(payment.date) >= day - daysBefore
 			);
 		const pool = kinds.filter(reachable);
 		if (remittance.method === 'TRANSFER') {
@@ -169,6 +171,12 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 		return counts.flatMap((count) => choicesFor(pool, free, count, credit.amountCents));
 	};
 
+	// The usual delay keeps the proposals tight; when it finds nothing, the whole year is searched
+	const options = (credit: BankCredit, remittance: Remittance, wide = true) => {
+		const usual = optionsWithin(credit, remittance, remittance.daysBefore);
+		return usual.length || !wide ? usual : optionsWithin(credit, remittance, yearDays);
+	};
+
 	const take = (choice: Choice) => {
 		const ids: number[] = [];
 		for (const [kind, count] of choice) {
@@ -181,16 +189,18 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 
 	const auto: Matching['auto'] = [];
 	const done = new Set<number>();
-	let progress = true;
-	while (progress) {
-		progress = false;
-		for (const { credit, remittance } of queue) {
-			if (done.has(credit.id)) continue;
-			const feasible = options(credit, remittance);
-			if (feasible.length !== 1) continue;
-			auto.push({ creditId: credit.id, paymentIds: take(feasible[0]!) });
-			done.add(credit.id);
-			progress = true;
+	for (const wide of [false, true]) {
+		let progress = true;
+		while (progress) {
+			progress = false;
+			for (const { credit, remittance } of queue) {
+				if (done.has(credit.id)) continue;
+				const feasible = options(credit, remittance, wide);
+				if (feasible.length !== 1) continue;
+				auto.push({ creditId: credit.id, paymentIds: take(feasible[0]!) });
+				done.add(credit.id);
+				progress = true;
+			}
 		}
 	}
 	const ambiguous: Matching['ambiguous'] = [];
