@@ -3,6 +3,7 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
+	import FileDrop from '#lib/components/ui/FileDrop.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 
@@ -52,6 +53,16 @@
 				</fieldset>
 			{/each}
 			<div><Button>Enregistrer les soldes d’ouverture</Button></div>
+		</Form>
+	</Card>
+	<Card
+		title="Ou importer la balance du cabinet"
+		description="Un fichier CSV avec les colonnes Compte, Libellé, Débit, Crédit (une ligne par compte, par exemple tiré du bilan détaillé). Les comptes absents du plan sont créés avec leur libellé. Un écart d’arrondi se porte au compte 110 ou 119."
+	>
+		<Form action="?/import" upload>
+			<Field label="Date d’ouverture" name="openingDate" type="date" value={data.start} required />
+			<FileDrop label="Balance d’ouverture" name="files" accept=".csv" required />
+			<div><Button variant="secondary">Importer la balance</Button></div>
 		</Form>
 	</Card>
 {/if}

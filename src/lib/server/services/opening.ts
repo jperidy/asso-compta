@@ -11,7 +11,7 @@ export const openingPosted = async () =>
 		where: { sourceType: 'OPENING', reversesId: null, reversedBy: null }
 	})) > 0;
 
-export async function postOpening(date: string, rows: OpeningRow[]) {
+export async function postOpening(date: string, rows: (OpeningRow & { label?: string })[]) {
 	if (!isIsoDate(date)) throw new BusinessError('Indiquez la date d’ouverture.');
 	if (await openingPosted()) throw new BusinessError('Les soldes d’ouverture sont déjà saisis.');
 	if (rows.some((row) => row.cents < 0))
@@ -21,9 +21,16 @@ export async function postOpening(date: string, rows: OpeningRow[]) {
 	const codes = [...new Set(lines.map((line) => line.accountCode))];
 	const known = await db().account.findMany({ where: { code: { in: codes } } });
 	const unknown = codes.filter((code) => !known.some((account) => account.code === code));
-	if (unknown.length) throw new BusinessError(`Compte inconnu : ${unknown.join(', ')}.`);
-	await db().$transaction((tx) =>
-		post(
+	const unlabelled = unknown.filter(
+		(code) => !rows.some((row) => row.accountCode === code && row.label)
+	);
+	if (unlabelled.length) throw new BusinessError(`Compte inconnu : ${unlabelled.join(', ')}.`);
+	await db().$transaction(async (tx) => {
+		for (const code of unknown) {
+			const label = rows.find((row) => row.accountCode === code)!.label!;
+			await tx.account.create({ data: { code, label, custom: true } });
+		}
+		await post(
 			tx,
 			{
 				journal: 'OD',
@@ -34,8 +41,8 @@ export async function postOpening(date: string, rows: OpeningRow[]) {
 				lines
 			},
 			source
-		)
-	);
+		);
+	});
 }
 
 export const cancelOpening = () => db().$transaction((tx) => reverseSource(tx, source, ['OD']));

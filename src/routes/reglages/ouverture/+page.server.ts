@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { fiscalYearBounds, today } from '#lib/domain/dates';
-import { usualOpeningAccounts, type OpeningRow } from '#lib/domain/opening';
-import { action, date, hundredths, parse, text } from '#lib/server/forms';
+import { decodeText } from '#lib/domain/csv';
+import { parseOpeningCsv, usualOpeningAccounts, type OpeningRow } from '#lib/domain/opening';
+import { BusinessError } from '#lib/server/errors';
+import { action, date, files, hundredths, parse, text } from '#lib/server/forms';
 import { cancelOpening, openingPosted, postOpening } from '#lib/server/services/opening';
 import { getOrganization } from '#lib/server/services/directory';
 
@@ -56,6 +58,19 @@ export const actions = {
 		}
 		await postOpening(openingDate, rows);
 		return { done: 'Soldes d’ouverture enregistrés.' };
+	}),
+	import: action(async (data) => {
+		const { openingDate } = parse({ openingDate: date }, data);
+		const [file] = files(data);
+		if (!file) throw new BusinessError('Choisissez le fichier de la balance (CSV).');
+		let rows;
+		try {
+			rows = parseOpeningCsv(decodeText(new Uint8Array(await file.arrayBuffer())));
+		} catch (error) {
+			throw new BusinessError((error as Error).message);
+		}
+		await postOpening(openingDate, rows);
+		return { done: `Soldes d’ouverture enregistrés (${rows.length} ligne(s)).` };
 	}),
 	cancel: action(async () => {
 		await cancelOpening();

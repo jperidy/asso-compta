@@ -257,6 +257,10 @@ Banque > Importer un relevé accepte aussi un fichier CSV (colonnes Date, Libell
 
 Comptabilité > Subventions d'investissement : on déclare chaque aide reçue pour du matériel (montant, début de la reprise, durée en années). La subvention elle-même s'enregistre au compte 131 quand elle est reçue (catégorie « Subvention d'investissement reçue »). Chaque année, la page propose la quote-part à reprendre en produit, répartie à parts égales sur les années puis au jour près à l'intérieur de chaque année, et la comptabilise en une écriture de fin d'exercice (débit 139, crédit 747). L'annulation contre-passe l'écriture.
 
+## Soldes d'ouverture depuis la balance du cabinet
+
+Réglages > Soldes d'ouverture propose, en plus de la saisie manuelle, d'importer un fichier CSV (Compte, Libellé, Débit, Crédit), une ligne par compte, par exemple tiré du bilan détaillé du cabinet. Les comptes que le plan de l'application ne connaît pas sont créés avec leur libellé ; un écart d'arrondi se porte au compte 110 ou 119. L'écriture d'ouverture reste annulable.
+
 ## Caisse enregistreuse
 
 Module facultatif, désactivé par défaut : Réglages > Modules > Caisse enregistreuse. L'écran Caisse enregistreuse liste les produits du catalogue avec des boutons « − » et « + » (le champ numérique fonctionne aussi sans JavaScript), le moyen de paiement (espèces, carte, chèque, virement), la date (modifiable pour rattraper une vente) et un client facultatif (« Client de passage » par défaut). « Encaisser » crée une facture numérotée dans la série T (distincte de la série F), déjà réglée : les espèces vont en caisse (53), les cartes et virements attendent le relevé bancaire, les chèques restent en 5112 jusqu'à la remise. « Clôturer la journée » affiche les totaux du jour par moyen de paiement, les espèces attendues et un lien vers le comptage de caisse.

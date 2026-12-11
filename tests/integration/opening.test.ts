@@ -43,3 +43,17 @@ describe('opening balances', () => {
 		expect(await balanceOf('512')).toBe(0);
 	});
 });
+
+describe('opening from a trial balance', () => {
+	it('creates the accounts the chart does not know, with their label', async () => {
+		const { parseOpeningCsv } = await import('#lib/domain/opening');
+		const rows = parseOpeningCsv(
+			'Compte;Libellé;Débit;Crédit\n512;Banque;100;\n371;Stock de marchandises;50;\n1068;Réserves;;150\n'
+		);
+		if (await openingPosted()) await cancelOpening();
+		await postOpening('2027-01-01', rows);
+		const stock = await db().account.findUniqueOrThrow({ where: { code: '371' } });
+		expect(stock.label).toBe('Stock de marchandises');
+		expect(stock.custom).toBe(true);
+	});
+});
