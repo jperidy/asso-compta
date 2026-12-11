@@ -24,6 +24,7 @@ export interface Remittance {
 }
 
 const yearDays = 365;
+const shownOptions = 8;
 
 const rules: { pattern: RegExp; method: ReceiptMethodCode; daysBefore: number }[] = [
 	{ pattern: /REMISE CB.*?NB0*(\d+)/i, method: 'CARD', daysBefore: 10 },
@@ -105,12 +106,22 @@ function kindsOf(payments: OpenPayment[]) {
 	return [...kinds.values()];
 }
 
+const ageOf = (choice: Choice, day: number) =>
+	choice.reduce(
+		(total, [kind, count]) => total + count * (day - dayNumber(kind.members[0]!.date)),
+		0
+	);
+
+/** Among several groups, the one taken most recently is the likeliest */
+const nearestFirst = (choices: Choice[], day: number) =>
+	[...choices].sort((a, b) => ageOf(a, day) - ageOf(b, day));
+
 function choicesFor(
 	pool: Kind[],
 	free: (kind: Kind) => number,
 	count: number,
 	target: number,
-	limit = 8,
+	limit = 40,
 	budget = 300_000
 ) {
 	const kinds = [...pool].sort((a, b) => b.amountCents - a.amountCents);
@@ -174,7 +185,12 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 	// The usual delay keeps the proposals tight; when it finds nothing, the whole year is searched
 	const options = (credit: BankCredit, remittance: Remittance, wide = true) => {
 		const usual = optionsWithin(credit, remittance, remittance.daysBefore);
-		return usual.length || !wide ? usual : optionsWithin(credit, remittance, yearDays);
+		if (usual.length || !wide) return nearestFirst(usual, dayNumber(credit.date));
+		for (const days of [Math.max(remittance.daysBefore, 60), yearDays]) {
+			const found = optionsWithin(credit, remittance, days);
+			if (found.length) return nearestFirst(found, dayNumber(credit.date));
+		}
+		return [];
 	};
 
 	const take = (choice: Choice) => {
@@ -214,13 +230,15 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 		}
 		ambiguous.push({
 			creditId: credit.id,
-			options: feasible.map((choice) =>
-				choice.flatMap(([kind, count]) =>
-					kind.members
-						.slice(used.get(kind.key) ?? 0, (used.get(kind.key) ?? 0) + count)
-						.map((payment) => payment.id)
+			options: feasible
+				.slice(0, shownOptions)
+				.map((choice) =>
+					choice.flatMap(([kind, count]) =>
+						kind.members
+							.slice(used.get(kind.key) ?? 0, (used.get(kind.key) ?? 0) + count)
+							.map((payment) => payment.id)
+					)
 				)
-			)
 		});
 	}
 	return { auto, ambiguous, unmatched };
