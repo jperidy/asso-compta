@@ -46,10 +46,21 @@ export function monthlyGaps(payments: PaymentFact[], credits: BankCredit[]): Mon
 			add(payment.method, payment.date.slice(0, 7), 'payments', payment.amountCents);
 		}
 	}
+	const firstMonth = new Map<string, string>();
+	for (const payment of payments) {
+		const month = payment.date.slice(0, 7);
+		const known = firstMonth.get(payment.method);
+		if (!known || month < known) firstMonth.set(payment.method, month);
+	}
 	for (const credit of credits) {
 		const kind = classifyCredit(credit.label);
-		if (kind && (kind.method === 'CARD' || kind.method === 'CHEQUE')) {
-			add(kind.method, credit.date.slice(0, 7), 'bank', credit.amountCents);
+		const month = credit.date.slice(0, 7);
+		if (
+			kind &&
+			(kind.method === 'CARD' || kind.method === 'CHEQUE') &&
+			month >= (firstMonth.get(kind.method) ?? '9999')
+		) {
+			add(kind.method, month, 'bank', credit.amountCents);
 		}
 	}
 	const gaps: MonthlyGap[] = [];

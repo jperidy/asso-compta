@@ -56,6 +56,25 @@ describe('monthly gaps', () => {
 		]);
 		expect(gaps.filter((gap) => gap.method === 'CHEQUE')).toHaveLength(1);
 	});
+
+	it('ignores the bank remittances of the months before the first payment of the tool', () => {
+		const gaps = monthlyGaps(
+			[payment(1, '2027-03-10', 4000, 'CHEQUE')],
+			[
+				{ id: 1, date: '2026-11-05', amountCents: 2200000, label: 'REM DE 12 CHEQUE(S)' },
+				{ id: 2, date: '2027-03-12', amountCents: 4000, label: 'REM DE 1 CHEQUE(S)' }
+			]
+		);
+		expect(gaps).toEqual([
+			{
+				month: '2027-03',
+				method: 'CHEQUE',
+				paymentsCents: 4000,
+				bankCents: 4000,
+				cumulativeCents: 0
+			}
+		]);
+	});
 });
 
 describe('overdue payments', () => {
