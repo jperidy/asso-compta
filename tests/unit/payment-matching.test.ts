@@ -60,6 +60,23 @@ describe('payments taken long before the bank line', () => {
 	});
 });
 
+describe('oldest first', () => {
+	it('takes the oldest payments, even when the stated number of payments is wrong', () => {
+		const { auto } = matchCredits(
+			[credit(5, '2026-12-03', 1500, 'REMISE CB 1 - NB0005/2')],
+			[
+				payment(1, '2026-11-01', 500),
+				payment(2, '2026-11-02', 500),
+				payment(3, '2026-11-03', 500),
+				payment(4, '2026-11-04', 500)
+			],
+			true
+		);
+		expect(auto).toHaveLength(1);
+		expect([...auto[0]!.paymentIds].sort()).toEqual([1, 2, 3]);
+	});
+});
+
 describe('classifying bank credits', () => {
 	it('reads the number of payments a remittance states', () => {
 		expect(classifyCredit('REMISE CB 5673124015 - NB0003/062791')).toMatchObject({

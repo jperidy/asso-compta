@@ -78,7 +78,7 @@ describe('matching payments to the bank', () => {
 		expect(before.ambiguous[0]!.options).toHaveLength(2);
 		expect(before.unmatched).toHaveLength(1);
 
-		expect(await linkAutomatically()).toBe(1);
+		expect(await linkAutomatically(false)).toBe(1);
 		const linked = await db().bankTransaction.findFirstOrThrow({
 			where: { fitid: 'B' },
 			include: { matches: true, payments: true }
@@ -86,7 +86,11 @@ describe('matching payments to the bank', () => {
 		expect(lineState(linked)).toBe('rapprochee');
 		expect(linked.payments.map((payment) => payment.amountCents)).toEqual([5000]);
 		expect(linked.payments[0]!.linkSource).toBe('AUTO');
-		expect(await linkAutomatically()).toBe(0);
+		expect(await linkAutomatically(false)).toBe(0);
+	});
+
+	it('proposes to link by age what several groups could explain', async () => {
+		expect((await proposals()).byAgeCount).toBe(1);
 	});
 
 	it('lets a person pick one of the groups, and refuses a wrong total', async () => {

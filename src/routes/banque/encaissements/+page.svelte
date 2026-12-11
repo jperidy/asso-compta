@@ -22,20 +22,25 @@
 
 <Card title="Rapprochement automatique">
 	<p>
-		{data.proposals.autoCount} opérations ont un seul groupe de paiements possible.
-		{data.proposals.ambiguous.length} demandent votre choix,
-		{data.proposals.unmatched.length} n’ont pas de correspondance. {data.proposals.unlinkedPayments}
-		paiements ne sont rapprochés d’aucune opération.
+		{data.proposals.autoCount} opérations ont un seul groupe de paiements possible, et
+		{data.proposals.byAgeCount} en ont plusieurs : le rapprochement prend alors les paiements les plus
+		anciens (la banque remet ce qui a été encaissé en premier). {data.proposals.unmatched.length}
+		n’ont pas de correspondance. {data.proposals.unlinkedPayments} paiements ne sont rapprochés d’aucune
+		opération.
 	</p>
 	<Form action="?/auto">
-		<div><Button disabled={!data.proposals.autoCount}>Rapprocher automatiquement</Button></div>
+		<div>
+			<Button disabled={!data.proposals.autoCount && !data.proposals.byAgeCount}>
+				Rapprocher automatiquement
+			</Button>
+		</div>
 	</Form>
 </Card>
 
 {#if data.proposals.ambiguous.length}
 	<Card
 		title="À choisir"
-		description="Plusieurs groupes de paiements donnent le même total : choisissez le bon."
+		description="Plusieurs groupes de paiements donnent le même total. Le rapprochement automatique prend les plus anciens ; choisissez ici pour décider autrement."
 	>
 		{#each data.proposals.ambiguous as item (item.line.id)}
 			<Form action="?/choose">

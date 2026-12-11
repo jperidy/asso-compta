@@ -26,12 +26,17 @@ export interface Remittance {
 
 const yearDays = 365;
 const shownOptions = 8;
+const maxPayments = 12;
 
 const rules: { pattern: RegExp; method: ReceiptMethodCode; daysBefore: number }[] = [
 	{ pattern: /REMISE CB.*?NB0*(\d+)/i, method: 'CARD', daysBefore: 10 },
 	{ pattern: /REMISE CB/i, method: 'CARD', daysBefore: 10 },
 	{ pattern: /REM(?:ISE)? DE (\d+) CH[EÈ]Q/i, method: 'CHEQUE', daysBefore: 60 },
-	{ pattern: /^VIR DRFIP.*\bBDR\b/i, method: 'HOLIDAY_VOUCHER', daysBefore: 365 },
+	{
+		pattern: /\bANCV\b|CH[EÈ]QUES?[ -]VACANCES|DRFIP.*\b(?:BDR|ANCV)\b/i,
+		method: 'HOLIDAY_VOUCHER',
+		daysBefore: 365
+	},
 	{ pattern: /^VIR/i, method: 'TRANSFER', daysBefore: 60 }
 ];
 
@@ -149,7 +154,11 @@ function choicesFor(
 }
 
 /** Links the bank lines whose payments can only be one group, then the others around them */
-export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Matching {
+export function matchCredits(
+	credits: BankCredit[],
+	payments: OpenPayment[],
+	oldestFirst = false
+): Matching {
 	const queue = credits
 		.map((credit) => ({ credit, remittance: classifyCredit(credit.label) }))
 		.filter(
@@ -160,7 +169,12 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 	const used = new Map<string, number>();
 	const free = (kind: Kind) => kind.members.length - (used.get(kind.key) ?? 0);
 
-	const optionsWithin = (credit: BankCredit, remittance: Remittance, daysBefore: number) => {
+	const optionsWithin = (
+		credit: BankCredit,
+		remittance: Remittance,
+		daysBefore: number,
+		anyCount = false
+	) => {
 		const day = dayNumber(credit.date);
 		const reachable = (kind: Kind) =>
 			kind.members.some(
@@ -181,7 +195,11 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 				.filter((kind) => free(kind) > 0)
 				.map((kind): Choice => [[kind, 1]]);
 		}
-		const counts = remittance.count ? [remittance.count] : [1, 2, 3];
+		const counts = anyCount
+			? Array.from({ length: maxPayments }, (_, index) => index + 1)
+			: remittance.count
+				? [remittance.count]
+				: [1, 2, 3];
 		return counts.flatMap((count) => choicesFor(pool, free, count, credit.amountCents));
 	};
 
@@ -189,9 +207,11 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 	const options = (credit: BankCredit, remittance: Remittance, wide = true) => {
 		const usual = optionsWithin(credit, remittance, remittance.daysBefore);
 		if (usual.length || !wide) return nearestFirst(usual, dayNumber(credit.date));
-		for (const days of [Math.max(remittance.daysBefore, 60), yearDays]) {
-			const found = optionsWithin(credit, remittance, days);
-			if (found.length) return nearestFirst(found, dayNumber(credit.date));
+		for (const anyCount of [false, true]) {
+			for (const days of [Math.max(remittance.daysBefore, 60), yearDays]) {
+				const found = optionsWithin(credit, remittance, days, anyCount);
+				if (found.length) return nearestFirst(found, dayNumber(credit.date));
+			}
 		}
 		return [];
 	};
@@ -220,6 +240,21 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 				done.add(credit.id);
 				progress = true;
 			}
+		}
+	}
+	if (oldestFirst) {
+		const chronological = [...queue].sort(
+			(a, b) => a.credit.date.localeCompare(b.credit.date) || a.credit.id - b.credit.id
+		);
+		for (const { credit, remittance } of chronological) {
+			if (done.has(credit.id)) continue;
+			const feasible = options(credit, remittance);
+			if (!feasible.length) continue;
+			const oldest = feasible.reduce((best, choice) =>
+				ageOf(choice, dayNumber(credit.date)) > ageOf(best, dayNumber(credit.date)) ? choice : best
+			);
+			auto.push({ creditId: credit.id, paymentIds: take(oldest) });
+			done.add(credit.id);
 		}
 	}
 	const ambiguous: Matching['ambiguous'] = [];

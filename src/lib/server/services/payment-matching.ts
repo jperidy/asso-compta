@@ -15,7 +15,7 @@ const openCredit = {
 	account: { accountCode: '512' }
 } as const;
 
-async function load(tx: Tx) {
+async function load(tx: Tx, oldestFirst = false) {
 	const [lines, payments] = await Promise.all([
 		tx.bankTransaction.findMany({ where: openCredit, orderBy: { date: 'asc' } }),
 		tx.salesPayment.findMany({
@@ -37,7 +37,7 @@ async function load(tx: Tx) {
 		method: payment.method as ReceiptMethodCode,
 		invoiceRef: payment.invoiceRef
 	}));
-	return { lines, payments, credits, open, matching: matchCredits(credits, open) };
+	return { lines, payments, credits, open, matching: matchCredits(credits, open, oldestFirst) };
 }
 
 /** Bank credits that settle imported payments, alone or together: a rule must not book them as income again */
@@ -50,7 +50,8 @@ export async function settlingCreditIds() {
 }
 
 export async function proposals() {
-	const { lines, payments, matching } = await db().$transaction(load);
+	const { lines, payments, matching } = await db().$transaction((tx) => load(tx));
+	const { matching: byAge } = await db().$transaction((tx) => load(tx, true));
 	const line = new Map(lines.map((item) => [item.id, item]));
 	const payment = new Map(payments.map((item) => [item.id, item]));
 	const describe = (ids: number[]) =>
@@ -67,6 +68,7 @@ export async function proposals() {
 		});
 	return {
 		autoCount: matching.auto.length,
+		byAgeCount: byAge.auto.length - matching.auto.length,
 		ambiguous: matching.ambiguous.map((item) => ({
 			line: line.get(item.creditId)!,
 			options: item.options.map(describe)
@@ -139,10 +141,10 @@ async function payInCheques(tx: Tx, transactionId: number, paymentIds: number[])
 	await tx.bankTransaction.update({ where: { id: transactionId }, data: { posted: true } });
 }
 
-export const linkAutomatically = () =>
+export const linkAutomatically = (oldestFirst = true) =>
 	db().$transaction(
 		async (tx) => {
-			const { matching } = await load(tx);
+			const { matching } = await load(tx, oldestFirst);
 			for (const item of matching.auto) {
 				await link(tx, item.creditId, item.paymentIds, 'AUTO', item.commissionCents);
 			}
