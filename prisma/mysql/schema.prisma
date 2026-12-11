@@ -608,6 +608,10 @@ model InvoicePayment {
   entryId         Int?
   matchId         Int?           @unique
   match           BankMatch?     @relation(fields: [matchId], references: [id])
+  /// A cheque received and kept in hand (account 5112) until it is paid in to the bank
+  inHand          Boolean        @default(false)
+  /// The paying-in operation that took the cheque to the bank
+  depositOperationId Int?
 
   @@index([purchaseId])
   @@index([salesDocumentId])

@@ -2,6 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '#lib/server/db';
 import { saveContact } from '#lib/server/services/directory';
 import type { Statement } from '#lib/domain/ofx';
+import {
+	chequesInHand,
+	recordChequeDeposit,
+	cancelOperation
+} from '#lib/server/services/operations';
 import { candidates, importStatements, reconcile } from '#lib/server/services/bank';
 import { integrityReport } from '#lib/server/services/integrity';
 import * as sales from '#lib/server/services/sales';
@@ -65,7 +70,7 @@ describe('deposits on a quote', () => {
 		const id = await quoteOf();
 		await sales.payDeposit(id, { ...cheque, amountCents: 5000 });
 		expect(await balanceOf('4191')).toBe(-5000);
-		expect(await balanceOf('512')).toBe(5000);
+		expect(await balanceOf('5112')).toBe(5000);
 		await expect(sales.payDeposit(id, { ...cheque, amountCents: 16000 })).rejects.toThrow(
 			'ne pas dépasser'
 		);
@@ -137,6 +142,33 @@ describe('deposits on a quote', () => {
 		expect((await candidates()).find((c) => c.key === `sale:${invoice.id}`)?.amountCents).toBe(
 			23000
 		);
+		expect((await integrityReport()).errors).toBe(0);
+	});
+
+	it('keeps a cheque in hand on 5112 until it is paid in, then matches the bank deposit', async () => {
+		const id = await quoteOf(12000);
+		const invoice = await sales.invoiceFromQuote(id);
+		await sales.issue(invoice.id);
+		const before = { held: await balanceOf('5112'), bank: await balanceOf('512') };
+		await sales.payInvoice(invoice.id, { paymentDate: '2026-04-02', paymentMethod: 'CHEQUE' });
+		expect(await balanceOf('5112')).toBe(before.held + 12000);
+		expect(await balanceOf('512')).toBe(before.bank);
+		const [held] = (await chequesInHand()).filter((p) => p.salesDocumentId === invoice.id);
+		expect(held).toBeDefined();
+		await expect(recordChequeDeposit({ date: '2026-04-03', paymentIds: [] })).rejects.toThrow(
+			'Cochez'
+		);
+		const deposit = await recordChequeDeposit({ date: '2026-04-03', paymentIds: [held!.id] });
+		expect(await balanceOf('5112')).toBe(before.held);
+		expect(await balanceOf('512')).toBe(before.bank + 12000);
+		await expect(sales.unpayInvoice(invoice.id)).rejects.toThrow('remise');
+		await expect(
+			recordChequeDeposit({ date: '2026-04-03', paymentIds: [held!.id] })
+		).rejects.toThrow('plus en main');
+		await cancelOperation(deposit.id);
+		expect(await balanceOf('5112')).toBe(before.held + 12000);
+		await sales.unpayInvoice(invoice.id);
+		expect(await balanceOf('5112')).toBe(before.held);
 		expect((await integrityReport()).errors).toBe(0);
 	});
 });

@@ -58,8 +58,60 @@ export const recordCashDeposit = (input: OperationInput) =>
 export const recordCashWithdrawal = (input: OperationInput) =>
 	record(input, 'CA', accounts.cash, accounts.bank);
 
+export interface ChequeDepositInput {
+	date: string;
+	paymentIds: number[];
+}
+
+export const chequesInHand = () =>
+	db().invoicePayment.findMany({
+		where: { inHand: true, depositOperationId: null },
+		include: { salesDocument: { include: { contact: true } } },
+		orderBy: [{ date: 'asc' }, { id: 'asc' }]
+	});
+
+/** Cheques paid in together: one bank entry, taking them out of account 5112 */
+export async function recordChequeDeposit(input: ChequeDepositInput) {
+	if (!input.paymentIds.length) throw new BusinessError('Cochez au moins un chèque à remettre.');
+	return db().$transaction(async (tx) => {
+		const payments = await tx.invoicePayment.findMany({
+			where: { id: { in: input.paymentIds }, inHand: true, depositOperationId: null }
+		});
+		if (payments.length !== new Set(input.paymentIds).size) {
+			throw new BusinessError('Un de ces chèques n’est plus en main.');
+		}
+		const total = payments.reduce((sum, payment) => sum + payment.amountCents, 0);
+		const id = await nextSequence(tx, 'operation');
+		await post(
+			tx,
+			{
+				journal: 'BQ',
+				date: input.date,
+				label: `Remise de ${payments.length} chèque${payments.length > 1 ? 's' : ''}`,
+				pieceRef: `OP-${String(id).padStart(5, '0')}`,
+				pieceDate: input.date,
+				lines: transfer(
+					{ accountCode: accounts.bank },
+					{ accountCode: accounts.chequesInHand },
+					total
+				)
+			},
+			{ type: 'OPERATION', id }
+		);
+		await tx.invoicePayment.updateMany({
+			where: { id: { in: payments.map((payment) => payment.id) } },
+			data: { depositOperationId: id }
+		});
+		return { id, totalCents: total };
+	});
+}
+
 export const cancelOperation = (id: number) =>
 	db().$transaction(async (tx) => {
+		await tx.invoicePayment.updateMany({
+			where: { depositOperationId: id },
+			data: { depositOperationId: null }
+		});
 		if (await tx.bankMatch.count({ where: { operationId: id } })) {
 			throw new BusinessError(
 				'Ce mouvement est rapproché d’une opération bancaire : annulez d’abord le rapprochement.'

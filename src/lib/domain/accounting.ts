@@ -5,6 +5,7 @@ export const accounts = {
 	customerAdvance: '4191',
 	expenseClaims: '467',
 	bank: '512',
+	chequesInHand: '5112',
 	cash: '53',
 	internalTransfer: '58',
 	suspense: '471',
@@ -50,6 +51,10 @@ export interface Party {
 
 export const treasuryAccount = (method: string) =>
 	method === 'WAIVER' ? accounts.waivedExpenses : method === 'CASH' ? accounts.cash : accounts.bank;
+
+/** A cheque received here waits in hand until it is paid in; every other means lands where it is */
+export const receiptAccount = (method: string) =>
+	method === 'CHEQUE' ? accounts.chequesInHand : treasuryAccount(method);
 
 export const treasuryJournal = (method: string): 'BQ' | 'CA' | 'OD' =>
 	method === 'WAIVER' ? 'OD' : method === 'CASH' ? 'CA' : 'BQ';

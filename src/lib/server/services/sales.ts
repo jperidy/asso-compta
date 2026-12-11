@@ -2,6 +2,7 @@ import {
 	accounts,
 	auxiliaryCode,
 	transfer,
+	receiptAccount,
 	treasuryAccount,
 	treasuryJournal,
 	type Party
@@ -333,6 +334,10 @@ const copyOf = (document: Loaded) => ({
 	}
 });
 
+const heldElsewhere = new BusinessError(
+	'Ce chèque a été remis en banque : annulez d’abord la remise.'
+);
+
 /** Money received before the invoice exists: kept as an advance until the quote becomes an invoice */
 export const payDeposit = (id: number, payment: Payment) =>
 	db().$transaction(async (tx) => {
@@ -353,7 +358,7 @@ export const payDeposit = (id: number, payment: Payment) =>
 				pieceRef: quote.number!,
 				pieceDate: quote.issueDate,
 				lines: transfer(
-					{ accountCode: treasuryAccount(payment.paymentMethod) },
+					{ accountCode: receiptAccount(payment.paymentMethod) },
 					{ ...client(quote.contact), accountCode: accounts.customerAdvance },
 					amountCents
 				)
@@ -367,7 +372,8 @@ export const payDeposit = (id: number, payment: Payment) =>
 				method: payment.paymentMethod,
 				amountCents,
 				reference: payment.paymentReference ?? '',
-				entryId: entry.id
+				entryId: entry.id,
+				inHand: payment.paymentMethod === 'CHEQUE'
 			}
 		});
 	});
@@ -379,6 +385,7 @@ export const unpayDeposit = (id: number, paymentId: number) =>
 			where: { id: paymentId, salesDocumentId: id }
 		});
 		if (!payment) throw new BusinessError('Cet acompte n’existe plus.');
+		if (payment.depositOperationId) throw heldElsewhere;
 		if (payment.entryId) await reverseSource(tx, source(id), ['BQ', 'CA'], [payment.entryId]);
 		await tx.invoicePayment.delete({ where: { id: paymentId } });
 	});
@@ -493,7 +500,11 @@ export async function payInvoiceIn(tx: Tx, id: number, payment: Payment, matchId
 			pieceRef: invoice.number!,
 			pieceDate: invoice.issueDate,
 			lines: transfer(
-				{ accountCode: treasuryAccount(payment.paymentMethod) },
+				{
+					accountCode: matchId
+						? treasuryAccount(payment.paymentMethod)
+						: receiptAccount(payment.paymentMethod)
+				},
 				client(invoice.contact),
 				amountCents
 			)
@@ -508,7 +519,8 @@ export async function payInvoiceIn(tx: Tx, id: number, payment: Payment, matchId
 			amountCents,
 			reference: payment.paymentReference ?? '',
 			entryId: entry.id,
-			matchId: matchId ?? null
+			matchId: matchId ?? null,
+			inHand: !matchId && payment.paymentMethod === 'CHEQUE'
 		}
 	});
 	await settle(tx, id);
@@ -547,6 +559,7 @@ export async function unpayInvoiceIn(tx: Tx, id: number, paymentId?: number) {
 		where: { salesDocumentId: id, ...(paymentId && { id: paymentId }) }
 	});
 	if (!payments.length) throw new BusinessError('Il n’y a aucun règlement à annuler.');
+	if (payments.some((payment) => payment.depositOperationId)) throw heldElsewhere;
 	const entryIds = payments.flatMap((p) => (p.entryId ? [p.entryId] : []));
 	if (entryIds.length) await reverseSource(tx, source(id), ['BQ', 'CA', 'OD'], entryIds);
 	await tx.invoicePayment.deleteMany({ where: { id: { in: payments.map((p) => p.id) } } });

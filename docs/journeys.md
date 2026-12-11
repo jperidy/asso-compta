@@ -221,6 +221,10 @@ Depuis les hypothèses, « Postes calculés » permet de définir un poste du bu
 
 Un acompte reçu sur un devis se propose à une ligne de banque comme une facture déjà réglée : le rapprochement ne passe aucune écriture de plus. Quand le devis devient facture, le rapprochement suit l'acompte sur la facture.
 
+## Chèques en main
+
+Un chèque encaissé sur une facture ou un acompte reste « en main » (compte 5112) : Caisse > Chèques en main liste ceux qui n'ont pas encore été déposés. On coche ceux d'un même dépôt et on enregistre la remise : une écriture de banque les fait passer du 5112 au 512, et la ligne du relevé s'y rapproche comme un versement. Annuler la remise remet les chèques en main ; un chèque remis ne s'annule pas avant sa remise. Les règlements rapprochés directement d'une ligne de banque ne passent pas par le 5112.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ
