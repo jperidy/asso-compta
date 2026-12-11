@@ -9,9 +9,9 @@ test.describe.configure({ mode: 'serial' });
 const password = 'end to end password';
 let page: Page;
 
-async function accessible() {
+async function accessible(target: Page = page) {
 	// A colour measured halfway through a transition is not one anybody reads
-	await page.evaluate(() =>
+	await target.evaluate(() =>
 		Promise.allSettled(
 			document
 				.getAnimations()
@@ -19,10 +19,25 @@ async function accessible() {
 				.map((animation) => animation.finished)
 		)
 	);
-	const { violations } = await new AxeBuilder({ page })
+	const { violations } = await new AxeBuilder({ page: target })
 		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 		.analyze();
 	expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
+}
+
+// Pages that only get read are checked in several tabs of the same session at once
+async function inTabs(paths: string[], check: (tab: Page, path: string) => Promise<void>) {
+	const queue = [...paths];
+	const tabs = await Promise.all(Array.from({ length: 4 }, () => page.context().newPage()));
+	await Promise.all(
+		tabs.map(async (tab) => {
+			for (let path = queue.shift(); path; path = queue.shift()) {
+				await tab.goto(path, { waitUntil: 'networkidle' });
+				await check(tab, path);
+			}
+			await tab.close();
+		})
+	);
 }
 
 const button = (name: string | RegExp, options?: { exact?: boolean }) =>
@@ -854,64 +869,65 @@ test('exports for the accountant and backs up', async () => {
 test('is accessible on the remaining pages', async () => {
 	// Many pages, each waited for
 	test.setTimeout(240_000);
-	for (const path of [
-		'/depenses',
-		'/depenses/brouillons',
-		'/banque/virements',
-		'/caisse/cheques',
-		'/budget/hypotheses/calculs',
-		'/budget/hypotheses/calculs/nouveau',
-		'/ventes?type=devis',
-		'/ventes?type=factures',
-		'/ventes/produits',
-		'/profil',
-		'/operations',
-		'/contacts',
-		'/contacts/nouveau',
-		'/contacts/1',
-		'/contacts/1/modifier',
-		'/depenses/1',
-		'/depenses/1/modifier',
-		'/depenses/1/paiement',
-		'/depenses/1/banque',
-		'/depenses/1/justificatifs',
-		'/ventes/1',
-		'/ventes/1/fichiers',
-		'/ventes/1/prix',
-		'/operations/recette',
-		'/operations/mouvement',
-		'/caisse/entree',
-		'/caisse/sortie',
-		'/banque/importer',
-		'/banque/comptes',
-		'/budget/postes/nouveau',
-		'/budget/investissements/nouveau',
-		'/budget/financeurs',
-		'/reglages',
-		'/reglages/association',
-		'/reglages/modules',
-		'/reglages/caisse',
-		'/reglages/verrouillage',
-		'/reglages/axe',
-		'/caisse/controles',
-		'/reglages/ouverture',
-		'/emprunts',
-		'/exports/interets-courus',
-		'/exports/amortissements',
-		'/reglages/archives',
-		'/reglages/documents',
-		'/reglages/prix',
-		'/reglages/comptes',
-		'/reglages/comptes/categories/1',
-		'/reglages/comptes/sous-compte',
-		'/reglages/utilisateurs',
-		'/reglages/utilisateurs/1',
-		'/reglages/mise-a-jour',
-		'/aide'
-	]) {
-		await page.goto(path);
-		await accessible();
-	}
+	await inTabs(
+		[
+			'/depenses',
+			'/depenses/brouillons',
+			'/banque/virements',
+			'/caisse/cheques',
+			'/budget/hypotheses/calculs',
+			'/budget/hypotheses/calculs/nouveau',
+			'/ventes?type=devis',
+			'/ventes?type=factures',
+			'/ventes/produits',
+			'/profil',
+			'/operations',
+			'/contacts',
+			'/contacts/nouveau',
+			'/contacts/1',
+			'/contacts/1/modifier',
+			'/depenses/1',
+			'/depenses/1/modifier',
+			'/depenses/1/paiement',
+			'/depenses/1/banque',
+			'/depenses/1/justificatifs',
+			'/ventes/1',
+			'/ventes/1/fichiers',
+			'/ventes/1/prix',
+			'/operations/recette',
+			'/operations/mouvement',
+			'/caisse/entree',
+			'/caisse/sortie',
+			'/banque/importer',
+			'/banque/comptes',
+			'/budget/postes/nouveau',
+			'/budget/investissements/nouveau',
+			'/budget/financeurs',
+			'/reglages',
+			'/reglages/association',
+			'/reglages/modules',
+			'/reglages/caisse',
+			'/reglages/verrouillage',
+			'/reglages/axe',
+			'/caisse/controles',
+			'/reglages/ouverture',
+			'/emprunts',
+			'/exports/interets-courus',
+			'/exports/amortissements',
+			'/reglages/archives',
+			'/reglages/documents',
+			'/reglages/prix',
+			'/reglages/comptes',
+			'/reglages/comptes/categories/1',
+			'/reglages/comptes/sous-compte',
+			'/reglages/utilisateurs',
+			'/reglages/utilisateurs/1',
+			'/reglages/mise-a-jour',
+			'/aide'
+		],
+		(tab) => accessible(tab)
+	);
+	await page.goto('/aide');
 	await expect(page.getByText(/^Version \d+\.\d+\.\d+ de l’application/)).toBeVisible();
 	await page.setViewportSize({ width: 320, height: 700 });
 	for (const path of [

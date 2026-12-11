@@ -6,15 +6,16 @@ Node 24, glibc 2.28). License AGPL-3.0-or-later.
 
 ## Commands
 
-| Need                            | Command                                                     |
-| ------------------------------- | ----------------------------------------------------------- |
-| Dev server                      | `npm run dev` (reads `.env`, run `npm run db:deploy` first) |
-| Everything CI checks except E2E | `npm run verify`                                            |
-| Browser journeys + axe          | `npm run build && npm run test:e2e`                         |
-| New migration                   | see the `db-migration` skill (one per database)             |
-| Dev stack with hot reload       | `docker compose up` (app 8080, mail 8025)                   |
-| Hosting-like run                | `docker compose -f docker-compose.o2switch.yml up --build`  |
-| Rebuild the chart of accounts   | `python3 -I tools/build-chart.py`                           |
+| Need                            | Command                                                                 |
+| ------------------------------- | ----------------------------------------------------------------------- |
+| Dev server                      | `npm run dev` (reads `.env`, run `npm run db:deploy` first)             |
+| Dev loop (seconds)              | `npm run check:quick`, `npx vitest run <files>`, `npm run test:changed` |
+| Everything CI checks except E2E | `npm run verify`                                                        |
+| Browser journeys + axe          | `npm run build && npm run test:e2e`                                     |
+| New migration                   | see the `db-migration` skill (one per database)                         |
+| Dev stack with hot reload       | `docker compose up` (app 8080, mail 8025)                               |
+| Hosting-like run                | `docker compose -f docker-compose.o2switch.yml up --build`              |
+| Rebuild the chart of accounts   | `python3 -I tools/build-chart.py`                                       |
 
 The database is chosen by `DATABASE_URL`. `prisma/schema.prisma` is the source;
 `npm run db:generate` derives `prisma/mysql/schema.prisma` and both clients. Tests run on SQLite,
