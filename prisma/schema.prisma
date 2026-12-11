@@ -191,6 +191,18 @@ model FiscalYear {
   closed    Boolean        @default(false)
   closedAt  DateTime?
   entries   JournalEntry[]
+  reviews   AccountantReview[]
+}
+
+/// The accountant's approval of a year, entered by hand: the closing waits for it
+model AccountantReview {
+  id           Int        @id @default(autoincrement())
+  fiscalYearId Int
+  fiscalYear   FiscalYear @relation(fields: [fiscalYearId], references: [id])
+  reviewedOn   String
+  reviewer     String
+  remark       String     @default("")
+  createdAt    DateTime   @default(now())
 }
 
 model Account {

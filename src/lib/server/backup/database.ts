@@ -17,6 +17,7 @@ export const models = [
 	'session',
 	'loginAttempt',
 	'fiscalYear',
+	'accountantReview',
 	'budgetLine',
 	'loan',
 	'loanInstalment',

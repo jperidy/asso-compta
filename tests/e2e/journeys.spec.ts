@@ -1078,6 +1078,13 @@ test('shows what stands in the way of closing the year', async () => {
 	await expect(page.getByText('Tous les mois sont verrouillés')).toBeVisible();
 	await expect(button('Clôturer l’exercice')).toBeDisabled();
 	await accessible();
+	await page.getByRole('link', { name: 'Traiter' }).last().click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Validation du cabinet');
+	await accessible();
+	await field(/^Validé par/).fill('Cabinet Exemple');
+	await button('Enregistrer la validation').click();
+	await expect(page.getByRole('status').first()).toContainText('Validation du cabinet enregistrée');
+	await expect(page.getByText('Validé par Cabinet Exemple')).toBeVisible();
 });
 
 test('lets a volunteer waive an expense claim as a gift', async () => {

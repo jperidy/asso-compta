@@ -209,6 +209,10 @@ Sur une facture reprise d'un outil, « Reclasser les lignes » permet de corrige
 
 « Virements entre comptes » (page Banque) rapproche un débit d'un compte et un crédit du même montant sur un autre compte, à deux jours près. Les paires sont cochées d'avance ; valider classe chaque ligne sur le compte 58, qui se solde à zéro, et chaque ligne reste annulable séparément.
 
+## Validation par le cabinet
+
+Avant la clôture, l'administrateur enregistre la validation des comptes par le cabinet (date, nom, remarque). La liste de contrôle de la clôture compte ce point : sans validation, l'exercice ne se clôture pas. Le cabinet lui-même consulte l'application avec un profil « Lecture », réglable par partie du menu.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '#lib/server/db';
 import { closeFiscalYear, closingChecklist } from '#lib/server/services/closing';
+import { listReviews, recordReview } from '#lib/server/services/review';
 import { saveContact } from '#lib/server/services/directory';
 import { setLock } from '#lib/server/services/period';
 import * as purchases from '#lib/server/services/purchases';
@@ -57,6 +58,23 @@ describe('closing a fiscal year', () => {
 		await expect(closeFiscalYear(id, '2025')).rejects.toThrow(/Verrouillez|verrouillés/);
 		await setLock('2025-12-31', '');
 		await expect(closeFiscalYear(id, 'oui')).rejects.toThrow('Tapez « 2025 »');
+	});
+
+	it('waits for the accountant to approve the year', async () => {
+		const { id } = await year();
+		await expect(closeFiscalYear(id, '2025')).rejects.toThrow(/cabinet a validé/);
+		await expect(
+			recordReview(id, { reviewedOn: '2026-03-17', reviewer: ' ', remark: '' })
+		).rejects.toThrow('Indiquez qui');
+		await recordReview(id, {
+			reviewedOn: '2026-03-17',
+			reviewer: 'Cabinet Exemple',
+			remark: 'RAS'
+		});
+		expect(await listReviews(id)).toHaveLength(1);
+		const item = (await closingChecklist(id)).find((entry) => entry.id === 'review');
+		expect(item).toMatchObject({ ok: true });
+		expect(item?.detail).toContain('Cabinet Exemple');
 	});
 
 	it('carries the balances forward and refuses any further entry', async () => {
