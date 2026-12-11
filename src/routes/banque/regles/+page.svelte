@@ -17,7 +17,7 @@
 <PageHeader
 	back={['/banque', 'Banque']}
 	title="Règles de classement"
-	description="Cliquez sur une règle pour la modifier."
+	description="Réservez les règles aux flux sans facture (frais bancaires, salaires, échéances de prêt, subventions…). Les fournisseurs et les clients se règlent par leurs factures. Cliquez sur une règle pour la modifier."
 >
 	<Button href="/banque/regles/edition">Nouvelle règle</Button>
 </PageHeader>

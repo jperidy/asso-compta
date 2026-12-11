@@ -32,7 +32,7 @@ même une page pour ajouter ou modifier.
   paiement groupé) s’ouvrent un par un ; un badge « Proposition » les signale dans la liste.
 - **Choisir soi-même** : sur une dépense, Associer une opération > « Choisir une autre opération » (recherche par libellé ou montant) ; sur
   une opération, « Choisir moi-même une ou plusieurs factures » avec le total en direct.
-- **Règles** : Banque > Règles > chercher > cliquer une ligne (ou Nouvelle règle) > voir les opérations concernées >
+- **Règles** : à réserver aux flux sans facture (frais bancaires, salaires et charges sociales, échéances de prêt, subventions, virements entre comptes) : les fournisseurs et les clients se règlent par leurs factures, et la nature de l’opération vient de la pièce. Banque > Règles > chercher > cliquer une ligne (ou Nouvelle règle) > voir les opérations concernées >
   cocher > enregistrer.
 - **Longues listes** : opérations et dépenses par pages de 50 ; les opérations se filtrent aussi par
   année. L’export porte sur tout le résultat filtré, pas sur la seule page.
