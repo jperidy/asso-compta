@@ -853,7 +853,7 @@ test('exports for the accountant and backs up', async () => {
 
 test('is accessible on the remaining pages', async () => {
 	// Many pages, each waited for
-	test.slow();
+	test.setTimeout(240_000);
 	for (const path of [
 		'/depenses',
 		'/depenses/brouillons',
@@ -1046,6 +1046,16 @@ test('splits a bill over several categories with an analysis axis', async () => 
 		page.getByRole('heading', { level: 1, name: 'Résultat par Activité' })
 	).toBeVisible();
 	await expect(page.getByRole('row', { name: /Sans axe/ })).toBeVisible();
+	await accessible();
+});
+
+test('offers the analysis axis on each line of a sale', async () => {
+	await page.goto('/ventes/nouveau?type=factures');
+	await expect(page.getByRole('combobox', { name: /^Activité/ })).toHaveCount(3);
+	await page
+		.getByRole('combobox', { name: /^Activité/ })
+		.first()
+		.selectOption({ label: 'Voile scolaire' });
 	await accessible();
 });
 

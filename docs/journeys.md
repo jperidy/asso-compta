@@ -197,6 +197,10 @@ Une pièce reçue sans toutes les informations se garde de côté : sur « Nouve
 
 Le même circuit sert d'approbation pour une note de frais : le brouillon est « Soumis », puis « Approuvé » (il devient la dépense, et la dette envers la personne) ou « Refusé » avec un motif, que la personne corrige avant de soumettre de nouveau. Rien n'est comptabilisé avant l'approbation.
 
+## Axe d'analyse sur chaque ligne de vente
+
+Quand un axe d'analyse est défini, chaque ligne d'une facture ou d'un devis a son propre choix d'axe (« Aucune » par défaut), de sorte qu'une facture mêlant plusieurs activités se répartit dans l'analyse. Le devis transmet l'axe de ses lignes à la facture.
+
 ## Reclasser une vente reprise
 
 Sur une facture reprise d'un outil, « Reclasser les lignes » permet de corriger le compte de produits et l'axe d'analyse de chaque ligne. Si le compte change, l'écriture est annulée puis comptabilisée de nouveau (jamais modifiée). La ligne porte la mention « Modifié ici » et une reprise ultérieure des mêmes fichiers ne la change pas.

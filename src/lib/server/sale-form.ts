@@ -20,11 +20,12 @@ import { listCategories, listContacts } from './services/directory';
 /** Blank rows are dropped, so each line remembers the row it came from */
 export function readLineRows(data: FormData): (SaleLineInput & { row: number })[] {
 	const column = (name: string) => data.getAll(name).map(String);
-	const [designations, quantities, units, prices] = [
+	const [designations, quantities, units, prices, axes] = [
 		column('designation'),
 		column('quantity'),
 		column('unit'),
-		column('unitPrice')
+		column('unitPrice'),
+		column('lineAxis')
 	];
 	return designations.flatMap((designation, index) => {
 		const quantity = quantities[index]?.trim() ?? '';
@@ -48,7 +49,8 @@ export function readLineRows(data: FormData): (SaleLineInput & { row: number })[
 				designation: designation.trim(),
 				quantityHundredths,
 				unit: units[index] ?? '',
-				unitPriceCents
+				unitPriceCents,
+				axisValueId: Number(axes[index]) || null
 			}
 		];
 	});
@@ -58,7 +60,8 @@ export const withoutRow = (line: SaleLineInput): SaleLineInput => ({
 	designation: line.designation,
 	quantityHundredths: line.quantityHundredths,
 	unit: line.unit,
-	unitPriceCents: line.unitPriceCents
+	unitPriceCents: line.unitPriceCents,
+	axisValueId: line.axisValueId
 });
 
 export const readLines = (data: FormData): SaleLineInput[] => readLineRows(data).map(withoutRow);

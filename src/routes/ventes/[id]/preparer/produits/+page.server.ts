@@ -6,18 +6,23 @@ import { readLineRows, readLines, withoutRow } from '#lib/server/sale-form';
 import { draftQuote, stepsState } from '#lib/server/quote-steps';
 import { getProduct, keepAsProduct, listProducts } from '#lib/server/services/products';
 import { setDraftLines } from '#lib/server/services/sales';
+import { axisChoices } from '#lib/server/services/axis';
 import { z } from 'zod';
 
 export const load = async ({ params, locals }) => {
 	const sale = await draftQuote(params.id);
 	return {
 		sale: { id: sale.id, subject: sale.subject, client: sale.contact.name },
-		lines: sale.lines.map(({ designation, quantityHundredths, unit, unitPriceCents }) => ({
-			designation,
-			quantityHundredths,
-			unit,
-			unitPriceCents
-		})),
+		lines: sale.lines.map(
+			({ designation, quantityHundredths, unit, unitPriceCents, axisValueId }) => ({
+				designation,
+				quantityHundredths,
+				unit,
+				unitPriceCents,
+				axisValueId
+			})
+		),
+		axis: await axisChoices(),
 		discountBasisPoints: sale.discountBasisPoints,
 		done: stepsState(sale),
 		costingStep: canEstimateCosts(locals.user?.role),

@@ -67,15 +67,27 @@ describe('form helpers', () => {
 	});
 
 	it('reads quote lines and skips blank ones', () => {
-		const line = (designation: string, quantity: string, price: string): [string, string][] => [
+		const line = (
+			designation: string,
+			quantity: string,
+			price: string,
+			axis = '3'
+		): [string, string][] => [
 			['designation', designation],
 			['quantity', quantity],
 			['unit', 'forfait'],
-			['unitPrice', price]
+			['unitPrice', price],
+			['lineAxis', axis]
 		];
-		const data = form([...line('Stage', '2', '10'), ...line('', '', '')]);
+		const data = form([...line('Stage', '2', '10'), ...line('', '', '', '')]);
 		expect(readLines(data)).toEqual([
-			{ designation: 'Stage', quantityHundredths: 200, unit: 'forfait', unitPriceCents: 1000 }
+			{
+				designation: 'Stage',
+				quantityHundredths: 200,
+				unit: 'forfait',
+				unitPriceCents: 1000,
+				axisValueId: 3
+			}
 		]);
 		expect(() => readLines(form(line('Stage', '', '10')))).toThrow(/Ligne 1/);
 	});

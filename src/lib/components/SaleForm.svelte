@@ -50,7 +50,8 @@
 			designation: line.designation,
 			quantity: toDecimalString(line.quantityHundredths),
 			unit: line.unit,
-			unitPrice: toDecimalString(line.unitPriceCents)
+			unitPrice: toDecimalString(line.unitPriceCents),
+			axisValueId: line.axisValueId ? String(line.axisValueId) : ''
 		})) ?? []),
 		...(initial ? [] : [blankLine(), blankLine(), blankLine()])
 	]);
@@ -100,14 +101,6 @@
 					options={categories.map((c): [number, string] => [c.id, c.label])}
 					value={sale?.categoryId ?? categories.find((c) => c.label.startsWith('Prestations'))?.id}
 				/>
-				{#if axis && scope === 'full'}
-					<Field
-						label={axis.label}
-						name="axisValueId"
-						options={[['', 'Aucune'], ...axis.values.map((v): [number, string] => [v.id, v.name])]}
-						value={sale?.lines[0]?.axisValueId ?? ''}
-					/>
-				{/if}
 				<Field
 					label="Date du document"
 					name="issueDate"
@@ -165,7 +158,7 @@
 
 		{#if scope === 'full'}
 			<Card title="3. Le détail du prix">
-				<SaleLines bind:lines />
+				<SaleLines bind:lines {axis} />
 				<Field label="Remise (%)" name="discount" format="decimal" bind:value={discount} />
 				<p class="text-right text-lg" role="status">
 					Sous-total {formatEuros(sum.subtotalCents)} ·

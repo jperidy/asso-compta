@@ -97,3 +97,51 @@ describe('result by axis', () => {
 		expect(await axisReport('2027-01-01', '2027-12-31')).toEqual([]);
 	});
 });
+
+describe('axis on each sale line', () => {
+	it('keeps one value per line and lets a line without one follow the document', async () => {
+		const client = await contact('Club', 'CLIENT');
+		const income = (await category('Prestations de services')).id;
+		const draft = await sales.createDraft('QUOTE', {
+			contactId: client,
+			categoryId: income,
+			subject: 'Semaine',
+			issueDate: '2026-05-01',
+			dueDate: null,
+			activityStart: '',
+			activityEnd: '',
+			location: '',
+			participants: null,
+			minParticipants: null,
+			discountBasisPoints: 0,
+			notes: '',
+			axisValueId: courses,
+			lines: [
+				{
+					designation: 'Voile',
+					quantityHundredths: 100,
+					unit: 'forfait',
+					unitPriceCents: 1000,
+					axisValueId: sailing
+				},
+				{ designation: 'Repas', quantityHundredths: 100, unit: 'forfait', unitPriceCents: 500 }
+			]
+		});
+		const lines = await db().salesLine.findMany({
+			where: { documentId: draft.id },
+			orderBy: { position: 'asc' }
+		});
+		expect(lines.map((line) => line.axisValueId)).toEqual([sailing, courses]);
+		await sales.setDraftLines(draft.id, [
+			{
+				designation: 'Voile',
+				quantityHundredths: 100,
+				unit: 'forfait',
+				unitPriceCents: 1000,
+				axisValueId: courses
+			}
+		]);
+		const kept = await db().salesLine.findMany({ where: { documentId: draft.id } });
+		expect(kept.map((line) => line.axisValueId)).toEqual([courses]);
+	});
+});

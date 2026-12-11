@@ -19,7 +19,8 @@
 			designation: line.designation,
 			quantity: toDecimalString(line.quantityHundredths),
 			unit: line.unit,
-			unitPrice: toDecimalString(line.unitPriceCents)
+			unitPrice: toDecimalString(line.unitPriceCents),
+			axisValueId: line.axisValueId ? String(line.axisValueId) : ''
 		}));
 	const signature = $derived(JSON.stringify(data.lines));
 	let picking = $state(false);
@@ -98,7 +99,7 @@
 			</div>
 		{/if}
 
-		<SaleLines bind:lines keepable />
+		<SaleLines bind:lines keepable axis={data.axis} />
 		<p class="text-right text-lg" role="status">
 			{#if sum.subtotalCents !== sum.totalCents}Sous-total {formatEuros(sum.subtotalCents)} ·{/if}
 			<strong>Total {formatEuros(sum.totalCents)}</strong>

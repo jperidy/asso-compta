@@ -4,13 +4,15 @@
 		quantity: string;
 		unit: string;
 		unitPrice: string;
+		axisValueId: string;
 	}
 
 	export const blankLine = (): LineFields => ({
 		designation: '',
 		quantity: '',
 		unit: 'participant',
-		unitPrice: ''
+		unitPrice: '',
+		axisValueId: ''
 	});
 </script>
 
@@ -24,9 +26,10 @@
 		lines: LineFields[];
 		/** Offers to keep a line in the product catalogue; the form must handle ?/keep */
 		keepable?: boolean;
+		axis?: { label: string; values: { id: number; name: string }[] } | null;
 	}
 
-	let { lines = $bindable(), keepable = false }: Props = $props();
+	let { lines = $bindable(), keepable = false, axis = null }: Props = $props();
 </script>
 
 {#each lines as line, index (line)}
@@ -62,6 +65,17 @@
 				bind:value={line.unitPrice}
 			/>
 		</label>
+		{#if axis}
+			<label class="flex flex-col sm:col-span-3">
+				<span>{axis.label}</span>
+				<select class={fullControl} name="lineAxis" bind:value={line.axisValueId}>
+					<option value="">Aucune</option>
+					{#each axis.values as value (value.id)}<option value={String(value.id)}>
+							{value.name}
+						</option>{/each}
+				</select>
+			</label>
+		{/if}
 		<div class="flex flex-wrap items-end gap-2">
 			{#if keepable}
 				<button

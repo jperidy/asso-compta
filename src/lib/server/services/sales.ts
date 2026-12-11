@@ -20,6 +20,7 @@ export interface SaleLineInput {
 	quantityHundredths: number;
 	unit: string;
 	unitPriceCents: number;
+	axisValueId?: number | null;
 }
 
 export interface SaleInput {
@@ -101,7 +102,11 @@ async function prepare(tx: Tx, kind: SalesKind, input: SaleInput) {
 			dueDate: input.dueDate ?? addDays(input.issueDate, delay),
 			totalCents: totals(lines, input.discountBasisPoints).totalCents
 		},
-		lines: lines.map((line, position) => ({ ...line, position, axisValueId: axisValueId ?? null }))
+		lines: lines.map((line, position) => ({
+			...line,
+			position,
+			axisValueId: line.axisValueId ?? axisValueId ?? null
+		}))
 	};
 }
 
