@@ -224,7 +224,7 @@ export const getTransaction = (id: number) =>
 export const candidates = () => db().$transaction(candidatesIn);
 
 async function candidatesIn(tx: Tx): Promise<Candidate[]> {
-	const [purchases, sales, operations, matched] = await Promise.all([
+	const [purchases, sales, quotes, operations, matched] = await Promise.all([
 		tx.purchase.findMany({
 			where: { cancelledAt: null },
 			include: { contact: { include: { aliases: true } }, invoicePayments: true, bankMatches: true }
@@ -234,6 +234,14 @@ async function candidatesIn(tx: Tx): Promise<Candidate[]> {
 				kind: 'INVOICE',
 				status: { in: ['ISSUED', 'PAID'] },
 				externalSystem: ''
+			},
+			include: { contact: { include: { aliases: true } }, invoicePayments: true, bankMatches: true }
+		}),
+		tx.salesDocument.findMany({
+			where: {
+				kind: 'QUOTE',
+				status: { in: ['ISSUED', 'ACCEPTED'] },
+				invoicePayments: { some: {} }
 			},
 			include: { contact: { include: { aliases: true } }, invoicePayments: true, bankMatches: true }
 		}),
@@ -292,6 +300,24 @@ async function candidatesIn(tx: Tx): Promise<Candidate[]> {
 					dueDate: s.dueDate,
 					refs: s.number ? [s.number] : [],
 					aliases: s.contact.aliases.map((a) => a.pattern)
+				}
+			];
+		}),
+		...quotes.flatMap((q) => {
+			const deposited = q.invoicePayments.reduce((sum, payment) => sum + payment.amountCents, 0);
+			const held = share(deposited, q.invoicePayments, q.bankMatches);
+			if (!held.bankableCents) return [];
+			return [
+				{
+					key: `sale:${q.id}`,
+					name: `${q.contact.name} acompte ${q.number}`,
+					amountCents: held.bankableCents,
+					date: held.last ?? q.issueDate,
+					paid: true,
+					settledCents: held.settledCents,
+					issued: q.issueDate,
+					refs: q.number ? [q.number] : [],
+					aliases: q.contact.aliases.map((a) => a.pattern)
 				}
 			];
 		}),

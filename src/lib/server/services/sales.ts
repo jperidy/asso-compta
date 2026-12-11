@@ -387,6 +387,10 @@ export const unpayDeposit = (id: number, paymentId: number) =>
 async function carryDeposits(tx: Tx, quoteId: number, invoiceId: number) {
 	const deposits = await tx.invoicePayment.findMany({ where: { salesDocumentId: quoteId } });
 	if (!deposits.length) return;
+	await tx.bankMatch.updateMany({
+		where: { salesDocumentId: quoteId },
+		data: { salesDocumentId: invoiceId }
+	});
 	const invoice = await tx.salesDocument.findUniqueOrThrow({
 		where: { id: invoiceId },
 		include: { contact: true }

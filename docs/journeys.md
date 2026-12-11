@@ -217,6 +217,10 @@ Avant la clôture, l'administrateur enregistre la validation des comptes par le 
 
 Depuis les hypothèses, « Postes calculés » permet de définir un poste du budget comme une quantité multipliée par un prix, tous deux pris dans les hypothèses (stages vendus × tarif). Modifier une hypothèse met le montant du poste à jour. Saisir un autre montant à la main dans le budget met fin au calcul ; « Retirer le calcul » garde le montant tel quel.
 
+## Acomptes et banque
+
+Un acompte reçu sur un devis se propose à une ligne de banque comme une facture déjà réglée : le rapprochement ne passe aucune écriture de plus. Quand le devis devient facture, le rapprochement suit l'acompte sur la facture.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

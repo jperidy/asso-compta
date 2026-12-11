@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '#lib/server/db';
 import { saveContact } from '#lib/server/services/directory';
+import type { Statement } from '#lib/domain/ofx';
+import { candidates, importStatements, reconcile } from '#lib/server/services/bank';
 import { integrityReport } from '#lib/server/services/integrity';
 import * as sales from '#lib/server/services/sales';
 import { category, freshDatabase } from './setup';
@@ -94,5 +96,47 @@ describe('deposits on a quote', () => {
 		const invoice = await sales.invoiceFromQuote(id);
 		await sales.issue(invoice.id);
 		expect((await sales.getSale(invoice.id))?.status).toBe('PAID');
+	});
+
+	it('matches a bank line to a deposit on the quote and hands the match to the invoice', async () => {
+		const id = await quoteOf(30000);
+		await sales.payDeposit(id, {
+			paymentDate: '2026-03-06',
+			paymentMethod: 'TRANSFER',
+			amountCents: 7000
+		});
+		const statement: Statement = {
+			bankId: '1',
+			branchId: '1',
+			number: '9',
+			savings: false,
+			start: '2026-03-01',
+			balanceCents: 7000,
+			balanceDate: '2026-03-07',
+			lines: [
+				{
+					fitid: 'D1',
+					date: '2026-03-07',
+					amountCents: 7000,
+					label: 'VIR ECOLE ACOMPTE',
+					reference: ''
+				}
+			]
+		};
+		await importStatements([statement]);
+		const offered = (await candidates()).find((c) => c.key === `sale:${id}`);
+		expect(offered?.amountCents).toBe(7000);
+		const line = await db().bankTransaction.findFirstOrThrow({ where: { fitid: 'D1' } });
+		const before = await balanceOf('512');
+		await reconcile(line.id, [`sale:${id}`]);
+		expect(await balanceOf('512')).toBe(before);
+		expect((await candidates()).some((c) => c.key === `sale:${id}`)).toBe(false);
+		const invoice = await sales.invoiceFromQuote(id);
+		await sales.issue(invoice.id);
+		expect(await db().bankMatch.count({ where: { salesDocumentId: invoice.id } })).toBe(1);
+		expect((await candidates()).find((c) => c.key === `sale:${invoice.id}`)?.amountCents).toBe(
+			23000
+		);
+		expect((await integrityReport()).errors).toBe(0);
 	});
 });
