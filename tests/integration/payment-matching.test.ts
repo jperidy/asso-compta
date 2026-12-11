@@ -105,6 +105,19 @@ describe('matching payments to the bank', () => {
 		expect((await proposals()).autoCount).toBe(1);
 	});
 
+	it('keeps the rules away from a credit that settles imported payments', async () => {
+		const income = (
+			await db().category.findUniqueOrThrow({ where: { label: 'Prestations de services' } })
+		).id;
+		await bank.saveRule({ pattern: 'remise cb', categoryId: income, accountCode: '' });
+		const settling = await db().bankTransaction.findFirstOrThrow({ where: { fitid: 'B' } });
+		const stranger = await credit('Z', '2027-03-05', 7777, 'REMISE CB 999 - NB0001/9');
+		const proposed = (await bank.ruleProposals()).map((proposal) => proposal.id);
+		expect(proposed).not.toContain(settling.id);
+		expect(proposed).toContain(stranger.id);
+		await db().bankTransaction.delete({ where: { id: stranger.id } });
+	});
+
 	it('reports the gap and the payments still missing from the bank', async () => {
 		const checks = await collectionChecks('2027-04-30');
 		expect(

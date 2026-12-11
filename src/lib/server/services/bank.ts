@@ -27,6 +27,7 @@ import type { Statement, StatementLine } from '#lib/domain/ofx';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { post, reverseSource } from './ledger';
+import { settlingCreditIds } from './payment-matching';
 import { cashTransferSuggestions } from './cash';
 import { payPurchaseIn, unpayPurchaseIn } from './purchases';
 import { payInvoiceIn, unpayInvoiceIn } from './sales';
@@ -1154,10 +1155,11 @@ function allocationsFor(accountCode: string, line: { label: string; amountCents:
 
 /** Open lines a rule can book. Lines that may settle an invoice are left to reconciliation. */
 export async function ruleProposals() {
-	const [lines, rules, available] = await Promise.all([
+	const [lines, rules, available, settling] = await Promise.all([
 		db().bankTransaction.findMany({ where: open, include: { account: true } }),
 		listRules(),
-		candidates()
+		candidates(),
+		settlingCreditIds()
 	]);
 	// Rules without a nature only sort operations into budget lines
 	const booking = rules.filter((rule) => rule.categoryId || rule.accountCode);
@@ -1166,7 +1168,8 @@ export async function ruleProposals() {
 		if (!rule) return [];
 		const settles =
 			line.account.accountCode === accounts.bank &&
-			available.some((c) => c.amountCents === line.amountCents && plausible(line, c));
+			(settling.has(line.id) ||
+				available.some((c) => c.amountCents === line.amountCents && plausible(line, c)));
 		const accountCode = rule.category?.accountCode ?? rule.accountCode;
 		if (settles || accountCode === line.account.accountCode) return [];
 		const allocations = allocationsFor(accountCode, line);

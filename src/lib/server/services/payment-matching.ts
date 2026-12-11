@@ -40,6 +40,15 @@ async function load(tx: Tx) {
 	return { lines, payments, credits, open, matching: matchCredits(credits, open) };
 }
 
+/** Bank credits that settle imported payments, alone or together: a rule must not book them as income again */
+export async function settlingCreditIds() {
+	const { matching } = await db().$transaction(load);
+	return new Set([
+		...matching.auto.map((item) => item.creditId),
+		...matching.ambiguous.map((item) => item.creditId)
+	]);
+}
+
 export async function proposals() {
 	const { lines, payments, matching } = await db().$transaction(load);
 	const line = new Map(lines.map((item) => [item.id, item]));
