@@ -237,6 +237,10 @@ Un utilisateur peut recevoir le profil « Cabinet comptable » : il consulte pi�
 
 Autres recettes > Dons et reçus liste les dons et le mécénat enregistrés comme recettes (comptes 7541 et 7542), avec la mention « Sans reçu » tant qu'aucun reçu n'est noté. Le reçu est établi au modèle officiel hors de l'application ; on y enregistre son numéro (unique), sa date et son fichier. L'application ne produit pas encore le reçu : le modèle officiel et les conditions restent à vérifier à la source.
 
+## Comparer les deux estimations
+
+Pour l'année en cours, le détail du budget montre la trésorerie estimée au 31/12 avec la méthode choisie et, juste dessous, avec l'autre méthode (les trois dernières années lissées, ou l'an passé seul), pour juger de l'écart.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

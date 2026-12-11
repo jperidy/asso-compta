@@ -6,7 +6,9 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import Money from '#lib/components/ui/Money.svelte';
 	import { formatDate } from '#lib/domain/dates';
+	import { estimates } from '#lib/domain/budget';
 
 	let { data } = $props();
 
@@ -61,6 +63,19 @@
 </PageHeader>
 
 <BudgetNav years={data.years} year={data.year} estimate={data.estimate} />
+
+{#if data.current && data.endCents !== null}
+	<Card title="Comparer les deux estimations">
+		<p>
+			Trésorerie estimée au 31/12 : <strong><Money cents={data.endCents} /></strong>
+			({estimates[data.estimate]}).
+		</p>
+		<p>
+			Avec l’autre méthode : <strong><Money cents={data.alternative.endCents ?? 0} /></strong>
+			({estimates[data.alternative.estimate]}).
+		</p>
+	</Card>
+{/if}
 
 {#if !data.rows.length}
 	<Card>

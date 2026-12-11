@@ -1,16 +1,25 @@
+import type { Estimate } from '#lib/domain/budget';
 import { z } from 'zod';
 import { parseHundredths } from '#lib/domain/money';
 import { BusinessError } from '#lib/server/errors';
 import { action, id, parse } from '#lib/server/forms';
 import * as budget from '#lib/server/services/budget';
 
-export const load = async ({ url }) => ({
-	...(await budget.budgetReport(
-		Number(url.searchParams.get('annee')) || undefined,
-		url.searchParams.get('base') === 'previous' ? 'previous' : 'smoothed'
-	)),
-	previousActuals: await budget.listActuals()
-});
+export const load = async ({ url }) => {
+	const year = Number(url.searchParams.get('annee')) || undefined;
+	const chosen = url.searchParams.get('base') === 'previous' ? 'previous' : 'smoothed';
+	const other = chosen === 'previous' ? 'smoothed' : 'previous';
+	const [report, alternative] = await Promise.all([
+		budget.budgetReport(year, chosen),
+		budget.budgetReport(year, other)
+	]);
+	return {
+		...report,
+		estimate: chosen as Estimate,
+		alternative: { estimate: other as Estimate, endCents: alternative.endCents },
+		previousActuals: await budget.listActuals()
+	};
+};
 
 const year = z.coerce.number().int().min(2000).max(2100);
 
