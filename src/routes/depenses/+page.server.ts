@@ -3,6 +3,7 @@ import { organizationView } from '#lib/server/organization';
 import { matchesText } from '#lib/domain/search';
 import { listCategories } from '#lib/server/services/directory';
 import { listPeriods } from '#lib/server/services/ledger';
+import { countDrafts } from '#lib/server/services/drafts';
 import { listPurchases } from '#lib/server/services/purchases';
 
 export const load = async ({ url }) => {
@@ -28,6 +29,7 @@ export const load = async ({ url }) => {
 			)
 	);
 	return {
+		drafts: await countDrafts(),
 		search,
 		categoryId,
 		categories: await listCategories('EXPENSE'),

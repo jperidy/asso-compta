@@ -10,6 +10,7 @@
 		contacts: { id: number; name: string; defaultCategoryId: number | null }[];
 		categories: Suggestible[];
 		split?: boolean;
+		prefill?: { label: string; amountCents: number };
 		axis?: { label: string; values: { id: number; name: string }[] } | null;
 		purchase?: {
 			contactId: number | null;
@@ -25,14 +26,22 @@
 		};
 	}
 
-	let { contacts, categories, axis, split = false, purchase }: Props = $props();
+	let { contacts, categories, axis, split = false, prefill, purchase }: Props = $props();
 
 	// The form is seeded once from the record being edited, then owned by the user
 	// svelte-ignore state_referenced_locally
 	const initial = purchase;
+	// svelte-ignore state_referenced_locally
+	const seed = prefill;
 	let contactId = $state<string | number>(initial?.contactId ?? '');
 	let categoryId = $state<string | number>(initial?.categoryId ?? '');
-	let amount = $state(initial ? toDecimalString(initial.amountCents) : '');
+	let amount = $state(
+		initial
+			? toDecimalString(initial.amountCents)
+			: seed?.amountCents
+				? toDecimalString(seed.amountCents)
+				: ''
+	);
 
 	$effect(() => {
 		const usual = contacts.find((c) => String(c.id) === String(contactId))?.defaultCategoryId;
@@ -51,7 +60,7 @@
 	label="Objet de la dépense"
 	name="label"
 	placeholder="Ex. Essence pour les bateaux"
-	value={purchase?.label}
+	value={purchase?.label ?? prefill?.label}
 	required
 />
 <div class="grid gap-4 sm:grid-cols-2">

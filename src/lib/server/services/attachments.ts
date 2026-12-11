@@ -24,7 +24,8 @@ export async function attach(
 		| { purchaseId: number }
 		| { salesDocumentId: number }
 		| { equipmentId: number }
-		| { agreementId: number },
+		| { agreementId: number }
+		| { draftId: number },
 	file: File,
 	{ isPhoto = false } = {}
 ) {

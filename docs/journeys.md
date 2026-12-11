@@ -191,6 +191,10 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Acompte sur un devis** (devis émis > Acomptes) : l’argent reçu avant la facture est gardé en avance client (4191). Quand le devis devient facture, l’acompte est imputé sur la facture (OD : 4191 / 411) et devient l’un de ses règlements ; le reste à payer se règle ensuite normalement. Le rapprochement bancaire d’un acompte n’est pas encore proposé.
 
+## Brouillons de dépenses
+
+Une pièce reçue sans toutes les informations se garde de côté : sur « Nouvelle dépense », le bouton « Garder en brouillon » enregistre l'objet, le fournisseur saisi, le montant et les fichiers, sans rien comptabiliser. La liste « Dépenses à compléter » (bouton « À compléter » sur les dépenses) propose « Compléter », qui rouvre le formulaire prérempli ; à l'enregistrement, les fichiers suivent la dépense et le brouillon disparaît. Un brouillon se supprime depuis le formulaire repris.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

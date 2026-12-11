@@ -44,6 +44,7 @@ const long = {
 	BudgetVariable: { explanation: 'VarChar(1000)' },
 	BudgetVersion: { snapshot: 'MediumText', body: 'VarChar(1000)' },
 	Loan: { label: 'VarChar(500)', notes: 'VarChar(2000)' },
+	ExpenseDraft: { label: 'VarChar(500)' },
 	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' }
 };
 

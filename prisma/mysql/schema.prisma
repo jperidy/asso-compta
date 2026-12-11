@@ -409,6 +409,8 @@ model Attachment {
   equipment       Equipment?     @relation(fields: [equipmentId], references: [id])
   agreementId     Int?
   agreement       Agreement?     @relation(fields: [agreementId], references: [id])
+  draftId         Int?
+  draft           ExpenseDraft?  @relation(fields: [draftId], references: [id], onDelete: SetNull)
   fileName        String @db.VarChar(500)
   mimeType        String
   size            Int
@@ -417,6 +419,16 @@ model Attachment {
   // The picture of an equipment record, shown apart from its documents
   isPhoto         Boolean        @default(false)
   createdAt       DateTime       @default(now())
+}
+
+/// An expense kept aside with the least known, to be completed later; it counts for nothing in the books
+model ExpenseDraft {
+  id          Int          @id @default(autoincrement())
+  label       String @db.VarChar(500)
+  supplier    String       @default("")
+  amountCents Int          @default(0)
+  createdAt   DateTime     @default(now())
+  attachments Attachment[]
 }
 
 model JournalEntry {

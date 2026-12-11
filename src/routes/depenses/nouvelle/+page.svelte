@@ -4,6 +4,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import FileDrop from '#lib/components/ui/FileDrop.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { browser } from '$app/env';
@@ -15,7 +16,14 @@
 
 <PageHeader back={['/depenses', 'Dépenses']} title="Ajouter une dépense" />
 
-<Form upload>
+<Form upload action="?/save">
+	{#if data.draft}
+		<input type="hidden" name="draftId" value={data.draft.id} />
+		<p class="bg-surface rounded-md p-3" role="status">
+			Brouillon repris : {data.draft.label}{data.draft.supplier ? ` (${data.draft.supplier})` : ''}.
+			{data.draft.attachments.length} fichier(s) déjà joint(s) seront conservés.
+		</p>
+	{/if}
 	<Card title="1. La facture">
 		<FileDrop
 			label="Fichier de la facture"
@@ -27,7 +35,12 @@
 		/>
 	</Card>
 	<Card title="2. Les informations">
-		<PurchaseForm {...data} />
+		<PurchaseForm
+			contacts={data.contacts}
+			categories={data.categories}
+			axis={data.axis}
+			prefill={data.draft ?? undefined}
+		/>
 	</Card>
 	<Card title="3. Le paiement">
 		<fieldset class="flex flex-col gap-2">
@@ -43,5 +56,17 @@
 			<PaymentFields />
 		</div>
 	</Card>
-	<Button>Enregistrer la dépense</Button>
+	<div class="flex flex-wrap gap-2">
+		<Button>Enregistrer la dépense</Button>
+		<Button variant="secondary" formaction="?/draft" formnovalidate>Garder en brouillon</Button>
+	</div>
 </Form>
+{#if data.draft}
+	<Confirm
+		action="?/discard"
+		label="Supprimer le brouillon"
+		explanation="Le brouillon disparaît ; ses fichiers restent conservés."
+	>
+		<input type="hidden" name="draftId" value={data.draft.id} />
+	</Confirm>
+{/if}

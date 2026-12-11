@@ -848,6 +848,7 @@ test('is accessible on the remaining pages', async () => {
 	test.slow();
 	for (const path of [
 		'/depenses',
+		'/depenses/brouillons',
 		'/ventes?type=devis',
 		'/ventes?type=factures',
 		'/ventes/produits',
@@ -1120,6 +1121,26 @@ test('records a loan with its schedule', async () => {
 	await button('Ajouter l’échéance').click();
 	await expect(page.getByRole('status')).toContainText('Échéance ajoutée');
 	await accessible();
+});
+
+test('keeps an expense as a draft and completes it later', async () => {
+	await page.goto('/depenses/nouvelle');
+	await field(/^Objet de la dépense/).fill('Peinture coque');
+	await button('Garder en brouillon').click();
+	await expect(page).toHaveURL(/\/depenses\/brouillons/);
+	await expect(page.getByRole('cell', { name: 'Peinture coque', exact: true })).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: /^Compléter/ }).click();
+	await expect(field(/^Objet de la dépense/)).toHaveValue('Peinture coque');
+	await field('Non, elle reste à payer').check();
+	await page.getByText('Ajouter un nouveau fournisseur').click();
+	await field(/^Nom du nouveau fournisseur/).fill('Peintures du port');
+	await field(/^Montant total/).fill('80');
+	await choose(/^Catégorie\s\(obligatoire\)/, 'Carburant');
+	await button('Enregistrer la dépense').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	await page.goto('/depenses/brouillons');
+	await expect(page.getByRole('cell', { name: 'Peinture coque', exact: true })).toHaveCount(0);
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

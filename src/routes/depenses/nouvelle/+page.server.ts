@@ -1,16 +1,37 @@
 import { redirect } from '@sveltejs/kit';
 import { redirectWith } from '#lib/server/flash';
 import { z } from 'zod';
-import { action, files, parse, pastDate, paymentMethod, text } from '#lib/server/forms';
+import {
+	action,
+	files,
+	hundredths,
+	id,
+	optionalId,
+	parse,
+	pastDate,
+	paymentMethod,
+	text
+} from '#lib/server/forms';
 import { readPurchase } from '#lib/server/purchase-form';
 import { purchaseOptions } from '#lib/server/purchase-page';
 import { attach } from '#lib/server/services/attachments';
 import { createPurchase, findDuplicate } from '#lib/server/services/purchases';
+import { completeDraft, createDraft, deleteDraft, getDraft } from '#lib/server/services/drafts';
+import { db } from '#lib/server/db';
 
-export const load = () => purchaseOptions();
+const optionalAmount = z
+	.string()
+	.default('')
+	.transform((value) => value || '0')
+	.pipe(hundredths);
+
+export const load = async ({ url }) => {
+	const draft = await getDraft(Number(url.searchParams.get('brouillon')));
+	return { ...(await purchaseOptions()), draft };
+};
 
 export const actions = {
-	default: action(async (data, { cookies }) => {
+	save: action(async (data, { cookies }) => {
 		const { paid } = parse({ paid: z.enum(['yes', 'no'], 'Indiquez si elle est payée.') }, data);
 		const payment =
 			paid === 'yes'
@@ -19,6 +40,8 @@ export const actions = {
 		const input = await readPurchase(data);
 		const twin = await findDuplicate(input);
 		const purchase = await createPurchase(input, payment);
+		const { draftId } = parse({ draftId: optionalId }, data);
+		if (draftId) await db().$transaction((tx) => completeDraft(tx, draftId, purchase.id));
 		// The record exists from here on: a rejected file must not trigger a second creation
 		let rejected = false;
 		for (const file of files(data)) {
@@ -32,5 +55,29 @@ export const actions = {
 			);
 		}
 		redirect(303, `/depenses/${purchase.id}${rejected ? '/justificatifs?fichier-refuse' : ''}`);
+	}),
+	draft: action(async (data, { cookies }) => {
+		const input = parse(
+			{
+				label: text,
+				newContact: text,
+				claimantName: text,
+				amount: optionalAmount,
+				draftId: optionalId
+			},
+			data
+		);
+		const draft = await createDraft({
+			label: input.label,
+			supplier: input.claimantName ? `Note de frais ${input.claimantName}` : input.newContact,
+			amountCents: input.amount
+		});
+		for (const file of files(data)) await attach({ draftId: draft.id }, file);
+		if (input.draftId) await deleteDraft(input.draftId);
+		redirectWith(cookies, '/depenses/brouillons', 'Brouillon enregistré.');
+	}),
+	discard: action(async (data, { cookies }) => {
+		await deleteDraft(parse({ draftId: id }, data).draftId);
+		redirectWith(cookies, '/depenses/brouillons', 'Brouillon supprimé.');
 	})
 };

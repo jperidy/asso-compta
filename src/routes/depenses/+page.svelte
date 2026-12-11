@@ -21,6 +21,11 @@
 	description="Factures reçues des fournisseurs et notes de frais à rembourser."
 >
 	<Button href="/depenses/nouvelle">Ajouter une dépense</Button>
+	{#if data.drafts}
+		<Button href="/depenses/brouillons" variant="secondary">
+			À compléter ({data.drafts})
+		</Button>
+	{/if}
 </PageHeader>
 
 <Card>
