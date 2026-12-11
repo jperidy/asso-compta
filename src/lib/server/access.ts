@@ -16,6 +16,7 @@ const formPages = [
 	/^\/emprunts\/(nouveau|\d+\/(modifier|echeances))$/,
 	/^\/contacts\/\d+\/modifier$/,
 	/^\/budget\/(investissements|financeurs|hypotheses)\/(nouveau|\d+)$/,
+	/^\/budget\/hypotheses\/calculs\/nouveau$/,
 	/^\/budget\/versions\/valider$/,
 	/^\/operations\/(recette|mouvement|\d+)$/,
 	/^\/budget\/postes\/(nouveau|\d+)$/,

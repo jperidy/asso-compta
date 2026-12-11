@@ -14,6 +14,7 @@
 	title="Hypothèses du budget"
 	description="Les chiffres sur lesquels repose le budget : effectifs, tarifs, hausses. Ils sont conservés avec chaque version validée."
 >
+	<Button href="/budget/hypotheses/calculs" variant="secondary">Postes calculés</Button>
 	{#if write}<Button href="/budget/hypotheses/nouveau">Ajouter une hypothèse</Button>{/if}
 </PageHeader>
 

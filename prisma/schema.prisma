@@ -184,11 +184,11 @@ enum ReceiptMethod {
 }
 
 model FiscalYear {
-  id        Int            @id @default(autoincrement())
-  label     String         @unique
-  startDate String         @unique
+  id        Int                @id @default(autoincrement())
+  label     String             @unique
+  startDate String             @unique
   endDate   String
-  closed    Boolean        @default(false)
+  closed    Boolean            @default(false)
   closedAt  DateTime?
   entries   JournalEntry[]
   reviews   AccountantReview[]
@@ -666,12 +666,19 @@ model BudgetLine {
 }
 
 model Budget {
-  year        Int
-  lineId      Int
-  line        BudgetLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
-  amountCents Int?
+  year               Int
+  lineId             Int
+  line               BudgetLine      @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  amountCents        Int?
   // Figure from the accounts, for the lines that never go through the bank
-  actualCents Int?
+  actualCents        Int?
+  /// Quantity x price taken from two assumptions: the amount follows them until it is typed over
+  quantityVariableId Int?
+  quantityVariable   BudgetVariable? @relation("quantity", fields: [quantityVariableId], references: [id], onDelete: SetNull)
+  priceVariableId    Int?
+  priceVariable      BudgetVariable? @relation("price", fields: [priceVariableId], references: [id], onDelete: SetNull)
+  /// 1 for money coming in, -1 for money going out
+  formulaSign        Int             @default(1)
 
   @@id([year, lineId])
 }
@@ -700,11 +707,13 @@ model LoanInstalment {
 
 /// A named figure the budget rests on: number of trainees, price of a course, rise of the prices...
 model BudgetVariable {
-  id              Int    @id @default(autoincrement())
-  name            String @unique
+  id              Int      @id @default(autoincrement())
+  name            String   @unique
   valueHundredths Int
-  unit            String @default("")
-  explanation     String @default("")
+  unit            String   @default("")
+  explanation     String   @default("")
+  quantityOf      Budget[] @relation("quantity")
+  priceOf         Budget[] @relation("price")
 }
 
 /// A budget frozen under a name once a body has approved it; revisions are new versions

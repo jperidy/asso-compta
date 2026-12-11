@@ -119,3 +119,7 @@ export function investmentPlan(items: Investment[], firstYear: number, years = 5
 		};
 	});
 }
+
+/** A quantity (in hundredths) times a price (in cents) is an amount in cents; the sign tells in from out */
+export const computedAmount = (quantityHundredths: number, priceCents: number, sign: 1 | -1) =>
+	sign * Math.round((quantityHundredths * priceCents) / 100) || 0;

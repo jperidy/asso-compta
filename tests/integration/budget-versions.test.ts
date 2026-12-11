@@ -4,7 +4,10 @@ import { saveBudgetLine, setBudget } from '#lib/server/services/budget';
 import {
 	deleteVariable,
 	getVersion,
+	listFormulas,
 	listVariables,
+	removeFormula,
+	saveFormula,
 	saveVariable,
 	validateBudget
 } from '#lib/server/services/budget-versions';
@@ -78,5 +81,60 @@ describe('budget hypotheses and versions', () => {
 		await deleteVariable(1);
 		expect(await listVariables()).toEqual([]);
 		expect((await getVersion(1))?.variables).toHaveLength(1);
+	});
+});
+
+describe('budget amounts calculated from hypotheses', () => {
+	const amountOf = async () =>
+		(
+			await db().budget.findUniqueOrThrow({
+				where: { year_lineId: { year: 2028, lineId: courses } }
+			})
+		).amountCents;
+
+	it('multiplies a quantity by a price and follows a changed hypothesis', async () => {
+		const quantity = await saveVariable({
+			name: 'Stages vendus',
+			valueHundredths: 5000,
+			unit: 'stages',
+			explanation: ''
+		});
+		const price = await saveVariable({
+			name: 'Tarif du stage',
+			valueHundredths: 24000,
+			unit: '€',
+			explanation: ''
+		});
+		await expect(
+			saveFormula({
+				year: 2028,
+				lineId: courses,
+				quantityVariableId: quantity.id,
+				priceVariableId: quantity.id,
+				sign: 1
+			})
+		).rejects.toThrow('deux hypothèses différentes');
+		await saveFormula({
+			year: 2028,
+			lineId: courses,
+			quantityVariableId: quantity.id,
+			priceVariableId: price.id,
+			sign: 1
+		});
+		expect(await amountOf()).toBe(1200000);
+		await saveVariable(
+			{ name: 'Stages vendus', valueHundredths: 6000, unit: 'stages', explanation: '' },
+			quantity.id
+		);
+		expect(await amountOf()).toBe(1440000);
+		expect(await listFormulas(2028)).toHaveLength(1);
+	});
+
+	it('ends the calculation when another amount is typed, and keeps the amount when removed', async () => {
+		await setBudget(2028, new Map([[courses, 999900]]));
+		expect(await listFormulas(2028)).toHaveLength(0);
+		expect(await amountOf()).toBe(999900);
+		await removeFormula(2028, courses);
+		expect(await amountOf()).toBe(999900);
 	});
 });

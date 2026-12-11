@@ -858,6 +858,8 @@ test('is accessible on the remaining pages', async () => {
 		'/depenses',
 		'/depenses/brouillons',
 		'/banque/virements',
+		'/budget/hypotheses/calculs',
+		'/budget/hypotheses/calculs/nouveau',
 		'/ventes?type=devis',
 		'/ventes?type=factures',
 		'/ventes/produits',

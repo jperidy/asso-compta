@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	comparableYears,
+	computedAmount,
 	expectedRemainder,
 	forecast,
 	investmentPlan,
@@ -126,5 +127,13 @@ describe('what the rest of the year should bring', () => {
 
 	it('expects nothing once the year is over', () => {
 		expect(expectedRemainder(salary('2026-12-31'), '2027-12-31', [2026])).toBe(0);
+	});
+});
+
+describe('computedAmount', () => {
+	it('multiplies a quantity in hundredths by a price in cents', () => {
+		expect(computedAmount(5000, 24000, 1)).toBe(1200000);
+		expect(computedAmount(150, 1999, -1)).toBe(-2999);
+		expect(computedAmount(0, 100, -1)).toBe(0);
 	});
 });

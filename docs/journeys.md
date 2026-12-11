@@ -213,6 +213,10 @@ Sur une facture reprise d'un outil, « Reclasser les lignes » permet de corrige
 
 Avant la clôture, l'administrateur enregistre la validation des comptes par le cabinet (date, nom, remarque). La liste de contrôle de la clôture compte ce point : sans validation, l'exercice ne se clôture pas. Le cabinet lui-même consulte l'application avec un profil « Lecture », réglable par partie du menu.
 
+## Postes de budget calculés
+
+Depuis les hypothèses, « Postes calculés » permet de définir un poste du budget comme une quantité multipliée par un prix, tous deux pris dans les hypothèses (stages vendus × tarif). Modifier une hypothèse met le montant du poste à jour. Saisir un autre montant à la main dans le budget met fin au calcul ; « Retirer le calcul » garde le montant tel quel.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

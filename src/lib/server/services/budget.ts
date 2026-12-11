@@ -46,12 +46,20 @@ export async function setBudget(
 	amounts: Map<number, number | null>,
 	field: Field = 'amountCents'
 ) {
+	const known = new Map(
+		(await db().budget.findMany({ where: { year } })).map((row) => [row.lineId, row[field]])
+	);
 	await db().$transaction(
 		[...amounts].map(([lineId, value]) =>
 			db().budget.upsert({
 				where: { year_lineId: { year, lineId } },
 				create: { year, lineId, [field]: value },
-				update: { [field]: value }
+				// Typing another amount over a calculated one ends the calculation
+				update: {
+					[field]: value,
+					...(field === 'amountCents' &&
+						known.get(lineId) !== value && { quantityVariableId: null, priceVariableId: null })
+				}
 			})
 		)
 	);

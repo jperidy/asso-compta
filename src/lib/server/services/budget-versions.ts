@@ -1,6 +1,7 @@
+import { computedAmount } from '#lib/domain/budget';
 import { differences, parseSnapshot, type Snapshot } from '#lib/domain/budget-versions';
 import { isIsoDate } from '#lib/domain/dates';
-import { db } from '../db';
+import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { recordActivity } from './activity';
 
@@ -19,10 +20,77 @@ export async function saveVariable(input: VariableInput, id?: number) {
 		where: { name: input.name, NOT: id ? { id } : undefined }
 	});
 	if (twin) throw new BusinessError('Une variable porte déjà ce nom.');
-	return id
-		? db().budgetVariable.update({ where: { id }, data: input })
-		: db().budgetVariable.create({ data: input });
+	if (!id) return db().budgetVariable.create({ data: input });
+	return db().$transaction(async (tx) => {
+		const saved = await tx.budgetVariable.update({ where: { id }, data: input });
+		await refreshFormulas(tx, id);
+		return saved;
+	});
 }
+
+async function refreshFormulas(tx: Tx, variableId: number) {
+	const rows = await tx.budget.findMany({
+		where: { OR: [{ quantityVariableId: variableId }, { priceVariableId: variableId }] },
+		include: { quantityVariable: true, priceVariable: true }
+	});
+	for (const row of rows) {
+		if (!row.quantityVariable || !row.priceVariable) continue;
+		await tx.budget.update({
+			where: { year_lineId: { year: row.year, lineId: row.lineId } },
+			data: {
+				amountCents: computedAmount(
+					row.quantityVariable.valueHundredths,
+					row.priceVariable.valueHundredths,
+					row.formulaSign === -1 ? -1 : 1
+				)
+			}
+		});
+	}
+}
+
+export interface FormulaInput {
+	year: number;
+	lineId: number;
+	quantityVariableId: number;
+	priceVariableId: number;
+	sign: 1 | -1;
+}
+
+export async function saveFormula(input: FormulaInput) {
+	if (input.quantityVariableId === input.priceVariableId) {
+		throw new BusinessError('Choisissez deux hypothèses différentes : une quantité et un prix.');
+	}
+	await db().$transaction(async (tx) => {
+		const [quantity, price] = await Promise.all([
+			tx.budgetVariable.findUniqueOrThrow({ where: { id: input.quantityVariableId } }),
+			tx.budgetVariable.findUniqueOrThrow({ where: { id: input.priceVariableId } })
+		]);
+		const data = {
+			quantityVariableId: quantity.id,
+			priceVariableId: price.id,
+			formulaSign: input.sign,
+			amountCents: computedAmount(quantity.valueHundredths, price.valueHundredths, input.sign)
+		};
+		await tx.budget.upsert({
+			where: { year_lineId: { year: input.year, lineId: input.lineId } },
+			create: { year: input.year, lineId: input.lineId, ...data },
+			update: data
+		});
+	});
+}
+
+export const removeFormula = (year: number, lineId: number) =>
+	db().budget.update({
+		where: { year_lineId: { year, lineId } },
+		data: { quantityVariableId: null, priceVariableId: null }
+	});
+
+export const listFormulas = (year: number) =>
+	db().budget.findMany({
+		where: { year, quantityVariableId: { not: null }, priceVariableId: { not: null } },
+		include: { line: true, quantityVariable: true, priceVariable: true },
+		orderBy: { lineId: 'asc' }
+	});
 
 export const deleteVariable = (id: number) => db().budgetVariable.delete({ where: { id } });
 
