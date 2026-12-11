@@ -59,6 +59,12 @@ enum PaymentMethod {
   WAIVER
 }
 
+enum DraftStatus {
+  DRAFT
+  SUBMITTED
+  REFUSED
+}
+
 enum SalesKind {
   QUOTE
   INVOICE
@@ -199,30 +205,30 @@ model Account {
 }
 
 model Category {
-  id          Int             @id @default(autoincrement())
-  label       String          @unique
-  kind        CategoryKind
-  accountCode String
-  explanation String          @default("") @db.VarChar(2000)
-  keywords    String          @default("") @db.VarChar(2000)
-  topic       String          @default("")
-  isAsset     Boolean         @default(false)
-  active      Boolean         @default(true)
-  purchases   Purchase[]
-  sales       SalesDocument[]
-  contacts    Contact[]
-  bankRules   BankRule[]
+  id            Int             @id @default(autoincrement())
+  label         String          @unique
+  kind          CategoryKind
+  accountCode   String
+  explanation   String          @default("") @db.VarChar(2000)
+  keywords      String          @default("") @db.VarChar(2000)
+  topic         String          @default("")
+  isAsset       Boolean         @default(false)
+  active        Boolean         @default(true)
+  purchases     Purchase[]
+  sales         SalesDocument[]
+  contacts      Contact[]
+  bankRules     BankRule[]
   purchaseLines PurchaseLine[]
 }
 
 /// One value of the analysis axis, e.g. an activity; a line of a document may carry one
 model AxisValue {
-  id         Int            @id @default(autoincrement())
-  name       String         @unique
-  active     Boolean        @default(true)
-  position   Int            @default(0)
+  id            Int            @id @default(autoincrement())
+  name          String         @unique
+  active        Boolean        @default(true)
+  position      Int            @default(0)
   purchaseLines PurchaseLine[]
-  salesLines SalesLine[]
+  salesLines    SalesLine[]
 }
 
 model Contact {
@@ -293,43 +299,43 @@ model PurchaseLine {
 }
 
 model SalesDocument {
-  id                  Int             @id @default(autoincrement())
+  id                  Int              @id @default(autoincrement())
   kind                SalesKind
-  number              String?         @unique
-  status              SalesStatus     @default(DRAFT)
+  number              String?          @unique
+  status              SalesStatus      @default(DRAFT)
   contactId           Int
-  contact             Contact         @relation(fields: [contactId], references: [id])
+  contact             Contact          @relation(fields: [contactId], references: [id])
   categoryId          Int
-  category            Category        @relation(fields: [categoryId], references: [id])
+  category            Category         @relation(fields: [categoryId], references: [id])
   subject             String @db.VarChar(500)
   issueDate           String
   dueDate             String
-  activityStart       String          @default("")
-  activityEnd         String          @default("")
-  location            String          @default("") @db.VarChar(500)
+  activityStart       String           @default("")
+  activityEnd         String           @default("")
+  location            String           @default("") @db.VarChar(500)
   participants        Int?
   minParticipants     Int?
-  discountBasisPoints Int             @default(0)
-  totalCents          Int             @default(0)
-  notes               String          @default("") @db.VarChar(2000)
+  discountBasisPoints Int              @default(0)
+  totalCents          Int              @default(0)
+  notes               String           @default("") @db.VarChar(2000)
   costing             String? @db.MediumText
   issuedSnapshot      String? @db.MediumText
   sourceId            Int?
-  source              SalesDocument?  @relation("Derivation", fields: [sourceId], references: [id])
-  derived             SalesDocument[] @relation("Derivation")
+  source              SalesDocument?   @relation("Derivation", fields: [sourceId], references: [id])
+  derived             SalesDocument[]  @relation("Derivation")
   paymentDate         String?
   paymentMethod       PaymentMethod?
-  createdAt           DateTime        @default(now())
+  createdAt           DateTime         @default(now())
   lines               SalesLine[]
   attachments         Attachment[]
   bankMatches         BankMatch[]
   invoicePayments     InvoicePayment[]
   // Sales entered by an outside selling tool: its name, the order reference and its invoice numbers
-  externalSystem      String          @default("")
+  externalSystem      String           @default("")
   externalRef         String?
-  externalInvoiceRefs String          @default("") @db.VarChar(1000)
+  externalInvoiceRefs String           @default("") @db.VarChar(1000)
   batchId             Int?
-  batch               ImportBatch?    @relation(fields: [batchId], references: [id])
+  batch               ImportBatch?     @relation(fields: [batchId], references: [id])
   payments            SalesPayment[]
 
   @@unique([externalSystem, externalRef])
@@ -423,12 +429,14 @@ model Attachment {
 
 /// An expense kept aside with the least known, to be completed later; it counts for nothing in the books
 model ExpenseDraft {
-  id          Int          @id @default(autoincrement())
-  label       String @db.VarChar(500)
-  supplier    String       @default("")
-  amountCents Int          @default(0)
-  createdAt   DateTime     @default(now())
-  attachments Attachment[]
+  id            Int          @id @default(autoincrement())
+  label         String @db.VarChar(500)
+  supplier      String       @default("")
+  amountCents   Int          @default(0)
+  status        DraftStatus  @default(DRAFT)
+  refusalReason String       @default("") @db.VarChar(500)
+  createdAt     DateTime     @default(now())
+  attachments   Attachment[]
 }
 
 model JournalEntry {
@@ -657,12 +665,12 @@ model Budget {
 
 /// A loan taken by the association, with the schedule the lender gave
 model Loan {
-  id             Int               @id @default(autoincrement())
+  id             Int              @id @default(autoincrement())
   label          String @db.VarChar(500)
-  lender         String            @default("")
+  lender         String           @default("")
   principalCents Int
   startDate      String
-  notes          String            @default("") @db.VarChar(2000)
+  notes          String           @default("") @db.VarChar(2000)
   instalments    LoanInstalment[]
 }
 
@@ -844,32 +852,32 @@ model CashCount {
 
 /// A signed agreement with an outside body: a subsidy, a partnership, premises lent, a sponsorship
 model Agreement {
-  id             Int                    @id @default(autoincrement())
-  reference      String                 @default("")
+  id             Int                   @id @default(autoincrement())
+  reference      String                @default("")
   title          String @db.VarChar(500)
   kind           AgreementKind
   // Whether the money, if any, comes to the association; otherwise the association pays
-  incoming       Boolean                @default(true)
+  incoming       Boolean               @default(true)
   contactId      Int?
-  contact        Contact?               @relation(fields: [contactId], references: [id])
+  contact        Contact?              @relation(fields: [contactId], references: [id])
   funderId       Int?
-  funder         Funder?                @relation(fields: [funderId], references: [id])
-  signedDate     String                 @default("")
-  startDate      String                 @default("")
-  endDate        String                 @default("")
+  funder         Funder?               @relation(fields: [funderId], references: [id])
+  signedDate     String                @default("")
+  startDate      String                @default("")
+  endDate        String                @default("")
   // When the funder expects the account of how the money was used
-  reportDueDate  String                 @default("")
+  reportDueDate  String                @default("")
   // 0 for an agreement that moves no money
-  amountCents    Int                    @default(0)
-  notes          String                 @default("") @db.VarChar(2000)
+  amountCents    Int                   @default(0)
+  notes          String                @default("") @db.VarChar(2000)
   /// Day the agreement was closed off: nothing more is expected from it
-  settledDate    String                 @default("")
+  settledDate    String                @default("")
   /// Day the account of the use of the money was handed over
-  reportSentDate String                 @default("")
+  reportSentDate String                @default("")
   /// Value of what was given without money (premises, equipment, volunteers)
-  inKindCents    Int                    @default(0)
+  inKindCents    Int                   @default(0)
   cancelledAt    DateTime?
-  createdAt      DateTime               @default(now())
+  createdAt      DateTime              @default(now())
   instalments    AgreementInstalment[]
   attachments    Attachment[]
   transactions   BankTransaction[]

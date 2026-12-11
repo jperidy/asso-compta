@@ -8,7 +8,9 @@ import {
 	createDraft,
 	deleteDraft,
 	getDraft,
-	listDrafts
+	listDrafts,
+	refuseDraft,
+	submitDraft
 } from '#lib/server/services/drafts';
 import { createPurchase } from '#lib/server/services/purchases';
 import { category, freshDatabase } from './setup';
@@ -76,5 +78,23 @@ describe('expense drafts', () => {
 		await db().$transaction((tx) => completeDraft(tx, draft.id, purchase.id));
 		expect(await getDraft(draft.id)).toBeNull();
 		expect(await db().attachment.count({ where: { purchaseId: purchase.id } })).toBe(1);
+	});
+
+	it('walks a claim through submission, refusal and a second submission', async () => {
+		const draft = await createDraft({
+			label: 'Péage',
+			supplier: 'Note de frais',
+			amountCents: 1200
+		});
+		await expect(refuseDraft(draft.id, 'non')).rejects.toThrow();
+		await submitDraft(draft.id);
+		await expect(refuseDraft(draft.id, ' ')).rejects.toThrow();
+		await refuseDraft(draft.id, 'Ticket illisible');
+		expect((await getDraft(draft.id))?.refusalReason).toBe('Ticket illisible');
+		await submitDraft(draft.id);
+		const again = await getDraft(draft.id);
+		expect(again?.status).toBe('SUBMITTED');
+		expect(again?.refusalReason).toBe('');
+		await expect(submitDraft(draft.id)).rejects.toThrow();
 	});
 });

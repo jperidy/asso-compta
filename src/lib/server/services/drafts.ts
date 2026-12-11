@@ -1,4 +1,5 @@
 import { db, type Tx } from '../db';
+import type { DraftStatus, Prisma } from '../generated/prisma/client';
 import { BusinessError } from '../errors';
 
 export interface DraftInput {
@@ -31,6 +32,29 @@ export const getDraft = (id: number) =>
 		where: { id },
 		include: { attachments: { select: { id: true, fileName: true } } }
 	});
+
+const transition = async (
+	id: number,
+	from: DraftStatus[],
+	data: Prisma.ExpenseDraftUpdateInput
+) => {
+	const draft = await db().expenseDraft.findUnique({ where: { id } });
+	if (!draft || !from.includes(draft.status)) {
+		throw new BusinessError('Ce brouillon ne peut pas passer à cette étape.');
+	}
+	return db().expenseDraft.update({ where: { id }, data });
+};
+
+export const submitDraft = (id: number) =>
+	transition(id, ['DRAFT', 'REFUSED'], { status: 'SUBMITTED', refusalReason: '' });
+
+export async function refuseDraft(id: number, reason: string) {
+	if (!reason.trim()) throw new BusinessError('Indiquez le motif du refus.');
+	return transition(id, ['SUBMITTED'], { status: 'REFUSED', refusalReason: reason.trim() });
+}
+
+export const countSubmittedDrafts = () =>
+	db().expenseDraft.count({ where: { status: 'SUBMITTED' } });
 
 export const deleteDraft = (id: number) => db().expenseDraft.delete({ where: { id } });
 

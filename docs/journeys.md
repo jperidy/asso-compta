@@ -195,6 +195,8 @@ avant le début et 60 jours après la fin de la convention.
 
 Une pièce reçue sans toutes les informations se garde de côté : sur « Nouvelle dépense », le bouton « Garder en brouillon » enregistre l'objet, le fournisseur saisi, le montant et les fichiers, sans rien comptabiliser. La liste « Dépenses à compléter » (bouton « À compléter » sur les dépenses) propose « Compléter », qui rouvre le formulaire prérempli ; à l'enregistrement, les fichiers suivent la dépense et le brouillon disparaît. Un brouillon se supprime depuis le formulaire repris.
 
+Le même circuit sert d'approbation pour une note de frais : le brouillon est « Soumis », puis « Approuvé » (il devient la dépense, et la dette envers la personne) ou « Refusé » avec un motif, que la personne corrige avant de soumettre de nouveau. Rien n'est comptabilisé avant l'approbation.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

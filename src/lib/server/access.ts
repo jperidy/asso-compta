@@ -9,6 +9,7 @@ const formPages = [
 	/^\/inventaire\/\d+\/(modifier|photo|documents|rattacher|elements|journal\/\w+)$/,
 	/^\/inventaire\/classement\/(categorie|flotte)\/\w+$/,
 	/^\/depenses\/\d+\/(modifier|ventilation|paiement|abandon|banque|justificatifs)$/,
+	/^\/depenses\/brouillons\/\d+\/refuser$/,
 	/^\/ventes\/\d+\/(reglement|acompte|prix|fichiers)$/,
 	/^\/conventions\/\d+\/solder$/,
 	/^\/emprunts\/(nouveau|\d+\/(modifier|echeances))$/,

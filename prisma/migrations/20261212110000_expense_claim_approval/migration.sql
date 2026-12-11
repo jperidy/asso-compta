@@ -1,0 +1,2 @@
+ALTER TABLE "ExpenseDraft" ADD COLUMN "status" TEXT NOT NULL DEFAULT 'DRAFT';
+ALTER TABLE "ExpenseDraft" ADD COLUMN "refusalReason" TEXT NOT NULL DEFAULT '';

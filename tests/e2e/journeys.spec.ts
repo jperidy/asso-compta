@@ -1130,7 +1130,15 @@ test('keeps an expense as a draft and completes it later', async () => {
 	await expect(page).toHaveURL(/\/depenses\/brouillons/);
 	await expect(page.getByRole('cell', { name: 'Peinture coque', exact: true })).toBeVisible();
 	await accessible();
-	await page.getByRole('link', { name: /^Compléter/ }).click();
+	await button(/^Soumettre/).click();
+	await expect(page.getByText('À approuver')).toBeVisible();
+	await page.getByRole('link', { name: /^Refuser/ }).click();
+	await accessible();
+	await field(/^Motif du refus/).fill('Facture illisible');
+	await button('Refuser la demande').click();
+	await expect(page.getByText('Facture illisible')).toBeVisible();
+	await button(/^Soumettre/).click();
+	await page.getByRole('link', { name: /^Approuver/ }).click();
 	await expect(field(/^Objet de la dépense/)).toHaveValue('Peinture coque');
 	await field('Non, elle reste à payer').check();
 	await page.getByText('Ajouter un nouveau fournisseur').click();
