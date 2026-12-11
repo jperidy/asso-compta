@@ -5,7 +5,7 @@ import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { post } from './ledger';
 
-const matchable = ['CARD', 'CHEQUE', 'TRANSFER'] as const;
+const matchable = ['CARD', 'CHEQUE', 'TRANSFER', 'HOLIDAY_VOUCHER'] as const;
 
 const openCredit = {
 	amountCents: { gt: 0 },
@@ -80,7 +80,8 @@ async function link(
 	tx: Tx,
 	transactionId: number,
 	paymentIds: number[],
-	source: 'AUTO' | 'MANUAL'
+	source: 'AUTO' | 'MANUAL',
+	commissionCents = 0
 ) {
 	await tx.bankMatch.create({ data: { transactionId } });
 	await tx.salesPayment.updateMany({
@@ -88,6 +89,29 @@ async function link(
 		data: { transactionId, linkSource: source }
 	});
 	await payInCheques(tx, transactionId, paymentIds);
+	if (commissionCents > 0) await bookCommission(tx, transactionId, commissionCents);
+}
+
+/** The issuer keeps a commission: the payments were booked at face value, the bank received less */
+async function bookCommission(tx: Tx, transactionId: number, commissionCents: number) {
+	const line = await tx.bankTransaction.findUniqueOrThrow({ where: { id: transactionId } });
+	await post(
+		tx,
+		{
+			journal: 'BQ',
+			date: line.date,
+			label: `Commission sur chèques-vacances : ${line.label}`,
+			pieceRef: `BQ-${String(line.id).padStart(5, '0')}`,
+			pieceDate: line.date,
+			lines: transfer(
+				{ accountCode: accounts.voucherCommission },
+				{ accountCode: accounts.bank },
+				commissionCents
+			)
+		},
+		{ type: 'BANK', id: transactionId }
+	);
+	await tx.bankTransaction.update({ where: { id: transactionId }, data: { posted: true } });
 }
 
 /** Cheques kept in hand leave account 5112 for the bank the day their deposit shows on the statement */
@@ -119,7 +143,9 @@ export const linkAutomatically = () =>
 	db().$transaction(
 		async (tx) => {
 			const { matching } = await load(tx);
-			for (const item of matching.auto) await link(tx, item.creditId, item.paymentIds, 'AUTO');
+			for (const item of matching.auto) {
+				await link(tx, item.creditId, item.paymentIds, 'AUTO', item.commissionCents);
+			}
 			return matching.auto.length;
 		},
 		{ timeout: 60000 }

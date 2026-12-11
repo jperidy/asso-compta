@@ -1,4 +1,5 @@
 import type { ReceiptMethodCode } from './sales-import';
+import { settleVouchers } from './voucher-settlement';
 
 export interface BankCredit {
 	id: number;
@@ -30,6 +31,7 @@ const rules: { pattern: RegExp; method: ReceiptMethodCode; daysBefore: number }[
 	{ pattern: /REMISE CB.*?NB0*(\d+)/i, method: 'CARD', daysBefore: 10 },
 	{ pattern: /REMISE CB/i, method: 'CARD', daysBefore: 10 },
 	{ pattern: /REM(?:ISE)? DE (\d+) CH[EÈ]Q/i, method: 'CHEQUE', daysBefore: 60 },
+	{ pattern: /^VIR DRFIP.*\bBDR\b/i, method: 'HOLIDAY_VOUCHER', daysBefore: 365 },
 	{ pattern: /^VIR/i, method: 'TRANSFER', daysBefore: 60 }
 ];
 
@@ -80,7 +82,7 @@ export function subsetsWithSum(
 }
 
 export interface Matching {
-	auto: { creditId: number; paymentIds: number[] }[];
+	auto: { creditId: number; paymentIds: number[]; commissionCents?: number }[];
 	ambiguous: { creditId: number; options: number[][] }[];
 	unmatched: number[];
 }
@@ -151,7 +153,8 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 	const queue = credits
 		.map((credit) => ({ credit, remittance: classifyCredit(credit.label) }))
 		.filter(
-			(item): item is { credit: BankCredit; remittance: Remittance } => item.remittance !== null
+			(item): item is { credit: BankCredit; remittance: Remittance } =>
+				item.remittance !== null && item.remittance.method !== 'HOLIDAY_VOUCHER'
 		);
 	const kinds = kindsOf(payments);
 	const used = new Map<string, number>();
@@ -240,6 +243,26 @@ export function matchCredits(credits: BankCredit[], payments: OpenPayment[]): Ma
 					)
 				)
 		});
+	}
+
+	const spent = new Set<number>();
+	const vouchers = payments
+		.filter((payment) => payment.method === 'HOLIDAY_VOUCHER')
+		.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+	const issuerCredits = credits
+		.filter((credit) => classifyCredit(credit.label)?.method === 'HOLIDAY_VOUCHER')
+		.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+	for (const credit of issuerCredits) {
+		const settled = settleVouchers(
+			credit.amountCents,
+			vouchers.filter((voucher) => voucher.date <= credit.date && !spent.has(voucher.id))
+		);
+		if (!settled) {
+			unmatched.push(credit.id);
+			continue;
+		}
+		settled.paymentIds.forEach((id) => spent.add(id));
+		auto.push({ creditId: credit.id, ...settled });
 	}
 	return { auto, ambiguous, unmatched };
 }

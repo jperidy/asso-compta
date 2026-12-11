@@ -28,6 +28,17 @@ const received = [
 	'C4;F4;01/03/2027;Carte bancaire;;125;'
 ].join('\n');
 
+const orders2 = [
+	'Commande;Date;Client;Email;Libellé;Quantité;Prix unitaire;Compte;Type;Début;Fin;Factures',
+	'V1;01/04/2027;Eve;;Stage;1;100;706;stage;;;G1',
+	'V2;02/04/2027;Fred;;Stage;1;100;706;stage;;;G2'
+].join('\n');
+const received2 = [
+	'Commande;Facture;Date;Mode;Détail;Montant;Référence',
+	'V1;G1;01/04/2027;Chèque vacances;;100;',
+	'V2;G2;02/04/2027;Chèque vacances;;100;'
+].join('\n');
+
 const credit = (fitid: string, date: string, amountCents: number, label: string) =>
 	db().bankTransaction.create({ data: { accountId, fitid, date, amountCents, label } });
 
@@ -128,5 +139,31 @@ describe('matching payments to the bank', () => {
 		});
 		expect(checks.overdueCount).toBe(3);
 		expect(checks.duplicates).toEqual([]);
+	});
+
+	it('settles holiday vouchers with the issuer commission as a charge', async () => {
+		const extra = parseSalesExchange(orders2, received2);
+		await importSales(extra.sales, extra.payments, {
+			system: 'Billetterie',
+			fileNames: 'y',
+			accounts: { '706': '706' }
+		});
+		const line = await credit('V', '2027-04-20', 19500, 'VIR DRFIP ILE DE FRANCE P 1 BDR 2');
+		expect(await linkAutomatically()).toBeGreaterThanOrEqual(1);
+		const linked = await db().bankTransaction.findUniqueOrThrow({
+			where: { id: line.id },
+			include: { payments: true }
+		});
+		expect(linked.payments.map((payment) => payment.amountCents)).toEqual([10000, 10000]);
+		expect(linked.posted).toBe(true);
+		const commission = await db().journalLine.findFirstOrThrow({
+			where: { accountCode: '6278', entry: { sourceType: 'BANK', sourceId: line.id } }
+		});
+		expect(commission.debitCents).toBe(500);
+		await bank.undo(line.id);
+		expect(await db().salesPayment.count({ where: { transactionId: line.id } })).toBe(0);
+		await db()
+			.bankTransaction.delete({ where: { id: line.id } })
+			.catch(() => undefined);
 	});
 });

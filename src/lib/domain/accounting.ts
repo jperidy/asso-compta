@@ -11,6 +11,7 @@ export const accounts = {
 	suspense: '471',
 	loan: '164',
 	loanInterest: '6611',
+	voucherCommission: '6278',
 	gapExpense: '658',
 	gapIncome: '758',
 	waivedExpenses: '75412'
