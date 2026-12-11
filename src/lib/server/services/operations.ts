@@ -18,7 +18,7 @@ async function record(
 	credit: string
 ) {
 	if (input.amountCents <= 0) throw new BusinessError('Le montant doit être positif.');
-	await db().$transaction(async (tx) => {
+	return db().$transaction(async (tx) => {
 		const id = await nextSequence(tx, 'operation');
 		await post(
 			tx,
@@ -32,13 +32,14 @@ async function record(
 			},
 			{ type: 'OPERATION', id }
 		);
+		return id;
 	});
 }
 
 export async function recordIncome(input: OperationInput, categoryId: number) {
 	const category = await db().category.findUniqueOrThrow({ where: { id: categoryId } });
 	if (category.kind !== 'INCOME') throw new BusinessError('Choisissez une catégorie de recette.');
-	await record(
+	return record(
 		input,
 		treasuryJournal(input.method),
 		treasuryAccount(input.method),

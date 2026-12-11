@@ -2,7 +2,7 @@ import {
 	accounts,
 	auxiliaryCode,
 	transfer,
-	treasuryAccount,
+	receiptAccount,
 	treasuryJournal,
 	type Line
 } from '#lib/domain/accounting';
@@ -91,6 +91,7 @@ const partyOf = (document: { contactId: number; contact: { name: string } }) => 
 async function receive(
 	tx: Tx,
 	documentId: number,
+	paymentId: number,
 	payment: Pick<ImportedPayment, 'date' | 'method' | 'amountCents' | 'invoiceRef'>
 ) {
 	// A customer's credit is no money: it only stays on their own account, where it already is
@@ -108,13 +109,16 @@ async function receive(
 			pieceRef: payment.invoiceRef || document.externalRef!,
 			pieceDate: document.issueDate,
 			lines: transfer(
-				{ accountCode: treasuryAccount(payment.method) },
+				{ accountCode: receiptAccount(payment.method) },
 				partyOf(document),
 				payment.amountCents
 			)
 		},
 		{ type: 'SALE', id: documentId }
 	);
+	if (payment.method === 'CHEQUE') {
+		await tx.salesPayment.update({ where: { id: paymentId }, data: { inHand: true } });
+	}
 }
 
 async function bill(
@@ -354,7 +358,7 @@ export function importSales(
 
 			for (const payment of newPayments) {
 				const documentId = documents.get(payment.saleReference) ?? null;
-				await tx.salesPayment.create({
+				const row = await tx.salesPayment.create({
 					data: {
 						documentId,
 						date: payment.date,
@@ -367,14 +371,14 @@ export function importSales(
 						batchId: batch.id
 					}
 				});
-				if (documentId) await receive(tx, documentId, payment);
+				if (documentId) await receive(tx, documentId, row.id, payment);
 			}
 			for (const payment of payments) {
 				const known = knownPayments.get(payment.key);
 				const documentId = documents.get(payment.saleReference);
 				if (known && !known.documentId && documentId) {
 					await tx.salesPayment.update({ where: { id: known.id }, data: { documentId } });
-					await receive(tx, documentId, payment);
+					await receive(tx, documentId, known.id, payment);
 				}
 			}
 			const touched = new Set(

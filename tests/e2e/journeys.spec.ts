@@ -880,6 +880,8 @@ test('is accessible on the remaining pages', async () => {
 			'/depenses/brouillons',
 			'/banque/virements',
 			'/operations/recus',
+			'/operations/cotisations',
+			'/operations/cotisations/nouvelle',
 			'/caisse/cheques',
 			'/budget/hypotheses/calculs',
 			'/budget/hypotheses/calculs/nouveau',
@@ -1219,6 +1221,18 @@ test('keeps the tax receipt of a gift', async () => {
 	await button('Enregistrer le reçu').click();
 	await expect(page.getByRole('status').first()).toContainText('Reçu enregistré');
 	await expect(page.getByText('Reçu n° RF-2026-001')).toBeVisible();
+});
+
+test('records a membership fee for a new member', async () => {
+	await page.goto('/operations/cotisations/nouvelle');
+	await page.getByText('Ajouter un nouvel adhérent').click();
+	await field(/^Nom du nouveau adhérent/).fill('Lou Adhérent');
+	await field('Montant (€)').fill('25');
+	await field('Moyen de paiement').selectOption({ label: 'Virement' });
+	await button('Enregistrer la cotisation').click();
+	await expect(page.getByRole('status').first()).toContainText('Cotisation enregistrée');
+	await expect(page.getByRole('link', { name: 'Lou Adhérent' }).first()).toBeVisible();
+	await accessible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

@@ -1,7 +1,9 @@
+import { accounts, transfer } from '#lib/domain/accounting';
 import { matchCredits, type BankCredit, type OpenPayment } from '#lib/domain/payment-matching';
 import type { ReceiptMethodCode } from '#lib/domain/sales-import';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
+import { post } from './ledger';
 
 const matchable = ['CARD', 'CHEQUE', 'TRANSFER'] as const;
 
@@ -76,6 +78,32 @@ async function link(
 		where: { id: { in: paymentIds } },
 		data: { transactionId, linkSource: source }
 	});
+	await payInCheques(tx, transactionId, paymentIds);
+}
+
+/** Cheques kept in hand leave account 5112 for the bank the day their deposit shows on the statement */
+async function payInCheques(tx: Tx, transactionId: number, paymentIds: number[]) {
+	const held = await tx.salesPayment.findMany({ where: { id: { in: paymentIds }, inHand: true } });
+	const total = held.reduce((sum, payment) => sum + payment.amountCents, 0);
+	if (!total) return;
+	const line = await tx.bankTransaction.findUniqueOrThrow({ where: { id: transactionId } });
+	await post(
+		tx,
+		{
+			journal: 'BQ',
+			date: line.date,
+			label: `Remise de chèques : ${line.label}`,
+			pieceRef: `BQ-${String(line.id).padStart(5, '0')}`,
+			pieceDate: line.date,
+			lines: transfer(
+				{ accountCode: accounts.bank },
+				{ accountCode: accounts.chequesInHand },
+				total
+			)
+		},
+		{ type: 'BANK', id: transactionId }
+	);
+	await tx.bankTransaction.update({ where: { id: transactionId }, data: { posted: true } });
 }
 
 export const linkAutomatically = () =>

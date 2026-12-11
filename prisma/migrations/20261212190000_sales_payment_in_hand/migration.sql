@@ -1,0 +1,1 @@
+ALTER TABLE "SalesPayment" ADD COLUMN "inHand" BOOLEAN NOT NULL DEFAULT false;

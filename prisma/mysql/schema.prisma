@@ -263,6 +263,7 @@ model Contact {
   purchases         Purchase[]
   sales             SalesDocument[]
   agreements        Agreement[]
+  memberships       Membership[]
   aliases           SupplierAlias[]
 }
 
@@ -414,6 +415,8 @@ model SalesPayment {
   linkSource     String           @default("")
   batchId        Int?
   batch          ImportBatch?     @relation(fields: [batchId], references: [id])
+  /// A cheque booked on 5112 until the bank line it was paid in with is linked
+  inHand         Boolean          @default(false)
 
   @@unique([externalSystem, externalKey])
   @@index([date])
@@ -442,6 +445,20 @@ model Attachment {
   // The picture of an equipment record, shown apart from its documents
   isPhoto         Boolean        @default(false)
   createdAt       DateTime       @default(now())
+}
+
+/// A membership fee paid by a member for a period; the money is an income operation
+model Membership {
+  id          Int      @id @default(autoincrement())
+  contactId   Int
+  contact     Contact  @relation(fields: [contactId], references: [id])
+  periodStart String
+  periodEnd   String
+  amountCents Int
+  operationId Int      @unique
+  createdAt   DateTime @default(now())
+
+  @@index([contactId])
 }
 
 /// The tax receipt issued for a gift booked as an operation: its number and its file

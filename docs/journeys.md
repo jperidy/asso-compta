@@ -223,7 +223,7 @@ Un acompte reçu sur un devis se propose à une ligne de banque comme une factur
 
 ## Chèques en main
 
-Un chèque encaissé sur une facture ou un acompte reste « en main » (compte 5112) : Caisse > Chèques en main liste ceux qui n'ont pas encore été déposés. On coche ceux d'un même dépôt et on enregistre la remise : une écriture de banque les fait passer du 5112 au 512, et la ligne du relevé s'y rapproche comme un versement. Annuler la remise remet les chèques en main ; un chèque remis ne s'annule pas avant sa remise. Les règlements rapprochés directement d'une ligne de banque ne passent pas par le 5112.
+Un chèque encaissé sur une facture ou un acompte reste « en main » (compte 5112) : Caisse > Chèques en main liste ceux qui n'ont pas encore été déposés. On coche ceux d'un même dépôt et on enregistre la remise : une écriture de banque les fait passer du 5112 au 512, et la ligne du relevé s'y rapproche comme un versement. Annuler la remise remet les chèques en main ; un chèque remis ne s'annule pas avant sa remise. Les règlements rapprochés directement d'une ligne de banque ne passent pas par le 5112. Les chèques repris d'un outil externe suivent le même chemin : ils restent au 5112, et le rapprochement avec la ligne de banque de la remise les fait passer au 512 (annuler le rapprochement les remet en main).
 
 ## Ce qui a changé depuis le dernier export
 
@@ -240,6 +240,10 @@ Autres recettes > Dons et reçus liste les dons et le mécénat enregistrés com
 ## Comparer les deux estimations
 
 Pour l'année en cours, le détail du budget montre la trésorerie estimée au 31/12 avec la méthode choisie et, juste dessous, avec l'autre méthode (les trois dernières années lissées, ou l'an passé seul), pour juger de l'écart.
+
+## Cotisations des adhérents
+
+Autres recettes > Cotisations enregistre chaque cotisation : l'adhérent (un contact, éventuellement créé sur place), la période couverte, le montant et le moyen de paiement. La recette est passée sur le compte 756 et la liste montre, pour l'année choisie, qui a payé, ainsi que les adhérents à jour aujourd'hui.
 
 ## Chercher dans les listes
 
