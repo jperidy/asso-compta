@@ -2,6 +2,7 @@
 	import Attachments from '#lib/components/Attachments.svelte';
 	import PaymentList from '#lib/components/PaymentList.svelte';
 	import SaleStatus from '#lib/components/SaleStatus.svelte';
+	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Confirm from '#lib/components/ui/Confirm.svelte';
@@ -54,7 +55,10 @@
 		rows={sale.lines}
 	>
 		{#snippet cells(line)}
-			<td>{line.designation}</td>
+			<td>
+				{line.designation}
+				{#if line.modified}<Badge tone="info" text="Modifié ici" />{/if}
+			</td>
 			<td>{formatQuantity(line.quantityHundredths, line.unit)}</td>
 			<td class="text-right"><Money cents={line.unitPriceCents} /></td>
 			<td class="text-right"><Money cents={lineTotal(line)} /></td>
@@ -84,6 +88,13 @@
 {#if external}
 	<Card title="Vente reprise de {external}">
 		<p>La facture, ses règlements et ses annulations se gèrent dans cet outil.</p>
+		{#if write && (sale.kind === 'INVOICE' || sale.kind === 'CREDIT_NOTE')}
+			<div>
+				<Button href={carry(`/ventes/${sale.id}/classement`)} variant="secondary">
+					Reclasser les lignes
+				</Button>
+			</div>
+		{/if}
 	</Card>
 {:else if write}
 	<Card title="Et maintenant ?">

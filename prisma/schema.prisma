@@ -354,6 +354,8 @@ model SalesLine {
   serviceEnd         String        @default("")
   accountCode        String        @default("")
   productType        String        @default("")
+  // Classified again here after an import: a later import never touches it
+  modified           Boolean       @default(false)
   axisValueId        Int?
   axisValue          AxisValue?    @relation(fields: [axisValueId], references: [id], onDelete: SetNull)
 }

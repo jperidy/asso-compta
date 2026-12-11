@@ -20,7 +20,7 @@ import {
 } from '#lib/domain/sales-import';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
-import { post } from './ledger';
+import { assertOpen, post, reverseSource } from './ledger';
 
 export interface SalesImportChoices {
 	system: string;
@@ -417,4 +417,66 @@ export const revenueAccounts = () =>
 export async function savedAccounts(system: string) {
 	const rows = await db().externalAccountMap.findMany({ where: { system: system.trim() } });
 	return new Map(rows.map((row) => [row.sourceCode, row.accountCode]));
+}
+
+export interface LineClassification {
+	lineId: number;
+	accountCode: string;
+	axisValueId: number | null;
+}
+
+export function reclassifyInvoice(invoiceId: number, changes: LineClassification[]) {
+	return db().$transaction(async (tx) => {
+		const invoice = await tx.salesDocument.findUniqueOrThrow({
+			where: { id: invoiceId },
+			include: { contact: true, lines: { orderBy: { position: 'asc' } } }
+		});
+		if (!invoice.externalSystem || !['INVOICE', 'CREDIT_NOTE'].includes(invoice.kind)) {
+			throw new BusinessError('Seules les factures reprises d’un outil se reclassent ici.');
+		}
+		const revenue = new Set((await revenueAccounts()).map((account) => account.code));
+		let accountChanged = false;
+		for (const change of changes) {
+			const line = invoice.lines.find((item) => item.id === change.lineId);
+			if (!line) throw new BusinessError('Ligne inconnue.');
+			if (isAdvance(line.accountCode)) continue;
+			if (!revenue.has(change.accountCode)) {
+				throw new BusinessError('Choisissez un compte de produits (classe 7).');
+			}
+			if (line.accountCode === change.accountCode && line.axisValueId === change.axisValueId) {
+				continue;
+			}
+			accountChanged ||= line.accountCode !== change.accountCode;
+			Object.assign(line, change, { modified: true });
+			await tx.salesLine.update({
+				where: { id: line.id },
+				data: {
+					accountCode: change.accountCode,
+					axisValueId: change.axisValueId,
+					modified: true
+				}
+			});
+		}
+		if (!accountChanged) return;
+		await assertOpen(tx, invoice.issueDate);
+		await reverseSource(tx, { type: 'SALE', id: invoiceId }, ['VE']);
+		const sign = invoice.kind === 'CREDIT_NOTE' ? -1 : 1;
+		const party = partyOf(invoice);
+		await post(
+			tx,
+			{
+				journal: 'VE',
+				date: invoice.issueDate,
+				label: `${invoice.contact.name} - ${invoice.subject}`,
+				pieceRef: invoice.externalRef ?? '',
+				pieceDate: invoice.issueDate,
+				lines: merge(
+					invoice.lines.flatMap((line) =>
+						transfer(party, { accountCode: line.accountCode }, lineTotal(line) * sign)
+					)
+				)
+			},
+			{ type: 'SALE', id: invoiceId }
+		);
+	});
 }

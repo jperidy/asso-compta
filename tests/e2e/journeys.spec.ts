@@ -360,6 +360,14 @@ test('takes over sales from an outside tool', async () => {
 	await expect(page.getByRole('status').first()).toContainText('1 ventes reprises');
 	await page.goto('/ventes?type=factures&q=C1');
 	await page.getByRole('link', { name: 'F1', exact: true }).click();
+	await page.getByRole('link', { name: 'Reclasser les lignes' }).click();
+	await accessible();
+	await field('Compte de produits').fill('707');
+	await page.getByRole('option', { name: /^707 / }).first().click();
+	await button('Enregistrer le classement').click();
+	await expect(page.getByRole('status').first()).toContainText('Classement enregistré');
+	await page.getByRole('link', { name: 'F1', exact: true }).click();
+	await expect(page.getByText('Modifié ici')).toBeVisible();
 	await page.getByRole('link', { name: 'C1', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Vente reprise de Billetterie' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Télécharger le PDF' })).toBeHidden();

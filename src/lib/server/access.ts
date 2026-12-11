@@ -10,7 +10,7 @@ const formPages = [
 	/^\/inventaire\/classement\/(categorie|flotte)\/\w+$/,
 	/^\/depenses\/\d+\/(modifier|ventilation|paiement|abandon|banque|justificatifs)$/,
 	/^\/depenses\/brouillons\/\d+\/refuser$/,
-	/^\/ventes\/\d+\/(reglement|acompte|prix|fichiers)$/,
+	/^\/ventes\/\d+\/(reglement|acompte|prix|fichiers|classement)$/,
 	/^\/conventions\/\d+\/solder$/,
 	/^\/emprunts\/(nouveau|\d+\/(modifier|echeances))$/,
 	/^\/contacts\/\d+\/modifier$/,

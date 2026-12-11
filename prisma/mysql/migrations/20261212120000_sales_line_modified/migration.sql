@@ -1,0 +1,1 @@
+ALTER TABLE `SalesLine` ADD COLUMN `modified` BOOLEAN NOT NULL DEFAULT false;

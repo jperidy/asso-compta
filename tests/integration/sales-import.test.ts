@@ -3,7 +3,7 @@ import { db } from '#lib/server/db';
 import { parseSalesExchange } from '#lib/domain/sales-import';
 import { integrityReport } from '#lib/server/services/integrity';
 import { receivedByMethod, revenueRows } from '#lib/server/services/revenue';
-import { importSales, savedAccounts } from '#lib/server/services/sales-import';
+import { importSales, reclassifyInvoice, savedAccounts } from '#lib/server/services/sales-import';
 import { cancelInvoice, payInvoice } from '#lib/server/services/sales';
 import { freshDatabase } from './setup';
 
@@ -156,5 +156,32 @@ describe('import of sales from an outside tool', () => {
 		await expect(
 			payInvoice(sale.id, { paymentDate: '2027-03-12', paymentMethod: 'CASH' })
 		).rejects.toThrow(/Billetterie/);
+	});
+
+	it('classifies an imported line again, reposts it and keeps it after a new import', async () => {
+		const invoice = await db().salesDocument.findFirstOrThrow({
+			where: { externalRef: 'F1', kind: 'INVOICE' },
+			include: { lines: true }
+		});
+		const line = invoice.lines.find((item) => item.accountCode === '756')!;
+		await expect(
+			reclassifyInvoice(invoice.id, [{ lineId: line.id, accountCode: '512', axisValueId: null }])
+		).rejects.toThrow(/classe 7/);
+		const before = { other: await balance('756'), main: await balance('706') };
+		await reclassifyInvoice(invoice.id, [
+			{ lineId: line.id, accountCode: '706', axisValueId: null }
+		]);
+		expect(await balance('756')).toBe(before.other + 1500);
+		expect(await balance('706')).toBe(before.main - 1500);
+		expect((await db().salesLine.findUniqueOrThrow({ where: { id: line.id } })).modified).toBe(
+			true
+		);
+		const { sales, payments } = parseSalesExchange(salesFile, paymentsFile);
+		await importSales(sales, payments, choices);
+		expect(await balance('706')).toBe(before.main - 1500);
+		expect((await db().salesLine.findUniqueOrThrow({ where: { id: line.id } })).accountCode).toBe(
+			'706'
+		);
+		expect((await integrityReport()).errors).toBe(0);
 	});
 });
