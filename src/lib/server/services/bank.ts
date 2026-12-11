@@ -760,6 +760,7 @@ async function bookableHistory() {
 	const years = await db().fiscalYear.findMany({ where: { closed: false } });
 	const lines = await db().bankTransaction.findMany({
 		where: { archived: true, cashTransfer: true, posted: false },
+		include: { account: true },
 		orderBy: [{ date: 'asc' }, { id: 'asc' }]
 	});
 	return lines.filter((line) =>
@@ -770,8 +771,9 @@ async function bookableHistory() {
 export const countBookableHistory = async () => (await bookableHistory()).length;
 
 /**
- * Books the cash side of identified history lines of an open fiscal year: the cash account against
- * the waiting account 471. The bank side is not touched, as the history is already in the bank balance.
+ * Books identified history lines of an open fiscal year as a transfer between the cash and the bank
+ * account of the line: the opening balances are those of the start of the year, so the movements of
+ * the year must reach both accounts.
  */
 export async function bookHistoryCash() {
 	const lines = await bookableHistory();
@@ -780,7 +782,7 @@ export async function bookHistoryCash() {
 			for (const line of lines) {
 				const amount = Math.abs(line.amountCents);
 				const cash = { accountCode: accounts.cash };
-				const waiting = { accountCode: accounts.suspense };
+				const bank = { accountCode: line.account.accountCode };
 				await post(
 					tx,
 					{
@@ -790,9 +792,7 @@ export async function bookHistoryCash() {
 						pieceRef: `BQ-${String(line.id).padStart(5, '0')}`,
 						pieceDate: line.date,
 						lines:
-							line.amountCents > 0
-								? transfer(waiting, cash, amount)
-								: transfer(cash, waiting, amount)
+							line.amountCents > 0 ? transfer(bank, cash, amount) : transfer(cash, bank, amount)
 					},
 					source(line.id)
 				);

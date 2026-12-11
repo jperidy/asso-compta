@@ -351,7 +351,7 @@ describe('the cash book', () => {
 			include: { lines: true }
 		});
 		expect(entry.lines.map((l) => [l.accountCode, l.debitCents, l.creditCents]).sort()).toEqual([
-			['471', 7000, 0],
+			['512', 7000, 0],
 			['53', 0, 7000]
 		]);
 		expect(await bank.countBookableHistory()).toBe(0);

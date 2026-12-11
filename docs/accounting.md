@@ -159,7 +159,7 @@ miscellaneous operating charges and products; practice books cash differences th
 (https://www.swapn.fr/blog/caisse-comptabilite). To be confirmed by the accountant, in particular for
 a count that shows a large or repeated gap.
 
-Identified history lines (`BankTransaction.cashTransfer`, imported before the books started) post nothing. When they fall in an open fiscal year the user may book their cash side only: cash 53 against the waiting account 471 (journal CA, source BANK), the bank side being already in the opening balance. Years without a fiscal year or closed ones are never booked.
+Identified history lines (`BankTransaction.cashTransfer`, imported before the books started) post nothing. When they fall in an open fiscal year the user may book them as a transfer between the cash 53 and the bank account of the line (journal CA, source BANK): the opening balances are those of the start of the year, so a movement of the year must reach both accounts. Years without a fiscal year or closed ones are never booked.
 
 ## Agreements
 
