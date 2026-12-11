@@ -26,7 +26,7 @@ export interface Remittance {
 const rules: { pattern: RegExp; method: ReceiptMethodCode; daysBefore: number }[] = [
 	{ pattern: /REMISE CB.*?NB0*(\d+)/i, method: 'CARD', daysBefore: 10 },
 	{ pattern: /REMISE CB/i, method: 'CARD', daysBefore: 10 },
-	{ pattern: /REM(?:ISE)? DE (\d+) CH[EÈ]Q/i, method: 'CHEQUE', daysBefore: 45 },
+	{ pattern: /REM(?:ISE)? DE (\d+) CH[EÈ]Q/i, method: 'CHEQUE', daysBefore: 60 },
 	{ pattern: /^VIR/i, method: 'TRANSFER', daysBefore: 60 }
 ];
 

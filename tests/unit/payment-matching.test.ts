@@ -26,6 +26,19 @@ const credit = (id: number, date: string, amountCents: number, label: string): B
 	label
 });
 
+describe('cheques paid in late', () => {
+	it('links a remittance of three cheques held for seven weeks', () => {
+		const cheques = [
+			payment(1, '2026-10-15', 15900, 'CHEQUE'),
+			payment(2, '2026-10-31', 10000, 'CHEQUE'),
+			payment(3, '2026-11-05', 25500, 'CHEQUE')
+		];
+		const { auto } = matchCredits([credit(9, '2026-12-03', 51400, 'REM DE 3 CHEQUE(S)')], cheques);
+		expect(auto).toHaveLength(1);
+		expect([...auto[0]!.paymentIds].sort()).toEqual([1, 2, 3]);
+	});
+});
+
 describe('classifying bank credits', () => {
 	it('reads the number of payments a remittance states', () => {
 		expect(classifyCredit('REMISE CB 5673124015 - NB0003/062791')).toMatchObject({
