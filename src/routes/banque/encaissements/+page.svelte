@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import FilterForm from '#lib/components/ui/FilterForm.svelte';
+	import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -18,13 +20,24 @@
 	description="Rapproche les remises de cartes, de chèques et les virements des paiements des ventes importées."
 />
 
+<Card>
+	<FilterForm>
+		<FilterSelect
+			label="Année affichée"
+			name="annee"
+			value={data.year}
+			options={data.years.map((year): [string, string] => [year, year])}
+		/>
+	</FilterForm>
+</Card>
+
 {#if form && 'done' in form}<p role="status">{form.done}</p>{/if}
 
 <Card title="Rapprochement automatique">
 	<p>
 		{data.proposals.autoCount} opérations ont un seul groupe de paiements possible, et
 		{data.proposals.byAgeCount} en ont plusieurs : le rapprochement prend alors les paiements les plus
-		anciens (la banque remet ce qui a été encaissé en premier). {data.proposals.unmatched.length}
+		anciens (la banque remet ce qui a été encaissé en premier). {data.unmatchedTotal}
 		n’ont pas de correspondance. {data.proposals.unlinkedPayments} paiements ne sont rapprochés d’aucune
 		opération.
 	</p>
@@ -78,7 +91,7 @@
 {#if data.proposals.unmatched.length}
 	<Card
 		title="Sans correspondance"
-		description="Remises ou virements dont aucun groupe de paiements ne donne le total, souvent des ventes saisies hors de l’outil."
+		description="Remises ou virements de {data.year} dont aucun groupe de paiements ne donne le total, souvent des ventes saisies hors de l’outil. {data.unmatchedTotal} au total, toutes années."
 	>
 		<ul class="list-disc pl-5">
 			{#each data.proposals.unmatched as line (line.id)}
@@ -96,7 +109,7 @@
 
 <Card
 	title="Écart mensuel entre les ventes et la banque"
-	description="Pour les cartes et les chèques : ce que l’outil de vente a encaissé, ce que la banque a reçu, et l’écart cumulé. Un écart qui s’installe signale un oubli."
+	description="Sert à repérer un oubli : pour les cartes et les chèques, ce que l’outil de vente a encaissé, ce que la banque a reçu, et l’écart cumulé depuis le début de l’année précédente. Un écart qui grandit mois après mois signale des paiements ou des remises manquants."
 >
 	<DataTable
 		caption="Écart mensuel entre paiements et banque"

@@ -34,6 +34,9 @@ export async function collectionChecks(now = today()) {
 			include: { contact: true }
 		})
 	]);
+	const batched = new Set(
+		payments.filter((payment) => payment.linkSource === 'BATCH').map((payment) => payment.id)
+	);
 	const facts: (PaymentFact & { customer: string })[] = payments.map((payment) => ({
 		id: payment.id,
 		date: payment.date,
@@ -53,7 +56,10 @@ export async function collectionChecks(now = today()) {
 	});
 	const overdue = overduePayments(facts, now).sort((a, b) => a.date.localeCompare(b.date));
 	return {
-		gaps: monthlyGaps(facts, lines),
+		gaps: monthlyGaps(
+			facts.filter((fact) => !batched.has(fact.id)),
+			lines
+		),
 		overdue: overdue.slice(0, 50),
 		overdueCount: overdue.length,
 		overdueCents: overdue.reduce((sum, payment) => sum + payment.amountCents, 0),

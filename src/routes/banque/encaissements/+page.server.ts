@@ -1,13 +1,29 @@
 import { z } from 'zod';
+import { today } from '#lib/domain/dates';
 import { BusinessError } from '#lib/server/errors';
 import { action, id, parse } from '#lib/server/forms';
 import { collectionChecks } from '#lib/server/services/collection-checks';
 import { linkAutomatically, linkChosen, proposals } from '#lib/server/services/payment-matching';
 
-export const load = async () => ({
-	proposals: await proposals(),
-	checks: await collectionChecks()
-});
+export const load = async ({ url }) => {
+	const [all, checks] = await Promise.all([proposals(), collectionChecks()]);
+	const years = [
+		...new Set([
+			today().slice(0, 4),
+			...all.unmatched.map((line) => line.date.slice(0, 4)),
+			...checks.gaps.map((gap) => gap.month.slice(0, 4))
+		])
+	].sort((a, b) => b.localeCompare(a));
+	const requested = url.searchParams.get('annee') ?? '';
+	const year = years.includes(requested) ? requested : years[0]!;
+	return {
+		year,
+		years,
+		proposals: { ...all, unmatched: all.unmatched.filter((line) => line.date.startsWith(year)) },
+		unmatchedTotal: all.unmatched.length,
+		checks: { ...checks, gaps: checks.gaps.filter((gap) => gap.month.startsWith(year)) }
+	};
+};
 
 export const actions = {
 	auto: action(async () => {

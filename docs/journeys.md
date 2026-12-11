@@ -91,7 +91,7 @@ même une page pour ajouter ou modifier.
 - **Rapprocher les encaissements** : Banque > Encaissements : les paiements repris d’un outil externe
   sont reliés aux crédits du relevé (automatique si une seule solution, sinon à choisir) ; la même
   page contrôle les écarts mensuels, les paiements absents de la banque et les factures en double.
-  Annuler un lien : détail de l’opération > Annuler le rapprochement. Un virement de l’ANCV (« VIR DRFIP … BDR ») est rapproché des chèques-vacances importés, la commission retenue (2,5 %) étant comptabilisée en 6278.
+  La page montre une année à la fois (la courante par défaut, sélecteur « Année affichée ») ; les paiements rattachés « par lot » à des remises historiques ignorées (source BATCH) sortent du tableau d’écart. Annuler un lien : détail de l’opération > Annuler le rapprochement. Un virement de l’ANCV (« VIR DRFIP … BDR ») est rapproché des chèques-vacances importés, la commission retenue (2,5 %) étant comptabilisée en 6278.
 - **Régularisations de clôture** : Exports > Régularisations de clôture : vérifier les propositions
   (produits constatés d’avance, bons cadeaux), enregistrer ; l’écriture est extournée le lendemain.
 - **Modules** : Réglages > Modules : désactiver Banque, Budget, Inventaire, Ventes d’un outil externe ou Régularisations ;

@@ -170,4 +170,16 @@ describe('matching payments to the bank', () => {
 			.bankTransaction.delete({ where: { id: line.id } })
 			.catch(() => undefined);
 	});
+
+	it('leaves payments reconciled by batch out of the monthly gaps', async () => {
+		const before = await collectionChecks('2027-04-30');
+		const march = before.gaps.find((gap) => gap.method === 'CARD' && gap.month === '2027-03')!;
+		const unlinked = await db().salesPayment.findFirstOrThrow({
+			where: { method: 'CARD', transactionId: null, date: { startsWith: '2027-03' } }
+		});
+		await db().salesPayment.update({ where: { id: unlinked.id }, data: { linkSource: 'BATCH' } });
+		const after = await collectionChecks('2027-04-30');
+		const marchAfter = after.gaps.find((gap) => gap.method === 'CARD' && gap.month === '2027-03')!;
+		expect(marchAfter.paymentsCents).toBe(march.paymentsCents - unlinked.amountCents);
+	});
 });
