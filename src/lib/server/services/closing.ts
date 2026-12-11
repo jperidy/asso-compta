@@ -27,7 +27,7 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 				matches: { none: {} }
 			}
 		}),
-		cashControls(year.endDate),
+		cashControls(year.endDate, year.endDate),
 		proposeDepreciation(yearId),
 		proposeLoanInterest(yearId),
 		listReviews(yearId)
@@ -130,7 +130,9 @@ export async function closeFiscalYear(yearId: number, confirmation: string) {
 					pieceDate: nextStart,
 					lines: opening
 				},
-				{ type: 'CARRYFORWARD', id: year.id }
+				{ type: 'CARRYFORWARD', id: year.id },
+				undefined,
+				true
 			);
 		}
 		await tx.fiscalYear.update({

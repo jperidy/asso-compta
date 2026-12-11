@@ -1,3 +1,4 @@
+import { isIsoDate } from '#lib/domain/dates';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import type { PaymentMethod } from '../generated/prisma/client';
@@ -13,13 +14,18 @@ export interface MembershipInput {
 }
 
 export async function recordMembership(input: MembershipInput) {
+	if (![input.date, input.periodStart, input.periodEnd].every(isIsoDate)) {
+		throw new BusinessError('Les dates de la cotisation sont invalides.');
+	}
 	if (input.periodEnd < input.periodStart) {
 		throw new BusinessError('La fin de la période précède son début.');
 	}
 	const contact = await db().contact.findUniqueOrThrow({ where: { id: input.contactId } });
-	const category = await db().category.findFirstOrThrow({
+	const category = await db().category.findFirst({
 		where: { kind: 'INCOME', accountCode: '756', active: true }
 	});
+	if (!category)
+		throw new BusinessError('Aucune catégorie de recette n’est rattachée aux cotisations (756).');
 	return db().$transaction(async (tx) => {
 		const operationId = await recordIncome(
 			{

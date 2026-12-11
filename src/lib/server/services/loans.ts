@@ -129,7 +129,9 @@ export async function postLoanInterest(yearId: number) {
 					creditCents: line.debitCents
 				}))
 			},
-			accrualSource(yearId)
+			accrualSource(yearId),
+			undefined,
+			true
 		);
 		return total;
 	});

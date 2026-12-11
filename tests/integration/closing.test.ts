@@ -56,7 +56,7 @@ describe('closing a fiscal year', () => {
 		const items = await closingChecklist(id);
 		expect(items.find((item) => item.id === 'lock')?.ok).toBe(false);
 		await expect(closeFiscalYear(id, '2025')).rejects.toThrow(/Verrouillez|verrouillés/);
-		await setLock('2025-12-31', '');
+		await setLock('2026-03-31', '');
 		await expect(closeFiscalYear(id, 'oui')).rejects.toThrow('Tapez « 2025 »');
 	});
 
@@ -66,6 +66,9 @@ describe('closing a fiscal year', () => {
 		await expect(
 			recordReview(id, { reviewedOn: '2026-03-17', reviewer: ' ', remark: '' })
 		).rejects.toThrow('Indiquez qui');
+		await expect(
+			recordReview(id, { reviewedOn: 'hier', reviewer: 'Cabinet Exemple', remark: '' })
+		).rejects.toThrow('Date');
 		await recordReview(id, {
 			reviewedOn: '2026-03-17',
 			reviewer: 'Cabinet Exemple',
@@ -97,6 +100,7 @@ describe('closing a fiscal year', () => {
 	});
 
 	it('corrects a closed year on the first day of the open one', async () => {
+		await setLock('2025-12-31', 'Correction après clôture');
 		await purchases.cancelPurchase(bill);
 		const reversal = await db().journalEntry.findFirstOrThrow({
 			where: { sourceType: 'PURCHASE', sourceId: bill, reversesId: { not: null } }

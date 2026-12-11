@@ -13,9 +13,9 @@ export async function assertOpen(tx: Tx, date: string) {
 	if (isLocked(date, lockedUntil)) throw new BusinessError(lockMessage(lockedUntil));
 }
 
-export async function fiscalYearFor(tx: Tx, date: string) {
+export async function fiscalYearFor(tx: Tx, date: string, ignoreLock = false) {
 	if (!isIsoDate(date)) throw new BusinessError('Date invalide.');
-	await assertOpen(tx, date);
+	if (!ignoreLock) await assertOpen(tx, date);
 	const existing = await tx.fiscalYear.findFirst({
 		where: { startDate: { lte: date }, endDate: { gte: date } }
 	});
@@ -34,10 +34,11 @@ export async function post(
 	tx: Tx,
 	draft: Draft,
 	source: { type: string; id: number },
-	reversesId?: number
+	reversesId?: number,
+	ignoreLock = false
 ) {
 	assertBalanced(draft.lines);
-	const fiscalYear = await fiscalYearFor(tx, draft.date);
+	const fiscalYear = await fiscalYearFor(tx, draft.date, ignoreLock);
 	const last = await tx.journalEntry.aggregate({
 		where: { fiscalYearId: fiscalYear.id },
 		_max: { number: true }

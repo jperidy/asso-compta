@@ -1,3 +1,4 @@
+import { isIsoDate } from '#lib/domain/dates';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import { recordActivity } from './activity';
@@ -10,6 +11,7 @@ export interface ReviewInput {
 
 export async function recordReview(yearId: number, input: ReviewInput) {
 	if (!input.reviewer.trim()) throw new BusinessError('Indiquez qui a validé les comptes.');
+	if (!isIsoDate(input.reviewedOn)) throw new BusinessError('Date de validation invalide.');
 	return db().$transaction(async (tx) => {
 		const year = await tx.fiscalYear.findUniqueOrThrow({ where: { id: yearId } });
 		if (year.closed) throw new BusinessError('Cet exercice est déjà clôturé.');

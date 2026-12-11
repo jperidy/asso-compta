@@ -6,6 +6,7 @@ import {
 	type ReceiptMode,
 	type ReceiptNature
 } from '#lib/domain/donations';
+import { isIsoDate } from '#lib/domain/dates';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import { nextSequence } from './ledger';
@@ -106,6 +107,7 @@ export async function generateReceipt(operationId: number, input: GeneratedRecei
 		);
 	}
 	if (!input.donorName.trim()) throw new BusinessError('Indiquez le nom du donateur.');
+	if (!isIsoDate(input.issuedOn)) throw new BusinessError('Date d’émission invalide.');
 	await issuer();
 	const data = {
 		issuedOn: input.issuedOn,
@@ -118,6 +120,9 @@ export async function generateReceipt(operationId: number, input: GeneratedRecei
 	};
 	return db().$transaction(async (tx) => {
 		const existing = await tx.donationReceipt.findUnique({ where: { operationId } });
+		if (existing?.donorName) {
+			throw new BusinessError(`Le reçu ${existing.number} est déjà généré : il ne se modifie pas.`);
+		}
 		if (existing) return tx.donationReceipt.update({ where: { operationId }, data });
 		const number = receiptNumber(
 			input.issuedOn.slice(0, 4),

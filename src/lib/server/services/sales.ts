@@ -435,9 +435,14 @@ async function carryDeposits(tx: Tx, quoteId: number, invoiceId: number) {
 				method: deposit.method,
 				amountCents,
 				reference: deposit.reference || 'Acompte',
-				entryId: entry.id
+				entryId: entry.id,
+				inHand: deposit.inHand,
+				depositOperationId: deposit.depositOperationId
 			}
 		});
+		if (deposit.inHand && !deposit.depositOperationId) {
+			await tx.invoicePayment.update({ where: { id: deposit.id }, data: { inHand: false } });
+		}
 	}
 }
 

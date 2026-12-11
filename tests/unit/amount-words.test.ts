@@ -17,7 +17,8 @@ describe('amountInWords', () => {
 		[8000000, 'quatre-vingt mille euros'],
 		[123456, 'mille deux cent trente-quatre euros et cinquante-six centimes'],
 		[100001, 'mille euros et un centime'],
-		[200000000, 'deux millions d’euros']
+		[200000000, 'deux millions d’euros'],
+		[8000000000, 'quatre-vingts millions d’euros']
 	])('%i cents', (cents, words) => {
 		expect(amountInWords(cents)).toBe(words);
 	});

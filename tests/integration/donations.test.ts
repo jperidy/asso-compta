@@ -100,9 +100,10 @@ describe('generated receipts', () => {
 		fresh_ = fresh;
 		const first = await generateReceipt(fresh, donor);
 		expect(first.number).toBe('RF-2026-0001');
-		const again = await generateReceipt(fresh, { ...donor, donorCity: 'Morlaix' });
-		expect(again.number).toBe(first.number);
-		expect(again.donorCity).toBe('Morlaix');
+		await expect(generateReceipt(fresh, { ...donor, donorCity: 'Morlaix' })).rejects.toThrow(
+			first.number
+		);
+		await expect(generateReceipt(fresh, { ...donor, issuedOn: 'abc' })).rejects.toThrow('Date');
 	});
 
 	it('refuses sponsorship and a missing donor name', async () => {

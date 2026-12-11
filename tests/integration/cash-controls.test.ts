@@ -27,6 +27,12 @@ describe('cash controls', () => {
 		expect(controls.late).toBe(1);
 	});
 
+	it('ignores what happened after the closing date', async () => {
+		const controls = await cashControls('2027-03-15', '2027-03-05');
+		expect(controls.entries).toHaveLength(1);
+		expect(controls.exits).toHaveLength(0);
+	});
+
 	it('follows the delay chosen in the settings', async () => {
 		await setCashAlertDays(2);
 		expect(await cashAlertDays()).toBe(2);

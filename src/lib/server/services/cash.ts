@@ -249,11 +249,13 @@ export async function openForCash() {
 }
 
 /** What the cash book still owes an explanation for, and since when it is too long */
-export async function cashControls(now: string) {
+export async function cashControls(now: string, upTo?: string) {
 	const [book, days] = await Promise.all([cashBook(), cashAlertDays()]);
 	const limit = addDays(now, -days);
+	const within = <T extends { date: string }>(rows: T[]) =>
+		upTo ? rows.filter((row) => row.date <= upTo) : rows;
 	const flag = <T extends { date: string }>(rows: T[]) =>
-		rows.map((row) => ({ ...row, late: row.date < limit }));
+		within(rows).map((row) => ({ ...row, late: row.date < limit }));
 	const entries = flag(book.movements.filter((m) => m.kind === 'pendingIn'));
 	const exits = flag(book.movements.filter((m) => m.kind === 'pendingOut'));
 	const waitingBank = flag(book.cashLike);
@@ -262,7 +264,7 @@ export async function cashControls(now: string) {
 		entries,
 		exits,
 		waitingBank,
-		unexplainedCounts: book.counts.filter((c) => c.needsNote),
+		unexplainedCounts: within(book.counts.filter((c) => c.needsNote)),
 		late: [...entries, ...exits].filter((row) => row.late).length
 	};
 }

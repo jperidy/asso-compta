@@ -53,7 +53,7 @@ function integerInWords(value: number): string {
 	if (millions) parts.push(`${belowThousand(millions, false)} million${millions > 1 ? 's' : ''}`);
 	if (thousands) parts.push(thousands === 1 ? 'mille' : `${belowThousand(thousands, false)} mille`);
 	if (rest) parts.push(belowThousand(rest, true));
-	return parts.join(' ').replace(/quatre-vingts (mille|million)/g, 'quatre-vingt $1');
+	return parts.join(' ').replace(/quatre-vingts mille/g, 'quatre-vingt mille');
 }
 
 /** An amount in euros written out, as the tax receipt asks for it */

@@ -95,6 +95,17 @@ describe('deposits on a quote', () => {
 		expect((await integrityReport()).errors).toBe(0);
 	});
 
+	it('hands a cheque still in hand over to the invoice without counting it twice', async () => {
+		const id = await quoteOf();
+		await sales.payDeposit(id, { ...cheque, amountCents: 5000, paymentMethod: 'CHEQUE' });
+		const invoice = await sales.invoiceFromQuote(id);
+		await sales.issue(invoice.id);
+		const held = (await chequesInHand()).filter((p) =>
+			[id, invoice.id].includes(p.salesDocumentId ?? 0)
+		);
+		expect(held.map((p) => [p.salesDocumentId, p.amountCents])).toEqual([[invoice.id, 5000]]);
+	});
+
 	it('settles the invoice at once when the deposit covers it', async () => {
 		const id = await quoteOf(10000);
 		await sales.payDeposit(id, { ...cheque, amountCents: 10000 });
