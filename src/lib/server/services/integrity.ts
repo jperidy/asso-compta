@@ -55,7 +55,10 @@ async function load(): Promise<CheckData> {
 				bankMatches: { select: { id: true } }
 			}
 		}),
-		db().invoicePayment.findMany({ select: { id: true, entryId: true } }),
+		db().invoicePayment.findMany({
+			where: { OR: [{ purchaseId: null }, { purchase: { cancelledAt: null } }] },
+			select: { id: true, entryId: true }
+		}),
 		db().agreement.findMany({
 			select: {
 				id: true,

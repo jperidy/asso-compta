@@ -79,6 +79,22 @@ describe('data check', () => {
 			]
 		});
 		await sales.issue(quote.id);
+		const doubled = await purchases.createPurchase({
+			contactId: supplier,
+			claimantName: '',
+			label: 'Essence en double',
+			supplierRef: '',
+			invoiceDate: '2027-03-02',
+			dueDate: null,
+			amountCents: 4000,
+			categoryId: fuel,
+			needsReview: false
+		});
+		await purchases.payPurchase(doubled.id, {
+			paymentDate: '2027-03-06',
+			paymentMethod: 'TRANSFER'
+		});
+		await purchases.cancelPurchase(doubled.id);
 		expect(await codes()).toEqual([]);
 		expect((await integrityReport()).text).toContain('Aucune anomalie');
 	});
