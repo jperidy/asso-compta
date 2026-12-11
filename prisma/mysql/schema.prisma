@@ -485,6 +485,16 @@ model DonationReceipt {
   attachments  Attachment[]
 }
 
+/// A grant received for equipment: kept in 131, then released to the result over its useful life
+model InvestmentGrant {
+  id          Int    @id @default(autoincrement())
+  label       String
+  amountCents Int
+  /// First day of the release, usually when the financed asset enters service
+  startDate   String
+  years       Int
+}
+
 /// An expense kept aside with the least known, to be completed later; it counts for nothing in the books
 model ExpenseDraft {
   id            Int          @id @default(autoincrement())

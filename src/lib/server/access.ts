@@ -14,6 +14,7 @@ const formPages = [
 	/^\/conventions\/\d+\/solder$/,
 	/^\/operations\/recus\/\d+$/,
 	/^\/operations\/recus\/\d+\/generer$/,
+	/^\/exports\/subventions\/nouvelle$/,
 	/^\/operations\/cotisations\/nouvelle$/,
 	/^\/exports\/validation$/,
 	/^\/emprunts\/(nouveau|\d+\/(modifier|echeances))$/,

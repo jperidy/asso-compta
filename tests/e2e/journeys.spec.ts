@@ -922,6 +922,8 @@ test('is accessible on the remaining pages', async () => {
 			'/emprunts',
 			'/exports/interets-courus',
 			'/exports/amortissements',
+			'/exports/subventions',
+			'/exports/subventions/nouvelle',
 			'/reglages/archives',
 			'/reglages/documents',
 			'/reglages/prix',
@@ -1221,14 +1223,19 @@ test('keeps the tax receipt of a gift', async () => {
 	await button('Enregistrer le reçu').click();
 	await expect(page.getByRole('status').first()).toContainText('Reçu enregistré');
 	await expect(page.getByText('Reçu n° RF-2026-001')).toBeVisible();
+	await page.goto('/reglages/association');
+	await field(/^Objet de l’association/).fill('Pratique de la voile');
+	await field(/^Numéro RNA/).fill('W123456789');
+	await button('Enregistrer').first().click();
+	await expect(page.getByRole('status').first()).toContainText('enregistr');
+	await page.goto('/operations/recus');
 	await page.getByRole('link', { name: /^Générer le reçu/ }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Générer le reçu fiscal');
 	await accessible();
 	await field(/^Nom et prénoms du donateur/).fill('Mme Exemple');
 	await button('Générer le reçu').click();
-	await expect(page.getByRole('status').first()).toContainText(
-		/Reçu généré|Réglages > Association/
-	);
+	await expect(page.getByRole('status').filter({ hasText: 'Reçu généré' })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Télécharger le PDF/ })).toBeVisible();
 });
 
 test('records a membership fee for a new member', async () => {
@@ -1271,7 +1278,7 @@ test('imports a bank statement from a CSV file', async () => {
 		buffer: Buffer.from('Date;Libellé;Montant\n02/04/2027;DON PAR VIREMENT;80,00\n')
 	});
 	await button('Importer le relevé').click();
-	await expect(page.getByRole('status')).toContainText('Choisissez le compte bancaire');
+	await expect(page.getByRole('alert')).toContainText('Choisissez le compte bancaire');
 	await field('Compte bancaire').selectOption({ index: 1 });
 	await field(/^Relevé bancaire/).setInputFiles({
 		name: 'releve.csv',
@@ -1280,6 +1287,18 @@ test('imports a bank statement from a CSV file', async () => {
 	});
 	await button('Importer le relevé').click();
 	await expect(page.getByRole('status')).toContainText('1 opération(s) importée(s)');
+});
+
+test('follows an investment grant and posts its yearly release', async () => {
+	await page.goto('/exports/subventions');
+	await page.getByRole('link', { name: 'Ajouter une subvention' }).click();
+	await field(/^Subvention/).fill('Région : voiles');
+	await field(/^Montant/).fill('5000');
+	await field(/^Début de la reprise/).fill('2027-01-01');
+	await field(/^Durée/).fill('5');
+	await button('Ajouter la subvention').click();
+	await expect(page.getByRole('status').first()).toContainText('Subvention ajoutée');
+	await expect(page.getByRole('cell', { name: 'Région : voiles' })).toBeVisible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

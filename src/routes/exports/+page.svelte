@@ -154,6 +154,12 @@
 				Préparer les dotations
 			</Button>
 		</Card>
+		<Card title="Subventions d’investissement">
+			<p>La part des aides reçues pour le matériel, reprise en produit chaque année.</p>
+			<Button href="/exports/subventions?exercice={data.year.id}" variant="secondary">
+				Préparer la reprise
+			</Button>
+		</Card>
 		<Card title="Clôture">
 			<p>
 				{#if data.year.closed}

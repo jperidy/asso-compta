@@ -217,8 +217,7 @@ None of the following has been validated by a professional.
 - Cash accounting of pay: the application records no payslip, so net salaries and withholding tax
   paid are booked as salaries (6411) and contributions as 645 when they leave the bank. 421, 431 and
   4421 remain for an accountant who books the payroll.
-- Investment grants received are booked to 131; releasing them to the result (139 / 747) is left to
-  the accountant.
+- Investment grants received are booked to 131. The yearly release to the result (debit 139, credit 747, accounts of the chart derived from the official plan) is proposed by `/exports/subventions`, straight line over the duration chosen by the user; the duration and the start date have to be confirmed by the accountant (the former account 777 is no longer in the chart).
 - Bank fees (627) and lease payments (612) are external costs, above EBE; only interest (66) is a
   financial cost.
 - Splitting loan instalments between 164 and 6611, entered by hand from the loan schedule.
