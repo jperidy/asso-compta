@@ -12,6 +12,7 @@ import {
 	aliasOf,
 	isTied,
 	obviousMatches,
+	pairTransfers,
 	plausible,
 	rankLines,
 	sumHistories,
@@ -1127,4 +1128,35 @@ export async function applyRules() {
 		{ timeout: 60000 }
 	);
 	return proposals.length;
+}
+
+export async function transferSuggestions() {
+	const lines = await db().bankTransaction.findMany({
+		where: { posted: false, ignored: false, archived: false, matches: { none: {} } },
+		include: { account: { select: { name: true } } },
+		orderBy: [{ date: 'asc' }, { id: 'asc' }]
+	});
+	return pairTransfers(lines);
+}
+
+export async function validateTransfers(pairs: { debitId: number; creditId: number }[]) {
+	await db().$transaction(
+		async (tx) => {
+			for (const { debitId, creditId } of pairs) {
+				const [debit, credit] = await Promise.all(
+					[debitId, creditId].map((id) => tx.bankTransaction.findUniqueOrThrow({ where: { id } }))
+				);
+				if (debit!.amountCents !== -credit!.amountCents || debit!.accountId === credit!.accountId) {
+					throw new BusinessError('Ces deux lignes ne forment pas un virement.');
+				}
+				for (const line of [debit!, credit!]) {
+					await classifyIn(tx, line.id, [
+						{ accountCode: accounts.internalTransfer, amountCents: Math.abs(line.amountCents) }
+					]);
+				}
+			}
+		},
+		{ timeout: 120000 }
+	);
+	return pairs.length;
 }

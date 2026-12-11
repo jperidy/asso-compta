@@ -21,6 +21,7 @@
 	<Button href="/banque/operations" variant="secondary">Toutes les opérations</Button>
 	<Button href="/banque/regles" variant="secondary">Règles de classement</Button>
 	<Button href="/banque/encaissements" variant="secondary">Encaissements</Button>
+	<Button href="/banque/virements" variant="secondary">Virements entre comptes</Button>
 	{#if write && data.accounts.length}
 		<Button href="/banque/comptes" variant="secondary">Renommer les comptes</Button>
 	{/if}

@@ -18,7 +18,7 @@ const formPages = [
 	/^\/budget\/versions\/valider$/,
 	/^\/operations\/(recette|mouvement|\d+)$/,
 	/^\/budget\/postes\/(nouveau|\d+)$/,
-	/^\/banque\/(importer|comptes)$/
+	/^\/banque\/(importer|comptes|virements)$/
 ];
 
 export function requiredAccess(path: string, method: string): Access {

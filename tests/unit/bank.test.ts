@@ -13,6 +13,7 @@ import {
 	rankCandidates,
 	rankLines,
 	obviousMatches,
+	pairTransfers,
 	suggest,
 	suggestPattern,
 	sumHistories,
@@ -299,5 +300,33 @@ describe('matching', () => {
 		expect(guessMethod('050327 CB****1234 SHOP')).toBe('CARD');
 		expect(guessMethod('CHEQUE 123')).toBe('CHEQUE');
 		expect(guessMethod('VIR X')).toBe('TRANSFER');
+	});
+});
+
+describe('pairTransfers', () => {
+	const line = (id: number, accountId: number, date: string, amountCents: number) => ({
+		id,
+		accountId,
+		date,
+		amountCents
+	});
+
+	it('pairs a debit with the credit of the same amount on another account', () => {
+		const pairs = pairTransfers([
+			line(1, 1, '2027-03-01', -50000),
+			line(2, 2, '2027-03-02', 50000),
+			line(3, 2, '2027-03-09', 50000)
+		]);
+		expect(pairs.map(({ debit, credit }) => [debit.id, credit.id])).toEqual([[1, 2]]);
+	});
+
+	it('never pairs two lines of one account or a credit twice', () => {
+		const pairs = pairTransfers([
+			line(1, 1, '2027-03-01', -1000),
+			line(2, 1, '2027-03-01', 1000),
+			line(3, 1, '2027-03-02', -1000),
+			line(4, 2, '2027-03-02', 1000)
+		]);
+		expect(pairs.map(({ debit, credit }) => [debit.id, credit.id])).toEqual([[1, 4]]);
 	});
 });

@@ -201,6 +201,10 @@ Le même circuit sert d'approbation pour une note de frais : le brouillon est «
 
 Sur une facture reprise d'un outil, « Reclasser les lignes » permet de corriger le compte de produits et l'axe d'analyse de chaque ligne. Si le compte change, l'écriture est annulée puis comptabilisée de nouveau (jamais modifiée). La ligne porte la mention « Modifié ici » et une reprise ultérieure des mêmes fichiers ne la change pas.
 
+## Virements entre comptes
+
+« Virements entre comptes » (page Banque) rapproche un débit d'un compte et un crédit du même montant sur un autre compte, à deux jours près. Les paires sont cochées d'avance ; valider classe chaque ligne sur le compte 58, qui se solde à zéro, et chaque ligne reste annulable séparément.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

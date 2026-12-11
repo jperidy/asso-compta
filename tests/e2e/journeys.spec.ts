@@ -857,6 +857,7 @@ test('is accessible on the remaining pages', async () => {
 	for (const path of [
 		'/depenses',
 		'/depenses/brouillons',
+		'/banque/virements',
 		'/ventes?type=devis',
 		'/ventes?type=factures',
 		'/ventes/produits',

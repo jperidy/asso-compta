@@ -454,3 +454,35 @@ export const usualAccounts: Record<string, string> = {
 	'164': 'Emprunt : capital reçu ou remboursé',
 	'6611': 'Emprunt : intérêts'
 };
+
+export interface TransferLine {
+	id: number;
+	accountId: number;
+	date: string;
+	amountCents: number;
+}
+
+/** A debit and a credit of the same amount on two accounts, a few days apart, are one transfer */
+export function pairTransfers<T extends TransferLine>(lines: T[], maxDays = 2) {
+	const credits = lines.filter((line) => line.amountCents > 0);
+	const used = new Set<number>();
+	const pairs: { debit: T; credit: T }[] = [];
+	const debits = lines
+		.filter((line) => line.amountCents < 0)
+		.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+	for (const debit of debits) {
+		const credit = credits
+			.filter(
+				(line) =>
+					!used.has(line.id) &&
+					line.accountId !== debit.accountId &&
+					line.amountCents === -debit.amountCents &&
+					dayGap(line.date, debit.date) <= maxDays
+			)
+			.sort((a, b) => dayGap(a.date, debit.date) - dayGap(b.date, debit.date) || a.id - b.id)[0];
+		if (!credit) continue;
+		used.add(credit.id);
+		pairs.push({ debit, credit });
+	}
+	return pairs;
+}
