@@ -3,12 +3,13 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import ExampleFiles from '#lib/components/ui/ExampleFiles.svelte';
 	import FileDrop from '#lib/components/ui/FileDrop.svelte';
+	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 
 	import { bankExample } from '#lib/domain/examples';
 
-	let { form } = $props();
+	let { data, form } = $props();
 </script>
 
 <PageHeader back={['/banque', 'Banque']} title="Importer un relevé" />
@@ -25,11 +26,29 @@
 			<FileDrop
 				label="Relevé bancaire"
 				name="files"
-				accept=".ofx"
-				hint="Format OFX, téléchargé depuis le site de la banque. Les opérations déjà importées sont ignorées."
+				accept=".ofx,.csv"
+				hint="Format OFX (recommandé) ou CSV, téléchargé depuis le site de la banque. Les opérations déjà importées sont ignorées."
 				required
 			/>
 		</div>
+		<fieldset class="border-line grid w-full gap-4 rounded-xl border p-4 sm:grid-cols-2">
+			<legend class="px-2 font-medium">Pour un fichier CSV seulement</legend>
+			<Field
+				label="Compte bancaire"
+				name="accountId"
+				options={[
+					['', 'Choisir un compte'],
+					...data.accounts.map((a): [number, string] => [a.id, a.name])
+				]}
+				hint="Colonnes attendues : Date, Libellé et Montant (ou Débit et Crédit), Référence facultative."
+			/>
+			<Field
+				label="Solde après la dernière opération (facultatif)"
+				name="closing"
+				inputmode="decimal"
+				hint="Laissez vide pour garder le solde connu."
+			/>
+		</fieldset>
 		<div class="flex flex-wrap gap-2">
 			<Button>Importer le relevé</Button>
 			<Button href="/banque" variant="secondary">Annuler</Button>

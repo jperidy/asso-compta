@@ -58,7 +58,16 @@ VERSION:102
 </BANKMSGSRSV1>
 </OFX>
 `
-	}
+	},
+	csv(
+		'releve-exemple.csv',
+		'Relevé CSV d’exemple',
+		['Date', 'Libellé', 'Montant', 'Référence'],
+		[
+			['02/03/2027', 'REMISE CB 123', '250,00', ''],
+			['05/03/2027', 'FRAIS TENUE DE COMPTE', '-12,50', '']
+		]
+	)
 ];
 
 export const expenseExample: ExampleFile[] = [

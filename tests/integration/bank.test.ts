@@ -407,3 +407,22 @@ describe('payments that differ from their invoice', () => {
 		expect(await balanceOf('580')).toBe(7000);
 	});
 });
+
+describe('csv import', () => {
+	it('imports once into a chosen account and keeps its balance unless given', async () => {
+		const { parseBankCsv } = await import('#lib/domain/bank-csv');
+		const { importCsvLines } = await import('#lib/server/services/bank');
+		const account = await db().bankAccount.findFirstOrThrow();
+		const lines = parseBankCsv('Date;Libellé;Montant\n2027-09-02;VIREMENT CSV;42,00');
+		expect((await importCsvLines(account.id, lines, null)).created).toBe(1);
+		expect((await importCsvLines(account.id, lines, null)).skipped).toBe(1);
+		const after = await db().bankAccount.findUniqueOrThrow({ where: { id: account.id } });
+		expect(after.balanceCents).toBe(account.balanceCents);
+		await importCsvLines(account.id, parseBankCsv('Date;Libellé;Montant\n2027-09-03;AUTRE;1,00'), {
+			balanceCents: 99900
+		});
+		expect(
+			(await db().bankAccount.findUniqueOrThrow({ where: { id: account.id } })).balanceCents
+		).toBe(99900);
+	});
+});

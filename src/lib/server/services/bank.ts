@@ -23,7 +23,7 @@ import {
 import { formatDate } from '#lib/domain/dates';
 import { isLocked, lockMessage } from '#lib/domain/lock';
 import { bankShare, lastPayment } from '#lib/domain/payments';
-import type { Statement } from '#lib/domain/ofx';
+import type { Statement, StatementLine } from '#lib/domain/ofx';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { post, reverseSource } from './ledger';
@@ -136,6 +136,28 @@ export function importStatements(statements: Statement[]) {
 		},
 		{ timeout: 60000 }
 	);
+}
+
+export async function importCsvLines(
+	accountId: number,
+	lines: StatementLine[],
+	closing: { balanceCents: number } | null
+) {
+	const account = await db().bankAccount.findUniqueOrThrow({ where: { id: accountId } });
+	const dates = lines.map((line) => line.date).sort();
+	const lastDate = dates.at(-1)!;
+	return importStatements([
+		{
+			bankId: account.bankId,
+			branchId: account.branchId,
+			number: account.number,
+			savings: false,
+			start: dates[0]!,
+			balanceCents: closing?.balanceCents ?? account.balanceCents,
+			balanceDate: closing ? lastDate : account.balanceDate,
+			lines
+		}
+	]);
 }
 
 export async function overview() {

@@ -1255,6 +1255,25 @@ test('sells at the counter once the module is enabled', async () => {
 	await expect(page.getByText('1 vente(s)')).toBeVisible();
 });
 
+test('imports a bank statement from a CSV file', async () => {
+	await page.goto('/banque/importer');
+	await field(/^Relevé bancaire/).setInputFiles({
+		name: 'releve.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from('Date;Libellé;Montant\n02/04/2027;DON PAR VIREMENT;80,00\n')
+	});
+	await button('Importer le relevé').click();
+	await expect(page.getByRole('status')).toContainText('Choisissez le compte bancaire');
+	await field('Compte bancaire').selectOption({ index: 1 });
+	await field(/^Relevé bancaire/).setInputFiles({
+		name: 'releve.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from('Date;Libellé;Montant\n02/04/2027;DON PAR VIREMENT;80,00\n')
+	});
+	await button('Importer le relevé').click();
+	await expect(page.getByRole('status')).toContainText('1 opération(s) importée(s)');
+});
+
 test('the data check finds nothing wrong after the journeys', async () => {
 	await page.goto('/reglages/controles');
 	await expect(page.getByRole('heading', { name: 'Tout est cohérent' })).toBeVisible();
