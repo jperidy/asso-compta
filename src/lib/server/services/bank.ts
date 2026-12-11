@@ -711,8 +711,8 @@ export interface Allocation {
 }
 
 /** Books a line that no invoice explains; amounts are positive shares of the line */
-async function classifyIn(tx: Tx, id: number, allocations: Allocation[]) {
-	const line = await untouched(tx, id);
+async function classifyIn(tx: Tx, id: number, allocations: Allocation[], history = false) {
+	const line = await untouched(tx, id, history);
 	const total = Math.abs(line.amountCents);
 	if (
 		!allocations.length ||
@@ -754,6 +754,10 @@ async function classifyIn(tx: Tx, id: number, allocations: Allocation[]) {
 
 export const classify = (id: number, allocations: Allocation[]) =>
 	db().$transaction((tx) => classifyIn(tx, id, allocations));
+
+/** Books a line of the imported history: the books of the year start with the opening balances, so it must reach them */
+export const classifyHistory = (id: number, allocations: Allocation[]) =>
+	db().$transaction((tx) => classifyIn(tx, id, allocations, true));
 
 /** Identified history lines that fall in an open fiscal year and are not in the books yet */
 async function bookableHistory() {
@@ -1144,7 +1148,7 @@ export const setBudgetLine = (id: number, budgetLineId: number | null) =>
 export const deleteRule = (id: number) => db().bankRule.delete({ where: { id } });
 
 /** The interest of a loan instalment is a charge, the capital is not */
-function allocationsFor(accountCode: string, line: { label: string; amountCents: number }) {
+export function allocationsFor(accountCode: string, line: { label: string; amountCents: number }) {
 	const split = accountCode === accounts.loan ? loanSplit(line.label, line.amountCents) : null;
 	if (!split) return [{ accountCode, amountCents: Math.abs(line.amountCents) }];
 	return [

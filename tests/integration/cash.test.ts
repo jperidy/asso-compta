@@ -357,4 +357,30 @@ describe('the cash book', () => {
 		expect(await bank.countBookableHistory()).toBe(0);
 		expect(await bank.bookHistoryCash()).toBe(0);
 	});
+
+	it('books a history line of an open year by hand, which the ordinary path refuses', async () => {
+		const account = await db().bankAccount.findFirstOrThrow({ where: { number: '1' } });
+		const line = await db().bankTransaction.create({
+			data: {
+				accountId: account.id,
+				fitid: 'HIST-MANUAL',
+				date: '2027-02-03',
+				amountCents: -4500,
+				label: 'PRLV SEPA FRAIS DIVERS',
+				archived: true
+			}
+		});
+		await expect(
+			bank.classify(line.id, [{ accountCode: '6281', amountCents: 4500 }])
+		).rejects.toThrow('déjà traitée');
+		await bank.classifyHistory(line.id, [{ accountCode: '6281', amountCents: 4500 }]);
+		const entry = await db().journalEntry.findFirstOrThrow({
+			where: { sourceType: 'BANK', sourceId: line.id },
+			include: { lines: true }
+		});
+		expect(entry.lines.map((l) => [l.accountCode, l.debitCents, l.creditCents]).sort()).toEqual([
+			['512', 0, 4500],
+			['6281', 4500, 0]
+		]);
+	});
 });
