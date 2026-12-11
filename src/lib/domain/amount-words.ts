@@ -60,7 +60,8 @@ function integerInWords(value: number): string {
 export function amountInWords(cents: number) {
 	const euros = Math.floor(cents / 100);
 	const remainder = cents % 100;
-	const euroText = `${integerInWords(euros)} euro${euros > 1 ? 's' : ''}`;
+	const particle = euros >= 1_000_000 && euros % 1_000_000 === 0 ? 'd’' : '';
+	const euroText = `${integerInWords(euros)} ${particle}euro${euros > 1 ? 's' : ''}`;
 	return remainder
 		? `${euroText} et ${integerInWords(remainder)} centime${remainder > 1 ? 's' : ''}`
 		: euroText;

@@ -22,3 +22,18 @@ export async function menuCounters() {
 		'/inventaire': equipment.length
 	} as Record<string, number>;
 }
+
+const freshFor = 10_000;
+let remembered: { at: number; value: Awaited<ReturnType<typeof menuCounters>> } | null = null;
+
+/** The menu is drawn on every page: the counters are kept a few seconds, and dropped after any write */
+export async function cachedMenuCounters() {
+	if (remembered && Date.now() - remembered.at < freshFor) return remembered.value;
+	const value = await menuCounters();
+	remembered = { at: Date.now(), value };
+	return value;
+}
+
+export const forgetMenuCounters = () => {
+	remembered = null;
+};

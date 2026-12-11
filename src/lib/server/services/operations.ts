@@ -1,5 +1,5 @@
 import { accounts, transfer, treasuryAccount, treasuryJournal } from '#lib/domain/accounting';
-import { db } from '../db';
+import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import type { PaymentMethod } from '../generated/prisma/client';
 import { nextSequence, post, reverseSource } from './ledger';
@@ -15,10 +15,11 @@ async function record(
 	input: OperationInput,
 	journal: 'BQ' | 'CA' | 'OD',
 	debit: string,
-	credit: string
+	credit: string,
+	inside?: Tx
 ) {
 	if (input.amountCents <= 0) throw new BusinessError('Le montant doit être positif.');
-	return db().$transaction(async (tx) => {
+	const write = async (tx: Tx) => {
 		const id = await nextSequence(tx, 'operation');
 		await post(
 			tx,
@@ -33,17 +34,19 @@ async function record(
 			{ type: 'OPERATION', id }
 		);
 		return id;
-	});
+	};
+	return inside ? write(inside) : db().$transaction(write);
 }
 
-export async function recordIncome(input: OperationInput, categoryId: number) {
-	const category = await db().category.findUniqueOrThrow({ where: { id: categoryId } });
+export async function recordIncome(input: OperationInput, categoryId: number, inside?: Tx) {
+	const category = await (inside ?? db()).category.findUniqueOrThrow({ where: { id: categoryId } });
 	if (category.kind !== 'INCOME') throw new BusinessError('Choisissez une catégorie de recette.');
 	return record(
 		input,
 		treasuryJournal(input.method),
 		treasuryAccount(input.method),
-		category.accountCode
+		category.accountCode,
+		inside
 	);
 }
 

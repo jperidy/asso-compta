@@ -282,7 +282,14 @@ async function candidatesIn(tx: Tx): Promise<Candidate[]> {
 	// A document stays on offer while bank lines have not covered what the bank must receive or pay
 	const share = (
 		totalCents: number,
-		payments: { amountCents: number; method: string; date: string; id: number }[],
+		payments: {
+			amountCents: number;
+			method: string;
+			date: string;
+			id: number;
+			inHand?: boolean;
+			depositOperationId?: number | null;
+		}[],
 		matches: { amountCents: number }[]
 	) => ({
 		...bankShare({ totalCents, payments, matches }),

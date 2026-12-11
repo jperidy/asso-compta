@@ -73,7 +73,13 @@ export const actions = {
 			amountCents: input.amount
 		});
 		for (const file of files(data)) await attach({ draftId: draft.id }, file);
-		if (input.draftId) await deleteDraft(input.draftId);
+		if (input.draftId) {
+			await db().attachment.updateMany({
+				where: { draftId: input.draftId },
+				data: { draftId: draft.id }
+			});
+			await deleteDraft(input.draftId);
+		}
 		redirectWith(cookies, '/depenses/brouillons', 'Brouillon enregistré.');
 	}),
 	discard: action(async (data, { cookies }) => {

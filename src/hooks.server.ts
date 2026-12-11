@@ -7,6 +7,7 @@ import { isInstalled } from '#lib/server/setup';
 import { sessionCookie } from '#lib/server/session';
 import { requiredAccess } from '#lib/server/access';
 import { disabledModules, isSetupComplete } from '#lib/server/organization';
+import { forgetMenuCounters } from '#lib/server/services/counters';
 import { isEnabled } from '#lib/domain/modules';
 import { canWrite, levelForPath } from '#lib/domain/permissions';
 import { runAs } from '#lib/server/actor';
@@ -47,6 +48,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const response = await runAs(user ? { id: user.id, name: user.name } : null, () =>
 		resolve(event)
 	);
+	if (event.request.method !== 'GET') forgetMenuCounters();
 	response.headers.set('x-content-type-options', 'nosniff');
 	response.headers.set('referrer-policy', 'same-origin');
 	response.headers.set('x-frame-options', 'DENY');

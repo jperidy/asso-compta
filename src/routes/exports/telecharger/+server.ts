@@ -30,7 +30,7 @@ export const GET = async ({ url }) => {
 	});
 	if (!year) error(404, 'Exercice introuvable.');
 	const format = url.searchParams.get('format') ?? '';
-	if (format === 'archive' || format === 'fec' || format in csv)
+	if (format === 'archive' || format === 'fec' || Object.hasOwn(csv, format))
 		await recordExport(year.id, format);
 	if (format === 'archive') {
 		const archive = await accountantArchive(year.id);
@@ -41,7 +41,7 @@ export const GET = async ({ url }) => {
 		const { siret } = await getOrganization();
 		return download(toFec(rows), fecFileName(siret, year.endDate), 'text/plain; charset=utf-8');
 	}
-	if (format in csv) {
+	if (Object.hasOwn(csv, format)) {
 		return download(
 			csv[format as keyof typeof csv](rows),
 			`${format}-${year.label}.csv`,

@@ -14,19 +14,26 @@ export const lastPayment = <T extends { date: string; id: number }>(payments: T[
 
 interface Held {
 	totalCents: number;
-	payments: { amountCents: number; method: string }[];
+	payments: {
+		amountCents: number;
+		method: string;
+		inHand?: boolean;
+		depositOperationId?: number | null;
+	}[];
 	matches: { amountCents: number }[];
 }
 
 /**
- * What a bank line can still take of a document, and how much of it is already paid. Cash never
- * reaches the bank, and what a link already covers is taken. Amounts keep the document's sign.
+ * What a bank line can still take of a document, and how much of it is already paid. Cash, waived
+ * claims and cheques still held never reach the bank on their own, and what a link already covers is taken. Amounts keep the document's sign.
  */
 export function bankShare({ totalCents, payments, matches }: Held) {
 	const sign = totalCents < 0 ? -1 : 1;
 	const sum = (rows: { amountCents: number }[]) =>
 		rows.reduce((total, row) => total + sign * row.amountCents, 0);
-	const cash = sum(payments.filter((p) => p.method === 'CASH'));
+	const unbanked = (p: Held['payments'][number]) =>
+		p.method === 'CASH' || p.method === 'WAIVER' || (p.inHand && !p.depositOperationId);
+	const cash = sum(payments.filter(unbanked));
 	const matched = sum(matches);
 	const paid = sum(payments);
 	return {

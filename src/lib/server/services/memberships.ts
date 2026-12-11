@@ -20,23 +20,26 @@ export async function recordMembership(input: MembershipInput) {
 	const category = await db().category.findFirstOrThrow({
 		where: { kind: 'INCOME', accountCode: '756', active: true }
 	});
-	const operationId = await recordIncome(
-		{
-			date: input.date,
-			label: `Cotisation ${contact.name}`,
-			amountCents: input.amountCents,
-			method: input.method
-		},
-		category.id
-	);
-	return db().membership.create({
-		data: {
-			contactId: input.contactId,
-			periodStart: input.periodStart,
-			periodEnd: input.periodEnd,
-			amountCents: input.amountCents,
-			operationId
-		}
+	return db().$transaction(async (tx) => {
+		const operationId = await recordIncome(
+			{
+				date: input.date,
+				label: `Cotisation ${contact.name}`,
+				amountCents: input.amountCents,
+				method: input.method
+			},
+			category.id,
+			tx
+		);
+		return tx.membership.create({
+			data: {
+				contactId: input.contactId,
+				periodStart: input.periodStart,
+				periodEnd: input.periodEnd,
+				amountCents: input.amountCents,
+				operationId
+			}
+		});
 	});
 }
 

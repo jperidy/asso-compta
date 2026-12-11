@@ -280,7 +280,23 @@ async function withKeptLines(
 		where: { purchaseId: before.id },
 		orderBy: { position: 'asc' }
 	});
-	if (existing.length <= 1) return input;
+	if (existing.length === 0) return input;
+	if (existing.length === 1) {
+		const [only] = existing;
+		return {
+			...input,
+			lines: [
+				{
+					label: only!.label,
+					amountCents: input.amountCents,
+					categoryId: input.categoryId,
+					axisValueId: input.axisValueId === undefined ? only!.axisValueId : input.axisValueId,
+					serviceStart: only!.serviceStart,
+					serviceEnd: only!.serviceEnd
+				}
+			]
+		};
+	}
 	if (before.amountCents !== input.amountCents) {
 		throw new BusinessError(
 			'Cette dépense est répartie sur plusieurs catégories : modifiez d’abord la répartition.'
