@@ -1221,6 +1221,14 @@ test('keeps the tax receipt of a gift', async () => {
 	await button('Enregistrer le reçu').click();
 	await expect(page.getByRole('status').first()).toContainText('Reçu enregistré');
 	await expect(page.getByText('Reçu n° RF-2026-001')).toBeVisible();
+	await page.getByRole('link', { name: /^Générer le reçu/ }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Générer le reçu fiscal');
+	await accessible();
+	await field(/^Nom et prénoms du donateur/).fill('Mme Exemple');
+	await button('Générer le reçu').click();
+	await expect(page.getByRole('status').first()).toContainText(
+		/Reçu généré|Réglages > Association/
+	);
 });
 
 test('records a membership fee for a new member', async () => {

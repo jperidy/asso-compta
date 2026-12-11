@@ -9,6 +9,8 @@ const byName: Record<string, string> = {
 	siret: '12345678900012',
 	apeCode: '9499Z',
 	extraRegistration: 'Ex. agrément jeunesse et éducation populaire',
+	rna: 'Ex. W123456789',
+	purpose: 'Ex. Pratique et promotion de la voile',
 	zipCode: '29000',
 	city: 'Quimper',
 	attention: 'Prénom Nom',

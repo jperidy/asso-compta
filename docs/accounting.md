@@ -230,3 +230,7 @@ None of the following has been validated by a professional.
 ## Not covered
 
 Balance sheet, opening balances, depreciation entries, year-end entries, lettering, VAT.
+
+## Reçu fiscal des dons des particuliers
+
+Source : modèle officiel Cerfa n° 11580*05 (2041-RD), « Reçu des dons et versements effectués par les particuliers au titre des articles 200 et 978 du code général des impôts », publié sur impots.gouv.fr (mars 2023), et page service-public.gouv.fr/associations/vosdroits/R17454. Rubriques reprises : numéro d'ordre, organisme (dénomination, SIREN ou RNA, adresse, objet, catégorie « association loi 1901 »), donateur, montant en chiffres et en lettres, date du don, article 200 du CGI, forme du don (déclaration de don manuel), nature du don, mode de versement, date et signature, rappels des articles L. 80 C du LPF et 1740 A du CGI. Le ministère de la Culture précise qu'un modèle adapté à la charte de l'organisme est admis dès lors que toutes les mentions du modèle officiel sont reportées. L'application suppose une association loi 1901 d'intérêt général : l'éligibilité reste à la charge de l'association (rescrit possible, article L. 80 C du LPF). Le mécénat d'entreprise relève d'un autre modèle (Cerfa 16216).

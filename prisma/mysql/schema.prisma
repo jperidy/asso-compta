@@ -95,6 +95,9 @@ model Organization {
   siret                 String    @default("")
   apeCode               String    @default("")
   extraRegistration     String    @default("") @db.VarChar(500)
+  /// Association registry number, for the tax receipt when it is not the SIREN
+  rna                   String    @default("")
+  purpose               String    @default("") @db.VarChar(500)
   vatMention            String    @default("Association non soumise à la TVA.") @db.VarChar(500)
   paymentTerms          String    @default("Paiement à réception de la facture.") @db.VarChar(1000)
   latePaymentTerms      String    @default("") @db.VarChar(1000)
@@ -426,27 +429,27 @@ model SalesPayment {
 }
 
 model Attachment {
-  id              Int            @id @default(autoincrement())
+  id              Int              @id @default(autoincrement())
   purchaseId      Int?
-  purchase        Purchase?      @relation(fields: [purchaseId], references: [id])
+  purchase        Purchase?        @relation(fields: [purchaseId], references: [id])
   salesDocumentId Int?
-  salesDocument   SalesDocument? @relation(fields: [salesDocumentId], references: [id])
+  salesDocument   SalesDocument?   @relation(fields: [salesDocumentId], references: [id])
   equipmentId     Int?
-  equipment       Equipment?     @relation(fields: [equipmentId], references: [id])
+  equipment       Equipment?       @relation(fields: [equipmentId], references: [id])
   agreementId     Int?
-  agreement       Agreement?     @relation(fields: [agreementId], references: [id])
+  agreement       Agreement?       @relation(fields: [agreementId], references: [id])
   receiptId       Int?
   receipt         DonationReceipt? @relation(fields: [receiptId], references: [id], onDelete: SetNull)
   draftId         Int?
-  draft           ExpenseDraft?  @relation(fields: [draftId], references: [id], onDelete: SetNull)
+  draft           ExpenseDraft?    @relation(fields: [draftId], references: [id], onDelete: SetNull)
   fileName        String @db.VarChar(500)
   mimeType        String
   size            Int
   sha256          String
   storageKey      String @db.VarChar(500)
   // The picture of an equipment record, shown apart from its documents
-  isPhoto         Boolean        @default(false)
-  createdAt       DateTime       @default(now())
+  isPhoto         Boolean          @default(false)
+  createdAt       DateTime         @default(now())
 }
 
 /// A membership fee paid by a member for a period; the money is an income operation
@@ -465,12 +468,21 @@ model Membership {
 
 /// The tax receipt issued for a gift booked as an operation: its number and its file
 model DonationReceipt {
-  id          Int          @id @default(autoincrement())
-  operationId Int          @unique
-  number      String       @unique
-  issuedOn    String
-  createdAt   DateTime     @default(now())
-  attachments Attachment[]
+  id           Int          @id @default(autoincrement())
+  operationId  Int          @unique
+  number       String       @unique
+  issuedOn     String
+  /// Filled when the application generates the receipt; an empty donor name means the receipt was made elsewhere
+  donorName    String       @default("")
+  donorAddress String       @default("")
+  donorZipCode String       @default("")
+  donorCity    String       @default("")
+  /// CASH_GIFT, WAIVED_EXPENSES or OTHER
+  nature       String       @default("")
+  /// CASH, CHEQUE or TRANSFER
+  paymentMode  String       @default("")
+  createdAt    DateTime     @default(now())
+  attachments  Attachment[]
 }
 
 /// An expense kept aside with the least known, to be completed later; it counts for nothing in the books
@@ -626,22 +638,22 @@ model BankMatch {
 
 /// A payment of an expense or of an invoice made here; several can settle one document
 model InvoicePayment {
-  id              Int            @id @default(autoincrement())
-  purchaseId      Int?
-  purchase        Purchase?      @relation(fields: [purchaseId], references: [id])
-  salesDocumentId Int?
-  salesDocument   SalesDocument? @relation(fields: [salesDocumentId], references: [id])
-  date            String
-  method          PaymentMethod
+  id                 Int            @id @default(autoincrement())
+  purchaseId         Int?
+  purchase           Purchase?      @relation(fields: [purchaseId], references: [id])
+  salesDocumentId    Int?
+  salesDocument      SalesDocument? @relation(fields: [salesDocumentId], references: [id])
+  date               String
+  method             PaymentMethod
   // In the sign of the document it pays
-  amountCents     Int
-  reference       String         @default("")
+  amountCents        Int
+  reference          String         @default("")
   // The journal entry of this payment, reversed when the payment is cancelled
-  entryId         Int?
-  matchId         Int?           @unique
-  match           BankMatch?     @relation(fields: [matchId], references: [id])
+  entryId            Int?
+  matchId            Int?           @unique
+  match              BankMatch?     @relation(fields: [matchId], references: [id])
   /// A cheque received and kept in hand (account 5112) until it is paid in to the bank
-  inHand          Boolean        @default(false)
+  inHand             Boolean        @default(false)
   /// The paying-in operation that took the cheque to the bank
   depositOperationId Int?
 

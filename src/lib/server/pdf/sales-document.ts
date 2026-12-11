@@ -1,5 +1,3 @@
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { formatDate } from '#lib/domain/dates';
 import { documentKinds } from '#lib/domain/labels';
@@ -7,30 +5,13 @@ import { activityDetails, documentConditions } from '#lib/domain/sales-text';
 import { formatEuros } from '#lib/domain/money';
 import { formatQuantity, lineTotal, totals } from '#lib/domain/sales';
 import { BusinessError } from '../errors';
+import { printer } from './printer';
 import { getSale } from '../services/sales';
 import { getOrganization } from '../services/directory';
 
 type Sale = NonNullable<Awaited<ReturnType<typeof getSale>>>;
 type Organization = Awaited<ReturnType<typeof getOrganization>>;
 type Recipient = Pick<Sale['contact'], 'name' | 'attention' | 'address' | 'zipCode' | 'city'>;
-
-// pdfmake only ships a CommonJS singleton, loaded here with its bundled fonts
-function printer() {
-	const require = createRequire(import.meta.url);
-	const pdfmake = require('pdfmake');
-	const fonts = join(dirname(require.resolve('pdfmake/package.json')), 'fonts', 'Roboto');
-	pdfmake.setFonts({
-		Roboto: {
-			normal: join(fonts, 'Roboto-Regular.ttf'),
-			bold: join(fonts, 'Roboto-Medium.ttf'),
-			italics: join(fonts, 'Roboto-Italic.ttf'),
-			bolditalics: join(fonts, 'Roboto-MediumItalic.ttf')
-		}
-	});
-	pdfmake.setUrlAccessPolicy(() => false);
-	pdfmake.setLocalAccessPolicy((path: string) => path.startsWith(fonts));
-	return pdfmake;
-}
 
 const present = (...parts: (string | false | null | undefined)[]) =>
 	parts.filter(Boolean) as string[];

@@ -1,0 +1,8 @@
+ALTER TABLE "DonationReceipt" ADD COLUMN "donorName" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "DonationReceipt" ADD COLUMN "donorAddress" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "DonationReceipt" ADD COLUMN "donorZipCode" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "DonationReceipt" ADD COLUMN "donorCity" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "DonationReceipt" ADD COLUMN "nature" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "DonationReceipt" ADD COLUMN "paymentMode" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Organization" ADD COLUMN "rna" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Organization" ADD COLUMN "purpose" TEXT NOT NULL DEFAULT '';

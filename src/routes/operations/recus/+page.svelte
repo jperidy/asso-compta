@@ -15,7 +15,7 @@
 <PageHeader
 	back={['/operations', 'Autres recettes']}
 	title="Dons et reçus fiscaux"
-	description="Les dons et le mécénat enregistrés comme recettes. Le reçu est établi au modèle officiel : ici on garde son numéro et son fichier."
+	description="Les dons et le mécénat enregistrés comme recettes. Le reçu se génère ici au modèle officiel, ou bien on garde le numéro et le fichier d’un reçu établi ailleurs."
 />
 
 <Card>
@@ -40,6 +40,20 @@
 				{/if}
 			</td>
 			<td>
+				{#if gift.receipt?.donorName}
+					<Button href="/operations/recus/{gift.operationId}/pdf" variant="secondary">
+						Télécharger le PDF<span class="sr-only"> : {gift.label}</span>
+					</Button>
+				{/if}
+				{#if write && gift.individual}
+					<Button href="/operations/recus/{gift.operationId}/generer" variant="secondary">
+						{gift.receipt?.donorName ? 'Modifier les informations du reçu' : 'Générer le reçu'}<span
+							class="sr-only"
+						>
+							: {gift.label}
+						</span>
+					</Button>
+				{/if}
 				{#if write}
 					<Button href="/operations/recus/{gift.operationId}" variant="secondary">
 						{gift.receipt ? 'Modifier' : 'Enregistrer'} le reçu<span class="sr-only">

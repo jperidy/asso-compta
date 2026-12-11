@@ -21,7 +21,9 @@ const identity = {
 	phone: formatted('phone'),
 	siret: formatted('siret'),
 	apeCode: formatted('ape'),
-	extraRegistration: text
+	extraRegistration: text,
+	rna: text,
+	purpose: text
 };
 
 const documents = {

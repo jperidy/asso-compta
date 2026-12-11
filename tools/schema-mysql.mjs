@@ -7,6 +7,7 @@ const long = {
 	Organization: {
 		address: 'VarChar(500)',
 		extraRegistration: 'VarChar(500)',
+		purpose: 'VarChar(500)',
 		vatMention: 'VarChar(500)',
 		paymentTerms: 'VarChar(1000)',
 		latePaymentTerms: 'VarChar(1000)',

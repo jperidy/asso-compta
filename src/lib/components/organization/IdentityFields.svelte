@@ -9,7 +9,9 @@
 		['phone', 'Téléphone', false, 'phone'],
 		['siret', 'SIRET', false, 'siret'],
 		['apeCode', 'Code APE', false, 'ape'],
-		['extraRegistration', 'Autre agrément ou numéro', false, undefined]
+		['extraRegistration', 'Autre agrément ou numéro', false, undefined],
+		['rna', 'Numéro RNA (reçus fiscaux)', false, undefined],
+		['purpose', 'Objet de l’association (reçus fiscaux)', false, undefined]
 	] as const;
 </script>
 

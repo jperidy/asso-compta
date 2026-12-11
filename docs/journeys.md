@@ -245,6 +245,14 @@ Pour l'année en cours, le détail du budget montre la trésorerie estimée au 3
 
 Autres recettes > Cotisations enregistre chaque cotisation : l'adhérent (un contact, éventuellement créé sur place), la période couverte, le montant et le moyen de paiement. La recette est passée sur le compte 756 et la liste montre, pour l'année choisie, qui a payé, ainsi que les adhérents à jour aujourd'hui.
 
+## Reçus fiscaux générés
+
+Autres recettes > Dons et reçus fiscaux : pour un don de particulier (compte 7541), « Générer le reçu » demande le donateur (nom, adresse), la nature du don et le mode de versement, puis numérote le reçu (RF-année-0001) et produit un PDF qui reprend les rubriques du Cerfa 11580*05. Il faut avoir renseigné dans Réglages > Association l'adresse, le SIRET (ou le numéro RNA) et l'objet. Le mécénat d'entreprise (7542) n'est pas concerné : il a son propre modèle. On peut toujours enregistrer à la place le numéro et le fichier d'un reçu établi ailleurs.
+
+## Import de relevé CSV
+
+Banque > Importer un relevé accepte aussi un fichier CSV (colonnes Date, Libellé, Montant ou Débit et Crédit, Référence facultative). Comme un CSV ne dit pas de quel compte il vient, on choisit le compte ; le solde final est facultatif (sans lui, le solde connu est conservé). Les lignes déjà importées sont reconnues et ignorées.
+
 ## Caisse enregistreuse
 
 Module facultatif, désactivé par défaut : Réglages > Modules > Caisse enregistreuse. L'écran Caisse enregistreuse liste les produits du catalogue avec des boutons « − » et « + » (le champ numérique fonctionne aussi sans JavaScript), le moyen de paiement (espèces, carte, chèque, virement), la date (modifiable pour rattraper une vente) et un client facultatif (« Client de passage » par défaut). « Encaisser » crée une facture numérotée dans la série T (distincte de la série F), déjà réglée : les espèces vont en caisse (53), les cartes et virements attendent le relevé bancaire, les chèques restent en 5112 jusqu'à la remise. « Clôturer la journée » affiche les totaux du jour par moyen de paiement, les espèces attendues et un lien vers le comptage de caisse.
