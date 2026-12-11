@@ -185,6 +185,12 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Résultat par axe** (Comptabilité > Voir le résultat par axe) : recettes, dépenses et résultat de l’exercice par valeur de l’axe d’analyse ; les lignes sans valeur sont regroupées à part. L’axe se choisit sur chaque ligne d’une dépense répartie, et pour toute la facture sur le formulaire de vente.
 
+- **Hypothèses et versions du budget** (Budget > Hypothèses, Versions validées) : des variables nommées (effectifs, tarifs, hausses) avec leur explication, et la validation du budget sous un nom, avec la date et l’instance (texte libre). La version fige les montants prévus et les hypothèses ; sa page montre ce qui a changé depuis. Le calcul des postes à partir des variables reste à venir.
+
+- **Emprunts** (menu Emprunts, module facultatif) : le tableau d’amortissement donné par le prêteur (date, capital, intérêts), le capital restant dû et les intérêts courus à ce jour. En fin d’exercice, Comptabilité > Préparer les intérêts courus passe la charge (6611 / 1688) avec son extourne le lendemain ; la clôture le réclame.
+
+- **Acompte sur un devis** (devis émis > Acomptes) : l’argent reçu avant la facture est gardé en avance client (4191). Quand le devis devient facture, l’acompte est imputé sur la facture (OD : 4191 / 411) et devient l’un de ses règlements ; le reste à payer se règle ensuite normalement. Le rapprochement bancaire d’un acompte n’est pas encore proposé.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

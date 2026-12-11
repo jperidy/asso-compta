@@ -1,0 +1,41 @@
+<script lang="ts">
+	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
+	import DataTable from '#lib/components/ui/DataTable.svelte';
+	import Money from '#lib/components/ui/Money.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { formatDate } from '#lib/domain/dates';
+
+	let { data } = $props();
+	const write = $derived(data.user?.role !== 'VIEWER');
+</script>
+
+<PageHeader
+	title="Emprunts"
+	description="Ce que l’association doit encore aux prêteurs, d’après les tableaux d’amortissement."
+>
+	{#if write}<Button href="/emprunts/nouveau">Ajouter un emprunt</Button>{/if}
+</PageHeader>
+
+<Card>
+	<DataTable
+		caption="Emprunts"
+		columns={['Emprunt', 'Prêteur', 'Capital restant dû', 'Prochaine échéance']}
+		rows={data.loans}
+		empty="Aucun emprunt."
+	>
+		{#snippet cells(loan)}
+			<td class="font-medium"><a href="/emprunts/{loan.id}">{loan.label}</a></td>
+			<td>{loan.lender}</td>
+			<td><Money cents={loan.remainingCents} /></td>
+			<td>
+				{#if loan.next}
+					{formatDate(loan.next.dueDate)} :
+					<Money cents={loan.next.principalCents + loan.next.interestCents} />
+				{:else}
+					-
+				{/if}
+			</td>
+		{/snippet}
+	</DataTable>
+</Card>

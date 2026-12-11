@@ -108,8 +108,18 @@
 			</div>
 		{:else if quote && (sale.status === 'ISSUED' || sale.status === 'ACCEPTED')}
 			<p>Quand le client a répondu, indiquez sa réponse ou créez la facture.</p>
+			{#if sale.invoicePayments.length}
+				<p>
+					Acomptes reçus : <Money
+						cents={sale.invoicePayments.reduce((sum, p) => sum + p.amountCents, 0)}
+					/>.
+				</p>
+			{/if}
 			<div class="flex flex-wrap gap-3">
 				<Form action="?/invoice"><Button>Transformer en facture</Button></Form>
+				{#if write}
+					<Button href={carry(`/ventes/${sale.id}/acompte`)} variant="secondary">Acomptes</Button>
+				{/if}
 				{#if sale.status === 'ISSUED'}
 					<Form action="?/accept"><Button variant="secondary">Devis accepté</Button></Form>
 				{/if}

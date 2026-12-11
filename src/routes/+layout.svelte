@@ -36,6 +36,7 @@
 					links: [
 						['/banque', 'Banque', 'bank'],
 						['/caisse', 'Caisse', 'wallet'],
+						['/emprunts', 'Emprunts', 'bank'],
 						['/budget', 'Budget', 'chart'],
 						['/exports', 'Comptabilité', 'book'],
 						['/archives', 'Archives', 'box']

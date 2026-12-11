@@ -240,10 +240,16 @@ test('turns a quote into a paid invoice', async () => {
 	const pdf = await page.request.get(`${page.url()}/pdf`);
 	expect(pdf.headers()['content-type']).toBe('application/pdf');
 
+	await page.getByRole('link', { name: 'Acomptes' }).click();
+	await accessible();
+	await field(/^Montant payé/).fill('50');
+	await button('Enregistrer l’acompte').click();
+	await expect(page.getByRole('status').first()).toContainText('Acompte enregistré');
+	await expect(page.getByText('Acomptes reçus')).toBeVisible();
 	await button('Transformer en facture').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Facture');
 	await button('Valider et numéroter').click();
-	await page.getByRole('link', { name: 'Enregistrer le règlement' }).click();
+	await page.getByRole('link', { name: 'Ajouter un règlement' }).click();
 	await accessible();
 	await button('Enregistrer le règlement').click();
 	await expect(page.getByRole('status').first()).toContainText('Règlement enregistré');
@@ -876,6 +882,8 @@ test('is accessible on the remaining pages', async () => {
 		'/reglages/axe',
 		'/caisse/controles',
 		'/reglages/ouverture',
+		'/emprunts',
+		'/exports/interets-courus',
 		'/exports/amortissements',
 		'/reglages/archives',
 		'/reglages/documents',
@@ -1074,6 +1082,43 @@ test('enters the opening balances once', async () => {
 	await button('Enregistrer les soldes d’ouverture').click();
 	await expect(page.getByRole('status')).toContainText('Soldes d’ouverture enregistrés');
 	await expect(page.getByText('Les soldes d’ouverture sont saisis')).toBeVisible();
+	await accessible();
+});
+
+test('records the budget hypotheses and freezes a validated version', async () => {
+	await page.goto('/budget/hypotheses');
+	await accessible();
+	await page.getByRole('link', { name: 'Ajouter une hypothèse' }).click();
+	await field(/^Nom/).fill('Nombre de stagiaires');
+	await field(/^Valeur/).fill('120');
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('Hypothèse enregistrée');
+	await expect(page.getByRole('cell', { name: 'Nombre de stagiaires', exact: true })).toBeVisible();
+	await page.goto('/budget/versions');
+	await accessible();
+	await page.getByRole('link', { name: 'Valider le budget' }).click();
+	await accessible();
+	await field(/^Année du budget/).fill('1999');
+	await field(/^Nom de la version/).fill('Budget initial');
+	await button('Valider le budget').click();
+	await expect(page.getByRole('alert')).toContainText('vide');
+});
+
+test('records a loan with its schedule', async () => {
+	await page.goto('/emprunts');
+	await page.getByRole('link', { name: 'Ajouter un emprunt' }).click();
+	await accessible();
+	await field(/^Nom de l’emprunt/).fill('Prêt du bateau');
+	await field(/^Capital emprunté/).fill('10000');
+	await field(/^Date de déblocage/).fill('2026-01-15');
+	await button('Enregistrer l’emprunt').click();
+	await expect(page.getByRole('status')).toContainText('Emprunt enregistré');
+	await page.getByRole('link', { name: 'Gérer les échéances' }).click();
+	await field(/^Date de l’échéance/).fill('2027-01-15');
+	await field(/^Capital remboursé/).fill('500');
+	await field(/^Intérêts/).fill('40');
+	await button('Ajouter l’échéance').click();
+	await expect(page.getByRole('status')).toContainText('Échéance ajoutée');
 	await accessible();
 });
 

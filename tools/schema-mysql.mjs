@@ -41,6 +41,9 @@ const long = {
 	AssetLine: { label: 'VarChar(500)', notes: 'VarChar(2000)' },
 	EquipmentEvent: { label: 'VarChar(500)', notes: 'VarChar(2000)' },
 	CashCount: { note: 'VarChar(2000)' },
+	BudgetVariable: { explanation: 'VarChar(1000)' },
+	BudgetVersion: { snapshot: 'MediumText', body: 'VarChar(1000)' },
+	Loan: { label: 'VarChar(500)', notes: 'VarChar(2000)' },
 	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' }
 };
 

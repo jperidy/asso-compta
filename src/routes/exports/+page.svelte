@@ -131,6 +131,12 @@
 				Voir le résultat par axe
 			</Button>
 		</Card>
+		<Card title="Intérêts courus des emprunts">
+			<p>Les intérêts gagnés par les prêteurs et pas encore payés en fin d’exercice.</p>
+			<Button href="/exports/interets-courus?exercice={data.year.id}" variant="secondary">
+				Préparer les intérêts courus
+			</Button>
+		</Card>
 		<Card title="Amortissements">
 			<p>La dotation de l’exercice, d’après les valeurs de l’inventaire.</p>
 			<Button href="/exports/amortissements?exercice={data.year.id}" variant="secondary">

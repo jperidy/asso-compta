@@ -643,6 +643,50 @@ model Budget {
   @@id([year, lineId])
 }
 
+/// A loan taken by the association, with the schedule the lender gave
+model Loan {
+  id             Int               @id @default(autoincrement())
+  label          String @db.VarChar(500)
+  lender         String            @default("")
+  principalCents Int
+  startDate      String
+  notes          String            @default("") @db.VarChar(2000)
+  instalments    LoanInstalment[]
+}
+
+model LoanInstalment {
+  id             Int    @id @default(autoincrement())
+  loanId         Int
+  loan           Loan   @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  dueDate        String
+  principalCents Int
+  interestCents  Int
+
+  @@index([loanId])
+}
+
+/// A named figure the budget rests on: number of trainees, price of a course, rise of the prices...
+model BudgetVariable {
+  id              Int    @id @default(autoincrement())
+  name            String @unique
+  valueHundredths Int
+  unit            String @default("")
+  explanation     String @default("") @db.VarChar(1000)
+}
+
+/// A budget frozen under a name once a body has approved it; revisions are new versions
+model BudgetVersion {
+  id          Int      @id @default(autoincrement())
+  year        Int
+  name        String
+  validatedOn String
+  body        String   @default("") @db.VarChar(1000)
+  snapshot    String @db.MediumText
+  createdAt   DateTime @default(now())
+
+  @@index([year])
+}
+
 model InvestmentItem {
   id                Int         @id @default(autoincrement())
   family            String

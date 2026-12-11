@@ -34,6 +34,12 @@ export const modules: AppModule[] = [
 		paths: ['/conventions']
 	},
 	{
+		id: 'emprunts',
+		label: 'Emprunts',
+		description: 'Tableaux d’amortissement, capital restant dû et intérêts courus en fin d’année.',
+		paths: ['/emprunts']
+	},
+	{
 		id: 'ventes-externes',
 		label: 'Ventes d’un outil externe',
 		description: 'Reprise des commandes et paiements d’un outil de billetterie ou de réservation.',

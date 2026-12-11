@@ -280,6 +280,10 @@ async function issueDocument(tx: Tx, id: number) {
 		},
 		source(id)
 	);
+	if (document.kind === 'INVOICE' && document.sourceId) {
+		await carryDeposits(tx, document.sourceId, id);
+		await settle(tx, id);
+	}
 }
 
 export const issue = (id: number) => db().$transaction((tx) => issueDocument(tx, id));
@@ -323,6 +327,102 @@ const copyOf = (document: Loaded) => ({
 		)
 	}
 });
+
+/** Money received before the invoice exists: kept as an advance until the quote becomes an invoice */
+export const payDeposit = (id: number, payment: Payment) =>
+	db().$transaction(async (tx) => {
+		const quote = await inStatus(tx, id, 'ISSUED', 'ACCEPTED');
+		if (quote.kind !== 'QUOTE') throw new BusinessError('Un acompte se verse sur un devis.');
+		const before = await tx.invoicePayment.findMany({ where: { salesDocumentId: id } });
+		const left = remainingOf(quote.totalCents, before);
+		const amountCents = payment.amountCents ?? left;
+		if (amountCents <= 0 || amountCents > left) {
+			throw new BusinessError('L’acompte doit être positif et ne pas dépasser le total du devis.');
+		}
+		const entry = await post(
+			tx,
+			{
+				journal: treasuryJournal(payment.paymentMethod),
+				date: payment.paymentDate,
+				label: `Acompte ${quote.contact.name} - ${quote.subject}`,
+				pieceRef: quote.number!,
+				pieceDate: quote.issueDate,
+				lines: transfer(
+					{ accountCode: treasuryAccount(payment.paymentMethod) },
+					{ ...client(quote.contact), accountCode: accounts.customerAdvance },
+					amountCents
+				)
+			},
+			source(id)
+		);
+		return tx.invoicePayment.create({
+			data: {
+				salesDocumentId: id,
+				date: payment.paymentDate,
+				method: payment.paymentMethod,
+				amountCents,
+				reference: payment.paymentReference ?? '',
+				entryId: entry.id
+			}
+		});
+	});
+
+export const unpayDeposit = (id: number, paymentId: number) =>
+	db().$transaction(async (tx) => {
+		await inStatus(tx, id, 'ISSUED', 'ACCEPTED');
+		const payment = await tx.invoicePayment.findFirst({
+			where: { id: paymentId, salesDocumentId: id }
+		});
+		if (!payment) throw new BusinessError('Cet acompte n’existe plus.');
+		if (payment.entryId) await reverseSource(tx, source(id), ['BQ', 'CA'], [payment.entryId]);
+		await tx.invoicePayment.delete({ where: { id: paymentId } });
+	});
+
+/** The deposits of the quote become payments of its invoice, the advance being cleared against the customer */
+async function carryDeposits(tx: Tx, quoteId: number, invoiceId: number) {
+	const deposits = await tx.invoicePayment.findMany({ where: { salesDocumentId: quoteId } });
+	if (!deposits.length) return;
+	const invoice = await tx.salesDocument.findUniqueOrThrow({
+		where: { id: invoiceId },
+		include: { contact: true }
+	});
+	const covered = Math.min(
+		invoice.totalCents,
+		deposits.reduce((sum, deposit) => sum + deposit.amountCents, 0)
+	);
+	let left = covered;
+	for (const deposit of deposits) {
+		const amountCents = Math.min(deposit.amountCents, left);
+		if (amountCents <= 0) break;
+		left -= amountCents;
+		const entry = await post(
+			tx,
+			{
+				journal: 'OD',
+				date: invoice.issueDate,
+				label: `Acompte imputé ${invoice.contact.name} - ${invoice.subject}`,
+				pieceRef: invoice.number ?? '',
+				pieceDate: invoice.issueDate,
+				lines: transfer(
+					{ ...client(invoice.contact), accountCode: accounts.customerAdvance },
+					client(invoice.contact),
+					amountCents
+				)
+			},
+			source(invoiceId)
+		);
+		await tx.invoicePayment.create({
+			data: {
+				salesDocumentId: invoiceId,
+				date: deposit.date,
+				method: deposit.method,
+				amountCents,
+				reference: deposit.reference || 'Acompte',
+				entryId: entry.id
+			}
+		});
+	}
+}
 
 export async function invoiceFromQuote(id: number) {
 	return db().$transaction(async (tx) => {
@@ -439,7 +539,7 @@ export async function unpayInvoiceIn(tx: Tx, id: number, paymentId?: number) {
 	});
 	if (!payments.length) throw new BusinessError('Il n’y a aucun règlement à annuler.');
 	const entryIds = payments.flatMap((p) => (p.entryId ? [p.entryId] : []));
-	if (entryIds.length) await reverseSource(tx, source(id), ['BQ', 'CA'], entryIds);
+	if (entryIds.length) await reverseSource(tx, source(id), ['BQ', 'CA', 'OD'], entryIds);
 	await tx.invoicePayment.deleteMany({ where: { id: { in: payments.map((p) => p.id) } } });
 	await settle(tx, id);
 }

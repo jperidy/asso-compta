@@ -61,6 +61,8 @@
 	{/if}
 	<span class="flex flex-wrap gap-2 print:hidden">
 		<Button href="/budget/investissements" variant="secondary">Plan d’investissement</Button>
+		<Button href="/budget/hypotheses" variant="secondary">Hypothèses</Button>
+		<Button href="/budget/versions" variant="secondary">Versions validées</Button>
 	</span>
 </PageHeader>
 
