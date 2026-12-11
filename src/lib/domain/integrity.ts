@@ -64,6 +64,45 @@ export interface Finding {
 	count: number;
 	/** Technical references only (numbers, identifiers): no name, label or amount of the association */
 	refs: string[];
+	fixes: { label: string; href: string }[];
+}
+
+export interface RefLink {
+	text: string;
+	href?: string;
+}
+
+const fixesOf: Record<string, Finding['fixes']> = {
+	'cash-negative': [
+		{ label: 'Voir la caisse', href: '/caisse' },
+		{ label: 'Saisir les soldes d’ouverture', href: '/reglages/ouverture' }
+	],
+	'cash-waiting': [{ label: 'Expliquer la caisse', href: '/caisse/controles' }],
+	'purchase-duplicate': [{ label: 'Voir les dépenses', href: '/depenses' }],
+	'purchase-ledger': [{ label: 'Voir les dépenses', href: '/depenses' }],
+	'invoice-ledger': [{ label: 'Voir les ventes', href: '/ventes' }],
+	'sale-total': [{ label: 'Voir les ventes', href: '/ventes' }],
+	'document-numbering': [{ label: 'Voir les ventes', href: '/ventes' }],
+	'stale-match': [{ label: 'Traiter la banque', href: '/traiter/banque' }],
+	'agreement-short': [{ label: 'Voir les conventions', href: '/conventions' }],
+	'unknown-account': [{ label: 'Voir les comptes', href: '/reglages/comptes' }]
+};
+
+/** The page each reference points to, when it has one */
+export function linkRef(ref: string): RefLink[] {
+	const many = /^dépenses ([\d, ]+)$/.exec(ref);
+	if (many) {
+		return many[1]!
+			.split(',')
+			.map((id) => ({ text: `dépense ${id.trim()}`, href: `/depenses/${id.trim()}` }));
+	}
+	const single = /^(dépense|facture|devis|convention) (\d+)$/.exec(ref);
+	if (single) {
+		const base = { dépense: '/depenses', convention: '/conventions' }[single[1]!] ?? '/ventes';
+		return [{ text: ref, href: `${base}/${single[2]}` }];
+	}
+	if (/^le \d{4}-\d{2}-\d{2}$/.test(ref)) return [{ text: ref, href: '/caisse' }];
+	return [{ text: ref }];
 }
 
 /** Expenses that look entered twice: same supplier and amount, with the same invoice number or date */
@@ -100,7 +139,17 @@ function finding(
 	refs: string[]
 ): Finding[] {
 	if (!refs.length) return [];
-	return [{ code, severity, title, advice, count: refs.length, refs: refs.slice(0, shown) }];
+	return [
+		{
+			code,
+			severity,
+			title,
+			advice,
+			count: refs.length,
+			refs: refs.slice(0, shown),
+			fixes: fixesOf[code] ?? []
+		}
+	];
 }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -290,7 +339,7 @@ export function checkIntegrity(data: CheckData): Finding[] {
 			'cash-negative',
 			'warning',
 			'Caisse négative',
-			'La caisse ne peut pas contenir moins que zéro : un encaissement en espèces manque, ou une sortie est en trop. Comptez la caisse pour le constater.',
+			'La caisse ne peut pas contenir moins que zéro. Causes fréquentes : le solde de caisse au 1er janvier n’est pas saisi, ou des espèces ont été versées en banque avant d’avoir été encaissées dans l’application. Comptez la caisse pour le constater.',
 			[...negativeCash].sort().map((date) => `le ${date}`)
 		),
 		...finding(

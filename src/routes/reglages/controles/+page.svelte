@@ -4,6 +4,7 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
+	import { linkRef } from '#lib/domain/integrity';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 
 	let { data } = $props();
@@ -30,8 +31,24 @@
 			</p>
 			<p>{finding.advice}</p>
 			<ul class="list-disc pl-5 text-sm">
-				{#each finding.refs as ref (ref)}<li>{ref}</li>{/each}
+				{#each finding.refs as ref (ref)}
+					<li>
+						{#each linkRef(ref) as part, index (part.text)}
+							{#if index > 0},
+							{/if}
+							{#if part.href}<a href={part.href} class="text-primary underline">{part.text}</a>
+							{:else}{part.text}{/if}
+						{/each}
+					</li>
+				{/each}
 			</ul>
+			{#if finding.fixes.length}
+				<p class="flex flex-wrap gap-3">
+					{#each finding.fixes as fix (fix.href)}
+						<Button variant="secondary" href={fix.href}>{fix.label}</Button>
+					{/each}
+				</p>
+			{/if}
 			{#if finding.count > finding.refs.length}
 				<p class="text-muted text-sm">Et {finding.count - finding.refs.length} autre(s).</p>
 			{/if}
