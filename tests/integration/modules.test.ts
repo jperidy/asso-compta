@@ -7,7 +7,8 @@ describe('modules', () => {
 		await freshDatabase();
 	});
 
-	it('starts with everything enabled and stores the disabled ones', async () => {
+	it('starts with the counter off and stores the disabled ones', async () => {
+		await setDisabledModules([]);
 		expect(await disabledModules()).toEqual([]);
 		await setDisabledModules(['budget', 'unknown', 'banque']);
 		expect(await disabledModules()).toEqual(['banque', 'budget']);

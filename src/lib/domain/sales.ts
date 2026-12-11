@@ -25,5 +25,5 @@ export function formatQuantity(quantityHundredths: number, unit: string) {
 	return `${value.toLocaleString('fr-FR')} ${label}`;
 }
 
-export const formatNumber = (prefix: 'D' | 'F' | 'A' | '', year: string, sequence: number) =>
+export const formatNumber = (prefix: 'D' | 'F' | 'A' | 'T' | '', year: string, sequence: number) =>
 	`${prefix}${year}-${String(sequence).padStart(4, '0')}`;

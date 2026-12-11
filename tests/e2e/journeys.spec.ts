@@ -1225,7 +1225,7 @@ test('keeps the tax receipt of a gift', async () => {
 
 test('records a membership fee for a new member', async () => {
 	await page.goto('/operations/cotisations/nouvelle');
-	await page.getByText('Ajouter un nouvel adhérent').click();
+	await page.getByText('Ajouter un nouveau adhérent').click();
 	await field(/^Nom du nouveau adhérent/).fill('Lou Adhérent');
 	await field('Montant (€)').fill('25');
 	await field('Moyen de paiement').selectOption({ label: 'Virement' });
@@ -1233,6 +1233,26 @@ test('records a membership fee for a new member', async () => {
 	await expect(page.getByRole('status').first()).toContainText('Cotisation enregistrée');
 	await expect(page.getByRole('link', { name: 'Lou Adhérent' }).first()).toBeVisible();
 	await accessible();
+});
+
+test('sells at the counter once the module is enabled', async () => {
+	const off = await page.goto('/comptoir');
+	expect(off?.status()).toBe(404);
+	await page.goto('/reglages/modules');
+	await field('Caisse enregistreuse').check();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('enregistr');
+	await page.goto('/comptoir');
+	await accessible();
+	await field('Ajouter un : Initiation voile').click();
+	await field('Ajouter un : Initiation voile').click();
+	await expect(page.getByRole('status').filter({ hasText: 'Total' })).toContainText('48');
+	await page.getByLabel('Espèces').check();
+	await button('Encaisser').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('T');
+	await page.goto('/comptoir/journee');
+	await accessible();
+	await expect(page.getByText('1 vente(s)')).toBeVisible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

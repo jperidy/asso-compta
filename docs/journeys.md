@@ -245,6 +245,10 @@ Pour l'année en cours, le détail du budget montre la trésorerie estimée au 3
 
 Autres recettes > Cotisations enregistre chaque cotisation : l'adhérent (un contact, éventuellement créé sur place), la période couverte, le montant et le moyen de paiement. La recette est passée sur le compte 756 et la liste montre, pour l'année choisie, qui a payé, ainsi que les adhérents à jour aujourd'hui.
 
+## Caisse enregistreuse
+
+Module facultatif, désactivé par défaut : Réglages > Modules > Caisse enregistreuse. L'écran Caisse enregistreuse liste les produits du catalogue avec des boutons « − » et « + » (le champ numérique fonctionne aussi sans JavaScript), le moyen de paiement (espèces, carte, chèque, virement), la date (modifiable pour rattraper une vente) et un client facultatif (« Client de passage » par défaut). « Encaisser » crée une facture numérotée dans la série T (distincte de la série F), déjà réglée : les espèces vont en caisse (53), les cartes et virements attendent le relevé bancaire, les chèques restent en 5112 jusqu'à la remise. « Clôturer la journée » affiche les totaux du jour par moyen de paiement, les espèces attendues et un lien vers le comptage de caisse.
+
 ## Chercher dans les listes
 
 Dépenses, devis et factures, contacts, produits, recettes, catégories et achats prévus ont un champ

@@ -350,6 +350,8 @@ model SalesDocument {
   batchId             Int?
   batch               ImportBatch?     @relation(fields: [batchId], references: [id])
   payments            SalesPayment[]
+  /// Sold at the counter: numbered in its own series, one document per sale
+  counter             Boolean          @default(false)
 
   @@unique([externalSystem, externalRef])
 }

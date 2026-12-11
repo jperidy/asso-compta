@@ -46,6 +46,13 @@ export const modules: AppModule[] = [
 		paths: ['/ventes/import']
 	},
 	{
+		id: 'comptoir',
+		label: 'Caisse enregistreuse',
+		description:
+			'Ventes au comptoir (buvette, boissons, glaces) : une facture numérotée par vente.',
+		paths: ['/comptoir']
+	},
+	{
 		id: 'regularisations',
 		label: 'Régularisations de clôture',
 		description: 'Produits constatés d’avance et bons cadeaux non utilisés.',

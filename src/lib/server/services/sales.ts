@@ -231,7 +231,7 @@ const client = (contact: { id: number; name: string }): Party => ({
 async function issueDocument(tx: Tx, id: number) {
 	const document = await inStatus(tx, id, 'DRAFT');
 	const latest = await tx.salesDocument.findFirst({
-		where: { kind: document.kind, number: { not: null } },
+		where: { kind: document.kind, counter: document.counter, number: { not: null } },
 		orderBy: { issueDate: 'desc' }
 	});
 	if (document.kind !== 'QUOTE' && latest && document.issueDate < latest.issueDate) {
@@ -243,8 +243,9 @@ async function issueDocument(tx: Tx, id: number) {
 		throw new BusinessError('Ajoutez au moins un produit avant de valider le devis.');
 	}
 	const year = document.issueDate.slice(0, 4);
-	const sequence = await nextSequence(tx, `${document.kind}:${year}`);
-	const number = formatNumber(prefixOf(document.kind), year, sequence);
+	const series = document.counter ? 'COUNTER' : document.kind;
+	const sequence = await nextSequence(tx, `${series}:${year}`);
+	const number = formatNumber(document.counter ? 'T' : prefixOf(document.kind), year, sequence);
 	const organization = await tx.organization.findUniqueOrThrow({ where: { id: 1 } });
 	const { name, attention, address, zipCode, city, email, siret } = document.contact;
 	const issuer = {
@@ -574,3 +575,41 @@ export async function setSequenceStart(kind: SalesKind, year: string, next: numb
 	const key = `${kind}:${year}`;
 	await db().sequence.upsert({ where: { key }, create: { key, next }, update: { next } });
 }
+
+export interface CounterSale {
+	issueDate: string;
+	contactId: number;
+	categoryId: number;
+	lines: SaleLineInput[];
+	paymentMethod: Payment['paymentMethod'];
+}
+
+/** A sale at the counter: the document is created, numbered in its own series and paid in one go */
+export const sellAtCounter = (input: CounterSale) =>
+	db().$transaction(async (tx) => {
+		const { data, lines } = await prepare(tx, 'INVOICE', {
+			contactId: input.contactId,
+			categoryId: input.categoryId,
+			subject: 'Vente au comptoir',
+			issueDate: input.issueDate,
+			dueDate: input.issueDate,
+			activityStart: '',
+			activityEnd: '',
+			location: '',
+			participants: null,
+			minParticipants: null,
+			discountBasisPoints: 0,
+			notes: '',
+			lines: input.lines
+		});
+		if (data.totalCents <= 0) throw new BusinessError('Ajoutez au moins un article.');
+		const { id } = await tx.salesDocument.create({
+			data: { ...data, kind: 'INVOICE', counter: true, lines: { create: lines } }
+		});
+		await issueDocument(tx, id);
+		await payInvoiceIn(tx, id, {
+			paymentDate: input.issueDate,
+			paymentMethod: input.paymentMethod
+		});
+		return id;
+	});

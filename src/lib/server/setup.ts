@@ -26,7 +26,9 @@ export async function install(input: {
 			isAsset
 		});
 	await db().$transaction([
-		db().organization.create({ data: { id: 1, name: input.organizationName } }),
+		db().organization.create({
+			data: { id: 1, name: input.organizationName, disabledModules: 'comptoir' }
+		}),
 		db().account.createMany({
 			data: (accounts as string[][])
 				.filter(([code]) => code!.length >= 2)

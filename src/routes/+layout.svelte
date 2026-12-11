@@ -28,6 +28,7 @@
 					links: [
 						['/ventes?type=devis', 'Devis', 'quote'],
 						['/ventes?type=factures', 'Factures clients', 'invoice'],
+						['/comptoir', 'Caisse enregistreuse', 'invoice'],
 						['/operations', 'Autres recettes', 'invoice']
 					]
 				},

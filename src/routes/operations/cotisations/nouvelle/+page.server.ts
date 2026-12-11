@@ -1,15 +1,6 @@
 import { today } from '#lib/domain/dates';
 import { redirectWith } from '#lib/server/flash';
-import {
-	action,
-	date,
-	id,
-	optionalId,
-	parse,
-	pastDate,
-	paymentMethod,
-	text
-} from '#lib/server/forms';
+import { action, date, optionalId, parse, pastDate, paymentMethod, text } from '#lib/server/forms';
 import { positiveAmount } from '#lib/server/operation-form';
 import { resolveContact } from '#lib/server/purchase-form';
 import { listContacts } from '#lib/server/services/directory';
