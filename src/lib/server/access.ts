@@ -30,6 +30,7 @@ const formPages = [
 	/^\/budget\/hypotheses\/calculs\/nouveau$/,
 	/^\/budget\/versions\/valider$/,
 	/^\/budget\/activites\/(comptes|budget)$/,
+	/^\/budget\/reste$/,
 	/^\/operations\/(recette|mouvement|\d+)$/,
 	/^\/budget\/postes\/(nouveau|\d+)$/,
 	/^\/banque\/(importer|comptes|virements)$/

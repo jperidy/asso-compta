@@ -419,7 +419,8 @@ export const manual: ManualChapter[] = [
 				points: [
 					'Une dépense mal classée se corrige sur la dépense.',
 					'Des factures ou des opérations non saisies faussent le réalisé : traitez-les d’abord.',
-					'Le reste prévu s’estime d’après les années passées, sinon d’après le budget.'
+					'Le reste prévu s’estime d’après les années passées, sinon d’après le budget.',
+					'Une estimation fausse (remboursement exceptionnel de l’an passé, par exemple) se corrige : sur « Budget », touchez le montant de la colonne « Reste prévu ».'
 				]
 			}
 		]

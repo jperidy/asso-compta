@@ -74,7 +74,9 @@ the reversal is dated today.
   and 7 into account 120 or 129) is left out.
 - Expected remainder: what the three previous years with dated entries booked after the same date,
   weighted 5, 3, 2, year-end entries included. Accounting dates being steady, no smoothing. It
-  also replays one-off year-end entries (a deferred refund, for instance): it is an estimate.
+  also replays one-off year-end entries (a deferred refund, for instance): it is an estimate. The
+  user can replace it line by line for the year in progress (`LandingAdjustment`); what is booked
+  afterwards is taken off the typed figure.
 - Without a dated past year, the remainder is what misses to reach the budget. Depreciation and
   released grants take the amount typed in the budget, unless it is zero.
 

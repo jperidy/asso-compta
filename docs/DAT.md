@@ -80,7 +80,7 @@ Le budget « comptable » (atterrissage) se calcule à la lecture, à partir des
 et 7, du budget saisi et des années reprises. `PastAmount` garde les montants par compte des années
 tenues avant l’application (fichier des écritures du cabinet) : ce ne sont pas des écritures, et
 l’année en cours ne s’y reprend pas. `ActivityAccount` regroupe les comptes de ventes par activité,
-`ActivityBudget` porte leur budget. La trésorerie se calcule à partir des opérations bancaires ; les
+`ActivityBudget` porte leur budget. `LandingAdjustment` garde le reste prévu corrigé à la main d’un poste. La trésorerie se calcule à partir des opérations bancaires ; les
 virements entre comptes (58) sont écartés de l’historique.
 
 ### Inventaire

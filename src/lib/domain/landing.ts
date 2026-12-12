@@ -55,6 +55,20 @@ export function byPrefix<T>(map: Map<string, T>, code: string) {
 	return undefined;
 }
 
+export interface Correction {
+	/** What was still expected when the figure was typed */
+	remainingCents: number;
+	/** What the books held at that time */
+	actualCents: number;
+}
+
+/** What has been booked since a typed remainder is taken off it, never turning it around */
+export function correctedRemaining({ remainingCents, actualCents }: Correction, actual: number) {
+	const booked = actual - actualCents;
+	if (booked * remainingCents <= 0) return remainingCents;
+	return Math.abs(booked) < Math.abs(remainingCents) ? remainingCents - booked : 0;
+}
+
 export interface Flow {
 	date: string;
 	amountCents: number;

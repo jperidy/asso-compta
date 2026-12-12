@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extendHistory } from '#lib/domain/bank';
 import { forecastCurve, monthPosition, smoothPath, yearCurve } from '#lib/domain/chart';
-import { byPrefix, remainingCents, roleOfAccount } from '#lib/domain/landing';
+import { byPrefix, correctedRemaining, remainingCents, roleOfAccount } from '#lib/domain/landing';
 import { readPastAccounts } from '#lib/domain/past-accounts';
 
 const noHistory = { flows: [], years: [] };
@@ -145,5 +145,16 @@ describe('treasury curves', () => {
 		// A flat stretch stays flat
 		expect(path).toContain('C10,0 20,0 30,0');
 		expect(smoothPath([])).toBe('');
+	});
+});
+
+describe('a typed remainder', () => {
+	const typed = { remainingCents: -5000, actualCents: -10000 };
+	it('shrinks by what is booked afterwards, without turning around', () => {
+		expect(correctedRemaining(typed, -10000)).toBe(-5000);
+		expect(correctedRemaining(typed, -12000)).toBe(-3000);
+		expect(correctedRemaining(typed, -20000)).toBe(0);
+		expect(correctedRemaining(typed, -9000)).toBe(-5000);
+		expect(correctedRemaining({ remainingCents: 0, actualCents: 100 }, 900)).toBe(0);
 	});
 });

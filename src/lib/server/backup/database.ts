@@ -65,7 +65,8 @@ export const models = [
 	'budget',
 	'pastAmount',
 	'activityAccount',
-	'activityBudget'
+	'activityBudget',
+	'landingAdjustment'
 ] as const;
 
 // Rows may reference an earlier row of their own table

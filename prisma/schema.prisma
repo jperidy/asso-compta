@@ -1015,6 +1015,15 @@ model ActivityAccount {
   activity    String
 }
 
+model LandingAdjustment {
+  year           Int
+  key            String
+  remainingCents Int
+  actualCents    Int
+
+  @@id([year, key])
+}
+
 model ActivityBudget {
   year        Int
   activity    String

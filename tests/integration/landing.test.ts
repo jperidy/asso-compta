@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '#lib/server/db';
 import * as activities from '#lib/server/services/activities';
 import * as budget from '#lib/server/services/budget';
-import { landingReport } from '#lib/server/services/landing';
+import { landingReport, saveRemaining } from '#lib/server/services/landing';
 import { recordManualEntry } from '#lib/server/services/manual-entries';
 import * as past from '#lib/server/services/past-accounts';
 import { freshDatabase } from './setup';
@@ -113,6 +113,23 @@ describe('where the year should end', () => {
 		await expect(activities.saveActivities(new Map([['6411', 'Paie']]))).rejects.toThrow(
 			'compte de ventes'
 		);
+	});
+
+	it('takes the typed remainder over the proposed one', async () => {
+		const key = (await row('Paie')).key;
+		await saveRemaining(2026, key, -10000);
+		expect(await row('Paie')).toMatchObject({
+			remainingCents: -10000,
+			proposedCents: -70000,
+			corrected: true,
+			forecastCents: -210000
+		});
+		await entry('2026-02-12', '6411', '421', 4000);
+		expect(await row('Paie')).toMatchObject({ remainingCents: -6000, forecastCents: -210000 });
+		await saveRemaining(2026, key, null);
+		expect(await row('Paie')).toMatchObject({ corrected: false, remainingCents: -70000 });
+		await expect(saveRemaining(2025, key, 0)).rejects.toThrow('année en cours');
+		await expect(saveRemaining(2026, 'line:999', 0)).rejects.toThrow('année en cours');
 	});
 
 	it('refuses the year in progress and forgets a removed one', async () => {

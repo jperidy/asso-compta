@@ -11,9 +11,11 @@
 		/** Sales budget when it is not split between activities */
 		sales?: { budgetCents: number | null; byActivity: boolean };
 		current: boolean;
+		/** Whether the reader may correct what is still to come */
+		editable?: boolean;
 	}
 
-	let { caption, year, rows, sign, sales, current }: Props = $props();
+	let { caption, year, rows, sign, sales, current, editable = false }: Props = $props();
 
 	const sum = (list: LandingRow[], column: (row: LandingRow) => number) =>
 		list.reduce((total, row) => total + column(row), 0);
@@ -44,7 +46,8 @@
 	actual: number,
 	remaining: number,
 	forecast: number,
-	strong: boolean
+	strong: boolean,
+	row?: LandingRow
 )}
 	<tr class={['border-line border-b', strong && 'bg-surface font-semibold']}>
 		<th scope="row" class={['px-2 py-2 text-left', !strong && 'font-normal']}>{name}</th>
@@ -54,7 +57,20 @@
 		</td>
 		<td class="px-2 text-right whitespace-nowrap tabular-nums">{shown(actual)}</td>
 		{#if current}
-			<td class="px-2 text-right whitespace-nowrap tabular-nums">{shown(remaining)}</td>
+			<td class="px-2 text-right whitespace-nowrap tabular-nums">
+				{#if row && editable}
+					<a
+						href="/budget/reste?annee={year}&poste={encodeURIComponent(row.key)}"
+						class="inline-block min-h-6 underline print:no-underline"
+						aria-label="{shown(remaining)}, corriger le reste prévu : {name}"
+					>
+						{shown(remaining)}
+					</a>
+				{:else}
+					{shown(remaining)}
+				{/if}
+				{#if row?.corrected}<span class="text-muted block text-xs">corrigé</span>{/if}
+			</td>
 		{/if}
 		<td class="px-2 text-right font-semibold whitespace-nowrap tabular-nums">{shown(forecast)}</td>
 		<td class="px-2 text-right whitespace-nowrap tabular-nums">{@render gap(forecast, budget)}</td>
@@ -98,7 +114,8 @@
 					row.actualCents,
 					row.remainingCents,
 					row.forecastCents,
-					false
+					false,
+					row
 				)}
 			{/each}
 			{#if sales}{@render total('Chiffre d’affaires', subtotal, sales.budgetCents)}{/if}
@@ -110,7 +127,8 @@
 					row.actualCents,
 					row.remainingCents,
 					row.forecastCents,
-					false
+					false,
+					row
 				)}
 			{/each}
 			{@render total(`Total ${caption.toLowerCase()}`, rows, budgeted || null)}

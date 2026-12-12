@@ -44,6 +44,7 @@ même une page pour ajouter ou modifier.
 - **Où finira l’année** : Budget (d’après la comptabilité) > atterrissage, « Pour 100 € gagnés »
   (5 dernières années, budget et atterrissage), cascades du résultat et de l’EBE, produits et charges
   par poste : réalisé, reste prévu, atterrissage, écart au budget > Imprimer.
+  Un reste prévu faux se corrige en touchant son montant (ou revient au calcul proposé).
 - **Aura-t-on assez d’argent** : Budget > Trésorerie (d’après la banque) > solde estimé au 31/12 >
   courbes par année (cocher les années à comparer, l’année en cours plus épaisse, prévision en
   pointillé), activité, subventions, comptes. « Reste de l’année estimé d’après » : 3 dernières

@@ -2,6 +2,7 @@ import { comparableYears } from '#lib/domain/budget';
 import { today } from '#lib/domain/dates';
 import {
 	byPrefix,
+	correctedRemaining,
 	isProductRole,
 	landingRoles,
 	remainingCents,
@@ -12,6 +13,7 @@ import {
 import { isNonCash, roles, type Role } from '#lib/domain/statement';
 import type { YearRoles } from '#lib/domain/charts';
 import { db } from '../db';
+import { BusinessError } from '../errors';
 import { listBudgetLines } from './budget';
 
 export interface LandingRow {
@@ -22,6 +24,9 @@ export interface LandingRow {
 	budgetCents: number | null;
 	actualCents: number;
 	remainingCents: number;
+	/** The remainder the application proposes, whether or not it was corrected */
+	proposedCents: number;
+	corrected: boolean;
 	forecastCents: number;
 }
 
@@ -42,27 +47,37 @@ const sum = (flows: Flow[]) => flows.reduce((total, flow) => total + flow.amount
  * years for what is still to come. Amounts are signed, expenses negative.
  */
 export async function landingReport(requested?: number) {
-	const [lines, budgets, activityBudgets, activities, accounts, journal, past, lastOperation] =
-		await Promise.all([
-			listBudgetLines(),
-			db().budget.findMany(),
-			db().activityBudget.findMany(),
-			db().activityAccount.findMany(),
-			db().account.findMany({ select: { code: true, label: true, budgetLineId: true } }),
-			db().journalLine.findMany({
-				where: {
-					OR: [{ accountCode: { startsWith: '6' } }, { accountCode: { startsWith: '7' } }]
-				},
-				select: {
-					accountCode: true,
-					debitCents: true,
-					creditCents: true,
-					entry: { select: { date: true } }
-				}
-			}),
-			db().pastAmount.findMany(),
-			db().bankTransaction.aggregate({ _max: { date: true } })
-		]);
+	const [
+		lines,
+		budgets,
+		activityBudgets,
+		activities,
+		accounts,
+		journal,
+		past,
+		lastOperation,
+		adjustments
+	] = await Promise.all([
+		listBudgetLines(),
+		db().budget.findMany(),
+		db().activityBudget.findMany(),
+		db().activityAccount.findMany(),
+		db().account.findMany({ select: { code: true, label: true, budgetLineId: true } }),
+		db().journalLine.findMany({
+			where: {
+				OR: [{ accountCode: { startsWith: '6' } }, { accountCode: { startsWith: '7' } }]
+			},
+			select: {
+				accountCode: true,
+				debitCents: true,
+				creditCents: true,
+				entry: { select: { date: true } }
+			}
+		}),
+		db().pastAmount.findMany(),
+		db().bankTransaction.aggregate({ _max: { date: true } }),
+		db().landingAdjustment.findMany()
+	]);
 	const booked: Booked[] = journal.map((line) => ({
 		date: line.entry.date,
 		accountCode: line.accountCode,
@@ -189,13 +204,17 @@ export async function landingReport(requested?: number) {
 				isNonCash(role) && !known(year - 1)
 					? (before?.actualCents ?? before?.amountCents ?? 0)
 					: sum(previous.get(key) ?? []);
-			const remaining = finished
+			const proposed = finished
 				? aheadCents
 				: remainingCents(
 						{ actualCents, aheadCents, budgetCents, typedCents: typed },
 						{ flows: replay.get(key) ?? [], years: replayed },
 						cutoff
 					);
+			const correction = finished
+				? undefined
+				: adjustments.find((a) => a.year === year && a.key === key);
+			const remaining = correction ? correctedRemaining(correction, actualCents) : proposed;
 			return {
 				key,
 				name,
@@ -204,10 +223,14 @@ export async function landingReport(requested?: number) {
 				budgetCents,
 				actualCents,
 				remainingCents: remaining,
+				proposedCents: proposed,
+				corrected: Boolean(correction),
 				forecastCents: actualCents + remaining
 			};
 		})
-		.filter((r) => r.previousCents || r.budgetCents || r.actualCents || r.forecastCents);
+		.filter(
+			(r) => r.previousCents || r.budgetCents || r.actualCents || r.forecastCents || r.corrected
+		);
 
 	const typedRevenue = activityBudgets.filter((b) => b.year === year);
 	const revenueLines = budgets.filter(
@@ -292,4 +315,23 @@ export async function landingReport(requested?: number) {
 		replayed: finished ? [] : replayed,
 		series
 	};
+}
+
+/** Replaces the proposed remainder of a line of the year in progress; null goes back to it */
+export async function saveRemaining(year: number, key: string, cents: number | null) {
+	const report = await landingReport(year);
+	const row = report.rows.find((r) => r.key === key);
+	if (!report.current || !row) {
+		throw new BusinessError('Seul le reste prévu de l’année en cours se corrige.');
+	}
+	if (cents === null) {
+		await db().landingAdjustment.deleteMany({ where: { year, key } });
+		return;
+	}
+	const data = { remainingCents: cents, actualCents: row.actualCents };
+	await db().landingAdjustment.upsert({
+		where: { year_key: { year, key } },
+		create: { year, key, ...data },
+		update: data
+	});
 }

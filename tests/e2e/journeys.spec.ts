@@ -614,6 +614,21 @@ test('takes over a past year, groups sales and compares the treasury years', asy
 		page.getByRole('table', { name: 'Produits' }).getByRole('row', { name: /^École de voile/ })
 	).toContainText('1 500,00'.replace(' ', '\u202f'));
 
+	await page.goto('/budget');
+	const correct = page.getByRole('link', { name: /corriger le reste prévu/ }).first();
+	const line = (await correct.getAttribute('href'))!;
+	await correct.click();
+	await field('Reste prévu retenu (€)').fill('123,45');
+	await accessible();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('Reste prévu corrigé');
+	await expect(page.getByText('corrigé', { exact: true })).toBeVisible();
+	await page.goto(line);
+	await button('Reprendre le calcul proposé').click();
+	await expect(page.getByRole('status')).toContainText('Calcul proposé rétabli');
+	await expect(page.getByText('corrigé', { exact: true })).toHaveCount(0);
+	await page.goto('/budget?annee=2027');
+
 	await page.getByRole('link', { name: 'Trésorerie', exact: true }).first().click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Trésorerie');
 	const table = page.getByRole('table', { name: /Solde des comptes en fin de mois/ });
