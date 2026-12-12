@@ -24,7 +24,9 @@ describe('adding the application to a phone', () => {
 
 	it('is announced by every page, iPhones included', () => {
 		expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
-		expect(html).toContain('<link rel="apple-touch-icon" href="/app-icons/apple-touch-icon.png" />');
+		expect(html).toContain(
+			'<link rel="apple-touch-icon" href="/app-icons/apple-touch-icon.png" />'
+		);
 		expect(html).toContain('<meta name="apple-mobile-web-app-title" content="Compta" />');
 	});
 });
