@@ -40,7 +40,8 @@ export async function attach(
 		| { agreementId: number }
 		| { draftId: number }
 		| { receiptId: number }
-		| { productId: number },
+		| { productId: number }
+		| { journalEntryId: number },
 	file: File,
 	{ isPhoto = false } = {}
 ) {

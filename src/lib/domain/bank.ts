@@ -66,6 +66,34 @@ export function sumHistories(histories: ReturnType<typeof balanceHistory>[]) {
 		.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/**
+ * Carries a total history back to a date where not every account was followed. Money moved
+ * between the association's own accounts does not change the total, so only what came from or
+ * went outside is undone, from an anchor date on; what the missing accounts received directly
+ * (interest) is not known.
+ */
+export function extendHistory(
+	history: { date: string; balanceCents: number }[],
+	outside: DatedAmount[],
+	since: string,
+	anchor = history[0]?.date ?? ''
+) {
+	const from = history.findIndex((point) => point.date >= anchor);
+	const known = history.slice(from < 0 ? -1 : from);
+	const start = known[0];
+	if (!start || since >= start.date) return history;
+	const daily = new Map<string, number>();
+	for (const line of outside) daily.set(line.date, (daily.get(line.date) ?? 0) + line.amountCents);
+	const earlier: typeof history = [];
+	let balance = start.balanceCents;
+	for (let date = start.date; date > since;) {
+		balance -= daily.get(date) ?? 0;
+		date = addDays(date, -1);
+		earlier.push({ date, balanceCents: balance });
+	}
+	return [...earlier.reverse(), ...known];
+}
+
 export const lineStates = {
 	'a-traiter': 'À traiter',
 	rapprochee: 'Rapprochée',

@@ -17,8 +17,16 @@
 	const years = $derived(points.flatMap((point) => hundred(point) ?? []));
 	const spent = (values: number[]) => values.slice(0, 4).reduce((sum, cents) => sum + cents, 0);
 	const scale = $derived(Math.max(10_000, ...years.map((year) => spent(year.values))));
+	const name = (year: (typeof years)[number]) => year.label ?? String(year.year);
+	const long = $derived(years.some((year) => year.label));
+	// A part nobody has is not worth a legend entry
+	const parts = $derived(
+		hundredParts
+			.map((part, index) => ({ part, index }))
+			.filter(({ index }) => index === 4 || years.some((year) => year.values[index]))
+	);
 	const label = (year: (typeof years)[number]) =>
-		`${year.year}${year.forecast ? ' (prévision)' : ''}${year.partial ? ' (incomplète)' : ''}`;
+		`${name(year)}${year.forecast ? ' (prévision)' : ''}${year.partial ? ' (incomplète)' : ''}`;
 	const tip = (year: (typeof years)[number]) =>
 		[
 			`${label(year)} : sur 100 € gagnés`,
@@ -32,7 +40,7 @@
 	<figure class="flex min-w-0 flex-col gap-3">
 		<figcaption class="sr-only">Répartition de 100 € gagnés, année par année</figcaption>
 		<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-			{#each hundredParts as part, index (part)}
+			{#each parts as { part, index } (part)}
 				<li class="flex items-center gap-1.5">
 					<span class={['size-3 rounded-sm [print-color-adjust:exact]', colours[index]!.swatch]}
 					></span>
@@ -41,10 +49,16 @@
 			{/each}
 		</ul>
 		<ChartTip class="flex flex-col gap-1">
-			{#each years as year (year.year)}
-				<div class="grid grid-cols-[3.5rem_1fr] items-center gap-2" data-tip={tip(year)}>
+			{#each years as year (name(year))}
+				<div
+					class={[
+						'grid items-center gap-2',
+						long ? 'grid-cols-[7.5rem_1fr]' : 'grid-cols-[3.5rem_1fr]'
+					]}
+					data-tip={tip(year)}
+				>
 					<span class="text-muted text-xs">
-						{year.year}{year.forecast ? '*' : ''}{year.partial ? '°' : ''}
+						{name(year)}{year.forecast ? '*' : ''}{year.partial ? '°' : ''}
 					</span>
 					<svg class="h-8 w-full [print-color-adjust:exact]" aria-hidden="true">
 						{#each year.values as cents, part (part)}
@@ -88,21 +102,21 @@
 				<thead>
 					<tr class="border-line border-b">
 						<th scope="col" class="text-left">Année</th>
-						{#each hundredParts as part (part)}
+						{#each parts as { part } (part)}
 							<th scope="col" class="px-2 text-right">{part}</th>
 						{/each}
 					</tr>
 				</thead>
 				<tbody>
-					{#each years as year (year.year)}
+					{#each years as year (name(year))}
 						<tr class="border-line border-b">
 							<th scope="row" class="py-1 text-left font-normal whitespace-nowrap">
 								{label(year)}
 							</th>
-							{#each year.values as cents, part (part)}
+							{#each parts as { index } (index)}
+								{@const cents = year.values[index]!}
 								<td class="px-2 text-right whitespace-nowrap tabular-nums">
-									{#if part === 4 && cents < 0}Déficit
-									{/if}{formatEuros(cents)}
+									{index === 4 && cents < 0 ? 'Déficit ' : ''}{formatEuros(cents)}
 								</td>
 							{/each}
 						</tr>

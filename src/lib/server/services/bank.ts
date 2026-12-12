@@ -1,6 +1,7 @@
 import { accounts, transfer } from '#lib/domain/accounting';
 import {
 	balanceHistory,
+	extendHistory,
 	bestRule,
 	loanSplit,
 	matchesPattern,
@@ -176,6 +177,37 @@ export async function overview() {
 		})),
 		history
 	};
+}
+
+/** The total of the accounts from the first operation known, for comparing years */
+export async function longHistory() {
+	const [{ history }, operations, internal] = await Promise.all([
+		overview(),
+		db().bankTransaction.findMany({
+			select: { date: true, amountCents: true, budgetLineId: true }
+		}),
+		db().account.findMany({
+			where: { code: { startsWith: '58' }, budgetLineId: { not: null } },
+			select: { budgetLineId: true }
+		})
+	]);
+	// Lines sorted under an internal transfer account move money from one pocket to the other
+	const own = new Set(internal.map((account) => account.budgetLineId));
+	const first = operations.reduce(
+		(min, line) => (min && min < line.date ? min : line.date),
+		history[0]?.date ?? ''
+	);
+	// Accounts taken over late: restart from a year end, once transfers under way have landed
+	const late = history[0] && first < history[0].date;
+	const anchor = late ? `${history[0]!.date.slice(0, 4)}-12-31` : undefined;
+	const points = extendHistory(
+		history,
+		operations.filter((line) => !own.has(line.budgetLineId)),
+		first,
+		anchor
+	);
+	const end = anchor && history.find((point) => point.date >= anchor)?.date;
+	return { points, completeSince: late ? (end ?? history.at(-1)!.date) : null };
 }
 
 export async function renameAccount(id: number, name: string) {

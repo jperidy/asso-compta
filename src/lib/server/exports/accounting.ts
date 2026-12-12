@@ -130,14 +130,19 @@ export async function attachmentsFor(from: string, to: string) {
 		where: {
 			OR: [
 				{ purchase: { invoiceDate: { gte: from, lte: to }, cancelledAt: null } },
-				{ salesDocument: { issueDate: { gte: from, lte: to } } }
+				{ salesDocument: { issueDate: { gte: from, lte: to } } },
+				{ journalEntry: { date: { gte: from, lte: to } } }
 			]
 		},
-		include: { purchase: true, salesDocument: true }
+		include: { purchase: true, salesDocument: true, journalEntry: true }
 	});
 	const files: Record<string, Uint8Array> = {};
 	for (const attachment of attachments) {
-		const number = attachment.purchase?.number ?? attachment.salesDocument?.number ?? 'sans-numero';
+		const number =
+			attachment.purchase?.number ??
+			attachment.salesDocument?.number ??
+			attachment.journalEntry?.pieceRef ??
+			'sans-numero';
 		files[`justificatifs/${number}_${attachment.id}_${attachment.fileName}`] = await storage().get(
 			attachment.storageKey
 		);

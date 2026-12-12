@@ -62,10 +62,25 @@ the reversal is dated today.
   carries `CAP` and `INT` figures adding up to the amount.
 - A payment recorded within a day of a single operation of the same amount counts as obvious.
 
+## Budget: where the accounting year should end
+
+- The « Budget » page is built from the books (accrual basis), so it agrees with the accounts:
+  `landingReport`. « Trésorerie » and « Détail et saisie » are built from bank operations.
+- Accounts are placed by class (6 expenses, 7 products; 70 sales, 74 subsidies, 747 and 777
+  released investment grants: see the chart of ANC 2018-06 above). Sales are grouped by activity,
+  the rest by the budget line of the account.
+- Past years kept outside the application are taken over from the FEC (art. A47 A-1 above), or from
+  yearly totals per account. They create no entry. The entry that closes a year (it moves classes 6
+  and 7 into account 120 or 129) is left out.
+- Expected remainder: what the three previous years with dated entries booked after the same date,
+  weighted 5, 3, 2, year-end entries included. Accounting dates being steady, no smoothing. It
+  also replays one-off year-end entries (a deferred refund, for instance): it is an estimate.
+- Without a dated past year, the remainder is what misses to reach the budget. Depreciation and
+  released grants take the amount typed in the budget, unless it is zero.
+
 ## Budget and history
 
-- The budget page is a management income statement built from bank operations (cash basis): no
-  accrual, so it differs from the accountant's accounts.
+- The bank side of the budget is a management income statement on a cash basis: no accrual.
 - Each budget line has a role placing it in the cascade (`src/lib/domain/statement.ts`): gross margin,
   added value, EBE, operating, current and net result, then self-financing capacity (CAF) and
   treasury change.
@@ -85,6 +100,12 @@ the reversal is dated today.
   against "previous year, exact date", the mean error on EBE fell by about 12 % and the bias nearly
   vanished. The remaining error stays large: it comes from real differences between years, so the
   forecast is an order of magnitude, not a promise. The previous year alone can still be selected.
+- The yearly treasury curves reach back to the first operation known. Before every account was
+  followed, the total is the balance on a 31 December minus what came from or went outside since:
+  lines sorted under an account 58 (internal transfers, chart of ANC 2014-03) are left aside.
+  Interest received by the accounts not yet followed is missing.
+- The curves are monotone cubic interpolations (Fritsch and Carlson, SIAM J. Numer. Anal. 17, 1980):
+  a rounded line never goes beyond the balances it joins.
 - Imported history creates no journal entry and cannot be booked.
 - The investment plan creates no entry. Its depreciation is a straight-line indication, one full
   year, per year of purchase.
@@ -227,6 +248,16 @@ All the accounts below come from the chart of accounts of the application and ha
 - **Depreciation** (`/exports/amortissements`): straight line from the inventory schedule, one OD entry at the end of the year, debit 6811, credit 28 followed by the digits of the asset account (2154 gives 28154). Not reversed on the first day of the next year.
 - **Waiving an expense claim** (abandon de frais): the debt to the person (467) is settled against 75412 "Abandons de frais par les bénévoles", through a payment of method `WAIVER`. The tax receipt is not produced by the application.
 - **Period lock**: no entry can be posted, reversed or reconciled on or before the locked date; a bank statement with new lines inside the lock is refused.
+
+## Entries typed by hand
+
+Journal OD, source `MANUAL`, immutable and cancelled by reversal like any other. Accounts 53 and 512,
+and any account fed by a bank statement, are refused: their balances are checked against the cash box
+and the statement. The optional reversal (extourne) is dated the first day of the next fiscal year.
+The templates use 486 (prepaid expenses), 408 (invoices not yet received), 487 (deferred income), 418
+(sales not yet invoiced) and 120 to 110 (allocation of a surplus), all from the chart of accounts of
+the application; the allocation is the general assembly's decision. Class 8 accounts are neither part
+of the result nor carried forward. To be confirmed by the accountant.
 
 ## To be confirmed by an accountant
 

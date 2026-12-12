@@ -18,6 +18,7 @@ const formPages = [
 	/^\/operations\/recus\/\d+$/,
 	/^\/operations\/recus\/\d+\/generer$/,
 	/^\/exports\/subventions\/nouvelle$/,
+	/^\/exports\/od\/(nouvelle|\d+\/justificatifs)$/,
 	/^\/operations\/cotisations\/nouvelle$/,
 	/^\/exports\/validation$/,
 	/^\/emprunts\/(nouveau|\d+\/(modifier|echeances))$/,
@@ -25,6 +26,7 @@ const formPages = [
 	/^\/budget\/(investissements|financeurs|hypotheses)\/(nouveau|\d+)$/,
 	/^\/budget\/hypotheses\/calculs\/nouveau$/,
 	/^\/budget\/versions\/valider$/,
+	/^\/budget\/activites\/(comptes|budget)$/,
 	/^\/operations\/(recette|mouvement|\d+)$/,
 	/^\/budget\/postes\/(nouveau|\d+)$/,
 	/^\/banque\/(importer|comptes|virements)$/
@@ -37,6 +39,7 @@ export function requiredAccess(path: string, method: string): Access {
 	// Taking sales over writes the books in bulk
 	if (path === '/ventes/import') return 'admin';
 	if (path === '/inventaire/import') return 'admin';
+	if (path === '/budget/historique/importer') return 'admin';
 	if (formPages.some((page) => page.test(path))) return 'write';
 	if (path === '/profil' || path === '/deconnexion' || method === 'GET' || method === 'HEAD')
 		return 'read';

@@ -15,6 +15,7 @@ Chaque ligne dit ce qui sort de la liste. On retire la ligne quand c’est fait.
 
 | Sujet                      | État                                                    | Sortie                                     |
 | -------------------------- | ------------------------------------------------------- | ------------------------------------------ |
+| Reports à nouveau          | Le détail par client et fournisseur n’est pas repris    | Reporter par tiers                         |
 | Bilan                      | L’application n’en produit pas                          | Hors périmètre tant que le cabinet le fait |
 | Compte bancaire            | Un seul compte courant (512) pour le rapprochement      | Plusieurs comptes                          |
 | Paiement en plusieurs fois | Ne se rapproche pas avec plusieurs opérations bancaires | Rapprochement multiple                     |

@@ -443,6 +443,8 @@ model Attachment {
   draft           ExpenseDraft?    @relation(fields: [draftId], references: [id], onDelete: SetNull)
   productId       Int?
   product         Product?         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  journalEntryId  Int?
+  journalEntry    JournalEntry?    @relation(fields: [journalEntryId], references: [id])
   fileName        String
   mimeType        String
   size            Int
@@ -523,6 +525,7 @@ model JournalEntry {
   reversesId   Int?          @unique
   reverses     JournalEntry? @relation("Reversal", fields: [reversesId], references: [id])
   reversedBy   JournalEntry? @relation("Reversal")
+  attachments  Attachment[]
   createdAt    DateTime      @default(now())
   lines        JournalLine[]
 
@@ -989,4 +992,33 @@ model SupplierAlias {
   pattern   String
 
   @@unique([contactId, pattern])
+}
+
+/// Income and expenses of a year kept outside the application, taken over from the accountant
+model PastAmount {
+  id          Int     @id @default(autoincrement())
+  year        Int
+  date        String
+  /// False when only the yearly figure is known
+  dated       Boolean
+  accountCode String
+  label       String  @default("")
+  /// Credit minus debit: an expense is negative
+  amountCents Int
+
+  @@index([year])
+}
+
+/// The activity a sales account belongs to in the budget
+model ActivityAccount {
+  accountCode String @id
+  activity    String
+}
+
+model ActivityBudget {
+  year        Int
+  activity    String
+  amountCents Int
+
+  @@id([year, activity])
 }

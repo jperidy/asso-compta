@@ -117,10 +117,20 @@ export const help: { section: string; items: { question: string; steps: string[]
 			{
 				question: 'Je veux suivre et préparer le budget',
 				steps: [
-					'Menu « Budget » : comparez le réalisé, l’an passé et le budget par poste.',
+					'Menu « Budget » : d’après la comptabilité, où en est l’année et où elle devrait finir.',
+					'Onglet « Trésorerie » : d’après la banque, l’argent disponible et les années comparées.',
+					'Onglet « Détail et saisie » : le montant de chaque poste.',
 					'Saisissez les montants, dépenses en négatif, puis « Enregistrer le budget ».',
 					'Pour l’an prochain, pré-remplissez avec l’atterrissage puis ajustez.',
 					'Les achats prévus se notent dans « Plan d’investissement ».'
+				]
+			},
+			{
+				question: 'Je veux comparer avec les années passées',
+				steps: [
+					'« Budget » > « Années passées » > « Reprendre une année » (administrateurs).',
+					'Choisissez le fichier des écritures (FEC) de votre expert-comptable.',
+					'Les ventes se regroupent par activité dans « Budget » > « Activités ».'
 				]
 			}
 		]
@@ -150,6 +160,15 @@ export const help: { section: string; items: { question: string; steps: string[]
 	{
 		section: 'Comptabilité et administration',
 		items: [
+			{
+				question: 'Je dois passer une écriture que ni une facture ni la banque ne produisent',
+				steps: [
+					'Menu « Comptabilité », puis « Voir les écritures diverses » (réservé aux administrateurs).',
+					'« Saisir une écriture » : partez d’un cas courant ou remplissez les lignes, débit égal au crédit.',
+					'Cochez « Extourner » pour une régularisation de fin d’année, joignez la pièce, puis comptabilisez.',
+					'Une erreur se corrige en annulant l’écriture, puis en la saisissant de nouveau.'
+				]
+			},
 			{
 				question: 'Comment mettre à jour l’application ?',
 				steps: [

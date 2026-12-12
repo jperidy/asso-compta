@@ -45,9 +45,9 @@ export const models = [
 	'investmentGrant',
 	'membership',
 	'product',
-	'attachment',
 	'journalEntry',
 	'journalLine',
+	'attachment',
 	'sequence',
 	'activityLog',
 	'archivedRecord',
@@ -62,7 +62,10 @@ export const models = [
 	'salesPayment',
 	'externalAccountMap',
 	'bankRule',
-	'budget'
+	'budget',
+	'pastAmount',
+	'activityAccount',
+	'activityBudget'
 ] as const;
 
 // Rows may reference an earlier row of their own table

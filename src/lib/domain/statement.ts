@@ -24,6 +24,14 @@ export const roleNames = Object.keys(roles) as [Role, ...Role[]];
 /** Booked by the accountant only: these never appear on a bank statement */
 export const isNonCash = (role: Role) => role === 'DEPRECIATION' || role === 'GRANT_RELEASE';
 
+export const operatingRoles = [
+	'DIRECT_COST',
+	'EXTERNAL_COST',
+	'OTHER_INCOME',
+	'SUBSIDY',
+	'STAFF'
+] as const;
+
 export const columns = [
 	'previous',
 	'previousToDate',

@@ -573,6 +573,66 @@ test('follows a budget from starter files', async () => {
 	await expect(page.getByRole('cell', { name: /Flotte Bateau/ })).toBeVisible();
 });
 
+test('takes over a past year, groups sales and compares the treasury years', async () => {
+	await page.goto('/budget/historique');
+	await accessible();
+	await page.getByRole('link', { name: 'Reprendre une année' }).click();
+	await field(/^Année/).fill('2024');
+	await field(/^Fichier des comptes/).setInputFiles({
+		name: 'comptes.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from('Compte;Libellé;Montant\n706;Stages de voile;900,00\n641;Salaires;600,00\n')
+	});
+	await accessible();
+	await button('Reprendre cette année').click();
+	await expect(page.getByRole('status')).toContainText('Année 2024 reprise');
+	await expect(page.getByRole('row', { name: /^2024/ })).toContainText('300,00');
+
+	await page.goto('/budget/activites?annee=2027');
+	await page.getByRole('link', { name: 'Regrouper les comptes' }).click();
+	await field(/^Activité du compte 706 ·/).fill('École de voile');
+	await accessible();
+	await button('Enregistrer les activités').click();
+	await expect(page.getByRole('status')).toContainText('Activités enregistrées');
+	await page.getByRole('link', { name: 'Saisir le budget 2027' }).click();
+	await field('École de voile').fill('1500');
+	await accessible();
+	await button('Enregistrer le budget des ventes').click();
+	await expect(page.getByRole('status')).toContainText('Budget enregistré');
+	await accessible();
+
+	await page.goto('/budget?annee=2027');
+	await expect(
+		page.getByRole('table', { name: 'Produits' }).getByRole('row', { name: /^École de voile/ })
+	).toContainText('1 500,00'.replace(' ', '\u202f'));
+
+	await page.getByRole('link', { name: 'Trésorerie', exact: true }).first().click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Trésorerie');
+	const table = page.getByRole('table', { name: /Solde des comptes en fin de mois/ });
+	await page.getByText('Voir les soldes en tableau').click();
+	await expect(table.getByRole('columnheader', { name: '2027' })).toBeVisible();
+	// Every ticked year has its curve, and only those
+	const curves = page.locator('path[data-year]');
+	const boxes = page.locator('input[name="courbe"]');
+	const drawn = await curves.count();
+	await page.getByRole('checkbox', { name: '2026' }).uncheck();
+	await expect(curves).toHaveCount(drawn - 1);
+	await expect(table.getByRole('columnheader', { name: '2026' })).toHaveCount(0);
+	for (const box of await boxes.all()) await box.check();
+	await expect(curves).toHaveCount(await boxes.count());
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(curves).toHaveCount(await page.locator('input[name="courbe"]:checked').count());
+	await accessible();
+	for (const path of ['/budget/tresorerie', '/budget']) {
+		await page.setViewportSize({ width: 320, height: 700 });
+		await page.goto(path);
+		await expect
+			.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: path })
+			.toBeLessThanOrEqual(320);
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+});
+
 test('keeps an inventory of equipment', async () => {
 	test.setTimeout(90_000);
 	await page.goto('/inventaire/classement');
@@ -1191,6 +1251,39 @@ test('enters the opening balances once', async () => {
 	await expect(page.getByRole('status')).toContainText('Soldes d’ouverture enregistrés');
 	await expect(page.getByText('Les soldes d’ouverture sont saisis')).toBeVisible();
 	await accessible();
+});
+
+test('types a miscellaneous entry, then cancels it', async () => {
+	await page.goto('/exports/od');
+	await accessible();
+	await page.getByRole('link', { name: 'Saisir une écriture' }).click();
+	await page.getByRole('link', { name: 'Charge payée d’avance' }).click();
+	await expect(field(/^Compte$/).first()).toHaveValue('486');
+	await accessible();
+	await field(/^Crédit/)
+		.nth(1)
+		.fill('80');
+	await field(/^Compte$/)
+		.nth(1)
+		.fill('616');
+	await field(/^Débit/)
+		.first()
+		.fill('90');
+	await button('Comptabiliser').click();
+	await expect(page.getByRole('alert')).toContainText('pas équilibrée');
+	await field(/^Débit/)
+		.first()
+		.fill('80');
+	await button('Comptabiliser').click();
+	await expect(page.getByRole('status')).toContainText('Écriture comptabilisée');
+	await expect(page.getByText('Extournée le')).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: 'Ajouter un justificatif' }).click();
+	await accessible();
+	await page.goBack();
+	await page.getByText('Annuler l’écriture', { exact: true }).click();
+	await button('Confirmer : annuler l’écriture').click();
+	await expect(page.getByRole('status')).toContainText('Écriture annulée');
 });
 
 test('records the budget hypotheses and freezes a validated version', async () => {

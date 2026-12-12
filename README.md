@@ -4,7 +4,7 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 
 - Caisse : suivi des espèces, comptage et écarts
 - Banque : import OFX, soldes et courbe de trésorerie, rapprochement, règles de classement
-- Budget de trésorerie, comparaison avec l’année précédente, plan d’investissement
+- Budget : atterrissage de l’année d’après la comptabilité, trésorerie comparée année par année, plan d’investissement
 - Reprise d’un historique tenu dans un tableur, par fichiers CSV
 - Dépenses et justificatifs, notes de frais, aide au choix de la catégorie
 - Devis, factures, avoirs, PDF, contrôle du prix minimum

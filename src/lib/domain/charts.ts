@@ -1,5 +1,5 @@
 import { formatEuros } from './money';
-import { roles, type Role, type TotalKey, type Values } from './statement';
+import { operatingRoles, roles, type Role, type TotalKey, type Values } from './statement';
 
 export interface Step {
 	label: string;
@@ -41,14 +41,6 @@ const sumOf = (rows: Rows, column: Column, ...of: Role[]) =>
 
 const changes = (list: [string, number][]): Step[] =>
 	list.filter(([, cents]) => cents).map(([label, cents]) => ({ label, cents }));
-
-const operatingRoles = [
-	'DIRECT_COST',
-	'EXTERNAL_COST',
-	'OTHER_INCOME',
-	'SUBSIDY',
-	'STAFF'
-] as const;
 
 /** From the turnover to the net result, through the EBE */
 export function resultSteps(rows: Rows, column: Column): Step[] {
@@ -133,6 +125,8 @@ export const resultWord = (cents: number) =>
 
 export interface YearRoles {
 	year: number;
+	/** Shown instead of the year, when a year has both a budget and a forecast */
+	label?: string;
 	forecast: boolean;
 	partial: boolean;
 	roleSums: Partial<Record<Role, number>>;
@@ -162,6 +156,7 @@ export function hundred(point: YearRoles) {
 	const left = 10_000 - spent.reduce((sum, cents) => sum + cents, 0);
 	return {
 		year: point.year,
+		label: point.label,
 		forecast: point.forecast,
 		partial: point.partial,
 		incomeCents,

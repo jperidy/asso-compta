@@ -4,11 +4,13 @@
 	import { fullControl } from './ui/styles';
 	import { estimates, type Estimate } from '#lib/domain/budget';
 
-	let { years, year, estimate }: { years: number[]; year: number; estimate: Estimate } = $props();
+	// The accounting page has no estimate to choose: only the bank forecast has two
+	let { years, year, estimate }: { years: number[]; year: number; estimate?: Estimate } = $props();
 
-	const query = $derived(`?annee=${year}&base=${estimate}`);
+	const query = $derived(`?annee=${year}${estimate ? `&base=${estimate}` : ''}`);
 	const links = [
-		['/budget', 'Synthèse'],
+		['/budget', 'Budget'],
+		['/budget/tresorerie', 'Trésorerie'],
 		['/budget/detail', 'Détail et saisie']
 	];
 </script>
@@ -38,13 +40,13 @@
 				{/each}
 			</select>
 		</label>
-		<label class="flex flex-col gap-1">
-			<span class="font-medium">Reste de l’année estimé d’après</span>
-			<select name="base" class={fullControl}>
-				{#each Object.entries(estimates) as [value, label] (value)}
-					<option {value} selected={value === estimate}>{label}</option>
-				{/each}
-			</select>
-		</label>
+		{#if estimate}<label class="flex flex-col gap-1">
+				<span class="font-medium">Reste de l’année estimé d’après</span>
+				<select name="base" class={fullControl}>
+					{#each Object.entries(estimates) as [value, label] (value)}
+						<option {value} selected={value === estimate}>{label}</option>
+					{/each}
+				</select>
+			</label>{/if}
 	</FilterForm>
 </div>

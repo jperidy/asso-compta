@@ -27,6 +27,7 @@
 			Aucune écriture pour le moment. L’exercice comptable s’ouvre tout seul à la première dépense,
 			facture validée ou recette saisie. Les devis ne produisent pas d’écriture.
 		</p>
+		<p><a href="/exports/od">Saisir une opération diverse</a></p>
 	</Card>
 {:else}
 	<Card>
@@ -127,6 +128,16 @@
 				</td>
 			{/snippet}
 		</DataTable>
+	</Card>
+
+	<Card title="Opérations diverses">
+		<p>
+			Les écritures saisies à la main : régularisations de fin d’année, affectation du résultat,
+			corrections.
+		</p>
+		<div>
+			<Button href="/exports/od" variant="secondary">Voir les écritures diverses</Button>
+		</div>
 	</Card>
 
 	{#if admin}

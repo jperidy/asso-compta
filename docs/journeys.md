@@ -41,11 +41,17 @@ même une page pour ajouter ou modifier.
 - **Postes par nature** : Budget > Postes par nature > remplir d’après les opérations > relire.
 - **Justificatifs non réclamés** : Réglages > Devis et factures > « Les réclamer à partir du ».
 - **Justifier un paiement** : Dépenses > la dépense > Associer une opération > Associer.
-- **Estimation de fin d’année** : Budget > « Reste de l’année estimé d’après » (3 dernières années
-  lissées, par défaut, ou l’an passé seul).
-- **Synthèse** : Budget > « En bref », « Pour 100 € gagnés, où va l’argent ? » (5 dernières années),
-  évolution par année, cascades du résultat, de l’EBE et de la
-  trésorerie > Imprimer.
+- **Où finira l’année** : Budget (d’après la comptabilité) > atterrissage, « Pour 100 € gagnés »
+  (5 dernières années, budget et atterrissage), cascades du résultat et de l’EBE, produits et charges
+  par poste : réalisé, reste prévu, atterrissage, écart au budget > Imprimer.
+- **Aura-t-on assez d’argent** : Budget > Trésorerie (d’après la banque) > solde estimé au 31/12 >
+  courbes par année (cocher les années à comparer, l’année en cours plus épaisse, prévision en
+  pointillé), activité, subventions, comptes. « Reste de l’année estimé d’après » : 3 dernières
+  années lissées (par défaut) ou l’an passé seul.
+- **Activités** : Budget > Activités > Regrouper les comptes (même nom = même ligne) > Saisir le
+  budget des ventes.
+- **Années passées** : Budget > Années passées > Reprendre une année (FEC, ou tableau
+  Compte;Libellé;Montant) ; administrateurs seulement.
 - **Financeurs** : Budget > Gérer les financeurs > nom et mots du libellé > le graphique et le
   tableau « Qui nous subventionne ? » se mettent à jour.
 - **Budget** : Budget > Détail et saisie > saisir les amortissements > comparer
@@ -191,6 +197,11 @@ avant le début et 60 jours après la fin de la convention.
 - **Import bancaire et verrou** : un relevé dont des opérations nouvelles tombent dans une période verrouillée est refusé en entier, avec le motif ; déverrouillez ou retirez ces lignes.
 
 - **Soldes d’ouverture** (Réglages > Soldes d’ouverture) : au démarrage, banque, caisse, créances, dettes, emprunts et autres comptes d’après le dernier bilan, en une écriture d’ouverture ; l’écart est porté au report à nouveau (110 ou 119).
+- **Opérations diverses** (Comptabilité > Voir les écritures diverses, saisie réservée à
+  l’administrateur) : écriture à plusieurs lignes, équilibrée, à partir d’un cas courant (charge
+  payée d’avance, facture pas encore reçue, recette d’avance, vente à facturer, affectation de
+  l’excédent) ou libre, avec extourne et justificatif facultatifs. La caisse et la banque ne s’y
+  saisissent pas. Une écriture validée ne se modifie pas : elle s’annule par une écriture inverse.
 - **Dotations aux amortissements** (Comptabilité > Préparer les dotations) : l’usure des valeurs de l’inventaire est passée en une écriture en fin d’exercice (6811 / 28…), et la clôture la réclame.
 
 - **Résultat par axe** (Comptabilité > Voir le résultat par axe) : recettes, dépenses et résultat de l’exercice par valeur de l’axe d’analyse ; les lignes sans valeur sont regroupées à part. L’axe se choisit sur chaque ligne d’une dépense répartie, et pour toute la facture sur le formulaire de vente.
