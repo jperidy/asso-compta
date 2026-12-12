@@ -194,6 +194,14 @@ export const help: { section: string; items: { question: string; steps: string[]
 				]
 			},
 			{
+				question: 'Je veux l’application sur mon téléphone',
+				steps: [
+					'Ouvrez-la dans le navigateur du téléphone et connectez-vous.',
+					'Android (Chrome) : menu, « Installer l’application » ou « Ajouter à l’écran d’accueil ».',
+					'iPhone (Safari) : bouton Partager, « Sur l’écran d’accueil ».'
+				]
+			},
+			{
 				question: 'J’ai oublié mon mot de passe',
 				steps: [
 					'Sur la page de connexion, cliquez sur « Mot de passe oublié ? ».',

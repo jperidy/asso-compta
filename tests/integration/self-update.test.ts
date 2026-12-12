@@ -53,6 +53,15 @@ describe('updating from the application', () => {
 		expect(readFileSync(state, 'utf8')).not.toContain('mysql');
 	});
 
+	it('leaves the download progress bars out of the log, whatever the decimal mark', async () => {
+		install(
+			'printf "##### 26,0%%\\r######## 33.9%%\\r##O=-#  \\r\\n"; echo "Téléchargement terminé"'
+		);
+		startUpdate('9.0.0', 'https://x.example', place());
+		await finished();
+		expect(updateRun(place())?.log).toBe('Téléchargement terminé');
+	});
+
 	it('refuses a second run, reports a failure and allows another try', async () => {
 		install('sleep 1; echo "ERREUR : signature invalide"; exit 1');
 		expect(() => startUpdate('9.0.0; rm', 'https://x.example', place())).toThrow(/inattendu/);

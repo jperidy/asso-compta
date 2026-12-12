@@ -44,6 +44,15 @@ export const manual: ManualChapter[] = [
 				link: { href: '/', label: 'Ouvrir le tableau de bord' }
 			},
 			{
+				title: 'Sur votre téléphone',
+				text: 'L’application s’ajoute à l’écran d’accueil avec son icône « Compta » et s’ouvre comme une application. Elle a besoin d’internet. La première fois, reconnectez-vous.',
+				points: [
+					'Android (Chrome) : menu du navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».',
+					'iPhone (Safari) : bouton Partager, puis « Sur l’écran d’accueil ».',
+					'Un ancien raccourci garde son ancienne icône : supprimez-le, puis ajoutez-le de nouveau.'
+				]
+			},
+			{
 				title: 'Votre profil',
 				text: 'Il fixe ce que vous pouvez faire. Un administrateur peut aussi fermer certaines parties.',
 				points: [
@@ -524,7 +533,7 @@ export const manual: ManualChapter[] = [
 					'Réglages > « Vérifier les mises à jour ».',
 					'Téléchargez une sauvegarde.',
 					'« Mettre à jour » et saisissez votre mot de passe. Sans ce bouton, suivez les commandes affichées.',
-					'La version installée est indiquée en bas de l’aide.'
+					'La page suit l’installation toute seule et annonce la fin. La version installée est indiquée en bas de l’aide.'
 				],
 				link: { href: '/reglages', label: 'Réglages' }
 			}

@@ -108,6 +108,19 @@ Le manuel affiché sous `/aide` est du contenu versionné avec le code
 [help.ts](../src/lib/domain/help.ts)) : il suit la version installée, sans base ni éditeur. Un lien
 vers une page n’est montré qu’à qui peut l’ouvrir ; un test vérifie que chaque lien désigne une page.
 
+### Sur téléphone
+
+[manifest.webmanifest](../static/manifest.webmanifest) et les icônes de `static/app-icons`
+([build-icons.mjs](../tools/build-icons.mjs)) permettent d’installer l’application sur l’écran
+d’accueil ; `apple-touch-icon` et `apple-mobile-web-app-title` servent à l’iPhone. Ces fichiers sont
+publics et ne contiennent rien de l’association. **Pas de service worker** : aucune donnée comptable
+n’est gardée sur le téléphone, et il n’y a pas de mode hors ligne.
+
+Sources : [critères d’installation](https://web.dev/articles/install-criteria),
+[icône adaptative](https://web.dev/articles/maskable-icon),
+[icône et nom sur iPhone](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html)
+(document d’archive d’Apple).
+
 ## 6. Flux principaux
 
 **Écriture.** Formulaire → action de la route (`parse`) → service (transaction, écritures) →

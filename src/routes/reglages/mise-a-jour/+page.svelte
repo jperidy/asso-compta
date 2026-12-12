@@ -4,12 +4,15 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
+	import { useMounted } from '#lib/components/ui/mounted.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatMoment } from '#lib/domain/backup-status';
 
 	let { data } = $props();
 	const run = $derived(data.run);
 	const running = $derived(run?.state === 'running');
+	const mounted = useMounted();
+	let log = $derived(run?.log ?? '');
 
 	// The application restarts meanwhile: a request that fails is simply asked again
 	$effect(() => {
@@ -17,11 +20,15 @@
 		const timer = setInterval(async () => {
 			try {
 				const answer = await fetch('/reglages/mise-a-jour/etat');
-				if (answer.ok && (await answer.json()).state !== 'running') location.reload();
+				if (!answer.ok) return;
+				const latest = await answer.json();
+				if (latest.state !== 'running') location.reload();
+				// A version installed meanwhile may not send the log
+				else log = latest.log ?? log;
 			} catch {
 				// Restarting
 			}
-		}, 5000);
+		}, 3000);
 		return () => clearInterval(timer);
 	});
 </script>
@@ -33,10 +40,14 @@
 		<p role="status">
 			Elle prend quelques minutes. L’application redémarre : patientez sans relancer la mise à jour.
 		</p>
-		<div>
-			<Button href="/reglages/mise-a-jour" variant="secondary">Actualiser</Button>
-		</div>
-		{#if run.log}<pre class="bg-surface overflow-x-auto rounded-lg p-3 text-sm">{run.log}</pre>{/if}
+		{#if mounted.current}
+			<p class="text-muted">Cette page s’actualise toute seule.</p>
+		{:else}
+			<div>
+				<Button href="/reglages/mise-a-jour" variant="secondary">Actualiser</Button>
+			</div>
+		{/if}
+		{#if log}<pre class="bg-surface overflow-x-auto rounded-lg p-3 text-sm">{log}</pre>{/if}
 	</Card>
 {:else}
 	{#if run?.state === 'failed'}

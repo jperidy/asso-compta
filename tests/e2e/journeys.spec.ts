@@ -99,6 +99,14 @@ test('asks search engines to stay away', async () => {
 	expect(await response.text()).toContain('<meta name="robots" content="noindex, nofollow"');
 });
 
+test('can be added to the home screen of a phone, signed in or not', async () => {
+	const manifest = await page.request.get('/manifest.webmanifest');
+	expect(manifest.headers()['content-type']).toContain('application/manifest+json');
+	for (const { src } of (await manifest.json()).icons) {
+		expect((await page.request.get(src)).headers()['content-type']).toBe('image/png');
+	}
+});
+
 test('walks through the mandatory setup', async () => {
 	await page.goto('/depenses');
 	await expect(page).toHaveURL(/bienvenue/);

@@ -118,6 +118,8 @@ même une page pour ajouter ou modifier.
 - **Apprendre à s’en servir** : Aide > le manuel, chapitre par chapitre (précédent, suivant), puis les
   questions fréquentes. Un lien d’un chapitre ouvre la page dont il parle, s’il est permis à la
   personne.
+- **Sur téléphone** : navigateur > « Ajouter à l’écran d’accueil » (ou « Installer ») > icône
+  « Compta » > se connecter une fois.
 - **Infobulles** : sur les graphiques du budget et de la banque, survoler (ou toucher) une barre
   affiche les montants ; Échap les ferme. Les mêmes montants figurent toujours dans un tableau.
 

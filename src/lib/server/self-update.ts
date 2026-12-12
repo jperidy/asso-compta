@@ -53,7 +53,7 @@ const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : 
 const readableLog = (log: string) =>
 	log
 		.split(/[\r\n]+/)
-		.filter((line) => !/^[\s#=O.%\d-]*$/.test(line))
+		.filter((line) => !/^[\s#=O.,%\d-]*$/.test(line))
 		.slice(-40)
 		.join('\n');
 

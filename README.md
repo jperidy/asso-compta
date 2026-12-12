@@ -18,6 +18,7 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Modules activables selon les besoins
 - Tableau de bord et liste « À faire »
 - Manuel d’utilisation intégré (menu « Aide ») et questions fréquentes
+- S’ajoute à l’écran d’accueil d’un téléphone et s’ouvre comme une application (avec internet)
 - Invitations et mot de passe oublié par e-mail, parcours de première configuration
 - Écritures en partie double, export FEC, journal, grand livre, balance, résultat provisoire
 - Reprise de dépenses depuis un export CSV, avec rapprochement bancaire facultatif (Réglages)

@@ -206,7 +206,8 @@ version installée** (donc couvert par sa signature), avec le numéro de la vers
 seulement si le dossier contient `VERSION`, `release-key.pem` et `install.sh`, et si
 `~/nodevenv/<Application root>/24` existe ; ailleurs, la page affiche les commandes. L’état et le
 journal sont dans `~/asso-compta-update/`. Sans fin au bout de 30 minutes, l’essai est tenu pour
-échoué.
+échoué. La page relit cet état toutes les 3 secondes, journal compris, tolère le redémarrage et se
+recharge à la fin : rien à cliquer (sans JavaScript, un bouton « Actualiser »).
 
 Chaque version publiée doit garder `install.sh` dans son archive : `apply.sh` l’exige.
 
