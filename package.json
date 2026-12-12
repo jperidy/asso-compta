@@ -67,8 +67,8 @@
 		"test:coverage": "vitest run --coverage",
 		"test:e2e": "playwright test",
 		"db:generate": "node tools/schema-mysql.mjs && prisma generate && prisma generate --schema prisma/mysql/schema.prisma",
-		"db:migrate": "prisma migrate dev",
-		"db:deploy": "prisma migrate deploy",
+		"db:migrate": "node tools/schema-mysql.mjs && prisma migrate dev",
+		"db:deploy": "node tools/schema-mysql.mjs && prisma migrate deploy",
 		"verify": "npm run lint && npm run check && npm run test:coverage && npm run build"
 	}
 }

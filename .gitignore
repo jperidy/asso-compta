@@ -6,6 +6,7 @@ node_modules
 /test-results
 /playwright-report
 /src/lib/server/generated
+/prisma/mysql/schema.prisma
 .env
 .env.*
 !.env.example
