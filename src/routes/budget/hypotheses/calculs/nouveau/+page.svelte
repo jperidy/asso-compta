@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -42,7 +43,7 @@
 			<Field label="Quantité" name="quantityVariableId" options={variables} required />
 			<Field label="Prix (€)" name="priceVariableId" options={variables} required />
 		</div>
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer le calcul</Button>
 			<Button href={back} variant="secondary">Annuler</Button>
 		</div>

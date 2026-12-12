@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import { page } from '$app/state';
 	import AssetFields from '#lib/components/AssetFields.svelte';
 	import EquipmentFields from '#lib/components/EquipmentFields.svelte';
@@ -30,6 +31,7 @@
 			object={data.object}
 			name={invoice?.label}
 			date={invoice?.date}
+			classement={data.classement}
 		/>
 		<Field label="Nombre d’articles" name="count" format="integer" value="1" />
 		<fieldset class="flex flex-col gap-2">
@@ -64,7 +66,7 @@
 		/>
 		<InvoiceLink {invoice} />
 	</Card>
-	<div class="flex flex-wrap gap-2">
+	<div class={actions}>
 		<Button>Créer</Button>
 		<Button name="next" value="search" variant="secondary">Créer et chercher la facture</Button>
 	</div>

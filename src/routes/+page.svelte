@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { remainingOf } from '#lib/domain/payments';
+	import OperationList from '#lib/components/OperationList.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -21,7 +22,7 @@
 	const bankOpen = $derived(bankOn ? data.bankOpen : 0);
 	const bankStale = $derived(bankOn ? data.bankStale : null);
 	const due = $derived(
-		isEnabled('/inventaire', data.disabledModules) && seen('/inventaire') ? data.dueEquipment : []
+		isEnabled('/inventaire', data.disabledModules) && seen('/inventaire') ? data.operations : []
 	);
 
 	interface Task {
@@ -221,21 +222,9 @@
 {/if}
 
 {#if due.length}
-	<Card title="Matériel : échéances ({due.length})">
-		<ul class="divide-line divide-y">
-			{#each due.slice(0, 8) as item (item.id)}
-				<li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
-					<a href="/inventaire/{item.id}">{item.name}</a>
-					<Badge
-						tone={item.dueDate < data.today ? 'bad' : 'warning'}
-						text="Échéance le {formatDate(item.dueDate)}"
-					/>
-				</li>
-			{/each}
-		</ul>
-		{#if due.length > 8}<p class="text-muted text-sm">
-				Et {due.length - 8} autre(s). <a href="/inventaire">Voir l’inventaire</a>
-			</p>{/if}
+	<Card title="Matériel : à faire dans les 30 jours">
+		<OperationList operations={due} today={data.today} limit={8} />
+		<p><a href="/inventaire/maintenances">Voir tout le planning</a></p>
 	</Card>
 {/if}
 

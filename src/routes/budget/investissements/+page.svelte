@@ -38,7 +38,7 @@
 
 <Card title="Synthèse sur cinq ans">
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<div class="overflow-x-auto" role="region" aria-label="Synthèse" tabindex="0">
+	<div class="relative overflow-x-auto" role="region" aria-label="Synthèse" tabindex="0">
 		<table class="w-full">
 			<caption class="sr-only">Montants par année</caption>
 			<thead>

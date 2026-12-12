@@ -50,5 +50,6 @@ export const units = [
 	'journée',
 	'forfait',
 	'personne',
-	'unité'
+	'unité',
+	'pièce'
 ];

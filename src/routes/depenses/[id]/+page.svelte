@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import { canWrite } from '#lib/domain/permissions';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import PaymentList from '#lib/components/PaymentList.svelte';
@@ -77,7 +78,7 @@
 		{/if}
 		<PaymentList payments={purchase.invoicePayments} />
 		{#if editable}
-			<div>
+			<div class={actions}>
 				<Button
 					href={carry(`${base}/paiement`)}
 					variant={purchase.paymentDate ? 'secondary' : 'primary'}
@@ -138,7 +139,7 @@
 			<p class="text-muted">Cet achat n’est pas encore dans l’inventaire.</p>
 		{/if}
 		{#if editable}
-			<div class="flex flex-wrap gap-2">
+			<div class={actions}>
 				<Button href="/inventaire/nouveau?depense={purchase.id}" variant="secondary">
 					Nouvelle fiche
 				</Button>

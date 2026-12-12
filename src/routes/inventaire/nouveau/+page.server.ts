@@ -16,6 +16,7 @@ export const load = async ({ url }) => {
 	return {
 		...(await formChoices()),
 		classes: await classChoices(),
+		classement: url.searchParams.get('classement') ?? '',
 		object: object && { id: object.id, name: object.name },
 		invoice: await linkedInvoice({ purchaseId, transactionId: null })
 	};
@@ -38,7 +39,7 @@ export const actions = {
 			);
 			redirectWith(cookies, `/inventaire/factures?${search}`, 'Fiche créée.');
 		}
-		const list = parentId ? `/inventaire/${parentId}` : '/inventaire';
+		const list = parentId ? `/inventaire/${parentId}` : '/inventaire/materiel';
 		redirectWith(
 			cookies,
 			ids.length > 1 || parentId ? list : `/inventaire/${ids[0]}`,

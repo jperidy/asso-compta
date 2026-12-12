@@ -103,8 +103,57 @@ describe('inventory', () => {
 
 	it('reports what is due', async () => {
 		await inventory.createEquipment({ ...equipment('Radeau'), dueDate: '2026-07-01' });
-		expect((await inventory.dueEquipment('2026-06-01')).map((e) => e.name)).toEqual(['Radeau']);
-		expect(await inventory.dueEquipment('2026-01-01')).toEqual([]);
+		expect((await inventory.upcomingOperations('2026-06-01')).map((o) => o.equipment)).toEqual([
+			'Radeau'
+		]);
+		expect(await inventory.upcomingOperations('2026-01-01')).toEqual([]);
+	});
+
+	it('plans a maintenance, announces it, then writes it in the journal', async () => {
+		const {
+			ids: [first, second]
+		} = await inventory.createEquipment(equipment('Moteur hors-bord'), { count: 2 });
+		const plan = { date: '2027-03-10', kind: 'MAINTENANCE', label: 'Révision', notes: '' } as const;
+		await expect(inventory.planMaintenance(plan, [], '2027-03-01')).rejects.toThrow('au moins');
+		await expect(inventory.planMaintenance(plan, [first!], '2027-03-11')).rejects.toThrow(
+			'aujourd’hui'
+		);
+		await inventory.planMaintenance(plan, [first!, second!], '2027-03-01');
+
+		const announced = async (now: string) =>
+			(await inventory.upcomingOperations(now)).filter((each) => each.label === 'Révision');
+		expect(await announced('2027-01-01')).toEqual([]);
+		expect(await announced('2027-03-01')).toHaveLength(2);
+		expect(await announced('2027-04-01')).toHaveLength(2);
+		const listed = await inventory.listEquipment('2027-03-20');
+		expect(listed.find((item) => item.id === first)!.todo).toEqual({ late: 1, soon: 0 });
+
+		const event = (await inventory.getEquipment(first!))!.events[0]!;
+		const done = {
+			date: '2027-03-12',
+			costCents: 9000,
+			notes: '',
+			purchaseId: null,
+			transactionId: null
+		};
+		expect(await inventory.plannedTogether(event.id)).toHaveLength(1);
+		expect(
+			await inventory.completeMaintenance(first!, event.id, done, {
+				together: true,
+				now: '2027-03-12'
+			})
+		).toBe(2);
+		expect(await announced('2027-03-01')).toEqual([]);
+		const costs = await Promise.all(
+			[first!, second!].map(async (id) => (await inventory.getEquipment(id))!.events[0]!)
+		);
+		expect(costs.map((each) => [each.planned, each.date, each.costCents])).toEqual([
+			[false, '2027-03-12', 9000],
+			[false, '2027-03-12', null]
+		]);
+		await expect(
+			inventory.completeMaintenance(first!, event.id, done, { now: '2027-03-12' })
+		).rejects.toThrow();
 	});
 
 	it('refuses a cancelled purchase for a new value only', async () => {

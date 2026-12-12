@@ -441,12 +441,14 @@ model Attachment {
   receipt         DonationReceipt? @relation(fields: [receiptId], references: [id], onDelete: SetNull)
   draftId         Int?
   draft           ExpenseDraft?    @relation(fields: [draftId], references: [id], onDelete: SetNull)
+  productId       Int?
+  product         Product?         @relation(fields: [productId], references: [id], onDelete: Cascade)
   fileName        String
   mimeType        String
   size            Int
   sha256          String
   storageKey      String
-  // The picture of an equipment record, shown apart from its documents
+  // The picture of an equipment record or of a product, shown apart from documents
   isPhoto         Boolean          @default(false)
   createdAt       DateTime         @default(now())
 }
@@ -813,11 +815,15 @@ model Funder {
 
 /// A priced item offered on quotes; a quote copies it, so later price changes never alter it
 model Product {
-  id             Int     @id @default(autoincrement())
-  name           String  @unique
+  id             Int          @id @default(autoincrement())
+  name           String       @unique
   unit           String
   unitPriceCents Int
-  active         Boolean @default(true)
+  // Proposed when a quote is written
+  active         Boolean      @default(true)
+  // Sold at the till
+  atCounter      Boolean      @default(false)
+  attachments    Attachment[]
 }
 
 /// A physical item of the inventory; a quantity above one is a batch followed as a whole
@@ -909,6 +915,8 @@ model EquipmentEvent {
   date          String
   kind          EquipmentEventKind
   label         String
+  // Still to be done: the date is when it is expected
+  planned       Boolean            @default(false)
   costCents     Int?
   purchaseId    Int?
   purchase      Purchase?          @relation(fields: [purchaseId], references: [id])

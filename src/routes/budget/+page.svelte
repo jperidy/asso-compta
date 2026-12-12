@@ -131,7 +131,7 @@
 			<!-- Focusable so that the keyboard can scroll it on a small screen -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div
-				class="overflow-x-auto"
+				class="relative overflow-x-auto"
 				role="region"
 				aria-label="Chiffre d’affaires par poste"
 				tabindex="0"

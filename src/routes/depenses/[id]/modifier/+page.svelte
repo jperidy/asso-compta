@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import PurchaseForm from '#lib/components/PurchaseForm.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -28,7 +29,7 @@
 				purchase={{ ...purchase, axisValueId: purchase.lines[0]?.axisValueId }}
 			/>
 		{/key}
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer les modifications</Button>
 			<Button href={base} variant="secondary">Annuler</Button>
 		</div>

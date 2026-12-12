@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from './ui/styles';
 	import { contactKinds } from '#lib/domain/labels';
 	import AddressFields from './AddressFields.svelte';
 	import Button from './ui/Button.svelte';
@@ -62,7 +63,7 @@
 		multiline
 		value={contact?.notes}
 	/>
-	<div class="flex flex-wrap gap-2">
+	<div class={actions}>
 		<Button>Enregistrer</Button>
 		{#if cancel}<Button href={cancel} variant="secondary">Annuler</Button>{/if}
 	</div>

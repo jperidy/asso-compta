@@ -36,6 +36,19 @@ export const help: { section: string; items: { question: string; steps: string[]
 		]
 	},
 	{
+		section: 'Caisse enregistreuse',
+		items: [
+			{
+				question: 'Ajouter ou modifier un article vendu',
+				steps: [
+					'Menu « Caisse enregistreuse », bouton « Produits ».',
+					'« Nouveau produit » ou « Modifier » : nom, prix, et une image (sur téléphone, « Prendre une photo »).',
+					'Décochez « En vente à la caisse » pour le retirer sans le supprimer.'
+				]
+			}
+		]
+	},
+	{
 		section: 'Inventaire',
 		items: [
 			{
@@ -52,6 +65,14 @@ export const help: { section: string; items: { question: string; steps: string[]
 					'« Catégories et flottes » : créez la catégorie, puis la flotte.',
 					'Sur la fiche, « Modifier la fiche » : choisissez la catégorie ou la flotte.',
 					'Cadre « Éléments » : créez ou rattachez voiles, gréement, moteur. « Détacher ou déplacer » se trouve sur l’élément.'
+				]
+			},
+			{
+				question: 'Je veux prévoir un entretien ou un contrôle',
+				steps: [
+					'Menu « Inventaire » (ou la page d’une flotte, ou une fiche) : « Planifier une maintenance ».',
+					'Indiquez quoi, la date, et cochez le matériel concerné.',
+					'Elle est rappelée 30 jours avant (cloche en haut de l’écran et tableau de bord). Une fois faite : « Fait ».'
 				]
 			},
 			{

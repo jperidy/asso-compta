@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -19,7 +20,7 @@
 	<p>{draft.supplier} <Money cents={draft.amountCents} /></p>
 	<Form>
 		<Field label="Motif du refus" name="reason" required />
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Refuser la demande</Button>
 			<Button href="/depenses/brouillons" variant="secondary">Annuler</Button>
 		</div>

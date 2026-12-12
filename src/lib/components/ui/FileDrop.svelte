@@ -10,9 +10,11 @@
 		multiple?: boolean;
 		required?: boolean;
 		camera?: boolean;
+		/** Longest side, in pixels, pictures are reduced to before being sent */
+		shrink?: number;
 	}
 
-	let { label, name, accept, hint, multiple, required, camera }: Props = $props();
+	let { label, name, accept, hint, multiple, required, camera, shrink }: Props = $props();
 
 	const uid = $props.id();
 	let input = $state<HTMLInputElement>();
@@ -39,6 +41,31 @@
 		files.items.add(file);
 		input.files = files.files;
 		shot!.value = '';
+		void chosen();
+	}
+
+	// Phone pictures weigh megabytes; without JavaScript, or if this fails, the original is sent
+	async function chosen() {
+		show();
+		const file = input?.files?.[0];
+		if (!shrink || multiple || !file?.type.startsWith('image/')) return;
+		const image = await createImageBitmap(file).catch(() => null);
+		if (!image) return;
+		const scale = shrink / Math.max(image.width, image.height);
+		if (scale >= 1 || input!.files?.[0] !== file) return;
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.round(image.width * scale);
+		canvas.height = Math.round(image.height * scale);
+		const context = canvas.getContext('2d')!;
+		context.fillStyle = 'white';
+		context.fillRect(0, 0, canvas.width, canvas.height);
+		context.drawImage(image, 0, 0, canvas.width, canvas.height);
+		const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+		if (!blob || input!.files?.[0] !== file) return;
+		const files = new DataTransfer();
+		const name = file.name.replace(/\.[^.]*$/, '') + '.jpg';
+		files.items.add(new File([blob], name, { type: blob.type }));
+		input!.files = files.files;
 		show();
 	}
 
@@ -73,7 +100,7 @@
 			{required}
 			aria-describedby={hint ? `${uid}-hint` : undefined}
 			class="absolute inset-0 cursor-pointer opacity-0"
-			onchange={show}
+			onchange={chosen}
 			ondragenter={() => (over = true)}
 			ondragleave={() => (over = false)}
 			ondrop={() => (over = false)}
@@ -92,7 +119,7 @@
 		/>
 		<button
 			type="button"
-			class="border-primary text-primary hover:bg-primary-soft self-start rounded-lg border px-3 py-2 font-medium"
+			class="border-primary text-primary hover:bg-primary-soft min-h-11 cursor-pointer self-stretch rounded-lg border px-3 py-2 font-medium sm:self-start"
 			onclick={() => shot?.click()}
 		>
 			Prendre une photo avec l’appareil

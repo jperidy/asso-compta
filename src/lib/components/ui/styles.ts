@@ -9,9 +9,12 @@ const sending =
 	"data-busy:cursor-progress data-busy:opacity-75 data-busy:after:size-4 data-busy:after:shrink-0 data-busy:after:animate-spin data-busy:after:rounded-full data-busy:after:border-2 data-busy:after:border-current data-busy:after:border-r-transparent data-busy:after:content-[''] motion-reduce:data-busy:after:animate-none";
 
 /** Button without its border colour, for variants that set their own */
-export const buttonShape = `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 py-2 font-medium shadow-xs transition ${sending}`;
+export const buttonShape = `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 text-center rounded-lg border px-4 py-2 font-medium shadow-xs transition ${sending}`;
 
 export const button = `${buttonShape} border-slate-300`;
+
+/** A row of buttons; on a phone they stack and share the same width */
+export const actions = 'flex flex-col gap-2 sm:flex-row sm:flex-wrap';
 
 /** Label, control and help of neighbouring fields share the same rows inside a grid */
 export const field =

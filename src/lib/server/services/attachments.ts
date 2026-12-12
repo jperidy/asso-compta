@@ -19,17 +19,7 @@ export function detectType(content: Buffer) {
 	)?.[0];
 }
 
-export async function attach(
-	target:
-		| { purchaseId: number }
-		| { salesDocumentId: number }
-		| { equipmentId: number }
-		| { agreementId: number }
-		| { draftId: number }
-		| { receiptId: number },
-	file: File,
-	{ isPhoto = false } = {}
-) {
+async function read(file: File, isPhoto: boolean) {
 	if (file.size > maximumFileSize) throw new BusinessError('Le fichier dépasse 10 Mo.');
 	const content = Buffer.from(await file.arrayBuffer());
 	const mimeType = detectType(content);
@@ -37,6 +27,24 @@ export async function attach(
 	if (isPhoto && !mimeType.startsWith('image/')) {
 		throw new BusinessError('La photo doit être au format JPEG, PNG ou WebP.');
 	}
+	return { content, mimeType };
+}
+
+export const checkPhoto = async (file: File) => void (await read(file, true));
+
+export async function attach(
+	target:
+		| { purchaseId: number }
+		| { salesDocumentId: number }
+		| { equipmentId: number }
+		| { agreementId: number }
+		| { draftId: number }
+		| { receiptId: number }
+		| { productId: number },
+	file: File,
+	{ isPhoto = false } = {}
+) {
+	const { content, mimeType } = await read(file, isPhoto);
 	const fileName = file.name.replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(-120);
 	const storageKey = await storage().put(fileName, content, mimeType);
 	return db().attachment.create({

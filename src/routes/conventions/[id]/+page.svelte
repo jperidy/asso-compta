@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import { canWrite } from '#lib/domain/permissions';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
@@ -131,7 +132,7 @@
 		</ul>
 	{/if}
 	{#if write && !agreement.cancelledAt}
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button href={carry(`${base}/operations`)} variant="secondary">
 				{agreement.transactions.length ? 'Gérer les opérations' : 'Rattacher une opération'}
 			</Button>

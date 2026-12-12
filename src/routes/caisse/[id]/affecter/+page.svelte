@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -40,7 +41,7 @@
 			{options}
 			hint="Le paiement en espèces est enregistré à la date du mouvement ; il ne peut pas dépasser le reste à régler."
 		/>
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Rattacher</Button>
 			<Button href="/caisse" variant="secondary">Annuler</Button>
 		</div>

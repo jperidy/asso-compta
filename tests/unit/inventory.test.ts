@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+	acquisitionYears,
+	countOperations,
 	depreciation,
 	dueStatus,
 	equipmentColumns,
 	findInvoices,
+	groupOperations,
+	operationStatus,
 	readEquipmentCsv,
 	readValueCsv,
 	shareOf,
@@ -114,5 +118,44 @@ describe('invoice search', () => {
 		expect(findInvoices(all, {}).map((i) => i.party)).toEqual(['Voilerie', 'Chantier']);
 		expect(findInvoices(all, { year: 2022 })).toHaveLength(1);
 		expect(findInvoices(all, { amountCents: 125_000 })[0]!.party).toBe('Chantier');
+	});
+});
+
+describe('operations to do', () => {
+	const operation = (equipmentId: number, date: string, label: string) => ({
+		equipmentId,
+		equipment: `Matériel ${equipmentId}`,
+		group: '',
+		eventId: equipmentId,
+		kind: 'CHECK',
+		label,
+		date
+	});
+
+	it('is late, within thirty days, or later', () => {
+		expect(operationStatus('2026-05-31', '2026-06-01')).toBe('late');
+		expect(operationStatus('2026-06-01', '2026-06-01')).toBe('soon');
+		expect(operationStatus('2026-07-01', '2026-06-01')).toBe('soon');
+		expect(operationStatus('2026-07-02', '2026-06-01')).toBe('later');
+	});
+
+	it('reads the same operation of a day on one line', () => {
+		const groups = groupOperations([
+			operation(1, '2026-06-02', 'Révision'),
+			operation(2, '2026-06-02', 'Révision'),
+			operation(3, '2026-06-03', 'Révision')
+		]);
+		expect(groups.map((group) => group.items.length)).toEqual([2, 1]);
+	});
+
+	it('counts apart what is late', () => {
+		const operations = [operation(1, '2026-05-01', 'a'), operation(2, '2026-06-10', 'b')];
+		expect(countOperations(operations, '2026-06-01')).toEqual({ late: 1, soon: 1 });
+	});
+
+	it('gives the years of acquisition of a group', () => {
+		expect(acquisitionYears(['', '2024-03-01'])).toBe('2024');
+		expect(acquisitionYears(['2025-01-01', '2021-06-01', '2025-09-01'])).toBe('2021 – 2025');
+		expect(acquisitionYears([])).toBe('');
 	});
 });

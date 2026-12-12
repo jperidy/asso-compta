@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import { canWrite } from '#lib/domain/permissions';
+	import OperationList from '#lib/components/OperationList.svelte';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -9,7 +11,7 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatDate } from '#lib/domain/dates';
-	import { classKey, equipmentStates, eventKinds } from '#lib/domain/inventory';
+	import { classKey, classLabel, equipmentStates, eventKinds } from '#lib/domain/inventory';
 	import { formatEuros } from '#lib/domain/money';
 
 	let { data } = $props();
@@ -18,6 +20,29 @@
 	const base = $derived(`/inventaire/${item.id}`);
 	const total = $derived(item.lines.reduce((sum, line) => sum + line.shareCents, 0));
 	const net = $derived(item.lines.reduce((sum, line) => sum + line.netCents, 0));
+	const history = $derived(item.events.filter((event) => !event.planned));
+	const planned = $derived(
+		item.state === 'DISPOSED'
+			? []
+			: [
+					...item.events
+						.filter((event) => event.planned)
+						.map((event) => ({ ...event, eventId: event.id })),
+					...(item.dueDate
+						? [{ eventId: null, kind: '', label: 'Échéance de la fiche', date: item.dueDate }]
+						: [])
+				]
+					.map((each) => ({
+						equipmentId: item.id,
+						equipment: item.name,
+						group: '',
+						eventId: each.eventId,
+						kind: each.kind,
+						label: each.label,
+						date: each.date
+					}))
+					.sort((a, b) => a.date.localeCompare(b.date))
+	);
 	const spent = $derived(item.events.reduce((sum, event) => sum + (event.costCents ?? 0), 0));
 
 	const whole = $derived(item.parts.reduce((sum, part) => sum + part.valueCents, total));
@@ -30,7 +55,7 @@
 			['Numéro de série', item.serialNumber],
 			['Emplacement', item.location],
 			['Acquis le', item.acquisitionDate && formatDate(item.acquisitionDate)],
-			['Prochaine échéance', item.dueDate && formatDate(item.dueDate)],
+			['Échéance de la fiche', item.dueDate && formatDate(item.dueDate)],
 			['Valeur d’achat', total ? formatEuros(total) : ''],
 			['Valeur avec les éléments', item.parts.length && whole ? formatEuros(whole) : ''],
 			['Reste à amortir', total ? formatEuros(net) : ''],
@@ -39,9 +64,32 @@
 	);
 </script>
 
-<PageHeader back={['/inventaire', 'Inventaire']} title={item.name}>
-	{#if write}<Button href="{base}/modifier">Modifier la fiche</Button>{/if}
+<PageHeader
+	back={item.parent
+		? [`/inventaire/${item.parent.id}`, item.parent.name]
+		: classKey(item)
+			? [`/inventaire/groupe/${classKey(item)}`, classLabel(item)]
+			: ['/inventaire', 'Inventaire']}
+	title={item.name}
+>
+	{#if write}
+		{#if item.state !== 'DISPOSED'}
+			<Button
+				href="/inventaire/maintenances/nouvelle?fiche={item.id}&origine={encodeURIComponent(base)}"
+			>
+				Planifier une maintenance
+			</Button>
+		{/if}
+		<Button href="{base}/journal/nouveau" variant="secondary">Ajouter au journal</Button>
+		<Button href="{base}/modifier" variant="secondary">Modifier la fiche</Button>
+	{/if}
 </PageHeader>
+
+{#if planned.length}
+	<Card title="À faire">
+		<OperationList operations={planned} today={data.today} own />
+	</Card>
+{/if}
 
 <Card>
 	<div class="flex flex-col gap-5 sm:flex-row">
@@ -86,7 +134,7 @@
 			{/if}
 			{#if item.fleet}
 				<p>
-					Flotte <a href="/inventaire?classement={classKey(item)}">{item.fleet.name}</a>
+					Flotte <a href="/inventaire/groupe/{classKey(item)}">{item.fleet.name}</a>
 				</p>
 			{/if}
 			<dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
@@ -134,7 +182,7 @@
 			<p class="text-muted">Aucun élément rattaché.</p>
 		{/if}
 		{#if write}
-			<div class="flex flex-wrap gap-2">
+			<div class={actions}>
 				<Button href="/inventaire/nouveau?dans={item.id}" variant="secondary">
 					Créer un élément
 				</Button>
@@ -145,9 +193,9 @@
 {/if}
 
 <Card title="Journal" description="Réparations, entretiens, contrôles, sortie du parc.">
-	{#if item.events.length}
+	{#if history.length}
 		<ol class="divide-line divide-y">
-			{#each item.events as event (event.id)}
+			{#each history as event (event.id)}
 				<li class="flex flex-wrap items-start justify-between gap-3 py-3">
 					<div class="min-w-0">
 						<p>
@@ -179,11 +227,6 @@
 		</ol>
 	{:else}
 		<p class="text-muted">Rien au journal pour le moment.</p>
-	{/if}
-	{#if write}
-		<div>
-			<Button href="{base}/journal/nouveau" variant="secondary">Ajouter au journal</Button>
-		</div>
 	{/if}
 </Card>
 
@@ -221,7 +264,7 @@
 		{/snippet}
 	</DataTable>
 	{#if write}
-		<div>
+		<div class={actions}>
 			<Button href="/inventaire/valeurs/nouvelle?fiche={item.id}" variant="secondary">
 				Ajouter une valeur
 			</Button>

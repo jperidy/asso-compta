@@ -1,19 +1,21 @@
-import { redirect } from '@sveltejs/kit';
 import { today } from '#lib/domain/dates';
+import { formatEuros } from '#lib/domain/money';
+import { redirectWith } from '#lib/server/flash';
 import { action, optionalId, parse, pastDate, paymentMethod } from '#lib/server/forms';
 import { BusinessError } from '#lib/server/errors';
-import { counterSale } from '#lib/server/services/counter';
+import { counterSale, ticket } from '#lib/server/services/counter';
 import { listContacts } from '#lib/server/services/directory';
-import { listProducts } from '#lib/server/services/products';
+import { tillProducts } from '#lib/server/services/products';
 
-export const load = async () => ({
-	products: await listProducts(true),
+export const load = async ({ url }) => ({
+	products: await tillProducts(),
 	contacts: await listContacts(),
+	sold: await ticket(Number(url.searchParams.get('vente'))),
 	today: today()
 });
 
 export const actions = {
-	default: action(async (data) => {
+	default: action(async (data, { cookies }) => {
 		const { date, method, contactId } = parse(
 			{ date: pastDate, method: paymentMethod, contactId: optionalId },
 			data
@@ -27,6 +29,12 @@ export const actions = {
 			.filter((item) => Number.isFinite(item.quantity) && item.quantity > 0);
 		if (!items.length) throw new BusinessError('Ajoutez au moins un article.');
 		const id = await counterSale({ date, items, method, contactId });
-		redirect(303, `/ventes/${id}`);
+		const sold = (await ticket(id))!;
+		// The till stays open for the next customer
+		redirectWith(
+			cookies,
+			`/comptoir?vente=${id}`,
+			`Vente ${sold.number} encaissée : ${formatEuros(sold.totalCents)}.`
+		);
 	})
 };

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import { canWrite } from '#lib/domain/permissions';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -44,7 +45,7 @@
 				{/each}
 			</fieldset>
 		{/key}
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer</Button>
 			<Button href="/reglages/utilisateurs" variant="secondary">Annuler</Button>
 		</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import AssetFields from '#lib/components/AssetFields.svelte';
 	import EquipmentPicker from '#lib/components/EquipmentPicker.svelte';
 	import InvoiceLink from '#lib/components/InvoiceLink.svelte';
@@ -73,7 +74,7 @@
 				value={line?.notes}
 			/>
 		{/key}
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer</Button>
 			<Button name="next" value="search" variant="secondary">
 				Enregistrer et chercher la facture

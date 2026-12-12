@@ -2,7 +2,9 @@
 
 Aujourd'hui, tout se lit sur le tableau de bord. Plus tard, un système de notification global (e-mail, et
 peut-être autre canal) pourra prévenir sans qu'il faille ouvrir l'application. Ce fichier recense, au fil des
-parcours, ce qui peut en faire l'objet. Rien de ceci n'est développé.
+parcours, ce qui peut en faire l'objet. Aucun envoi n'est développé. Dans l'application, les nombres du menu et,
+pour le matériel, une cloche en haut de l'écran signalent ce qui attend (30 jours à l'avance pour les
+maintenances et les échéances).
 
 Pour chaque événement : qui est prévenu, quand, et si la personne peut le régler.
 
@@ -18,5 +20,5 @@ Pour chaque événement : qui est prévenu, quand, et si la personne peut le ré
 | Ligne de banque sans rapprochement                                               | Trésorier                     | 15 jours                                   | Banque                   |
 | Versement de convention attendu non arrivé                                       | Directeur                     | À la date prévue + 15 jours                | Conventions              |
 | Compte rendu de subvention à remettre                                            | Directeur                     | 30 jours avant                             | Conventions              |
-| Maintenance, contrôle ou péremption du matériel bientôt à échéance, ou en retard | Responsable de la maintenance | 60 jours avant (réglable par maintenance)  | Inventaire               |
+| Maintenance, contrôle ou péremption du matériel bientôt à échéance, ou en retard | Responsable de la maintenance | 30 jours avant                             | Inventaire               |
 | Brouillon oublié                                                                 | Son auteur                    | 7 jours                                    | Dépenses, notes de frais |

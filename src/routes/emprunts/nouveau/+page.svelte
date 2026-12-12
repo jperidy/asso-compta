@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import LoanForm from '#lib/components/LoanForm.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -11,7 +12,7 @@
 <Card description="Vous saisirez ensuite le tableau d’amortissement donné par le prêteur.">
 	<Form>
 		<LoanForm />
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer l’emprunt</Button>
 			<Button href="/emprunts" variant="secondary">Annuler</Button>
 		</div>

@@ -90,7 +90,7 @@
 
 <!-- Focusable so keyboard users can scroll the wide table -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="overflow-x-auto" role="region" aria-label="Compte de résultat" tabindex="0">
+<div class="relative overflow-x-auto" role="region" aria-label="Compte de résultat" tabindex="0">
 	<table
 		class={[
 			'w-full text-right text-sm [&_td]:px-2 [&_th]:px-2',

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -37,7 +38,7 @@
 				hint="Instance qui a approuvé le budget, en texte libre"
 			/>
 		</div>
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Valider le budget</Button>
 			<Button href="/budget/versions" variant="secondary">Annuler</Button>
 		</div>

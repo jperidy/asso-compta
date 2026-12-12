@@ -7,7 +7,7 @@ import { isInstalled } from '#lib/server/setup';
 import { sessionCookie } from '#lib/server/session';
 import { requiredAccess } from '#lib/server/access';
 import { disabledModules, isSetupComplete } from '#lib/server/organization';
-import { forgetMenuCounters } from '#lib/server/services/counters';
+import { forgetMenuCounters, writeCookie } from '#lib/server/services/counters';
 import { isEnabled } from '#lib/domain/modules';
 import { canWrite, levelForPath } from '#lib/domain/permissions';
 import { runAs } from '#lib/server/actor';
@@ -42,9 +42,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 		error(404, 'Cette partie de l’application est désactivée.');
 
 	// Never beside a write, a restore least of all
-	if (event.locals.user && event.request.method === 'GET') void backupIfDue();
+	// The menu counters are asked for by a tab nobody may be looking at: not a visit
+	if (event.locals.user && event.request.method === 'GET' && path !== '/compteurs')
+		void backupIfDue();
 
 	const { user } = event.locals;
+	if (user && event.request.method !== 'GET') {
+		event.cookies.set(writeCookie, String(Date.now()), { path: '/', maxAge: 60 });
+	}
 	const response = await runAs(user ? { id: user.id, name: user.name } : null, () =>
 		resolve(event)
 	);

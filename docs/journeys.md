@@ -53,12 +53,22 @@ même une page pour ajouter ou modifier.
   ajuster > Enregistrer.
 - **Matériel acheté** : Dépenses > la dépense (catégorie d’immobilisation) > Inventaire > Nouvelle fiche
   (plusieurs articles : une fiche chacun ou une seule pour le lot ; la valeur est partagée) ou Rattacher à une fiche existante. Les achats pas encore
-  reportés sont listés en haut de l’inventaire.
+  reportés sont listés sur la page Inventaire.
+- **Consulter l’inventaire** : la page Inventaire répond à « que faut-il faire, qu’avons-nous, où
+  est-il ? » : recherche d’un matériel, opérations à faire dans les 30 jours, valeurs d’achat et
+  actuelle, puis le tableau par catégorie et flotte (nombre, valeurs, années d’acquisition, à faire).
+  Une ligne ouvre la page de la catégorie ou de la flotte (ses matériels en colonnes) ; « Voir tout
+  le matériel » donne la liste filtrable.
+- **Prévoir un entretien** : « Planifier une maintenance » (Inventaire, flotte ou fiche) > quoi, quand,
+  sur quels matériels. Elle apparaît 30 jours avant sur la page Inventaire, le tableau de bord, le
+  menu et la cloche en haut de l’écran. « Fait » : date, coût, facture ; proposé aussi pour les autres
+  matériels prévus le même jour. Le planning montre en retard, 30 jours et plus tard. Pas de répétition
+  automatique : on planifie la suivante.
 - **Fiche d’un matériel** : Inventaire > la fiche, en lecture : photo, journal, valeurs (coque, voiles,
   moteur), documents. Chaque changement a sa page, par un bouton : Modifier la fiche, Changer la photo,
   Ajouter au journal (réparation, entretien, contrôle, avec sa facture), Ajouter une valeur, Gérer les
-  documents ; on revient ensuite sur la fiche. Une échéance (contrôle,
-  péremption) est signalée 60 jours avant sur le tableau de bord.
+  documents ; on revient ensuite sur la fiche. L’échéance portée par la
+  fiche (péremption) est signalée 30 jours avant, comme une maintenance.
 - **Catégories et flottes** : Inventaire > Catégories et flottes > Nouvelle catégorie, puis Nouvelle
   flotte. Une fiche choisit « Catégorie ou flotte ». Le matériel commun d’une flotte (voiles de
   rechange, dérives) est une fiche de la flotte, en quantité.
@@ -263,7 +273,7 @@ Réglages > Soldes d'ouverture propose, en plus de la saisie manuelle, d'importe
 
 ## Caisse enregistreuse
 
-Module facultatif, désactivé par défaut : Réglages > Modules > Caisse enregistreuse. L'écran Caisse enregistreuse liste les produits du catalogue avec des boutons « − » et « + » (le champ numérique fonctionne aussi sans JavaScript), le moyen de paiement (espèces, carte, chèque, virement), la date (modifiable pour rattraper une vente) et un client facultatif (« Client de passage » par défaut). « Encaisser » crée une facture numérotée dans la série T (distincte de la série F), déjà réglée : les espèces vont en caisse (53), les cartes et virements attendent le relevé bancaire, les chèques restent en 5112 jusqu'à la remise. « Clôturer la journée » affiche les totaux du jour par moyen de paiement, les espèces attendues et un lien vers le comptage de caisse.
+Module facultatif, désactivé par défaut : Réglages > Modules > Caisse enregistreuse. Les produits se gèrent dans le module (« Produits » : nom, prix, unité, image choisie ou photographiée au téléphone, « En vente à la caisse », « Proposé aussi dans les devis »). L'écran de vente les montre en tuiles avec leur image ; un appui ajoute un article, « − » le retire (le champ numérique fonctionne aussi sans JavaScript). Puis le moyen de paiement (espèces, carte, chèque, virement), la date (modifiable pour rattraper une vente) et un client facultatif (« Client de passage » par défaut). « Encaisser » crée un ticket numéroté dans la série T (distincte de la série F), déjà réglé, et l’on reste sur la caisse pour la vente suivante (« Voir le ticket » pour qui a accès aux ventes) : les espèces vont en caisse (53), les cartes et virements attendent le relevé bancaire, les chèques restent en 5112 jusqu'à la remise. « Clôturer la journée » affiche les totaux du jour par moyen de paiement, les espèces attendues et un lien vers le comptage de caisse.
 
 ## Chercher dans les listes
 
@@ -278,7 +288,8 @@ l'adresse de la page, ils marchent sans JavaScript.
 Groupé par ce que l’on fait : **Dépenses** (factures et frais), **Recettes** (devis, factures clients,
 autres recettes et caisse), **Suivi de l’argent** (banque, budget, comptabilité), **Association**
 (contacts, inventaire), puis Réglages et Aide. Les modules désactivés disparaissent, et un titre sans
-entrée aussi.
+entrée aussi. Les nombres à côté des entrées suivent les actions de chacun : ceux des autres
+personnes connectées apparaissent en moins d’une minute.
 
 ## Droits des utilisateurs
 

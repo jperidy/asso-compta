@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import EquipmentPicker from '#lib/components/EquipmentPicker.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -19,7 +20,7 @@
 			legend="Fiches à rattacher à {item.name}"
 			hint="Elles prennent la catégorie et la flotte de cet objet."
 		/>
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Rattacher</Button>
 			<Button href="/inventaire/{item.id}" variant="secondary">Annuler</Button>
 		</div>

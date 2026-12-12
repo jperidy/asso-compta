@@ -39,7 +39,7 @@
 
 <form
 	method="GET"
-	class="flex flex-wrap items-end gap-3"
+	class="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end"
 	data-sveltekit-reset="false"
 	data-sveltekit-replacestate
 	{@attach auto}

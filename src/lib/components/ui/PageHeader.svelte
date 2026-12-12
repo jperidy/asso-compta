@@ -24,5 +24,10 @@
 		<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
 		{#if description}<p class="text-muted mt-1">{description}</p>{/if}
 	</div>
-	<div class="flex flex-wrap gap-2">{@render children?.()}</div>
+	<!-- On a phone the buttons share two columns; a lone or last odd one takes the whole row -->
+	<div
+		class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap [&>:last-child:nth-child(odd)]:col-span-2"
+	>
+		{@render children?.()}
+	</div>
 </div>

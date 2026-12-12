@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import PaymentFields from '#lib/components/PaymentFields.svelte';
 	import PurchaseForm from '#lib/components/PurchaseForm.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -56,7 +57,7 @@
 			<PaymentFields />
 		</div>
 	</Card>
-	<div class="flex flex-wrap gap-2">
+	<div class={actions}>
 		<Button>Enregistrer la dépense</Button>
 		<Button variant="secondary" formaction="?/draft" formnovalidate>Garder en brouillon</Button>
 	</div>

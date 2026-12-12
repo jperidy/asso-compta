@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -26,7 +27,7 @@
 			/>
 			<Field label="Libellé" name="label" placeholder="Ex. Entretien des moteurs" required />
 		</div>
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Ajouter le compte</Button>
 			<Button href="/reglages/comptes" variant="secondary">Annuler</Button>
 		</div>

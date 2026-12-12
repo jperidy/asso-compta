@@ -1,6 +1,10 @@
 import {
 	classLabel,
+	dueSoonDays,
+	countOperations,
 	dueStatus,
+	operationStatus,
+	type Operation,
 	shareOf,
 	depreciation,
 	findInvoices,
@@ -8,7 +12,7 @@ import {
 	type Invoice
 } from '#lib/domain/inventory';
 import type { readEquipmentCsv, readValueCsv } from '#lib/domain/inventory';
-import { fiscalYearBounds, today } from '#lib/domain/dates';
+import { addDays, fiscalYearBounds, today } from '#lib/domain/dates';
 import { db, type Tx } from '../db';
 import { attach } from './attachments';
 import { BusinessError } from '../errors';
@@ -82,6 +86,7 @@ export async function listEquipment(now = today()) {
 			{ id: 'asc' }
 		]
 	});
+	const due = await upcomingOperations(now);
 	const own = items.map(({ shares, attachments, ...item }) => {
 		let valueCents = 0;
 		let netCents = 0;
@@ -95,6 +100,10 @@ export async function listEquipment(now = today()) {
 			valueCents,
 			netCents,
 			photoId: attachments[0]?.id ?? null,
+			todo: countOperations(
+				due.filter((operation) => operation.equipmentId === item.id),
+				now
+			),
 			due: item.state === 'DISPOSED' ? null : dueStatus(item.dueDate, now)
 		};
 	});
@@ -299,6 +308,9 @@ export const saveEvent = (equipmentId: number, input: EventInput, id?: number) =
 		const current = id ? await tx.equipmentEvent.findFirst({ where: { id, equipmentId } }) : null;
 		if (id && !current) throw new BusinessError('Cette ligne du journal n’existe plus.');
 		await checkLink(tx, input, current);
+		if (current?.planned && input.kind === 'DISPOSAL') {
+			throw new BusinessError('Une sortie du parc se note une fois faite.');
+		}
 		const saved = id
 			? await tx.equipmentEvent.update({ where: { id }, data: input })
 			: await tx.equipmentEvent.create({ data: { ...input, equipmentId } });
@@ -658,12 +670,125 @@ export async function formChoices() {
 	};
 }
 
-export async function dueEquipment(now = today()) {
-	const items = await db().equipment.findMany({
-		where: { dueDate: { not: '' }, state: { not: 'DISPOSED' } },
-		orderBy: { dueDate: 'asc' }
+/** Everything still to do, the most urgent first; equipment which left has nothing left */
+export async function operations({ until = '' } = {}): Promise<Operation[]> {
+	const present = { state: { not: 'DISPOSED' } } as const;
+	const [events, dated] = await Promise.all([
+		db().equipmentEvent.findMany({
+			where: { planned: true, equipment: present },
+			include: { equipment: { include: classed } }
+		}),
+		db().equipment.findMany({ where: { ...present, dueDate: { not: '' } }, include: classed })
+	]);
+	const about = (item: (typeof dated)[number]) => ({
+		equipmentId: item.id,
+		equipment: item.name,
+		group: classLabel(item)
 	});
-	return items.filter((item) => dueStatus(item.dueDate, now));
+	return [
+		...events.map((event) => ({
+			...about(event.equipment),
+			eventId: event.id,
+			kind: event.kind,
+			label: event.label,
+			date: event.date
+		})),
+		...dated.map((item) => ({
+			...about(item),
+			eventId: null,
+			kind: '',
+			label: 'Échéance de la fiche',
+			date: item.dueDate
+		}))
+	]
+		.filter((operation) => !until || operation.date <= until)
+		.sort((a, b) => a.date.localeCompare(b.date) || a.equipment.localeCompare(b.equipment, 'fr'));
+}
+
+/** What is late, or expected within the notice period */
+export const upcomingOperations = (now = today()) =>
+	operations({ until: addDays(now, dueSoonDays) });
+
+export interface PlanInput {
+	date: string;
+	kind: 'REPAIR' | 'MAINTENANCE' | 'CHECK' | 'OTHER';
+	label: string;
+	notes: string;
+}
+
+/** Writes the same coming operation in the journal of each record */
+export const planMaintenance = (input: PlanInput, equipmentIds: number[], now = today()) =>
+	db().$transaction(async (tx) => {
+		const ids = [...new Set(equipmentIds)];
+		if (!ids.length) throw new BusinessError('Cochez au moins un matériel.');
+		if (operationStatus(input.date, now) === 'late') {
+			throw new BusinessError('Une maintenance se prévoit à partir d’aujourd’hui.');
+		}
+		const found = await tx.equipment.count({
+			where: { id: { in: ids }, state: { not: 'DISPOSED' } }
+		});
+		if (found !== ids.length) {
+			throw new BusinessError('Un des matériels choisis n’existe plus ou est sorti du parc.');
+		}
+		for (const equipmentId of ids) {
+			await tx.equipmentEvent.create({ data: { ...input, equipmentId, planned: true } });
+		}
+		return ids.length;
+	});
+
+/** The same operation expected the same day on other records */
+export async function plannedTogether(eventId: number) {
+	const event = await db().equipmentEvent.findUnique({ where: { id: eventId } });
+	if (!event?.planned) return [];
+	const { date, kind, label } = event;
+	return db().equipmentEvent.findMany({
+		where: {
+			planned: true,
+			date,
+			kind,
+			label,
+			id: { not: eventId },
+			equipment: { state: { not: 'DISPOSED' } }
+		},
+		include: { equipment: true },
+		orderBy: { equipment: { name: 'asc' } }
+	});
+}
+
+export interface DoneInput extends InvoiceLink {
+	date: string;
+	costCents: number | null;
+	notes: string;
+}
+
+/**
+ * A planned operation becomes a line of the journal. With `together`, the same one on other
+ * records is closed too; cost and invoice stay on the record at hand.
+ */
+export async function completeMaintenance(
+	equipmentId: number,
+	eventId: number,
+	input: DoneInput,
+	{ together = false, now = today() } = {}
+) {
+	if (input.date > now) throw new BusinessError('La date ne peut pas être future.');
+	const others = together ? await plannedTogether(eventId) : [];
+	return db().$transaction(async (tx) => {
+		const current = await tx.equipmentEvent.findFirst({
+			where: { id: eventId, equipmentId, planned: true }
+		});
+		if (!current) throw new BusinessError('Cette maintenance n’est plus à faire.');
+		await checkLink(tx, input);
+		await tx.equipmentEvent.update({
+			where: { id: eventId },
+			data: { ...input, planned: false }
+		});
+		await tx.equipmentEvent.updateMany({
+			where: { id: { in: others.map((other) => other.id) }, planned: true },
+			data: { date: input.date, planned: false }
+		});
+		return others.length + 1;
+	});
 }
 
 /** Adds what the files describe; references already known are left as they are */

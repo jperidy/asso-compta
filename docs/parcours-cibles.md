@@ -247,9 +247,8 @@ c'est une source de ventes à part entière (comme OuiRésa), avec sa propre sé
 8. Le classement (catégorie, compte, axe d'analyse) vient du produit. Les formulaires fonctionnent sans
    JavaScript (liste de produits avec quantités), les boutons rapides sont une amélioration.
 
-**À confirmer avec le cabinet** : numérotation et conservation des tickets. **À se renseigner plus tard** : la
-réglementation sur les logiciels de caisse, et si elle concerne une association non assujettie à la TVA (à
-vérifier à la source officielle avant de conclure).
+**À confirmer avec le cabinet** : numérotation et conservation des tickets. Factures et logiciels de
+caisse : vérifié le 12/12/2026, voir `accounting.md` (« Counter sales »).
 
 ### 6.2 Subventions et conventions
 

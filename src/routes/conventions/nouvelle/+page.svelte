@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import AgreementForm from '#lib/components/AgreementForm.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -17,7 +18,7 @@
 <Card>
 	<Form>
 		<AgreementForm contacts={data.contacts} />
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer la convention</Button>
 			<Button href="/conventions" variant="secondary">Annuler</Button>
 		</div>

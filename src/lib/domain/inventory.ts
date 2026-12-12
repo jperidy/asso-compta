@@ -17,6 +17,14 @@ export const eventKinds = {
 	OTHER: 'Autre'
 } as const;
 
+/** What can be planned ahead: a disposal is only noted once done */
+export const plannedKinds = {
+	MAINTENANCE: eventKinds.MAINTENANCE,
+	CHECK: eventKinds.CHECK,
+	REPAIR: eventKinds.REPAIR,
+	OTHER: eventKinds.OTHER
+} as const;
+
 export type EquipmentState = keyof typeof equipmentStates;
 
 /** Value of the single field which picks a category, or one of its fleets */
@@ -82,12 +90,49 @@ export function shareOf(amountCents: number, equipmentIds: number[], equipmentId
 	return index < 0 ? 0 : splitCents(amountCents, sorted.length)[index]!;
 }
 
-export const dueSoonDays = 60;
+/** How far ahead an operation is announced */
+export const dueSoonDays = 30;
 
 export function dueStatus(dueDate: string, today: string) {
 	if (!dueDate) return null;
 	if (dueDate < today) return 'late' as const;
 	return dueDate <= addDays(today, dueSoonDays) ? ('soon' as const) : null;
+}
+
+/** Something still to do on a record: a planned operation, or its own due date */
+export interface Operation {
+	equipmentId: number;
+	equipment: string;
+	group: string;
+	/** Null for the due date of the record itself */
+	eventId: number | null;
+	kind: string;
+	label: string;
+	date: string;
+}
+
+export const operationStatus = (date: string, today: string) =>
+	date < today ? ('late' as const) : date <= addDays(today, dueSoonDays) ? 'soon' : 'later';
+
+/** The same operation on the same day over several records reads as one line */
+export function groupOperations(operations: Operation[]) {
+	const groups = new Map<string, Operation[]>();
+	for (const operation of operations) {
+		const key = JSON.stringify([operation.date, operation.kind, operation.label]);
+		groups.set(key, [...(groups.get(key) ?? []), operation]);
+	}
+	return [...groups].map(([key, items]) => ({ ...items[0]!, key, items }));
+}
+
+export function countOperations(operations: Operation[], today: string) {
+	const late = operations.filter((each) => each.date < today).length;
+	return { late, soon: operations.length - late };
+}
+
+/** Years over which the records of a group were acquired */
+export function acquisitionYears(dates: string[]) {
+	const years = [...new Set(dates.filter(Boolean).map((date) => date.slice(0, 4)))].sort();
+	return years.length > 1 ? `${years[0]} – ${years.at(-1)}` : (years[0] ?? '');
 }
 
 export const equipmentColumns = [

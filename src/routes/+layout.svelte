@@ -13,7 +13,26 @@
 	let { data, children } = $props();
 
 	let open = $state(false);
-	afterNavigate(() => (open = false));
+	// Refreshed apart from the page, which must not reload under someone filling a form
+	let counters = $derived(data.counters);
+	const refreshCounters = async () => {
+		if (!data.user || document.visibilityState !== 'visible') return;
+		try {
+			// A redirection (session over, setup unfinished) is not followed: nothing to read there
+			const answer = await fetch('/compteurs', { redirect: 'manual' });
+			if (answer.ok) counters = await answer.json();
+		} catch {
+			// Offline: the next turn will tell
+		}
+	};
+	$effect(() => {
+		const timer = setInterval(refreshCounters, 30_000);
+		return () => clearInterval(timer);
+	});
+	afterNavigate(() => {
+		open = false;
+		void refreshCounters();
+	});
 
 	type Link = [href: string, label: string, icon: IconName];
 
@@ -79,10 +98,21 @@
 		return !query || page.url.search.includes(query) ? 'page' : undefined;
 	};
 
+	// Announced in the header too, where the menu is folded away on a phone
+	const upcoming = $derived(
+		isEnabled('/inventaire', data.disabledModules) &&
+			data.user &&
+			canSee(data.user.role, data.user.permissions, '/inventaire')
+			? (counters['/inventaire'] ?? 0)
+			: 0
+	);
+
 	const bare = $derived(!data.user || page.url.pathname === '/bienvenue');
 </script>
 
 <Toasts />
+
+<svelte:document onvisibilitychange={refreshCounters} />
 
 <a
 	href="#content"
@@ -96,21 +126,35 @@
 		<header
 			class="border-line border-b bg-white print:hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0"
 		>
-			<div class="flex items-center justify-between gap-3 px-5 py-4">
-				<p class="flex items-center gap-2 font-bold">
-					<span class="bg-primary grid size-9 place-items-center rounded-xl text-white">
+			<div class="flex items-center gap-2 px-4 py-4 lg:flex-wrap lg:gap-3 lg:px-5">
+				<p class="mr-auto flex min-w-0 items-center gap-2 font-bold lg:w-full">
+					<span class="bg-primary grid size-9 shrink-0 place-items-center rounded-xl text-white">
 						<Icon name="chart" />
 					</span>
 					Gestion associative
 				</p>
+				{#if upcoming}
+					<a
+						href="/inventaire/maintenances"
+						class="{button} relative shrink-0 max-lg:px-3 lg:w-full"
+					>
+						<Icon name="bell" />
+						<span class="max-lg:sr-only">Matériel à faire</span>
+						<span
+							class="bg-primary rounded-full px-2 py-0.5 text-xs font-semibold text-white tabular-nums max-lg:absolute max-lg:-top-2 max-lg:-right-2"
+						>
+							{upcoming}
+						</span>
+					</a>
+				{/if}
 				<button
 					type="button"
-					class="{button} lg:hidden"
+					class="{button} shrink-0 max-sm:px-3 lg:hidden"
 					aria-expanded={open}
 					aria-controls="menu"
 					onclick={() => (open = !open)}
 				>
-					<Icon name="menu" /> Menu
+					<Icon name="menu" /> <span class="max-sm:sr-only">Menu</span>
 				</button>
 			</div>
 			<div
@@ -135,11 +179,11 @@
 									>
 										<Icon name={icon} />
 										<span class="flex-1">{label}</span>
-										{#if data.counters[href]}
+										{#if counters[href]}
 											<span
 												class="bg-primary rounded-full px-2 py-0.5 text-xs font-semibold text-white tabular-nums"
 											>
-												{data.counters[href]}<span class="sr-only"> à traiter</span>
+												{counters[href]}<span class="sr-only"> à traiter</span>
 											</span>
 										{/if}
 									</a>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Icon from '#lib/components/ui/Icon.svelte';
 
@@ -23,7 +24,7 @@
 			<strong>{remaining === 1 ? 'dernier dossier' : `${remaining} dossiers restants`}</strong>
 		</span>
 	</p>
-	<div class="flex flex-wrap gap-2">
+	<div class={actions}>
 		{#if remaining > 1}
 			<Button href={skipHref} variant="secondary">Passer à un autre</Button>
 		{/if}

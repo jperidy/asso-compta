@@ -42,10 +42,10 @@
 			{/each}
 		</ul>
 		<p>
-			Total prévu : <Money
-				cents={planned}
-			/>{#if agreement.amountCents && planned !== agreement.amountCents}
-				(la convention indique <Money cents={agreement.amountCents} />){/if}.
+			Total prévu : <Money cents={planned} />.
+			{#if agreement.amountCents && planned !== agreement.amountCents}
+				La convention indique <Money cents={agreement.amountCents} />.
+			{/if}
 		</p>
 	{:else}
 		<p class="text-muted">Aucun versement prévu.</p>

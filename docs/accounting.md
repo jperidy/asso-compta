@@ -184,6 +184,27 @@ on entry into service, prorated): BOFiP BOI-BIC-AMT-20-10,
 https://bofip.impots.gouv.fr/doctrine/BOI-BIC-AMT-20-10 . The day count reproduces the schedule an
 accounting firm produced for one association; it is a convention, to be confirmed for another.
 
+## Counter sales: invoices and cash register software
+
+Read or searched on 2026-12-12.
+
+- Goods sold to a private person (drinks, ice cream): no invoice or note is required unless the
+  customer asks, apart from particular cases such as distance selling
+  (https://entreprendre.service-public.gouv.fr/vosdroits/F23208). Services to a private person: a note
+  is required from 25 € including tax, on request below (arrêté n° 83-50/A,
+  https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000494187/ ; seen through a search summary, the text
+  itself not read). A sale to a professional calls for an invoice (Code de commerce L441-9, not read
+  here).
+- Recording the sales of a day in one line is tolerated under 76 € per operation when supporting
+  records are kept (BOI-TVA-DECLA-30-10-10 §220-250, https://bofip.impots.gouv.fr/bofip/1027-PGP).
+  This is a VAT framework; no rule of its own was looked up for an association.
+- Certified cash register software (CGI art. 286 I 3° bis) concerns persons liable to VAT; franchise
+  en base and exclusively exempt persons are outside it (BOI-TVA-DECLA-30-10-30 §10 and §25, version of
+  25/03/2026, https://bofip.impots.gouv.fr/bofip/10691-PGP.html).
+
+The application keeps one numbered ticket per sale (series T), which goes beyond these requirements.
+To be confirmed by the accountant.
+
 ## Sources to verify for the target journeys
 
 Found through secondary sources only, to read in the official text before any development

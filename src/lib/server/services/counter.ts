@@ -32,7 +32,7 @@ export async function counterSale(input: CounterInput) {
 	}
 	const wanted = input.items.filter((item) => item.quantity > 0);
 	const products = await db().product.findMany({
-		where: { id: { in: wanted.map((item) => item.productId) }, active: true }
+		where: { id: { in: wanted.map((item) => item.productId) }, atCounter: true }
 	});
 	const lines = wanted.map((item) => {
 		const product = products.find((candidate) => candidate.id === item.productId);
@@ -53,6 +53,14 @@ export async function counterSale(input: CounterInput) {
 		paymentMethod: input.method
 	});
 }
+
+export const ticket = async (id: number) =>
+	id > 0
+		? db().salesDocument.findFirst({
+				where: { id, counter: true },
+				select: { id: true, number: true, totalCents: true }
+			})
+		: null;
 
 /** What the day brought, by means of payment, and what the till should hold */
 export async function daySummary(date: string) {

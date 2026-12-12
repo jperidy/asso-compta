@@ -2,7 +2,16 @@ import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import { today } from '#lib/domain/dates';
 import { redirectWith } from '#lib/server/flash';
-import { action, optionalHundredths, parse, pastDate, required, text } from '#lib/server/forms';
+import {
+	action,
+	cameFrom,
+	date,
+	optionalHundredths,
+	parse,
+	pastDate,
+	required,
+	text
+} from '#lib/server/forms';
 import { equipmentOr404 } from '#lib/server/inventory-page';
 import { readLink } from '#lib/server/inventory-form';
 import { linkedInvoice, removeEvent, saveEvent } from '#lib/server/services/inventory';
@@ -20,6 +29,24 @@ export const load = async ({ params }) => {
 
 export const actions = {
 	save: action(async (data, { params, cookies }) => {
+		const item = await equipmentOr404(params.id);
+		if (item.events.find((e) => e.id === Number(params.event))?.planned) {
+			const plan = parse(
+				{
+					date,
+					kind: z.enum(['REPAIR', 'MAINTENANCE', 'CHECK', 'OTHER']),
+					label: required,
+					notes: text
+				},
+				data
+			);
+			await saveEvent(
+				item.id,
+				{ ...plan, costCents: null, purchaseId: null, transactionId: null },
+				Number(params.event)
+			);
+			redirectWith(cookies, cameFrom(data, `/inventaire/${item.id}`), 'Maintenance modifiée.');
+		}
 		const { cost, ...input } = parse(
 			{
 				date: pastDate,
@@ -30,7 +57,6 @@ export const actions = {
 			},
 			data
 		);
-		await equipmentOr404(params.id);
 		const saved = await saveEvent(
 			Number(params.id),
 			{ ...input, ...readLink(data), costCents: cost || null },
@@ -41,8 +67,12 @@ export const actions = {
 		}
 		redirectWith(cookies, `/inventaire/${params.id}`, 'Journal mis à jour.');
 	}),
-	delete: action(async (_, { params, cookies }) => {
+	delete: action(async (data, { params, cookies }) => {
 		await removeEvent(Number(params.id), Number(params.event));
-		redirectWith(cookies, `/inventaire/${params.id}`, 'Ligne du journal supprimée.');
+		redirectWith(
+			cookies,
+			cameFrom(data, `/inventaire/${params.id}`),
+			'Ligne du journal supprimée.'
+		);
 	})
 };

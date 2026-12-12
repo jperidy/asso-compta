@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import PaymentFields from '#lib/components/PaymentFields.svelte';
 	import PaymentList from '#lib/components/PaymentList.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -27,7 +28,7 @@
 		<h2 class="text-lg font-semibold">Enregistrer un acompte</h2>
 		<Form action="?/pay">
 			<PaymentFields leftCents={left} />
-			<div class="flex flex-wrap gap-2">
+			<div class={actions}>
 				<Button>Enregistrer l’acompte</Button>
 				<Button href={carry(`/ventes/${data.id}`)} variant="secondary">Annuler</Button>
 			</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import { canWrite } from '#lib/domain/permissions';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import PaymentList from '#lib/components/PaymentList.svelte';
@@ -127,7 +128,7 @@
 					/>.
 				</p>
 			{/if}
-			<div class="flex flex-wrap gap-3">
+			<div class={actions}>
 				<Form action="?/invoice"><Button>Transformer en facture</Button></Form>
 				{#if write}
 					<Button href={carry(`/ventes/${sale.id}/acompte`)} variant="secondary">Acomptes</Button>
@@ -144,7 +145,7 @@
 			{:else}
 				<p>Le règlement est arrivé ?</p>
 			{/if}
-			<div>
+			<div class={actions}>
 				<Button href={carry(`/ventes/${sale.id}/reglement`)}>
 					{sale.invoicePayments.length ? 'Ajouter un règlement' : 'Enregistrer le règlement'}
 				</Button>
@@ -162,7 +163,7 @@
 		{:else if sale.status === 'PAID' && sale.paymentDate}
 			<p>Réglée le {formatDate(sale.paymentDate)}.</p>
 			<PaymentList payments={sale.invoicePayments} />
-			<div>
+			<div class={actions}>
 				<Button href={carry(`/ventes/${sale.id}/reglement`)} variant="secondary">
 					Corriger les règlements
 				</Button>

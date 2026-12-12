@@ -157,6 +157,8 @@ test('records a bill to pay, then pays it', async () => {
 	await field('Non, elle reste à payer').check();
 	await button('Enregistrer la dépense').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	const waiting = page.getByRole('link', { name: /^Factures et frais/ });
+	await expect(waiting).toContainText('1');
 	await accessible();
 
 	await page.goto('/');
@@ -177,6 +179,8 @@ test('records a bill to pay, then pays it', async () => {
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
 	await expect(page.getByRole('status')).toContainText('Paiement enregistré');
 	await expect(page.getByRole('heading', { name: /Factures fournisseurs à payer/ })).toHaveCount(0);
+	// The menu follows without the page being loaded again
+	await expect(waiting).not.toContainText('1');
 });
 
 test('keeps a catalogue of products', async () => {
@@ -593,7 +597,7 @@ test('keeps an inventory of equipment', async () => {
 	await field(/^Durée d’amortissement/).fill('5');
 	await accessible();
 	await button('Créer', { exact: true }).click();
-	await expect(page.getByRole('status')).toContainText('2 fiches créées');
+	await expect(page.getByRole('status').first()).toContainText('2 fiches créées');
 	await accessible();
 
 	await page.getByRole('link', { name: 'Coque d’école n° 1/2' }).click();
@@ -717,8 +721,56 @@ test('keeps an inventory of equipment', async () => {
 	await button('Importer').click();
 	await expect(page.getByRole('status').first()).toContainText('1 fiche(s)');
 	await page.goto('/inventaire');
-	await expect(page.getByText('Échéances à surveiller (1)')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Radeau', exact: true })).toBeVisible();
 	await accessible();
+});
+
+test('plans a maintenance, is reminded of it, then notes it done', async () => {
+	await page.goto('/inventaire');
+	await page.getByRole('link', { name: 'Flotte école' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Flotte école');
+	await accessible();
+	await page.getByRole('link', { name: 'Planifier une maintenance' }).click();
+	await field(/^Ce qu’il faudra faire/).fill('Révision des coques');
+	await field(/^Date prévue/).fill(new Date().toLocaleDateString('sv'));
+	await expect(page.getByRole('checkbox', { name: /^Coque d’école n° 1/ })).toBeChecked();
+	await accessible();
+	await button('Planifier', { exact: true }).click();
+	await expect(page.getByRole('status').first()).toContainText('planifiée sur 2 matériels');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Flotte école');
+
+	await page.goto('/');
+	await expect(page.getByText('Révision des coques')).toBeVisible();
+	await page.getByRole('link', { name: /^Matériel à faire/ }).click();
+	await accessible();
+	await page.getByText('2 matériels concernés').click();
+	await page.getByRole('link', { name: /^Fait : Révision des coques, Coque d’école n° 1/ }).click();
+	await field(/^Coût/).fill('45');
+	await page.getByRole('checkbox', { name: /^Faite aussi/ }).check();
+	await accessible();
+	await button('C’est fait', { exact: true }).click();
+	await expect(page.getByRole('status').first()).toContainText('faite sur 2 matériels');
+	await expect(page.getByText('Révision des coques')).toHaveCount(0);
+
+	await page.getByRole('link', { name: 'Tableau de bord' }).first().click();
+	await page.goto('/inventaire/materiel?q=coque');
+	await page.getByRole('link', { name: 'Coque d’école n° 2/2' }).click();
+	await expect(page.getByText('Révision des coques')).toBeVisible();
+	await accessible();
+
+	await page.setViewportSize({ width: 320, height: 700 });
+	for (const path of [
+		'/inventaire',
+		'/inventaire/materiel',
+		'/inventaire/groupe/c1',
+		'/inventaire/maintenances',
+		'/inventaire/maintenances/nouvelle',
+		'/inventaire/1'
+	]) {
+		await page.goto(path);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(320);
+	}
+	await page.setViewportSize({ width: 1280, height: 720 });
 });
 
 test('pays an expense in two parts from the bank', async () => {
@@ -1259,11 +1311,47 @@ test('sells at the counter once the module is enabled', async () => {
 	await expect(page.getByRole('status')).toContainText('enregistr');
 	await page.goto('/comptoir');
 	await accessible();
+	await page.getByRole('link', { name: 'Produits', exact: true }).click();
+	await page.getByRole('link', { name: 'Nouveau produit' }).click();
+	await field(/^Nom du produit/).fill('Crêpe');
+	await field(/^Prix de vente/).fill('2');
+	await field('Image', { exact: true }).setInputFiles({
+		name: 'crepe.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from(
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+			'base64'
+		)
+	});
+	await accessible();
+	await button('Ajouter le produit').click();
+	await expect(page.getByRole('status').first()).toContainText('Produit');
+	await accessible();
+	await page.getByRole('link', { name: 'Modifier : Crêpe' }).click();
+	await expect(page.getByRole('img', { name: 'Image actuelle : Crêpe' })).toBeVisible();
+	await field(/^Prix de vente/).fill('2,50');
+	await accessible();
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page.getByRole('listitem').filter({ hasText: 'Crêpe' })).toContainText('2,50');
+	await page.getByRole('link', { name: 'Modifier : Initiation voile' }).click();
+	await field('En vente à la caisse').check();
+	await button('Enregistrer', { exact: true }).click();
+	await page.setViewportSize({ width: 320, height: 700 });
+	for (const path of ['/comptoir/produits', '/comptoir/produits/nouveau', '/comptoir']) {
+		await page.goto(path);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(320);
+	}
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await field('Ajouter un : Crêpe').click();
+	await button('Retirer un : Crêpe').click();
 	await field('Ajouter un : Initiation voile').click();
 	await field('Ajouter un : Initiation voile').click();
 	await expect(page.getByRole('status').filter({ hasText: 'Total' })).toContainText('48');
 	await page.getByLabel('Espèces').check();
 	await button('Encaisser').click();
+	await expect(page.getByRole('status').first()).toContainText('encaissée');
+	await expect(page.getByRole('status').filter({ hasText: 'Total' })).toContainText('0,00');
+	await page.getByRole('link', { name: 'Voir le ticket' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('T');
 	await page.goto('/comptoir/journee');
 	await accessible();
@@ -1307,6 +1395,30 @@ test('the data check finds nothing wrong after the journeys', async () => {
 	await accessible();
 	await page.goto('/');
 	await expect(page.getByRole('heading', { name: 'Contrôle des données' })).toHaveCount(0);
+});
+
+test('keeps the menu up to date while several people work', async () => {
+	const bills = page.getByRole('link', { name: /^Factures et frais/ });
+	const count = async () => Number((await bills.innerText()).match(/\d+/)?.[0] ?? 0);
+	await page.goto('/contacts');
+	const before = await count();
+
+	// The same account in another window records a bill: this one is not touched
+	const other = await page.context().newPage();
+	await other.goto('/depenses/nouvelle', { waitUntil: 'networkidle' });
+	await other.getByText('Ajouter un nouveau fournisseur').click();
+	await other.getByLabel(/^Nom du nouveau fournisseur/).fill('Fournisseur du menu');
+	await other.getByLabel(/^Objet de la dépense/).fill('Cordage');
+	await other.getByLabel(/^Montant total/).fill('10');
+	await other.getByLabel(/^Catégorie\s\(obligatoire\)/).fill('Carburant');
+	await other.getByRole('option', { name: 'Carburant', exact: true }).click();
+	await other.getByLabel('Non, elle reste à payer').check();
+	await other.getByRole('button', { name: 'Enregistrer la dépense' }).click();
+	await expect(other.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	await other.close();
+
+	await page.getByRole('link', { name: 'Conventions', exact: true }).click();
+	await expect.poll(count).toBe(before + 1);
 });
 
 test('filters the lists with a hint in the search boxes', async () => {

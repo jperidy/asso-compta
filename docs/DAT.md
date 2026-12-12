@@ -1,0 +1,172 @@
+# DAT : dossier d’architecture technique
+
+Décrit l’architecture telle qu’elle est ; les écarts connus sont dans
+[DETTE-TECHNIQUE.md](DETTE-TECHNIQUE.md) et les choix datés dans [adr/](adr/). Toute modification
+d’architecture met ce fichier à jour dans le même changement.
+
+## 1. Contexte et objectifs
+
+Gestion des factures, devis, caisse, banque, budget, inventaire et écritures d’une association
+française non soumise à la TVA. Une installation sert **une** association. Utilisée par des personnes
+non comptables (direction, trésorier, personne à la caisse), souvent sur téléphone.
+
+Exigences transverses : écritures sûres (jamais modifiées), accessibilité RGAA 4.1.2, application
+privée (hors des moteurs de recherche), hébergeable sur un mutualisé à petit budget, logiciel libre
+(AGPL-3.0-or-later).
+
+## 2. Vue d’ensemble
+
+```mermaid
+flowchart LR
+  U[Utilisateur<br/>navigateur ou téléphone] -->|HTTPS| P[Apache / Passenger<br/>ou proxy]
+  P --> A[Application SvelteKit<br/>un processus Node]
+  A --> DB[(SQLite ou<br/>MySQL / MariaDB)]
+  A --> F[(Fichiers :<br/>disque, S3 ou Google Drive)]
+  A -->|invitations, mot de passe| M[Serveur SMTP]
+  A -->|une fois par jour| G[GitHub<br/>nouvelles versions]
+  U -->|saisie d’adresse| GEO[Géoplateforme<br/>géocodage]
+```
+
+Un seul processus rend l’interface et porte la logique métier. Il n’y a ni file d’attente, ni tâche
+planifiée, ni service annexe : ce qui est périodique (sauvegarde du jour, vérification de version) se
+fait à l’occasion d’une visite.
+
+## 3. Pile technique
+
+| Couche        | Choix                                       | Raison                                                                        |
+| ------------- | ------------------------------------------- | ----------------------------------------------------------------------------- |
+| Exécution     | Node.js 24                                  | version proposée par l’hébergeur visé                                         |
+| Web           | SvelteKit 3 et Svelte 5, `adapter-node`     | un processus, peu de JavaScript côté navigateur, formulaires utilisables sans |
+| Langage       | TypeScript strict                           |                                                                               |
+| Données       | Prisma 7.10.1, adaptateur SQLite ou MariaDB | choisi par `DATABASE_URL` ; deux clients générés d’un seul schéma             |
+| Interface     | Tailwind 4, composants maison               | les éléments natifs suffisent et restent accessibles                          |
+| PDF           | `pdfmake`                                   | pas de navigateur sans écran sur le serveur                                   |
+| Validation    | `zod`                                       | même lecture de tous les formulaires                                          |
+| Mots de passe | `scrypt` de Node                            | pas de dépendance native de plus                                              |
+| Tests         | Vitest, Playwright, axe-core                | unitaire, intégration, parcours et accessibilité                              |
+
+Ne pas passer aux préversions de Prisma 8. Peu de dépendances : voir `package.json`.
+
+## 4. Organisation du code
+
+| Dossier                    | Contenu                                                             |
+| -------------------------- | ------------------------------------------------------------------- |
+| `src/lib/domain/`          | règles pures, sans entrées-sorties, partagées serveur et navigateur |
+| `src/lib/server/services/` | transactions ; seul endroit qui écrit les données métier            |
+| `src/lib/server/`          | accès, sessions, PDF, exports, stockage, sauvegarde                 |
+| `src/lib/components/ui/`   | composants réutilisables                                            |
+| `src/routes/`              | adresses en français ; lisent le formulaire et appellent un service |
+| `prisma/`                  | schéma et migrations (un jeu par base)                              |
+| `tools/`                   | schéma MySQL, plan de comptes, publication et installation          |
+| `tests/`                   | `unit/`, `integration/`, `e2e/`                                     |
+
+Le code est en anglais, l’interface en français. Une page qui affiche un enregistrement ne contient
+pas de formulaire : créer, modifier, supprimer ont chacun leur page et ramènent d’où l’on vient.
+
+## 5. Données
+
+Le schéma complet est [prisma/schema.prisma](../prisma/schema.prisma). Principes :
+
+- les montants sont des entiers de centimes, les dates comptables des chaînes `AAAA-MM-JJ` ;
+- les écritures (`JournalEntry`, `JournalLine`) ne sont jamais modifiées ni supprimées : on
+  contre-passe puis on repasse ;
+- un document de vente émis est immuable ; une facture s’annule par un avoir ;
+- numérotation par séquences (`Sequence`) ; transactions sérialisables sur MySQL, SQLite écrivant une
+  requête à la fois ; `utf8mb4_bin` pour comparer les noms comme SQLite.
+
+### Inventaire
+
+`Equipment` est l’objet physique, `AssetLine` une valeur à l’actif ; `AssetShare` les relie en
+plusieurs à plusieurs, le montant partagé à parts égales. Une valeur ou une ligne de journal désigne
+sa facture par `purchaseId`, ou par `transactionId` (un débit bancaire) pour les années sans achat
+saisi.
+
+Une maintenance planifiée est une ligne de journal (`EquipmentEvent`) marquée `planned`, à une date à
+venir. « Fait » la transforme en ligne ordinaire à la date réelle. La même opération prévue le même
+jour sur plusieurs fiches s’affiche sur une ligne. Les opérations à faire réunissent ces maintenances
+et l’échéance portée par la fiche (péremption) ; sont annoncées celles en retard ou dans les 30 jours.
+
+### Fichiers
+
+Les justificatifs, photos et images de produits sont des `Attachment` ; `isPhoto` désigne l’image
+unique d’une fiche ou d’un produit. Les retirer supprime le lien seulement : le stockage n’efface
+rien. Les documents du matériel ne font pas partie de l’archive destinée au comptable.
+
+## 6. Flux principaux
+
+**Écriture.** Formulaire → action de la route (`parse`) → service (transaction, écritures) →
+redirection avec message. Le navigateur sans JavaScript suit le même chemin.
+
+**Sauvegarde.** À la première visite après 24 heures, les lignes de la base sont écrites en JSON,
+chiffrées, gardées (30) et envoyées au stockage extérieur. Une sauvegarde passe ainsi de SQLite à
+MySQL et inversement. Détail dans [DEX.md](DEX.md#sauvegarde-et-restauration).
+
+**Compteurs du menu.** La page les reçoit avec ses données, donc à jour après une action de la
+personne. Pour les actions des autres, le navigateur relit `/compteurs` toutes les 30 secondes quand
+l’onglet est visible, au retour sur l’onglet et à chaque changement de page. Ni websocket ni flux
+permanent : voir [adr/0004](adr/0004-compteurs-du-menu.md). Le serveur les garde 10 secondes en
+mémoire et les oublie après toute écriture.
+
+## 7. Sécurité
+
+### Accès
+
+Trois rôles : administrateur (tout, réglages compris), saisie, lecture. L’estimation des coûts d’un
+devis (`canEstimateCosts`) est ouverte aux deux premiers : les coûts horaires du personnel sur
+lesquels elle repose arrivent alors dans leur navigateur, la page qui les liste restant réservée aux
+administrateurs. Changer d’adresse e-mail demande le mot de passe, l’adresse recevant les liens de
+réinitialisation.
+
+En plus du rôle, un administrateur restreint une personne par domaine
+(`src/lib/domain/permissions.ts` : dépenses, factures clients, autres recettes, banque, caisse,
+budget, comptabilité, contacts, conventions, inventaire) : aucun accès, lecture, ou saisie. Le rôle
+est le plafond. Seules les exceptions sont enregistrées (`User.permissions`). Le point d’entrée
+(`src/hooks.server.ts`, règles dans `src/lib/server/access.ts`) refuse une adresse dont le domaine est
+fermé et une écriture en lecture seule ; le menu et le tableau de bord masquent ce qui est fermé. Les
+totaux du tableau de bord ne sont pas filtrés par domaine.
+
+### Connexion et en-têtes
+
+- Cinq échecs bloquent un compte 15 minutes (quelqu’un qui connaît une adresse peut donc la bloquer
+  exprès).
+- Une tentative dure autant qu’un compte existe ou non (un hachage factice est vérifié sinon).
+- Les liens envoyés par e-mail sont construits depuis `ORIGIN` : sans lui, l’adaptateur croit
+  l’en-tête `Host`. `ORIGIN` est obligatoire sur un serveur.
+- `no-store`, `noindex`, `X-Frame-Options: DENY`, `nosniff`, et `Strict-Transport-Security` en HTTPS.
+- Sauvegardes et mot de passe SMTP chiffrés avec `BACKUP_PASSPHRASE`.
+
+### Appels vers l’extérieur
+
+Depuis le navigateur : les suggestions d’adresse de la Géoplateforme
+(https://data.geopf.fr/geocodage,
+[fiche du service](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage)), sans clé,
+50 requêtes par seconde et par IP, Licence Ouverte 2.0. Ce qui est tapé dans un champ d’adresse lui est
+envoyé ; les champs restent saisissables à la main. Depuis le serveur : SMTP, stockage choisi, GitHub
+(versions, désactivable par `UPDATE_CHECK=off`).
+
+## 8. Accessibilité
+
+Voir [accessibility.md](accessibility.md). Sous 640 px, les lignes d’un tableau s’empilent en cartes
+dont chaque valeur porte le nom de sa colonne.
+
+## 9. Environnements
+
+| Environnement     | Base            | Comment                                              |
+| ----------------- | --------------- | ---------------------------------------------------- |
+| Développement     | MariaDB         | `docker compose up` (application 8080, e-mails 8025) |
+| Sans Docker       | SQLite          | `npm run dev`                                        |
+| Essai d’hébergeur | MariaDB         | `docker compose -f docker-compose.o2switch.yml up`   |
+| Production        | MySQL / MariaDB | o2switch (Passenger), version publiée et signée      |
+
+## 10. Contrôle des données
+
+`src/lib/domain/integrity.ts` exécute des contrôles en lecture seule : écritures déséquilibrées ou
+hors exercice, contre-passations inexactes, soldes fournisseurs et clients contredisant l’état payé,
+totaux de vente différents de leurs lignes, écritures sans source, comptes absents du plan, trous de
+numérotation, rapprochements sur des documents impayés. Résultat dans Réglages > Contrôles, et une
+carte sur le tableau de bord en cas d’erreur.
+
+Le rapport envoyé au mainteneur ne contient que des codes de contrôle, des nombres et des identifiants
+techniques (jamais un nom, un libellé ni un montant), la version, le type de base et la version de
+Node. Il n’est envoyé que sur clic d’un administrateur après aperçu, à `MAINTAINER_EMAIL`, par la
+messagerie de l’association ; sinon il se télécharge.

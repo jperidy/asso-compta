@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import InvoiceLink from '#lib/components/InvoiceLink.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -6,46 +7,64 @@
 	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { eventKinds } from '#lib/domain/inventory';
+	import { origin } from '#lib/components/origin';
+	import { eventKinds, plannedKinds } from '#lib/domain/inventory';
 	import { toDecimalString } from '#lib/domain/money';
 
 	let { data } = $props();
 	const item = $derived(data.item);
 	const event = $derived(data.event);
+	const planned = $derived(!!event?.planned);
+	const back = $derived(origin() ?? `/inventaire/${item.id}`);
 </script>
 
 <PageHeader
-	back={[`/inventaire/${item.id}`, item.name]}
-	title={event ? 'Modifier une ligne du journal' : 'Ajouter au journal'}
+	back={[back, origin() ? 'Retour' : item.name]}
+	title={planned
+		? 'Modifier la maintenance prévue'
+		: event
+			? 'Modifier une ligne du journal'
+			: 'Ajouter au journal'}
+	description={event
+		? item.name
+		: 'Ce qui a déjà été fait. Pour une intervention à venir, planifiez une maintenance.'}
 />
 
 <Card>
 	<Form action="?/save">
 		{#key event?.id}
 			<div class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-				<Field label="Date" name="date" type="date" value={event?.date ?? data.today} required />
+				<Field
+					label={planned ? 'Date prévue' : 'Date'}
+					name="date"
+					type="date"
+					value={event?.date ?? data.today}
+					required
+				/>
 				<Field
 					label="Nature"
 					name="kind"
-					options={Object.entries(eventKinds)}
+					options={Object.entries(planned ? plannedKinds : eventKinds)}
 					value={event?.kind ?? 'REPAIR'}
 				/>
 				<Field
-					label="Ce qui s’est passé"
+					label={planned ? 'Ce qu’il faudra faire' : 'Ce qui s’est passé'}
 					name="label"
 					placeholder="Ex. Révision annuelle"
 					value={event?.label}
 					required
 					maxlength={450}
 				/>
-				<Field
-					label="Coût (€)"
-					name="cost"
-					format="decimal"
-					value={event?.costCents ? toDecimalString(event.costCents) : ''}
-				/>
+				{#if !planned}
+					<Field
+						label="Coût (€)"
+						name="cost"
+						format="decimal"
+						value={event?.costCents ? toDecimalString(event.costCents) : ''}
+					/>
+				{/if}
 			</div>
-			<InvoiceLink invoice={data.invoice} />
+			{#if !planned}<InvoiceLink invoice={data.invoice} />{/if}
 			<Field
 				label="Précisions"
 				name="notes"
@@ -54,12 +73,14 @@
 				value={event?.notes}
 			/>
 		{/key}
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer</Button>
-			<Button name="next" value="search" variant="secondary">
-				Enregistrer et chercher la facture
-			</Button>
-			<Button href="/inventaire/{item.id}" variant="secondary">Annuler</Button>
+			{#if !planned}
+				<Button name="next" value="search" variant="secondary">
+					Enregistrer et chercher la facture
+				</Button>
+			{/if}
+			<Button href={back} variant="secondary">Annuler</Button>
 		</div>
 	</Form>
 	{#if event}

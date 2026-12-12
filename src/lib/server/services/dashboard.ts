@@ -5,7 +5,7 @@ import { countOpen } from './bank';
 import { reminders, settledCents } from '#lib/domain/agreements';
 import { cashBook, cashControls } from './cash';
 import { integrityReport } from './integrity';
-import { dueEquipment } from './inventory';
+import { upcomingOperations } from './inventory';
 
 export async function dashboard(now = today(), role?: string) {
 	const organization = await db().organization.findUnique({ where: { id: 1 } });
@@ -94,7 +94,7 @@ export async function dashboard(now = today(), role?: string) {
 		cashPending: cash.pending,
 		cashLate: (await cashControls(now)).late,
 		bankOpen: await countOpen(),
-		dueEquipment: await dueEquipment(now),
+		operations: await upcomingOperations(now),
 		bankStale: bank && bank.balanceDate < addDays(now, -31) ? bank.balanceDate : null,
 		year,
 		spentCents: spent._sum.amountCents ?? 0,

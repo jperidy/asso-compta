@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Confirm from '#lib/components/ui/Confirm.svelte';
@@ -43,7 +44,7 @@
 				]}
 				hint="Seules les conventions de même sens que l’opération sont proposées"
 			/>
-			<div class="flex flex-wrap gap-2">
+			<div class={actions}>
 				<Button>Rattacher</Button>
 				<Button href={carry(`/banque/operations/${line.id}`)} variant="secondary">Annuler</Button>
 			</div>

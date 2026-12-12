@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import { carry } from '#lib/components/origin';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -23,7 +24,7 @@
 		numérotation.
 	</p>
 	<Form action="?/delete">
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button variant="danger">{quote ? 'Supprimer le devis' : 'Supprimer le brouillon'}</Button>
 			<Button href={carry(`/ventes/${data.id}`)} variant="secondary">Annuler</Button>
 		</div>

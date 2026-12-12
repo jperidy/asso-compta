@@ -1,7 +1,7 @@
 import { disabledModules } from '#lib/server/organization';
 import { takeFlash } from '#lib/server/flash';
 import { hasArchives } from '#lib/server/services/archives';
-import { cachedMenuCounters } from '#lib/server/services/counters';
+import { cachedMenuCounters, writeCookie } from '#lib/server/services/counters';
 import { originParam } from '#lib/domain/navigation';
 import { itemKey, queueHref, queueOf } from '#lib/domain/queues';
 import { queues, remainingIn } from '#lib/server/services/queues';
@@ -24,6 +24,6 @@ export const load = async ({ locals, cookies, url }) => ({
 	flash: takeFlash(cookies),
 	disabledModules: locals.user ? await disabledModules() : [],
 	hasArchives: locals.user ? await hasArchives() : false,
-	counters: locals.user ? await cachedMenuCounters() : {},
+	counters: locals.user ? await cachedMenuCounters(Number(cookies.get(writeCookie)) || 0) : {},
 	queue: locals.user ? await queueState(url) : null
 });

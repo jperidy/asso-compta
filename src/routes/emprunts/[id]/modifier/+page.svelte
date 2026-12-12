@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import LoanForm from '#lib/components/LoanForm.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -17,7 +18,7 @@
 <Card>
 	<Form action="?/save">
 		{#key loan.id}<LoanForm {loan} />{/key}
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer les modifications</Button>
 			<Button href={back} variant="secondary">Annuler</Button>
 		</div>

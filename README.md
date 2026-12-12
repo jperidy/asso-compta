@@ -8,11 +8,12 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Reprise d’un historique tenu dans un tableur, par fichiers CSV
 - Dépenses et justificatifs, notes de frais, aide au choix de la catégorie
 - Devis, factures, avoirs, PDF, contrôle du prix minimum
+- Caisse enregistreuse (module facultatif) : articles avec image, encaissement au téléphone, clôture de journée
 - Reprise des ventes d’un outil de billetterie ou de réservation (OuiRésa, ou format ouvert en CSV),
   chiffre d’affaires, rapprochement des encaissements, régularisations de clôture
 - Inventaire du matériel : une fiche par équipement (photos, documents, journal des réparations), objets composés,
   catégories et flottes,
-  immobilisations et amortissements indicatifs
+  immobilisations et amortissements indicatifs, maintenances planifiées et rappelées 30 jours avant
 - Conventions (subventions, partenariats) : documents, échéancier, versements rattachés à la banque
 - Modules activables selon les besoins
 - Tableau de bord et liste « À faire »
@@ -176,7 +177,7 @@ Avec « Add Variable », ajouter puis enregistrer :
 
 Choisir le stockage **maintenant**, car le changer ensuite ne déplace pas les fichiers : un
 compartiment S3 ou un dossier Google Drive, avec les variables décrites dans
-[Stockage des fichiers](docs/deployment.md#stockage-des-fichiers).
+[Stockage des fichiers](docs/DEX.md#stockage-des-fichiers).
 
 Ne pas cliquer sur « Run NPM Install » : les dépendances sont fournies par la version publiée.
 
@@ -195,7 +196,7 @@ variables saisies à l’étape 3 et se termine par « Version … installée »
 **5.** Ouvrir l’adresse et créer le compte administrateur.
 
 Sans version publiée utilisable (copie modifiée du logiciel, autre processeur), voir
-[Installer sans version publiée](docs/deployment.md#installer-sans-version-publiée).
+[Installer sans version publiée](docs/DEX.md#installer-sans-version-publiée).
 
 ### Serveur Linux (VPS ou serveur dédié)
 
@@ -220,7 +221,7 @@ dans `/srv/asso-compta` et appartient à un utilisateur système `asso`.
    ```
    DATA_DIR=/srv/asso-compta/data
    DATABASE_URL=mysql://UTILISATEUR:MOTDEPASSE@127.0.0.1:3306/BASE
-   # s3 ou google-drive conseillé, voir docs/deployment.md
+   # s3 ou google-drive conseillé, voir docs/DEX.md
    STORAGE_DRIVER=local
    BACKUP_PASSPHRASE=votre-phrase-secrete
    ORIGIN=https://compta.exemple.org
@@ -281,7 +282,7 @@ pour la production.
 | `DATABASE_URL`      | `file:/chemin/app.sqlite` ou `mysql://utilisateur:motdepasse@serveur:3306/base`                        |
 | `STORAGE_DRIVER`    | Stockage des fichiers : `local`, `s3` ou `google-drive`                                                |
 | `S3_*`              | Adresse, compartiment, région et clés S3                                                               |
-| `GOOGLE_*`          | Accès Google Drive, voir [Stockage des fichiers](docs/deployment.md#stockage-des-fichiers)             |
+| `GOOGLE_*`          | Accès Google Drive, voir [Stockage des fichiers](docs/DEX.md#stockage-des-fichiers)                    |
 | `BACKUP_PASSPHRASE` | Chiffre les sauvegardes et le mot de passe SMTP, 16 caractères au moins                                |
 | `MAINTAINER_EMAIL`  | Facultatif : destinataire du rapport de contrôle des données, envoyé avec l’accord de l’administrateur |
 | `ORIGIN`            | Adresse publique exacte, utilisée aussi dans les liens envoyés par e-mail                              |
@@ -352,13 +353,13 @@ Faire d’abord une sauvegarde dans l’application, puis :
   jour », puis ressaisir son mot de passe. La page suit l’installation jusqu’au bout.
 - **cPanel / o2switch, au terminal** : les deux commandes de l’installation (étape 4). Le script sauvegarde la
   base et `data/`, met à jour et redémarre ; voir
-  [ce qu’il fait et comment revenir en arrière](docs/deployment.md#le-script-installsh).
+  [ce qu’il fait et comment revenir en arrière](docs/DEX.md#le-script-installsh).
 - **Serveur Linux** : `sudo systemctl stop asso-compta`, puis `git pull`, `npm ci`,
   `npm run build`, `npm prune --omit=dev`, `npx prisma migrate deploy`, et
   `sudo systemctl start asso-compta`.
 
 Pour publier une nouvelle version, voir
-[Publier une version](docs/deployment.md#publier-une-version).
+[Publier une version](docs/DEX.md#publier-une-version).
 
 ## En cas de problème
 
@@ -375,8 +376,18 @@ Pour publier une nouvelle version, voir
 
 ## Documentation
 
-[Architecture](docs/architecture.md), [comptabilité](docs/accounting.md),
-[accessibilité](docs/accessibility.md), [parcours](docs/journeys.md), [parcours cibles](docs/parcours-cibles.md), [notifications](docs/notifications.md),
-[exploitation](docs/deployment.md).
+| Document                                           | Contenu                                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [docs/DAT.md](docs/DAT.md)                         | Dossier d’architecture technique : composants, données, flux, sécurité               |
+| [docs/DEX.md](docs/DEX.md)                         | Dossier d’exploitation : stockage, publication, mises à jour, sauvegardes, incidents |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                 | Branches, boucle de travail, avant une pull request                                  |
+| [docs/DETTE-TECHNIQUE.md](docs/DETTE-TECHNIQUE.md) | Écarts connus et ce qui les lève                                                     |
+| [docs/adr/](docs/adr/)                             | Décisions d’architecture                                                             |
+| [docs/accounting.md](docs/accounting.md)           | Règles comptables et sources                                                         |
+| [docs/journeys.md](docs/journeys.md)               | Parcours utilisateur                                                                 |
+| [docs/parcours-cibles.md](docs/parcours-cibles.md) | Parcours visés                                                                       |
+| [docs/accessibility.md](docs/accessibility.md)     | Accessibilité                                                                        |
+| [docs/notifications.md](docs/notifications.md)     | Notifications envisagées                                                             |
+| [CLAUDE.md](CLAUDE.md)                             | Consignes de l’agent de développement                                                |
 
 Licence [AGPL-3.0-or-later](LICENSE).

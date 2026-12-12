@@ -1,9 +1,10 @@
-# Déploiement et exploitation
+# DEX : dossier d’exploitation
 
-L’installation pas à pas est dans le [README](../README.md#installation-sur-un-serveur). Ce document
-complète : variables, stockage, fonctionnement du script, publication. État : une première
-installation a réussi sur o2switch avec `install.sh` ; une mise à jour par ce script, la restauration
-sur serveur et le serveur Linux restent à valider.
+Pour la personne qui héberge l’application : variables, stockage, publication, mises à jour,
+sauvegardes, incidents. L’installation pas à pas est dans le
+[README](../README.md#installation-sur-un-serveur), l’architecture dans [DAT.md](DAT.md). État : une
+première installation a réussi sur o2switch avec `install.sh` ; une mise à jour par ce script, la
+restauration sur serveur et le serveur Linux restent à valider.
 
 ## Variables
 
@@ -116,6 +117,13 @@ suivent la documentation des fournisseurs, dont les menus peuvent changer. Sourc
 [Playground](https://developers.google.com/admob/api/v1/how-tos/playground),
 [dossiers Drive](https://developers.google.com/workspace/drive/api/guides/folder),
 [clés Scaleway](https://www.scaleway.com/en/docs/iam/api-cli/using-api-key-object-storage/).
+
+## Intégration continue
+
+| Déclencheur                     | Ce qui tourne                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `push` sur `main`, pull request | `ci.yml` : lint, types, tests avec couverture, tests sur MariaDB 10.6, parcours navigateur, image |
+| tag `v*`                        | `release.yml` : la CI, puis construction sur AlmaLinux 8, signature et publication                |
 
 ## E-mail et liens
 
@@ -259,3 +267,30 @@ actuels » est décoché. La sauvegarde doit venir d’une version ayant la mêm
 elle est refusée. Pour reprendre une sauvegarde plus ancienne : sur une installation neuve (base
 vide), installer la version de la sauvegarde (troisième argument d’`install.sh`), restaurer, puis
 mettre à jour.
+
+## Surveillance et incidents
+
+Aucune supervision n’est fournie. À regarder :
+
+| Quoi                       | Où                                                                  |
+| -------------------------- | ------------------------------------------------------------------- |
+| Erreurs de l’application   | « Passenger log file » (cPanel) ou `journalctl -u asso-compta`      |
+| Sauvegardes qui échouent   | Réglages > Sauvegardes (date du dernier succès et du dernier échec) |
+| Cohérence des écritures    | Réglages > Contrôles                                                |
+| Mise à jour en échec       | `~/asso-compta-update/`                                             |
+| Espace disque (mode local) | chaque sauvegarde contient tous les justificatifs                   |
+
+Les symptômes courants sont dans le [README](../README.md#en-cas-de-problème).
+
+Après une mise à jour du code en développement avec Docker, une nouvelle migration demande
+`docker compose restart app`.
+
+## Secrets
+
+| Secret                  | Changer                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `BACKUP_PASSPHRASE`     | ressaisir ensuite le mot de passe SMTP ; les sauvegardes passées gardent l’ancienne phrase  |
+| Mot de passe de la base | modifier `DATABASE_URL`, redémarrer                                                         |
+| Clés S3 ou Google       | créer la nouvelle, modifier les variables, redémarrer, vérifier, révoquer l’ancienne        |
+| Clé de signature        | chaque installation doit remplacer à la main `release-key.pem`                              |
+| Comptes                 | désactiver la personne dans Réglages > Utilisateurs ; « mot de passe oublié » pour le reste |

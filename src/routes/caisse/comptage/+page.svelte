@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -36,7 +37,7 @@
 			multiline
 			hint="Facultatif : vous pourrez l’ajouter plus tard"
 		/>
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer le comptage</Button>
 			<Button href="/caisse" variant="secondary">Annuler</Button>
 		</div>

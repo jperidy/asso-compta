@@ -1,7 +1,8 @@
 import { db } from '../db';
 import { countOpen } from './bank';
 import { cashBook } from './cash';
-import { dueEquipment } from './inventory';
+import { upcomingOperations } from './inventory';
+import { groupOperations } from '#lib/domain/inventory';
 
 /** What waits for someone behind each entry of the menu, by the link it points to */
 export async function menuCounters() {
@@ -12,23 +13,28 @@ export async function menuCounters() {
 		}),
 		cashBook(),
 		countOpen(),
-		dueEquipment()
+		upcomingOperations()
 	]);
 	return {
 		'/depenses': toPay,
 		'/ventes?type=factures': toCollect,
 		'/caisse': cash.pending.length + cash.counts.filter((count) => count.needsNote).length,
 		'/banque': bank,
-		'/inventaire': equipment.length
+		'/inventaire': groupOperations(equipment).length
 	} as Record<string, number>;
 }
 
 const freshFor = 10_000;
 let remembered: { at: number; value: Awaited<ReturnType<typeof menuCounters>> } | null = null;
 
+/** Tells every server process when this browser last wrote: the memory of one is not shared */
+export const writeCookie = 'written';
+
 /** The menu is drawn on every page: the counters are kept a few seconds, and dropped after any write */
-export async function cachedMenuCounters() {
-	if (remembered && Date.now() - remembered.at < freshFor) return remembered.value;
+export async function cachedMenuCounters(since = 0) {
+	if (remembered && remembered.at > since && Date.now() - remembered.at < freshFor) {
+		return remembered.value;
+	}
 	const value = await menuCounters();
 	remembered = { at: Date.now(), value };
 	return value;

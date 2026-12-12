@@ -8,7 +8,7 @@ mkdir -p "$2"
 out=$(realpath "$2")
 key=${SIGNING_PUB:-$source_dir/tools/release/signing.pub}
 [ -f "$key" ] || {
-	echo "Clé publique absente : $key (voir docs/deployment.md)" >&2
+	echo "Clé publique absente : $key (voir docs/DEX.md)" >&2
 	exit 1
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -71,7 +72,7 @@
 				multiline
 				bind:value={note}
 			/>
-			<div class="flex flex-wrap gap-3">
+			<div class={actions}>
 				{#if data.canSend}
 					<Button>J’accepte d’envoyer ce rapport</Button>
 				{/if}

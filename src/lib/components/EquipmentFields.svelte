@@ -20,9 +20,11 @@
 		object?: { name: string } | null;
 		name?: string;
 		date?: string;
+		/** The group a new record is created from */
+		classement?: string;
 	}
 
-	let { item, classes, object, name = '', date = '' }: Props = $props();
+	let { item, classes, object, name = '', date = '', classement = '' }: Props = $props();
 </script>
 
 <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
@@ -39,7 +41,7 @@
 			label="Catégorie ou flotte"
 			name="classement"
 			options={classes}
-			value={item ? classKey(item) : ''}
+			value={item ? classKey(item) : classement}
 		>
 			<a href="/inventaire/classement" class="text-sm">Gérer les catégories et flottes</a>
 		</Field>
@@ -72,11 +74,11 @@
 		value={item?.acquisitionDate ?? date}
 	/>
 	<Field
-		label="Prochaine échéance"
+		label="Échéance de la fiche"
 		name="dueDate"
 		type="date"
 		value={item?.dueDate}
-		hint="Contrôle à refaire ou date de péremption"
+		hint="Date de péremption ou de fin de validité. Un entretien se planifie à part."
 	/>
 </div>
 <Field

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fullControl } from '#lib/components/ui/styles';
+	import { actions, fullControl } from '#lib/components/ui/styles';
 	import { topics } from '#lib/domain/assistant';
 	import Button from './ui/Button.svelte';
 	import Field from './ui/Field.svelte';
@@ -107,7 +107,7 @@
 			Proposée à la saisie
 		</label>
 	{/if}
-	<div class="flex gap-2">
+	<div class={actions}>
 		<Button>{category ? 'Enregistrer la catégorie' : 'Ajouter la catégorie'}</Button>
 		<Button href="/reglages/comptes" variant="secondary">Annuler</Button>
 	</div>

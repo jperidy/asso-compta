@@ -82,7 +82,7 @@
 		{/if}
 		<!-- Focusable so that the keyboard can scroll it on a small screen -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-		<div class="overflow-x-auto" role="region" aria-label="Pour 100 € gagnés" tabindex="0">
+		<div class="relative overflow-x-auto" role="region" aria-label="Pour 100 € gagnés" tabindex="0">
 			<table class="w-full text-sm">
 				<caption class="sr-only">Où vont 100 € gagnés, par année</caption>
 				<thead>

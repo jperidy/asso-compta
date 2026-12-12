@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import { canWrite } from '#lib/domain/permissions';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -25,7 +26,7 @@
 				{#each category.fleets as fleet (fleet.id)}
 					<li class="flex flex-wrap items-center justify-between gap-3 py-2">
 						<span>
-							<a href="/inventaire?classement=f{fleet.id}">{fleet.name}</a>
+							<a href="/inventaire/groupe/f{fleet.id}">{fleet.name}</a>
 							<span class="text-muted text-sm">({fleet._count.equipment} fiche(s))</span>
 						</span>
 						{#if write}
@@ -41,7 +42,7 @@
 			</ul>
 		{/if}
 		{#if write}
-			<div class="flex flex-wrap gap-2">
+			<div class={actions}>
 				<Button
 					href="/inventaire/classement/flotte/nouvelle?categorie={category.id}"
 					variant="secondary"

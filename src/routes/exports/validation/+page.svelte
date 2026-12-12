@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
@@ -28,7 +29,7 @@
 		/>
 		<Field label="Validé par" name="reviewer" hint="Le nom du cabinet ou de la personne" required />
 		<Field label="Remarque" name="remark" multiline />
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer la validation</Button>
 			<Button href={back} variant="secondary">Annuler</Button>
 		</div>

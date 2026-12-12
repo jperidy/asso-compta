@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -25,7 +26,7 @@
 	</p>
 	<Form>
 		<Field label="Objet" name="parentId" {options} value={String(item.parentId ?? '')} />
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer</Button>
 			<Button href="/inventaire/{item.id}" variant="secondary">Annuler</Button>
 		</div>

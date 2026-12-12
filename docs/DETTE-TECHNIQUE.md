@@ -1,0 +1,33 @@
+# Dette technique et écarts connus
+
+Chaque ligne dit ce qui sort de la liste. On retire la ligne quand c’est fait.
+
+## Exploitation
+
+| Sujet                       | État                                                             | Sortie                                             |
+| --------------------------- | ---------------------------------------------------------------- | -------------------------------------------------- |
+| Mise à jour et restauration | Jamais essayées sur le serveur                                   | Les essayer sur o2switch et noter le résultat      |
+| Stockage S3 et Google Drive | Jamais essayés avec un vrai compte                               | Essai de bout en bout (sauvegarde et justificatif) |
+| Serveur Linux (VPS)         | Jamais essayé                                                    | Suivre le README sur un vrai serveur               |
+| Surveillance                | Aucune : un échec de sauvegarde ne se voit que dans les réglages | Notification par e-mail                            |
+
+## Fonctions et comptabilité
+
+| Sujet                      | État                                                    | Sortie                                     |
+| -------------------------- | ------------------------------------------------------- | ------------------------------------------ |
+| Bilan                      | L’application n’en produit pas                          | Hors périmètre tant que le cabinet le fait |
+| Compte bancaire            | Un seul compte courant (512) pour le rapprochement      | Plusieurs comptes                          |
+| Paiement en plusieurs fois | Ne se rapproche pas avec plusieurs opérations bancaires | Rapprochement multiple                     |
+| Maintenance périodique     | Chaque échéance se planifie à la main                   | Répétition proposée au moment de « Fait »  |
+| Notifications              | Rien par e-mail ([notifications.md](notifications.md))  | Envoi des rappels                          |
+| Points à valider           | Voir [accounting.md](accounting.md)                     | Réponse du cabinet comptable               |
+
+## Technique
+
+| Sujet                 | État                                                                     | Sortie                                            |
+| --------------------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
+| Accessibilité         | Contrôles automatiques seulement, PDF non balisés                        | Audit RGAA ([accessibility.md](accessibility.md)) |
+| `npm audit`           | Alerte haute dans `effect`, tirée par la ligne de commande Prisma        | Revoir à chaque montée de version                 |
+| Fichiers retirés      | Le lien est supprimé, le fichier reste dans le stockage                  | Nettoyage des fichiers orphelins                  |
+| Mémoire par processus | Compteurs du menu gardés par processus ; l’hébergement vise une instance | Vérifier avant de passer à plusieurs              |
+| Connexion             | Un compte peut être bloqué exprès (cinq échecs)                          | Limiter aussi par adresse d’origine               |

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import ExampleFiles from '#lib/components/ui/ExampleFiles.svelte';
@@ -49,7 +50,7 @@
 				hint="Laissez vide pour garder le solde connu."
 			/>
 		</fieldset>
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Importer le relevé</Button>
 			<Button href="/banque" variant="secondary">Annuler</Button>
 		</div>

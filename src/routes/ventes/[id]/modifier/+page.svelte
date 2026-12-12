@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import SaleForm from '#lib/components/SaleForm.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
@@ -22,7 +23,7 @@
 		scope={data.sale.kind === 'QUOTE' ? 'details' : 'full'}
 		sale={data.sale}
 	/>
-	<div class="flex flex-wrap gap-2">
+	<div class={actions}>
 		<Button>Enregistrer et relire</Button>
 		<Button href={carry(`/ventes/${data.sale.id}`)} variant="secondary">Annuler</Button>
 	</div>

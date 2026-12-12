@@ -19,6 +19,7 @@
 		plus: 'M12 5v14M5 12h14',
 		check: 'M5 12l5 5L20 7',
 		box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+		bell: 'M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4',
 		book: 'M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2zM4 20a2 2 0 002 1h13v-3'
 	};
 	export type IconName = keyof typeof paths;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -26,7 +27,7 @@
 			<p class="text-muted text-sm">
 				Administrateur : tout. Saisie : dépenses, devis, factures. Lecture : consultation seule.
 			</p>
-			<div class="flex flex-wrap gap-2">
+			<div class={actions}>
 				<Button>Envoyer l’invitation</Button>
 				<Button href="/reglages/utilisateurs" variant="secondary">Annuler</Button>
 			</div>

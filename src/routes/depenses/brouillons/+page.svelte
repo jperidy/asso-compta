@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import { canWrite } from '#lib/domain/permissions';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -48,7 +49,7 @@
 			</td>
 			<td>
 				{#if write}
-					<div class="flex flex-wrap gap-2">
+					<div class={actions}>
 						{#if draft.status === 'SUBMITTED'}
 							<Button href="/depenses/nouvelle?brouillon={draft.id}" variant="secondary">
 								Approuver<span class="sr-only"> : {draft.label}</span>

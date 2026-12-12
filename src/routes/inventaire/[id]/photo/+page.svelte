@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Confirm from '#lib/components/ui/Confirm.svelte';
@@ -28,8 +29,9 @@
 			hint="JPEG, PNG ou WebP, 10 Mo au plus"
 			required
 			camera
+			shrink={1600}
 		/>
-		<div class="flex flex-wrap gap-2">
+		<div class={actions}>
 			<Button>Enregistrer la photo</Button>
 			<Button href="/inventaire/{item.id}" variant="secondary">Annuler</Button>
 		</div>
