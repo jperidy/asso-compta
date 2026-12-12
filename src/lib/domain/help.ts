@@ -8,7 +8,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 					'Menu « Dépenses », puis « Ajouter une dépense ».',
 					'Glissez le PDF ou la photo, puis choisissez le fournisseur et le montant.',
 					'Répondez « Non, elle reste à payer ». Elle apparaît dans le tableau de bord.',
-					'Le jour du paiement, ouvrez-la : « Enregistrer le paiement », puis « Marquer comme payée ».'
+					'Le jour du paiement, ouvrez-la : indiquez le montant, la date et le moyen, puis « Enregistrer le paiement ».'
 				]
 			},
 			{
@@ -27,7 +27,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 			{
 				question: 'Je veux reprendre les ventes d’OuiRésa ou d’un autre outil',
 				steps: [
-					'Menu « Factures », puis « Importer des ventes » (réservé aux administrateurs).',
+					'Menu « Factures clients », puis « Importer des ventes » (réservé aux administrateurs).',
 					'Choisissez l’outil : la page indique quels fichiers exporter et où les trouver.',
 					'Déposez les fichiers, lisez les points à vérifier, puis importez.',
 					'À refaire avec des exports récents : rien n’est créé en double.'

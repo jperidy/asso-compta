@@ -164,6 +164,9 @@ installation doit remplacer à la main son fichier `release-key.pem`.
    git push origin vX.Y.Z
    ```
 
+Avant de poser le tag, relire ce que la version change pour les personnes qui utilisent
+l’application : le [manuel](../src/lib/domain/manual.ts) (affiché sous « Aide ») doit le décrire.
+
 Pousser le tag déclenche `release.yml`, qui teste, construit sur AlmaLinux 8, signe et publie. Le tag
 doit correspondre à la version de `package.json`. Le dépôt doit être public pour que les
 installations puissent télécharger sans jeton.

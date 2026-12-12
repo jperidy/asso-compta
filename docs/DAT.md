@@ -74,6 +74,15 @@ Le schéma complet est [prisma/schema.prisma](../prisma/schema.prisma). Principe
 - numérotation par séquences (`Sequence`) ; transactions sérialisables sur MySQL, SQLite écrivant une
   requête à la fois ; `utf8mb4_bin` pour comparer les noms comme SQLite.
 
+### Budget et années passées
+
+Le budget « comptable » (atterrissage) se calcule à la lecture, à partir des écritures de classes 6
+et 7, du budget saisi et des années reprises. `PastAmount` garde les montants par compte des années
+tenues avant l’application (fichier des écritures du cabinet) : ce ne sont pas des écritures, et
+l’année en cours ne s’y reprend pas. `ActivityAccount` regroupe les comptes de ventes par activité,
+`ActivityBudget` porte leur budget. La trésorerie se calcule à partir des opérations bancaires ; les
+virements entre comptes (58) sont écartés de l’historique.
+
 ### Inventaire
 
 `Equipment` est l’objet physique, `AssetLine` une valeur à l’actif ; `AssetShare` les relie en
@@ -91,6 +100,13 @@ et l’échéance portée par la fiche (péremption) ; sont annoncées celles en
 Les justificatifs, photos et images de produits sont des `Attachment` ; `isPhoto` désigne l’image
 unique d’une fiche ou d’un produit. Les retirer supprime le lien seulement : le stockage n’efface
 rien. Les documents du matériel ne font pas partie de l’archive destinée au comptable.
+
+### Manuel utilisateur
+
+Le manuel affiché sous `/aide` est du contenu versionné avec le code
+([manual.ts](../src/lib/domain/manual.ts), questions fréquentes dans
+[help.ts](../src/lib/domain/help.ts)) : il suit la version installée, sans base ni éditeur. Un lien
+vers une page n’est montré qu’à qui peut l’ouvrir ; un test vérifie que chaque lien désigne une page.
 
 ## 6. Flux principaux
 

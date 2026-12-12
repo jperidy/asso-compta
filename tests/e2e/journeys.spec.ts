@@ -1045,15 +1045,25 @@ test('is accessible on the remaining pages', async () => {
 			'/reglages/utilisateurs',
 			'/reglages/utilisateurs/1',
 			'/reglages/mise-a-jour',
-			'/aide'
+			'/aide',
+			'/aide/commencer',
+			'/aide/banque'
 		],
 		(tab) => accessible(tab)
 	);
 	await page.goto('/aide');
 	await expect(page.getByText(/^Version \d+\.\d+\.\d+ de l’application/)).toBeVisible();
+	await page.getByRole('link', { name: /Pour commencer/ }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pour commencer');
+	await page.getByRole('link', { name: 'Mettre l’association en place →' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mettre l’association en place');
+	await page.getByRole('link', { name: 'Modules →' }).click();
+	await expect(page).toHaveURL(/\/reglages\/modules$/);
 	await page.setViewportSize({ width: 320, height: 700 });
 	for (const path of [
 		'/',
+		'/aide',
+		'/aide/commencer',
 		'/depenses/nouvelle',
 		'/ventes/nouveau?type=devis',
 		'/reglages',

@@ -1,0 +1,615 @@
+/** The user manual shown under /aide. Update it with every change a user can notice. */
+export interface ManualSection {
+	title: string;
+	text?: string;
+	steps?: string[];
+	points?: string[];
+	/** Page to open from the section, shown only to whoever may open it */
+	link?: { href: string; label: string; write?: boolean };
+}
+
+export interface ManualChapter {
+	slug: string;
+	title: string;
+	about: string;
+	sections: ManualSection[];
+}
+
+export const manual: ManualChapter[] = [
+	{
+		slug: 'commencer',
+		title: 'Pour commencer',
+		about: 'À quoi sert l’application, comment s’y repérer et quoi faire selon votre rôle.',
+		sections: [
+			{
+				title: 'L’idée en une phrase',
+				text: 'Vous enregistrez ce que vous dépensez, ce que vous facturez et ce qui passe par la banque et la caisse : la comptabilité s’écrit toute seule.',
+				points: [
+					'Chaque dépense et chaque facture porte une catégorie, qui désigne le bon compte.',
+					'Rien ne s’efface des écritures : une erreur se corrige en annulant puis en recommençant.',
+					'Le budget, la trésorerie et les fichiers du cabinet se calculent à partir de cette saisie.'
+				]
+			},
+			{
+				title: 'Se repérer',
+				text: 'Le menu est rangé par ce que l’on fait. Sur téléphone, il s’ouvre par le bouton en haut de l’écran.',
+				points: [
+					'« Tableau de bord » : ce qui reste à faire. Commencez toujours par là.',
+					'« Dépenses » : les factures à payer et les frais à rembourser.',
+					'« Recettes » : devis, factures clients, caisse enregistreuse, autres recettes.',
+					'« Suivi de l’argent » : banque, caisse, emprunts, budget, comptabilité, archives.',
+					'« Association » : contacts, conventions, inventaire.',
+					'Une partie absente du menu est désactivée, ou votre profil ne l’ouvre pas.'
+				],
+				link: { href: '/', label: 'Ouvrir le tableau de bord' }
+			},
+			{
+				title: 'Votre profil',
+				text: 'Il fixe ce que vous pouvez faire. Un administrateur peut aussi fermer certaines parties.',
+				points: [
+					'Administrateur : tout, y compris les réglages, la clôture et les sauvegardes.',
+					'Saisie : enregistre et modifie les dépenses, les ventes, la banque, l’inventaire…',
+					'Lecture : consulte sans rien changer.',
+					'Cabinet comptable : consulte et télécharge les pièces et les exports.'
+				],
+				link: { href: '/profil', label: 'Voir mon profil' }
+			},
+			{
+				title: 'Par où commencer',
+				steps: [
+					'Vous installez l’application : suivez « Mettre l’association en place ».',
+					'L’association avait déjà une comptabilité : suivez ensuite « Reprendre l’existant ».',
+					'Vous rejoignez une association déjà installée : lisez « Dépenses », puis « Devis, factures et recettes ».',
+					'Vous êtes trésorier ou trésorière : ajoutez « La banque », « Chaque mois » et « La fin de l’année ».'
+				]
+			},
+			{
+				title: 'Au fil de l’année',
+				points: [
+					'Dès qu’une facture arrive : l’ajouter dans « Dépenses ».',
+					'Chaque semaine : regarder le tableau de bord, importer le relevé, traiter les opérations.',
+					'Chaque mois : compter la caisse, vérifier, verrouiller le mois.',
+					'Une fois par an : préparer le budget, puis clôturer l’exercice avec le cabinet comptable.'
+				]
+			}
+		]
+	},
+	{
+		slug: 'mise-en-place',
+		title: 'Mettre l’association en place',
+		about: 'Une seule fois, par la première personne administratrice.',
+		sections: [
+			{
+				title: 'Identité et documents',
+				text: 'À la première connexion, « Bienvenue » demande le nécessaire. Tout se retrouve ensuite dans les réglages.',
+				steps: [
+					'Association : nom, adresse, SIRET.',
+					'Devis et factures : mentions, délais, premier mois de l’exercice.',
+					'Logo, envoi des e-mails et numérotation : facultatifs, à compléter quand vous voulez.'
+				],
+				link: { href: '/reglages/association', label: 'Identité et logo' }
+			},
+			{
+				title: 'Choisir les parties utiles',
+				text: 'Banque, budget, inventaire, conventions, emprunts, ventes d’un outil externe et régularisations se désactivent si vous n’en avez pas l’usage. La caisse enregistreuse est à activer. Les données restent.',
+				link: { href: '/reglages/modules', label: 'Modules' }
+			},
+			{
+				title: 'Catégories et comptes',
+				text: 'Les catégories courantes sont déjà là. Ajoutez les vôtres si besoin. Un axe d’analyse, facultatif, permet de suivre aussi par activité, projet ou site.',
+				link: { href: '/reglages/comptes', label: 'Catégories et comptes' }
+			},
+			{
+				title: 'Donner des accès',
+				steps: [
+					'Réglez une fois l’envoi des e-mails : Réglages > E-mail, puis « Envoyer un test ».',
+					'Réglages > Utilisateurs > « Inviter une personne » : nom, adresse, profil.',
+					'La personne reçoit un lien pour choisir son mot de passe.'
+				],
+				link: { href: '/reglages/utilisateurs', label: 'Utilisateurs' }
+			},
+			{
+				title: 'Vérifier les sauvegardes',
+				text: 'Une sauvegarde se fait toute seule à la première visite, quand la dernière a plus de 24 heures. Téléchargez-en une de temps en temps et gardez-la ailleurs que sur le serveur.',
+				link: { href: '/reglages/sauvegardes', label: 'Sauvegardes' }
+			}
+		]
+	},
+	{
+		slug: 'reprise',
+		title: 'Reprendre l’existant',
+		about: 'Partir du dernier bilan et rapporter ce qui était tenu ailleurs.',
+		sections: [
+			{
+				title: 'Les soldes d’ouverture',
+				text: 'À faire avant de saisir l’exercice en cours : sans eux, la banque, la caisse et les dettes partent de zéro.',
+				steps: [
+					'Demandez au cabinet le dernier bilan détaillé, compte par compte.',
+					'Réglages > Soldes d’ouverture : saisissez les montants puis « Enregistrer les soldes d’ouverture », ou « Importer la balance » (CSV).',
+					'Vérifiez que la banque et la caisse affichent les bons montants.'
+				],
+				link: { href: '/reglages/ouverture', label: 'Soldes d’ouverture' }
+			},
+			{
+				title: 'Les années passées, pour comparer',
+				steps: [
+					'Demandez au cabinet le fichier des écritures (FEC) de chaque année.',
+					'« Budget » > « Années passées » > « Reprendre une année » (administrateurs). L’année en cours ne se reprend pas ainsi.'
+				],
+				link: { href: '/budget/historique', label: 'Années passées' }
+			},
+			{
+				title: 'Les relevés bancaires',
+				text: 'Importez les relevés depuis le début de l’exercice. Les banques ne donnent souvent accès qu’à 90 jours en ligne : au-delà, demandez-leur les fichiers.',
+				link: { href: '/banque/importer', label: 'Importer un relevé', write: true }
+			},
+			{
+				title: 'Le matériel',
+				text: 'L’inventaire se reprend avec deux modèles de fichiers CSV, « matériel » et « valeurs » (administrateurs).',
+				link: { href: '/inventaire/import', label: 'Importer l’inventaire' }
+			},
+			{
+				title: 'Les ventes d’un outil externe',
+				text: 'Les commandes et paiements d’un outil de billetterie ou de réservation se reprennent par fichiers. Reprendre les mêmes fichiers ne crée aucun doublon.',
+				link: { href: '/ventes/import', label: 'Importer des ventes' }
+			},
+			{
+				title: 'D’anciens fichiers de dépenses',
+				text: 'Des dépenses tenues dans un tableur se reprennent depuis un fichier CSV.',
+				link: { href: '/reglages/import', label: 'Reprise de données' }
+			}
+		]
+	},
+	{
+		slug: 'depenses',
+		title: 'Dépenses',
+		about: 'Factures à payer, frais à rembourser, justificatifs.',
+		sections: [
+			{
+				title: 'Ajouter une dépense',
+				steps: [
+					'« Dépenses » > « Ajouter une dépense ».',
+					'La facture : glissez le PDF ou la photo.',
+					'Les informations : fournisseur, objet, montant total, date, catégorie.',
+					'Le paiement : « Oui, elle est payée » ou « Non, elle reste à payer ».',
+					'« Enregistrer la dépense ».'
+				],
+				link: { href: '/depenses/nouvelle', label: 'Ajouter une dépense', write: true }
+			},
+			{
+				title: 'Choisir la catégorie',
+				points: [
+					'« M’aider à choisir la catégorie » : décrivez l’achat en quelques mots.',
+					'La catégorie habituelle du fournisseur est proposée.',
+					'En cas de doute, cochez « Je ne suis pas sûr·e » : la dépense sera à vérifier.'
+				]
+			},
+			{
+				title: 'Il manque une information',
+				text: '« Garder en brouillon » met la pièce de côté sans rien comptabiliser. On la retrouve par le bouton « À compléter » des dépenses.'
+			},
+			{
+				title: 'Payer',
+				steps: [
+					'Le jour du paiement, ouvrez la dépense : « Enregistrer le paiement ».',
+					'Indiquez le montant (un paiement partiel est possible), la date et le moyen.',
+					'Quand le relevé arrive, l’opération de la banque se rapproche de ce paiement.'
+				],
+				link: { href: '/depenses', label: 'Voir les dépenses' }
+			},
+			{
+				title: 'Une note de frais',
+				text: 'Choisissez la personne à rembourser au lieu du fournisseur. En brouillon, la note se soumet puis s’approuve ou se refuse. Si la personne renonce au remboursement : « Abandonner le remboursement » enregistre un don.'
+			},
+			{
+				title: 'Acheter du matériel',
+				text: 'Avec une catégorie d’immobilisation, le cadre « Inventaire » de la dépense propose « Nouvelle fiche » ou « Rattacher à une fiche existante ».'
+			},
+			{
+				title: 'Corriger',
+				points: [
+					'« Modifier la dépense » : l’ancienne écriture est annulée et une nouvelle est passée.',
+					'« Répartir » : plusieurs lignes (catégorie, axe, période) pour une même facture.',
+					'« Corriger les paiements » : si un paiement a été mal saisi.'
+				]
+			}
+		]
+	},
+	{
+		slug: 'recettes',
+		title: 'Devis, factures et recettes',
+		about: 'Vendre une prestation, encaisser au comptoir, noter cotisations et dons.',
+		sections: [
+			{
+				title: 'Du devis au règlement',
+				steps: [
+					'« Devis » > « Créer un devis » : le client et la prestation, puis les coûts, les produits et le prix.',
+					'« Valider et numéroter », puis « Télécharger le PDF » et envoyez-le.',
+					'Le client répond : « Devis accepté » ou « Devis refusé ».',
+					'« Transformer en facture », puis « Valider et numéroter ».',
+					'L’argent arrive : sur la facture, « Enregistrer le règlement ».'
+				],
+				link: { href: '/ventes?type=devis', label: 'Voir les devis' }
+			},
+			{
+				title: 'Brouillon, acompte, avoir',
+				points: [
+					'Un brouillon se supprime. Un devis validé ne se supprime plus.',
+					'Un acompte reçu sur un devis : bouton « Acomptes » ; il sera déduit de la facture.',
+					'Une facture validée ne se modifie pas : « Annuler la facture » crée un avoir, puis refaites-en une.'
+				]
+			},
+			{
+				title: 'La caisse enregistreuse (buvette, boutique)',
+				steps: [
+					'Une fois le module activé, créez les articles par « Produits ».',
+					'Touchez les articles, choisissez le moyen de paiement, « Encaisser ».',
+					'En fin de journée, « Clôturer la journée » puis comptez la caisse.'
+				],
+				link: { href: '/comptoir', label: 'Ouvrir la caisse enregistreuse', write: true }
+			},
+			{
+				title: 'Subventions, cotisations, dons',
+				points: [
+					'« Autres recettes » > « Enregistrer une recette » : une recette sans facture, comme une subvention.',
+					'« Cotisations » : qui a payé, et jusqu’à quand.',
+					'« Dons et reçus » : « Générer le reçu » pour le don d’un particulier. Le mécénat d’entreprise a son propre modèle, établi ailleurs.'
+				],
+				link: { href: '/operations', label: 'Autres recettes' }
+			},
+			{
+				title: 'Les ventes d’un outil externe',
+				text: 'Elles se lisent ici mais ne se modifient pas : réimportez des fichiers récents pour les mettre à jour. « Reclasser les lignes » corrige un compte de produits.'
+			}
+		]
+	},
+	{
+		slug: 'banque',
+		title: 'La banque',
+		about: 'Importer le relevé et expliquer chaque opération.',
+		sections: [
+			{
+				title: 'Importer le relevé (chaque semaine ou chaque mois)',
+				steps: [
+					'Sur le site de la banque, téléchargez les opérations au format OFX (le CSV est aussi accepté).',
+					'« Banque » > « Importer un relevé ».',
+					'Les opérations déjà importées sont reconnues : les périodes peuvent se chevaucher.'
+				],
+				link: { href: '/banque/importer', label: 'Importer un relevé', write: true }
+			},
+			{
+				title: 'Traiter les opérations',
+				steps: [
+					'« Opérations à traiter » : commencez par « Accepter les rapprochements évidents ».',
+					'Ouvrez une à une celles marquées « Proposition » et vérifiez.',
+					'Sans facture (frais bancaires, salaires, subvention…) : « Classer l’opération ».',
+					'Pour un libellé qui revient, cochez « Créer ensuite une règle pour les libellés semblables ».'
+				],
+				link: { href: '/banque/operations', label: 'Voir les opérations' }
+			},
+			{
+				title: 'Rapprocher ou classer ?',
+				points: [
+					'Rapprocher : l’opération paie une facture ou un mouvement déjà saisi. C’est toujours le premier choix.',
+					'Classer : il n’y a pas de facture dans l’application.',
+					'Classer une opération qui a déjà sa facture la compte deux fois.',
+					'Une erreur : ouvrez l’opération, « Annuler le rapprochement » ou « Annuler le traitement ».'
+				]
+			},
+			{
+				title: 'Cas particuliers',
+				points: [
+					'« Virements entre comptes » : un débit et un crédit identiques entre vos comptes.',
+					'Échéance d’emprunt : répartissez entre capital et intérêts.',
+					'« Encaissements » : relie aux crédits du relevé les paiements d’un outil externe.',
+					'Chèques reçus : voir « La caisse et les chèques ».'
+				]
+			}
+		]
+	},
+	{
+		slug: 'caisse',
+		title: 'La caisse et les chèques',
+		about: 'Les espèces, leur comptage et les remises de chèques.',
+		sections: [
+			{
+				title: 'Noter les espèces',
+				points: [
+					'« Espèces reçues » : un règlement ou une recette.',
+					'« Espèces versées » : une dépense ou un remboursement.',
+					'Vous ne savez pas encore à quoi elles correspondent : laissez-les « à affecter » et complétez plus tard.',
+					'« Versement ou retrait en banque » : l’argent passe de la caisse au compte, ou l’inverse.'
+				],
+				link: { href: '/caisse', label: 'Ouvrir la caisse' }
+			},
+			{
+				title: 'Compter la caisse',
+				steps: [
+					'« Compter la caisse » : indiquez ce que vous avez réellement en main.',
+					'L’écart éventuel est enregistré et reste « à justifier » jusqu’à son explication.',
+					'« Contrôles » liste les mouvements sans explication ou sans trace en banque.'
+				],
+				link: { href: '/caisse/comptage', label: 'Compter la caisse', write: true }
+			},
+			{
+				title: 'Déposer des chèques',
+				steps: [
+					'Un chèque enregistré sur une facture reste « en main ».',
+					'« Caisse » > « Chèques en main » : cochez ceux d’un même dépôt, « Enregistrer la remise ».',
+					'La ligne du relevé se rapproche ensuite de la remise.'
+				],
+				link: { href: '/caisse/cheques', label: 'Chèques en main' }
+			}
+		]
+	},
+	{
+		slug: 'chaque-mois',
+		title: 'Chaque mois',
+		about: 'La liste à cocher pour que les comptes restent justes.',
+		sections: [
+			{
+				title: 'Vérifier le mois écoulé',
+				steps: [
+					'Toutes les factures reçues sont saisies, avec leur justificatif.',
+					'Le relevé du mois est importé et il ne reste aucune opération à traiter.',
+					'La caisse est comptée et les écarts sont justifiés.',
+					'Le solde de la banque affiché est celui du relevé.',
+					'Les factures clients en retard sont relancées.'
+				],
+				link: { href: '/', label: 'Ouvrir le tableau de bord' }
+			},
+			{
+				title: 'Verrouiller (administrateurs)',
+				text: 'Une fois le mois vérifié, « Verrouiller » jusqu’à sa fin : plus rien ne s’y crée ni ne s’y modifie. Lever un verrou demande un motif.',
+				link: { href: '/reglages/verrouillage', label: 'Verrouillage' }
+			},
+			{
+				title: 'Contrôler les données (administrateurs)',
+				text: 'Le tableau de bord signale les anomalies. Réglages > Contrôles les explique et permet d’envoyer le rapport au mainteneur.',
+				link: { href: '/reglages/controles', label: 'Contrôles' }
+			},
+			{
+				title: 'Regarder où va l’année',
+				text: 'Ouvrez « Budget » : l’atterrissage et la trésorerie disent s’il faut agir.',
+				link: { href: '/budget', label: 'Ouvrir le budget' }
+			}
+		]
+	},
+	{
+		slug: 'budget',
+		title: 'Budget et trésorerie',
+		about: 'Prévoir l’année, suivre où elle en est, voir où elle devrait finir.',
+		sections: [
+			{
+				title: 'Les trois pages',
+				points: [
+					'« Budget » : d’après la comptabilité, réalisé, reste prévu et atterrissage (le résultat attendu au 31 décembre).',
+					'« Trésorerie » : d’après la banque, l’argent disponible et les années comparées.',
+					'« Détail et saisie » : le montant prévu de chaque poste.'
+				],
+				link: { href: '/budget', label: 'Ouvrir le budget' }
+			},
+			{
+				title: 'Préparer le budget',
+				steps: [
+					'« Détail et saisie » : un montant par poste, les dépenses en négatif.',
+					'« Enregistrer le budget ».',
+					'Pour l’an prochain, « Pré-remplir … avec l’atterrissage » puis ajustez.',
+					'Les achats prévus se notent dans « Plan d’investissement », les effectifs et tarifs dans « Hypothèses ».',
+					'Après le vote : « Versions validées » fige le budget avec sa date.'
+				],
+				link: { href: '/budget/detail', label: 'Saisir le budget', write: true }
+			},
+			{
+				title: 'Suivre les ventes par activité',
+				text: '« Activités » > « Regrouper les comptes » (un même nom fait une même ligne), puis « Saisir le budget » des ventes.',
+				link: { href: '/budget/activites', label: 'Activités' }
+			},
+			{
+				title: 'Comprendre un écart',
+				points: [
+					'Une dépense mal classée se corrige sur la dépense.',
+					'Des factures ou des opérations non saisies faussent le réalisé : traitez-les d’abord.',
+					'Le reste prévu s’estime d’après les années passées, sinon d’après le budget.'
+				]
+			}
+		]
+	},
+	{
+		slug: 'cloture',
+		title: 'La fin de l’année',
+		about: 'Préparer les comptes, les faire valider, clôturer.',
+		sections: [
+			{
+				title: 'Avant tout',
+				steps: [
+					'Saisissez toutes les factures de l’année, importez le dernier relevé, comptez la caisse au dernier jour.',
+					'Passez chaque mois en revue et faites-les verrouiller par un administrateur.'
+				]
+			},
+			{
+				title: 'Les écritures de fin d’année',
+				text: 'Toutes depuis « Comptabilité » (administrateurs). Le cabinet dit lesquelles s’appliquent à vous.',
+				points: [
+					'Dotations : l’usure du matériel de l’inventaire.',
+					'Intérêts courus : les intérêts d’emprunt de l’année non encore prélevés.',
+					'Subventions d’investissement : la part d’une aide à compter en produit cette année.',
+					'Régularisations : produits encaissés d’avance et bons cadeaux.',
+					'Opérations diverses : charge payée d’avance, facture pas encore reçue, affectation de l’excédent…'
+				],
+				link: { href: '/exports', label: 'Ouvrir la comptabilité' }
+			},
+			{
+				title: 'Envoyer au cabinet comptable',
+				steps: [
+					'« Comptabilité » > choisissez l’exercice > « Télécharger l’archive complète ».',
+					'La page rappelle combien d’écritures ont été saisies depuis le dernier envoi.',
+					'Le cabinet peut aussi recevoir un accès avec le profil « Cabinet comptable ».'
+				],
+				link: { href: '/exports', label: 'Ouvrir la comptabilité' }
+			},
+			{
+				title: 'Clôturer',
+				steps: [
+					'« Comptabilité » > « Préparer la clôture » (administrateurs) : « Traiter » chaque point de la liste.',
+					'Enregistrez la validation du cabinet : date et nom.',
+					'Tapez l’exercice pour confirmer, puis « Clôturer l’exercice ».',
+					'La clôture est définitive. Une erreur découverte ensuite se corrige dans l’exercice suivant.'
+				]
+			},
+			{
+				title: 'Après la clôture',
+				text: 'Le résultat est reporté au premier jour du nouvel exercice. Après l’assemblée générale, son affectation se saisit en opération diverse. Les années anciennes peuvent être copiées dans « Archives ».'
+			}
+		]
+	},
+	{
+		slug: 'association',
+		title: 'Contacts, conventions, matériel et emprunts',
+		about: 'Les fiches qui accompagnent les comptes.',
+		sections: [
+			{
+				title: 'Contacts',
+				text: 'Clients, fournisseurs, adhérents et financeurs. « Ajouter un contact », ou créez-le au moment de saisir une dépense ou une facture.',
+				link: { href: '/contacts', label: 'Contacts' }
+			},
+			{
+				title: 'Conventions',
+				steps: [
+					'« Ajouter une convention » : organisme, montant, dates, compte rendu à remettre.',
+					'Déposez les documents et rattachez les opérations de banque qu’elle explique.',
+					'Le tableau de bord rappelle les échéances ; « Solder » arrête les rappels.'
+				],
+				link: { href: '/conventions', label: 'Conventions' }
+			},
+			{
+				title: 'Matériel',
+				points: [
+					'« Ajouter du matériel », avec sa photo, ses valeurs et ses documents.',
+					'« Planifier une maintenance » : rappelée 30 jours avant ; une fois faite, « Fait ».',
+					'« Ajouter au journal » : réparation, contrôle, mise au rebut ou vente.',
+					'« Catégories et flottes » : ranger le matériel.'
+				],
+				link: { href: '/inventaire', label: 'Inventaire' }
+			},
+			{
+				title: 'Emprunts',
+				text: '« Ajouter un emprunt » avec le tableau d’amortissement du prêteur : capital restant dû et intérêts courus se calculent.',
+				link: { href: '/emprunts', label: 'Emprunts' }
+			}
+		]
+	},
+	{
+		slug: 'administration',
+		title: 'Administrer l’application',
+		about: 'Pour les administrateurs : utilisateurs, sauvegardes, mises à jour.',
+		sections: [
+			{
+				title: 'Utilisateurs et droits',
+				text: 'Réglages > Utilisateurs > la personne : le profil fixe le maximum, « Accès par menu » ferme ou met en lecture seule chaque partie. Retirez l’accès de qui quitte l’association.',
+				link: { href: '/reglages/utilisateurs', label: 'Utilisateurs' }
+			},
+			{
+				title: 'Sauvegardes',
+				points: [
+					'Automatique à la première visite quand la dernière a plus de 24 heures ; « Sauvegarder maintenant » avant une opération délicate.',
+					'La phrase de chiffrement des sauvegardes se garde dans un lieu sûr : sans elle, elles sont illisibles.',
+					'« Restaurer » remplace tout le contenu : choisissez le fichier et tapez RESTAURER.'
+				],
+				link: { href: '/reglages/sauvegardes', label: 'Sauvegardes' }
+			},
+			{
+				title: 'Mettre à jour',
+				steps: [
+					'Réglages > « Vérifier les mises à jour ».',
+					'Téléchargez une sauvegarde.',
+					'« Mettre à jour » et saisissez votre mot de passe. Sans ce bouton, suivez les commandes affichées.',
+					'La version installée est indiquée en bas de l’aide.'
+				],
+				link: { href: '/reglages', label: 'Réglages' }
+			}
+		]
+	},
+	{
+		slug: 'problemes',
+		title: 'Quelque chose ne va pas',
+		about: 'Les blocages les plus courants.',
+		sections: [
+			{
+				title: 'Le solde de la banque ne correspond pas',
+				points: [
+					'Vérifiez la date du dernier relevé importé.',
+					'Vérifiez les soldes d’ouverture.',
+					'Cherchez une opération classée alors qu’elle avait sa facture.'
+				]
+			},
+			{
+				title: 'Une dépense ou une recette apparaît deux fois',
+				text: 'La saisie signale une dépense semblable et les contrôles listent les doublons probables. Sur l’opération de banque, « Annuler le traitement », puis rapprochez-la de la facture.'
+			},
+			{
+				title: 'Impossible d’enregistrer à une date',
+				text: 'Le mois est verrouillé, ou l’exercice est clôturé. Un administrateur peut lever un verrou ; une clôture ne se lève pas.'
+			},
+			{
+				title: 'Une page ou un bouton manque',
+				text: 'Le module est désactivé, ou votre profil ne l’ouvre pas. Demandez à un administrateur.'
+			},
+			{
+				title: 'Le relevé est refusé',
+				text: 'Il contient des opérations nouvelles dans une période verrouillée. Retirez ces dates ou levez le verrou.'
+			},
+			{
+				title: 'Mot de passe oublié',
+				text: 'Sur la page de connexion, « Mot de passe oublié ? », puis ouvrez le lien reçu par e-mail dans l’heure.'
+			}
+		]
+	},
+	{
+		slug: 'lexique',
+		title: 'Les mots de la comptabilité',
+		about: 'Ce que veulent dire les termes affichés.',
+		sections: [
+			{
+				title: 'Les comptes',
+				points: [
+					'Exercice : l’année comptable, souvent l’année civile.',
+					'Écriture : la trace d’un mouvement, avec un débit et un crédit de même montant.',
+					'Compte : la case du plan comptable où se range un montant.',
+					'Catégorie : un nom simple qui désigne un compte.',
+					'Justificatif : la pièce qui prouve une écriture (facture, reçu).',
+					'FEC : le fichier des écritures, au format demandé par l’administration.'
+				]
+			},
+			{
+				title: 'La banque et la clôture',
+				points: [
+					'Rapprochement : relier une opération de la banque à ce qu’elle paie.',
+					'Opération diverse (OD) : écriture saisie à la main, pour ce que ni la facture ni la banque ne produisent.',
+					'Extourne : l’écriture inverse, passée le lendemain d’une régularisation.',
+					'Report à nouveau : le résultat des années passées, gardé par l’association.',
+					'Clôture : la fermeture définitive d’un exercice.'
+				]
+			},
+			{
+				title: 'Le budget',
+				points: [
+					'Charges et produits : ce que l’année coûte et ce qu’elle rapporte, payé ou non.',
+					'Résultat : les produits moins les charges.',
+					'EBE : ce que l’activité courante dégage, avant l’usure du matériel et les éléments financiers ou exceptionnels.',
+					'Amortissement : le coût d’un matériel réparti sur ses années d’usage.',
+					'Atterrissage : le montant attendu en fin d’année.',
+					'Trésorerie : l’argent réellement disponible.'
+				]
+			}
+		]
+	}
+];
+
+export const chapterBySlug = (slug: string) => manual.find((chapter) => chapter.slug === slug);
+
+/** The chapters before and after, to read the manual in order */
+export function neighbours(slug: string) {
+	const index = manual.findIndex((chapter) => chapter.slug === slug);
+	return { previous: manual[index - 1], next: index < 0 ? undefined : manual[index + 1] };
+}

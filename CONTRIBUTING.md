@@ -37,8 +37,10 @@ MariaDB (voir [README](README.md#tests)).
 - un fait juridique, comptable ou d’API est vérifié à la source et noté dans
   [docs/accounting.md](docs/accounting.md) ;
 - aucune donnée d’une association réelle, même dans les tests : le dépôt est public ;
-- la documentation est à jour dans le même changement : [DAT](docs/DAT.md), [DEX](docs/DEX.md),
-  [parcours](docs/journeys.md), [dette](docs/DETTE-TECHNIQUE.md) ;
+- la documentation est à jour dans le même changement : le manuel de l’application
+  ([manual.ts](src/lib/domain/manual.ts), [help.ts](src/lib/domain/help.ts)), [DAT](docs/DAT.md),
+  [DEX](docs/DEX.md), [parcours](docs/journeys.md), [dette](docs/DETTE-TECHNIQUE.md) ; la liste
+  complète est dans la procédure [docs-update](.claude/skills/docs-update/SKILL.md) ;
 - `package.json` porte la version du prochain tag (le premier changement après un tag la monte, avec
   `npm version X.Y.Z --no-git-tag-version`).
 
@@ -49,5 +51,5 @@ Code, sécurité, comptabilité, accessibilité (commande `/review-change` avec 
 ## Travailler avec l’agent Claude
 
 Les consignes sont dans [CLAUDE.md](CLAUDE.md), les procédures dans `.claude/` (migration, nouvelle
-fonctionnalité, composant, publication). Pousser, taguer et déployer demandent l’accord du
+fonctionnalité, composant, documentation, publication). Pousser, taguer et déployer demandent l’accord du
 propriétaire.

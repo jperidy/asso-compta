@@ -12,4 +12,5 @@ description: Use when adding a feature or page to asso-compta, from domain rule 
 5. Access: check `src/lib/server/access.ts`; admin-only actions outside `/reglages` check the role.
 6. UI from `src/lib/components/ui/`.
 7. Extend `tests/e2e/journeys.spec.ts` with the journey and an axe check.
-8. Finish with `/review-change`.
+8. Update the manual and the documents with the `docs-update` skill.
+9. Finish with `/review-change`.

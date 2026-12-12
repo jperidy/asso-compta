@@ -17,6 +17,7 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Conventions (subventions, partenariats) : documents, échéancier, versements rattachés à la banque
 - Modules activables selon les besoins
 - Tableau de bord et liste « À faire »
+- Manuel d’utilisation intégré (menu « Aide ») et questions fréquentes
 - Invitations et mot de passe oublié par e-mail, parcours de première configuration
 - Écritures en partie double, export FEC, journal, grand livre, balance, résultat provisoire
 - Reprise de dépenses depuis un export CSV, avec rapprochement bancaire facultatif (Réglages)

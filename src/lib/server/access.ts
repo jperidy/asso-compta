@@ -1,3 +1,6 @@
+import { isEnabled } from '#lib/domain/modules';
+import { canWrite, levelForPath } from '#lib/domain/permissions';
+
 export type Access = 'public' | 'read' | 'write' | 'admin';
 
 /** Cost estimates rest on staff costs: whoever prepares quotes, never a read-only profile */
@@ -44,4 +47,19 @@ export function requiredAccess(path: string, method: string): Access {
 	if (path === '/profil' || path === '/deconnexion' || method === 'GET' || method === 'HEAD')
 		return 'read';
 	return 'write';
+}
+
+/** Whether a link of the manual leads somewhere the reader is let in, and can act if it says so */
+export function canFollow(
+	user: { role: string; permissions: string },
+	disabled: string[],
+	{ href, write }: { href: string; write?: boolean }
+) {
+	const path = href.split('?')[0]!;
+	const required = requiredAccess(path, 'GET');
+	const needed = write && required !== 'admin' ? 'write' : required;
+	if (!isEnabled(path, disabled)) return false;
+	if (needed === 'admin') return user.role === 'ADMIN';
+	const level = levelForPath(user.role, user.permissions, path);
+	return needed === 'write' ? canWrite(user.role) && level === 'write' : level !== 'none';
 }

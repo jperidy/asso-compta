@@ -115,6 +115,9 @@ même une page pour ajouter ou modifier.
 - **Cabinet comptable** : Comptabilité > exercice > Télécharger l’archive complète (écritures, opérations
   bancaires classées et justificatifs).
 
+- **Apprendre à s’en servir** : Aide > le manuel, chapitre par chapitre (précédent, suivant), puis les
+  questions fréquentes. Un lien d’un chapitre ouvre la page dont il parle, s’il est permis à la
+  personne.
 - **Infobulles** : sur les graphiques du budget et de la banque, survoler (ou toucher) une barre
   affiche les montants ; Échap les ferme. Les mêmes montants figurent toujours dans un tableau.
 
