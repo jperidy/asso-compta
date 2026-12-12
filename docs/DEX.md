@@ -3,8 +3,8 @@
 Pour la personne qui héberge l’application : variables, stockage, publication, mises à jour,
 sauvegardes, incidents. L’installation pas à pas est dans le
 [README](../README.md#installation-sur-un-serveur), l’architecture dans [DAT.md](DAT.md). État : une
-première installation a réussi sur o2switch avec `install.sh` ; une mise à jour par ce script, la
-restauration sur serveur et le serveur Linux restent à valider.
+première installation a réussi sur o2switch avec `install.sh`, et les sauvegardes ont été essayées
+avec succès ; une mise à jour par ce script et le serveur Linux restent à valider.
 
 ## Variables
 

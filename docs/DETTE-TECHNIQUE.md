@@ -6,7 +6,7 @@ Chaque ligne dit ce qui sort de la liste. On retire la ligne quand c’est fait.
 
 | Sujet                       | État                                                             | Sortie                                             |
 | --------------------------- | ---------------------------------------------------------------- | -------------------------------------------------- |
-| Mise à jour et restauration | Jamais essayées sur le serveur                                   | Les essayer sur o2switch et noter le résultat      |
+| Mise à jour sur le serveur  | Jamais essayée                                                   | L’essayer sur o2switch et noter le résultat        |
 | Stockage S3 et Google Drive | Jamais essayés avec un vrai compte                               | Essai de bout en bout (sauvegarde et justificatif) |
 | Serveur Linux (VPS)         | Jamais essayé                                                    | Suivre le README sur un vrai serveur               |
 | Surveillance                | Aucune : un échec de sauvegarde ne se voit que dans les réglages | Notification par e-mail                            |

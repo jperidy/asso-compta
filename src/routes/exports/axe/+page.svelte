@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Card from '#lib/components/ui/Card.svelte';
+	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -30,30 +31,18 @@
 				</select>
 			</label>
 		</FilterForm>
-		{#if data.rows.length}
-			<table class="w-full text-left">
-				<caption class="sr-only">Résultat par {data.label}</caption>
-				<thead>
-					<tr>
-						<th scope="col" class="py-2">{data.label}</th>
-						<th scope="col" class="py-2 text-right">Recettes</th>
-						<th scope="col" class="py-2 text-right">Dépenses</th>
-						<th scope="col" class="py-2 text-right">Résultat</th>
-					</tr>
-				</thead>
-				<tbody class="divide-line divide-y">
-					{#each data.rows as row (row.name)}
-						<tr>
-							<th scope="row" class="py-2 font-medium">{row.name}</th>
-							<td class="py-2 text-right"><Money cents={row.revenueCents} /></td>
-							<td class="py-2 text-right"><Money cents={row.expenseCents} /></td>
-							<td class="py-2 text-right font-semibold"><Money cents={row.resultCents} /></td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		{:else}
-			<p class="text-muted">Rien sur cet exercice.</p>
-		{/if}
+		<DataTable
+			caption="Résultat par {data.label}"
+			columns={[data.label, 'Recettes', 'Dépenses', 'Résultat']}
+			rows={data.rows}
+			empty="Rien sur cet exercice."
+		>
+			{#snippet cells(row)}
+				<td class="font-medium">{row.name}</td>
+				<td class="text-right"><Money cents={row.revenueCents} /></td>
+				<td class="text-right"><Money cents={row.expenseCents} /></td>
+				<td class="text-right font-semibold"><Money cents={row.resultCents} /></td>
+			{/snippet}
+		</DataTable>
 	</Card>
 {/if}
