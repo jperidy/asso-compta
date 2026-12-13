@@ -30,13 +30,13 @@ export const GET = async ({ url }) => {
 	});
 	if (!year) error(404, 'Exercice introuvable.');
 	const format = url.searchParams.get('format') ?? '';
-	if (format === 'archive' || format === 'fec' || Object.hasOwn(csv, format))
-		await recordExport(year.id, format);
 	if (format === 'archive') {
 		const archive = await accountantArchive(year.id);
+		await recordExport(year.id, format);
 		return download(new Uint8Array(archive.content), archive.fileName, 'application/zip');
 	}
 	const rows = await ledgerRows(year.id);
+	if (format === 'fec' || Object.hasOwn(csv, format)) await recordExport(year.id, format);
 	if (format === 'fec') {
 		const { siret } = await getOrganization();
 		return download(toFec(rows), fecFileName(siret, year.endDate), 'text/plain; charset=utf-8');

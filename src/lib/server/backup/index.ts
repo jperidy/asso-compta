@@ -7,7 +7,7 @@ import { dumpDatabase, loadDatabase, type Dump } from './database';
 import { decrypt, encrypt } from '../crypto';
 import { BusinessError } from '../errors';
 import { passphrase } from '../secrets';
-import { filesFolder, localStorage, storage } from '../storage';
+import { storage, storageKeyPattern } from '../storage';
 
 const folder = () => join(readConfig().dataDir, 'backups');
 const keptBackups = 30;
@@ -63,13 +63,8 @@ export function backupIfDue(now = new Date()) {
 async function writeBackup(now: Date) {
 	const secret = passphrase();
 	await mkdir(folder(), { recursive: true });
-	const entries: Record<string, Uint8Array> = {
-		'database.json': strToU8(JSON.stringify(await dumpDatabase()))
-	};
-	if (readConfig().storageDriver === 'local') {
-		const files = localStorage(filesFolder());
-		for (const key of await files.keys()) entries[`files/${key}`] = await files.get(key);
-	}
+	// The attached files are never changed nor erased: keeping one copy per day would only fill the disk
+	const entries = { 'database.json': strToU8(JSON.stringify(await dumpDatabase())) };
 	const content = encrypt(zipSync(entries), secret);
 	const name = `sauvegarde-${now.toISOString().replace(/[:.]/g, '-')}.bak`;
 	await writeFile(join(folder(), name), content, { mode: 0o600 });
@@ -98,18 +93,64 @@ export async function readBackup(name: string) {
 	return readFile(join(folder(), known.name));
 }
 
-export async function restoreBackup(content: Buffer, { keepAccounts = false } = {}) {
+const attachedFiles = (dump: Dump) =>
+	(dump.tables.attachment ?? []) as { storageKey: string; mimeType: string }[];
+
+function unpack(content: Buffer) {
 	const entries = unzipSync(decrypt(content, passphrase()));
 	const database = entries['database.json'];
 	if (!database) {
 		throw new BusinessError('La sauvegarde ne contient pas de base de données valide.');
 	}
-	await createBackup();
-	await loadDatabase(JSON.parse(strFromU8(database)) as Dump, { keepAccounts });
-	await mkdir(filesFolder(), { recursive: true });
-	for (const [path, data] of Object.entries(entries)) {
-		const key = /^files\/([\w-]+(\.\w+)?)$/.exec(path)?.[1];
-		if (key) await writeFile(join(filesFolder(), key), data);
+	return { entries, dump: JSON.parse(strFromU8(database)) as Dump };
+}
+
+/**
+ * The copy taken off the server: a stored backup plus every file it refers to, so that it can be
+ * restored on another server, whatever storage that one uses.
+ */
+export async function completeBackup(name: string) {
+	const { entries, dump } = unpack(await readBackup(name));
+	const files = storage();
+	for (const { storageKey } of attachedFiles(dump)) {
+		const path = `files/${storageKey}`;
+		if (entries[path]) continue;
+		try {
+			entries[path] = await files.get(storageKey);
+		} catch (error) {
+			console.error(`Attached file ${storageKey} left out of the backup`, error);
+		}
 	}
+	return encrypt(zipSync(entries), passphrase());
+}
+
+/** Puts back the files the storage lacks; those already there are not stored a second time */
+async function restoreFiles(dump: Dump, entries: Record<string, Uint8Array>) {
+	const files = storage();
+	let missing = 0;
+	for (const { storageKey, mimeType } of attachedFiles(dump)) {
+		let key = await files.find(storageKey);
+		const data = entries[`files/${storageKey}`];
+		if (!key && data && storageKeyPattern.test(storageKey)) {
+			key = await files.restore(storageKey, Buffer.from(data), mimeType);
+		}
+		if (!key) missing++;
+		else if (key !== storageKey) {
+			await db().attachment.updateMany({ where: { storageKey }, data: { storageKey: key } });
+		}
+	}
+	return missing;
+}
+
+export async function restoreBackup(content: Buffer, { keepAccounts = false } = {}) {
+	const { entries, dump } = unpack(content);
+	await createBackup();
+	await loadDatabase(dump, { keepAccounts });
 	await db().session.deleteMany();
+	try {
+		return { missingFiles: await restoreFiles(dump, entries) };
+	} catch (error) {
+		console.error('Attached files could not be restored', error);
+		return { missingFiles: attachedFiles(dump).length };
+	}
 }

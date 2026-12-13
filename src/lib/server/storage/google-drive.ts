@@ -1,5 +1,5 @@
 import type { Config } from '../config';
-import type { Storage } from './index';
+import { storageKeyPattern, type Storage } from './index';
 
 export function googleDrive(settings: Config['google'], request: typeof fetch = fetch): Storage {
 	const call = async (url: string, init: RequestInit) => {
@@ -20,18 +20,43 @@ export function googleDrive(settings: Config['google'], request: typeof fetch = 
 		const { access_token } = (await response.json()) as { access_token: string };
 		return `Bearer ${access_token}`;
 	};
+	const upload = async (name: string, content: Buffer, mimeType: string) => {
+		const form = new FormData();
+		const metadata = { name, parents: settings.folderId ? [settings.folderId] : undefined };
+		form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+		form.append('file', new Blob([new Uint8Array(content)], { type: mimeType }));
+		const response = await call(
+			'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+			{ method: 'POST', headers: { authorization: await authorization() }, body: form }
+		);
+		return ((await response.json()) as { id: string }).id;
+	};
+	// Drive chooses its own identifiers: a restored file keeps its former key as its name
+	const find = async (key: string) => {
+		if (!storageKeyPattern.test(key)) return null;
+		const headers = { authorization: await authorization() };
+		const direct = await request(
+			`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(key)}?fields=id,trashed`,
+			{ headers }
+		);
+		if (direct.ok) {
+			const { trashed } = (await direct.json()) as { trashed?: boolean };
+			if (!trashed) return key;
+		} else if (direct.status !== 404) {
+			throw new Error(`Google Drive request failed (${direct.status})`);
+		}
+		const folder = settings.folderId ? ` and '${settings.folderId}' in parents` : '';
+		const query = new URLSearchParams({
+			q: `name = '${key}' and trashed = false${folder}`,
+			fields: 'files(id)'
+		});
+		const found = await call(`https://www.googleapis.com/drive/v3/files?${query}`, { headers });
+		return ((await found.json()) as { files: { id: string }[] }).files[0]?.id ?? null;
+	};
 	return {
-		async put(name, content, mimeType) {
-			const form = new FormData();
-			const metadata = { name, parents: settings.folderId ? [settings.folderId] : undefined };
-			form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-			form.append('file', new Blob([new Uint8Array(content)], { type: mimeType }));
-			const response = await call(
-				'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
-				{ method: 'POST', headers: { authorization: await authorization() }, body: form }
-			);
-			return ((await response.json()) as { id: string }).id;
-		},
+		put: upload,
+		find,
+		restore: async (key, content, mimeType) => (await find(key)) ?? upload(key, content, mimeType),
 		async get(key) {
 			const response = await call(
 				`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(key)}?alt=media`,

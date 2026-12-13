@@ -25,9 +25,9 @@ export const actions = {
 		parse({ confirmation: z.literal('RESTAURER', 'Saisissez RESTAURER pour confirmer.') }, data);
 		const [file] = files(data);
 		if (!file) throw new BusinessError('Choisissez un fichier de sauvegarde.');
-		await restoreBackup(Buffer.from(await file.arrayBuffer()), {
+		const { missingFiles } = await restoreBackup(Buffer.from(await file.arrayBuffer()), {
 			keepAccounts: data.has('keepAccounts')
 		});
-		redirect(303, '/connexion');
+		redirect(303, missingFiles ? `/connexion?justificatifs=${missingFiles}` : '/connexion');
 	})
 };

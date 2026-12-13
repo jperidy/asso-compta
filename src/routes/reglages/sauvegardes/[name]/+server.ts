@@ -1,8 +1,10 @@
 import { error } from '@sveltejs/kit';
-import { readBackup } from '#lib/server/backup';
+import { completeBackup } from '#lib/server/backup';
 
 export const GET = async ({ params }) => {
-	const content = await readBackup(params.name).catch(() => error(404, 'Sauvegarde introuvable.'));
+	const content = await completeBackup(params.name).catch(() =>
+		error(404, 'Sauvegarde introuvable.')
+	);
 	return new Response(new Uint8Array(content), {
 		headers: {
 			'content-type': 'application/octet-stream',

@@ -4,8 +4,9 @@ import { action, parse, required } from '#lib/server/forms';
 import { setSessionCookie } from '#lib/server/session';
 import { isInstalled } from '#lib/server/setup';
 
-export const load = async () => {
+export const load = async ({ url }) => {
 	if (!(await isInstalled())) redirect(303, '/installation');
+	return { missingFiles: Number(url.searchParams.get('justificatifs')) || 0 };
 };
 
 export const actions = {

@@ -137,14 +137,27 @@ export async function attachmentsFor(from: string, to: string) {
 		include: { purchase: true, salesDocument: true, journalEntry: true }
 	});
 	const files: Record<string, Uint8Array> = {};
+	const missing: string[] = [];
 	for (const attachment of attachments) {
 		const number =
 			attachment.purchase?.number ??
 			attachment.salesDocument?.number ??
 			attachment.journalEntry?.pieceRef ??
 			'sans-numero';
-		files[`justificatifs/${number}_${attachment.id}_${attachment.fileName}`] = await storage().get(
-			attachment.storageKey
+		const name = `${number}_${attachment.id}_${attachment.fileName}`;
+		try {
+			files[`justificatifs/${name}`] = await storage().get(attachment.storageKey);
+		} catch (error) {
+			console.error(`Attached file ${attachment.storageKey} is missing`, error);
+			missing.push(name);
+		}
+	}
+	if (missing.length) {
+		files['justificatifs-manquants.txt'] = strToU8(
+			[
+				'Ces justificatifs sont enregistrés dans l’application mais n’ont pas pu être lus dans le stockage :',
+				...missing
+			].join('\r\n')
 		);
 	}
 	return files;

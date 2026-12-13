@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { readConfig } from '../config';
 import { googleDrive } from './google-drive';
@@ -8,11 +8,17 @@ import { s3 } from './s3';
 export interface Storage {
 	put(name: string, content: Buffer, mimeType: string): Promise<string>;
 	get(key: string): Promise<Buffer>;
+	/** The key under which this file can be read here, null when the storage does not hold it */
+	find(key: string): Promise<string | null>;
+	/** Stores a file taken from a backup under its former key, or the nearest the storage allows */
+	restore(key: string, content: Buffer, mimeType: string): Promise<string>;
 }
+
+export const storageKeyPattern = /^[\w-]+(\.\w+)?$/;
 
 export function localStorage(folder: string): Storage & { keys(): Promise<string[]> } {
 	const path = (key: string) => {
-		if (!/^[\w-]+(\.\w+)?$/.test(key)) throw new Error('Invalid storage key');
+		if (!storageKeyPattern.test(key)) throw new Error('Invalid storage key');
 		return join(resolve(folder), key);
 	};
 	return {
@@ -24,6 +30,16 @@ export function localStorage(folder: string): Storage & { keys(): Promise<string
 			return key;
 		},
 		get: async (key) => readFile(path(key)),
+		find: async (key) =>
+			stat(path(key)).then(
+				() => key,
+				() => null
+			),
+		async restore(key, content) {
+			await mkdir(folder, { recursive: true });
+			await writeFile(path(key), content, { mode: 0o600 });
+			return key;
+		},
 		keys: () => readdir(folder).catch(() => [])
 	};
 }

@@ -46,7 +46,8 @@ export async function dashboard(now = today(), role?: string) {
 			where: { cancelledAt: null, invoiceDate: period },
 			_sum: { amountCents: true }
 		}),
-		db().salesDocument.aggregate({
+		db().salesDocument.groupBy({
+			by: ['kind'],
 			where: {
 				kind: { in: ['INVOICE', 'CREDIT_NOTE'] },
 				status: { not: 'DRAFT' },
@@ -98,7 +99,11 @@ export async function dashboard(now = today(), role?: string) {
 		bankStale: bank && bank.balanceDate < addDays(now, -31) ? bank.balanceDate : null,
 		year,
 		spentCents: spent._sum.amountCents ?? 0,
-		billedCents: billed._sum.totalCents ?? 0,
+		// A credit note holds a positive total: it takes back what was billed
+		billedCents: billed.reduce(
+			(sum, row) => sum + (row.kind === 'CREDIT_NOTE' ? -1 : 1) * (row._sum.totalCents ?? 0),
+			0
+		),
 		toPay,
 		toCollect,
 		externalOpen,

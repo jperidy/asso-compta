@@ -64,5 +64,10 @@ export async function attach(
 export async function readAttachment(id: number) {
 	const attachment = await db().attachment.findUnique({ where: { id } });
 	if (!attachment) return null;
-	return { ...attachment, content: await storage().get(attachment.storageKey) };
+	try {
+		return { ...attachment, content: await storage().get(attachment.storageKey) };
+	} catch (error) {
+		if (await storage().find(attachment.storageKey)) throw error;
+		return { ...attachment, content: null };
+	}
 }

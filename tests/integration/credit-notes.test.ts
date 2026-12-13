@@ -67,10 +67,10 @@ describe('credit notes of an outside tool', () => {
 			['C2', 6000],
 			['C3', 1500]
 		]);
-		expect(await orderedRevenue(2027)).toMatchObject({
-			orderedCents: 27500 + 3250,
-			remainingCents: 7500
-		});
+		const ordered = await orderedRevenue(2027);
+		expect(ordered).toMatchObject({ orderedCents: 27500 + 3250, remainingCents: 7500 });
+		// Credit notes are taken off what was billed, not added to it
+		expect(data.billedCents).toBe(ordered.invoicedCents);
 	});
 
 	it('creates nothing more when the same files come back', async () => {
