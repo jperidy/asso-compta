@@ -7,9 +7,13 @@ import {
 	plannedOf,
 	publicHolidays,
 	rebalance,
+	annualMinutes,
+	leaveEntitlement,
+	leavePeriod,
+	leavePeriods,
+	sickShift,
 	sport,
 	totals,
-	yearRights,
 	type Day
 } from '#lib/domain/worktime';
 import { db, type Tx } from '../db';
@@ -68,6 +72,7 @@ export interface ContractInput {
 	annualMinutes: number | null;
 	modulated: boolean;
 	leaveDays: number;
+	leaveStartMonth: number;
 }
 
 async function checkEmployee(input: EmployeeInput, id?: number) {
@@ -90,11 +95,14 @@ export function contractData(input: ContractInput) {
 		throw new BusinessError('La durée par semaine doit être comprise entre 0 et 48 h.');
 	}
 	const share = Math.min(1, input.weeklyMinutes / sport.fullWeekMinutes);
-	const annualMinutes = input.annualMinutes ?? Math.round((sport.annualMinutes * share) / 60) * 60;
+	const yearly = input.annualMinutes ?? Math.round((sport.annualMinutes * share) / 60) * 60;
+	if (!(input.leaveStartMonth in leavePeriods)) {
+		throw new BusinessError('Période des congés inconnue.');
+	}
 	if (input.leaveDays < 0 || input.leaveDays > 60) {
 		throw new BusinessError('Vérifiez le nombre de jours de congés.');
 	}
-	return { ...input, annualMinutes };
+	return { ...input, annualMinutes: yearly };
 }
 
 export async function createEmployee(input: EmployeeInput, contract: ContractInput) {
@@ -148,21 +156,30 @@ export async function yearOf(employeeId: number, year: number, now = currentDay(
 		where: { employeeId, date: { gte: `${year}-01-01`, lte: `${year}-12-31` } },
 		orderBy: { date: 'desc' }
 	});
-	const rights = yearRights(employee.contracts, year);
+	const owed = annualMinutes(employee.contracts, year);
+	// Leave runs on its own period: the one going on, or the one starting that year
+	const reference = now.startsWith(`${year}-`) ? now : `${year}-12-31`;
+	const current =
+		employee.contracts.find((contract) => contract.startDate <= reference) ?? employee.contracts[0];
+	const period = leavePeriod(current?.leaveStartMonth ?? 6, reference);
+	const leave = await db().workDay.findMany({
+		where: { employeeId, absence: 'LEAVE', date: { gte: period.from, lte: period.to } }
+	});
 	const overtimeMinutes = overtime.reduce((sum, item) => sum + item.minutes, 0);
 	const overall = totals(days);
-	const leave = days.filter((day) => day.absence === 'LEAVE');
 	const expectedMinutes = days.reduce((sum, day) => sum + expectedOf(day), 0);
 	return {
 		employee,
 		days,
 		overtime,
-		...rights,
+		annualMinutes: owed,
+		leaveDays: leaveEntitlement(employee.contracts, period),
+		leavePeriod: period,
 		...overall,
 		/** What the year will weigh: what was done, then what is still planned */
 		expectedMinutes,
 		/** Above the yearly hours, declared overtime set apart */
-		excessMinutes: expectedMinutes - rights.annualMinutes - overtimeMinutes,
+		excessMinutes: expectedMinutes + sickShift(days, employee.contracts) - owed - overtimeMinutes,
 		overtimeMinutes,
 		leaveTaken: leave.filter((day) => day.date <= now).length,
 		leavePlanned: leave.filter((day) => day.date > now).length,

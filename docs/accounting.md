@@ -295,23 +295,42 @@ Source : plaquettes tarifaires de l'ANCV pour les prestataires (PTL), static.anc
 ## Working time (optional module)
 
 Not an accounting rule, kept here with its sources. Only the sport collective agreement (CCNS,
-IDCC 2511) is applied; other contracts are recorded without any check.
+IDCC 2511) is checked; other contracts are recorded without any check.
 
-- Year of 1582 hours at full time (1575 hours plus the solidarity day), weeks from 0 to 48 hours, at
-  most 14 weeks at 48 hours, no more than 8 consecutive weeks of 41 hours or more with two weeks of
-  35 hours at most between two such runs, contingent of 70 overtime hours in modulated time:
-  article 5.2.3 as reported by the FERC-CGT legal sheet on the sport agreement
-  (https://www.ferc-cgt.org/IMG/pdf/26-07-02_fiche_juridique_ccn_sport-n1.pdf).
-- 10 hours a day, 44 hours a week on average over 12 weeks, at most 6 days worked in a week: Code du
-  travail, articles L3121-18, L3121-22 and L3132-1. Public holidays: article L3133-1.
-- Days up to 12 hours, twice a week, three times a month and twelve times a year: article 5.1.3 of
-  the agreement, seen only through secondary summaries.
+Agreement, consolidated text of 2 July 2025 as published by the Finistère sports committee
+(https://www.finistereolympique.com/wp-content/uploads/07.25-texte-CCNS-2-juillet-2025.pdf);
+Légifrance refuses automated reading, so compare with it before a dispute.
 
-To be confirmed against the official text of the agreement (Légifrance) before relying on the alerts:
-all the above come from secondary sources. Not checked: daily rest of 11 hours and daily span, since
-start and end times are not recorded. Choices of the application, to be confirmed: leave counted per
-calendar year, 25 days by default; a sick day keeps its planned hours; the yearly hours of a partial
-year are pro rata.
+- 5.1.3: 10 hours a day, 8 for apprentices and minors; up to 12 hours twice a week, three times a
+  month, twelve times a year. Without modulation, at most 15 weeks a year of 44 hours or more, and
+  after 4 in a row the fifth is 35 hours at most.
+- 5.2.3, modulated full time: 1575 hours plus the solidarity day, weeks from 0 to 48 hours, at most
+  14 weeks at 48 hours, no more than 8 consecutive weeks of 41 hours or more with two weeks of 35
+  hours (or paid leave) between two such runs, 44 hours on average over 12 weeks, contingent of 70
+  overtime hours. Departure during the period: compared with an average of 35 hours a week.
+- 5.2.4, modulated part time: a week never reaches 35 hours and stays within a third of the average
+  agreed, at least 2 hours in a day worked and 28 hours in a month, no more than the yearly hours of
+  the contract.
+- 7.1.1: 30 working days (ouvrables) of leave, the application counting 25 ouvrés; period from
+  1 June to 31 May, which a contract may set otherwise (calendar or school year).
+
+Law, read on the ministry's copy of the code (https://code.travail.gouv.fr/code-du-travail/l3121-44
+and the same address for the other articles): L3121-41, L3121-44 and L3121-50 (only hours lost to a
+collective interruption may be worked again, so sick days are never to be made up), L3141-10 and
+R3141-4 (leave period), L3133-1 (public holidays). L3121-18, L3121-22, L3132-1 for the daily,
+weekly average and six-day limits.
+
+Sick leave in modulated time: the yearly overtime threshold is lowered by the absence weighed at the
+average week of the contract, not at the hours planned (Cass. soc., 3 June 2026, n° 24-19.545,
+https://www.legifrance.gouv.fr/juri/id/JURITEXT000054218385, known here through secondary
+commentaries only). The application applies it to the overtime threshold; for what remains to be done
+a sick day keeps its planned hours.
+
+Choices of the application, to be confirmed: the yearly hours and the leave of a contract covering
+part of a period are pro rata of calendar days; leave is not acquired month by month, nor added for
+sickness (L3141-5 and L3141-5-1); the rest owed for hours worked on a weekly rest day or a public
+holiday is not computed. Not checked: daily rest of 11 hours and daily span of 13 hours, since start
+and end times are not recorded.
 
 ## Loan schedules
 

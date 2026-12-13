@@ -40,7 +40,8 @@ beforeAll(async () => {
 				weeklyMinutes: 35 * 60,
 				annualMinutes: null,
 				modulated: true,
-				leaveDays: 25
+				leaveDays: 25,
+				leaveStartMonth: 6
 			}
 		)
 	).id;
@@ -78,6 +79,9 @@ describe('working time', () => {
 		expect(year.days[3]?.plannedMinutes).toBe(420);
 		expect([year.leaveTaken, year.leavePlanned]).toEqual([1, 0]);
 		expect(year.missingDays).toBe(2);
+		expect(year.leavePeriod).toEqual({ from: '2026-06-01', to: '2027-05-31' });
+		// From June the days of the spring belong to the period before
+		expect((await yearOf(employeeId, 2027, '2027-06-02'))!.leaveTaken).toBe(0);
 	});
 
 	it('brings the days to come back to the yearly hours, overtime included', async () => {

@@ -8,7 +8,10 @@ import {
 	rebalance,
 	weekNumber,
 	weekStart,
-	yearRights,
+	annualMinutes,
+	leaveEntitlement,
+	leavePeriod,
+	sickShift,
 	type Contract,
 	type Day
 } from '#lib/domain/worktime';
@@ -21,7 +24,8 @@ const contract: Contract = {
 	weeklyMinutes: 35 * 60,
 	annualMinutes: 1582 * 60,
 	modulated: true,
-	leaveDays: 25
+	leaveDays: 25,
+	leaveStartMonth: 6
 };
 
 /** Weeks of the same hours a day, Monday to Friday unless told otherwise, from 4 January 2027 */
@@ -64,9 +68,17 @@ describe('durations and dates', () => {
 	});
 
 	it('shares the hours and leave of a year between contracts', () => {
-		expect(yearRights([contract], 2027)).toEqual({ annualMinutes: 1582 * 60, leaveDays: 25 });
+		expect(annualMinutes([contract], 2027)).toBe(1582 * 60);
 		const summer = { ...contract, startDate: '2027-07-01', endDate: '2027-08-31' };
-		expect(yearRights([summer], 2027)).toEqual({ annualMinutes: 269 * 60, leaveDays: 4 });
+		expect(annualMinutes([summer], 2027)).toBe(269 * 60);
+		expect(leaveEntitlement([summer], leavePeriod(1, '2027-07-14'))).toBe(4);
+	});
+
+	it('counts leave from June, or from the month the contract sets', () => {
+		expect(leavePeriod(6, '2027-05-31')).toEqual({ from: '2026-06-01', to: '2027-05-31' });
+		expect(leavePeriod(6, '2027-06-01')).toEqual({ from: '2027-06-01', to: '2028-05-31' });
+		expect(leavePeriod(1, '2027-05-31')).toEqual({ from: '2027-01-01', to: '2027-12-31' });
+		expect(leavePeriod(9, '2027-05-31')).toEqual({ from: '2026-09-01', to: '2027-08-31' });
 	});
 });
 
@@ -97,6 +109,43 @@ describe('sport convention', () => {
 	it('keeps an unmodulated contract to its weekly hours', () => {
 		const alerts = checkRules(weeks([37]), [{ ...contract, modulated: false }]);
 		expect(alerts[0]?.text).toContain('au-delà des 35 h');
+	});
+});
+
+describe('other contracts and sick leave', () => {
+	const alertsOf = (days: Day[], change: Partial<Contract>) =>
+		checkRules(days, [{ ...contract, ...change }])
+			.map((alert) => alert.text)
+			.join();
+
+	it('keeps an apprentice to eight hours a day', () => {
+		expect(alertsOf(weeks([45]), { kind: 'APPRENTICE' })).toContain('8 h au plus');
+	});
+
+	it('limits the weeks at 44 hours without modulation', () => {
+		const plain = { modulated: false };
+		expect(alertsOf(weeks([44, 44, 44, 44, 40]), plain)).toContain('35 h au plus');
+		expect(alertsOf(weeks([44, 44, 44, 44, 35]), plain)).not.toContain('35 h au plus');
+		const often = Array.from({ length: 32 }, (_, index) => (index % 2 ? 35 : 44));
+		expect(alertsOf(weeks(often), plain)).toContain('Plus de 15 semaines');
+	});
+
+	it('keeps a modulated part time within a third of its week', () => {
+		const half = { weeklyMinutes: 24 * 60 };
+		expect(alertsOf(weeks([24, 32, 16]), half)).toBe('');
+		expect(alertsOf(weeks([35]), half)).toContain('reste sous 35 h');
+		expect(alertsOf(weeks([33]), half)).toContain('32 h au plus');
+		expect(alertsOf(weeks([15]), half)).toContain('16 h au moins');
+		expect(alertsOf(weeks([5]), half)).toContain('2 h au moins');
+	});
+
+	it('weighs sick leave at the average week for the overtime threshold', () => {
+		const sick = weeks([45]).map((day) => ({
+			...day,
+			absence: day.plannedMinutes ? 'SICK' : ''
+		}));
+		expect(sickShift(sick, [contract])).toBe(-10 * 60);
+		expect(sickShift(sick, [{ ...contract, modulated: false }])).toBe(0);
 	});
 });
 

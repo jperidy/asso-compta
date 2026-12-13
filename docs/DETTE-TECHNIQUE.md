@@ -13,16 +13,16 @@ Chaque ligne dit ce qui sort de la liste. On retire la ligne quand c’est fait.
 
 ## Fonctions et comptabilité
 
-| Sujet                      | État                                                                                                | Sortie                                       |
-| -------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Reports à nouveau          | Le détail par client et fournisseur n’est pas repris                                                | Reporter par tiers                           |
-| Bilan                      | L’application n’en produit pas                                                                      | Hors périmètre tant que le cabinet le fait   |
-| Compte bancaire            | Un seul compte courant (512) pour le rapprochement                                                  | Plusieurs comptes                            |
-| Paiement en plusieurs fois | Ne se rapproche pas avec plusieurs opérations bancaires                                             | Rapprochement multiple                       |
-| Maintenance périodique     | Chaque échéance se planifie à la main                                                               | Répétition proposée au moment de « Fait »    |
-| Notifications              | Rien par e-mail ([notifications.md](notifications.md))                                              | Envoi des rappels                            |
-| Temps de travail           | Règles d’après des sources secondaires ; repos et amplitude non contrôlés ; pas d’import du tableur | Vérifier sur Légifrance, saisir les horaires |
-| Points à valider           | Voir [accounting.md](accounting.md)                                                                 | Réponse du cabinet comptable                 |
+| Sujet                      | État                                                                                                                        | Sortie                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Reports à nouveau          | Le détail par client et fournisseur n’est pas repris                                                                        | Reporter par tiers                         |
+| Bilan                      | L’application n’en produit pas                                                                                              | Hors périmètre tant que le cabinet le fait |
+| Compte bancaire            | Un seul compte courant (512) pour le rapprochement                                                                          | Plusieurs comptes                          |
+| Paiement en plusieurs fois | Ne se rapproche pas avec plusieurs opérations bancaires                                                                     | Rapprochement multiple                     |
+| Maintenance périodique     | Chaque échéance se planifie à la main                                                                                       | Répétition proposée au moment de « Fait »  |
+| Notifications              | Rien par e-mail ([notifications.md](notifications.md))                                                                      | Envoi des rappels                          |
+| Temps de travail           | Repos, amplitude et majorations des jours de repos non calculés ; congés non acquis mois par mois ; pas d’import de tableur | Saisir les horaires de début et de fin     |
+| Points à valider           | Voir [accounting.md](accounting.md)                                                                                         | Réponse du cabinet comptable               |
 
 ## Technique
 

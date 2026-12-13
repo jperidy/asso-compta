@@ -88,7 +88,9 @@
 	<Figure
 		label="Congés restants"
 		value="{leaveLeft} jours"
-		note="{report.leaveTaken} pris, {report.leavePlanned} prévus sur {report.leaveDays}"
+		note="{report.leaveTaken} pris, {report.leavePlanned} prévus sur {report.leaveDays}, du {formatDate(
+			report.leavePeriod.from
+		)} au {formatDate(report.leavePeriod.to)}"
 		alert={leaveLeft < 0}
 	/>
 	<Figure

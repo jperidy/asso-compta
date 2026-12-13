@@ -1,0 +1,1 @@
+ALTER TABLE `WorkContract` ADD COLUMN `leaveStartMonth` INTEGER NOT NULL DEFAULT 6;

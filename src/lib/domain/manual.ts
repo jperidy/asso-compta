@@ -543,6 +543,7 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'Réglages > Modules : activez le temps de travail.',
 					'« Temps de travail » > « Ajouter une personne » : son nom, son compte s’il y en a un, et son contrat.',
+					'La « Période des congés » est celle de la convention (du 1er juin au 31 mai) ; choisissez l’année civile ou scolaire si le contrat le prévoit. Pour en changer : « Contrats ».',
 					'Pour un salarié qui ne doit rien voir d’autre, invitez-le avec le profil « Salarié ».',
 					'« Planifier » : une semaine type appliquée à une période. Recommencez pour chaque saison.'
 				],
@@ -563,6 +564,14 @@ export const manual: ManualChapter[] = [
 					'« Écart au prévu » : sur les jours saisis seulement ; en plus ou en moins.',
 					'« Jours à saisir » : journées passées, prévues et non notées.',
 					'« Points à vérifier » : durées maximales par jour, par semaine et sur douze semaines de la convention du sport. Le repos de 11 h et l’amplitude ne sont pas contrôlés.'
+				]
+			},
+			{
+				title: 'Maladie, apprentis et temps partiel',
+				points: [
+					'Un jour d’arrêt maladie n’est jamais à rattraper.',
+					'Pour les heures supplémentaires, en heures modulées, il compte pour la durée moyenne du contrat (7 h à temps plein), quel qu’ait été l’horaire prévu.',
+					'Un apprenti est limité à 8 h par jour ; un temps partiel modulé reste sous 35 h par semaine, à un tiers près de sa durée habituelle.'
 				]
 			},
 			{

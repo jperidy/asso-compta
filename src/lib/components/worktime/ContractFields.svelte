@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Field from '#lib/components/ui/Field.svelte';
-	import { contractKinds, conventions, sport } from '#lib/domain/worktime';
+	import { contractKinds, conventions, leavePeriods, sport } from '#lib/domain/worktime';
 </script>
 
 <div class="grid gap-4 sm:grid-cols-2">
@@ -20,7 +20,20 @@
 		inputmode="numeric"
 		hint="Vide : calculé d’après la semaine ({sport.annualMinutes / 60} h à temps plein)."
 	/>
-	<Field label="Jours de congés par an" name="leaveDays" inputmode="numeric" value="25" />
+	<Field
+		label="Jours de congés par an"
+		name="leaveDays"
+		inputmode="numeric"
+		value="25"
+		hint="En jours ouvrés : 25 font cinq semaines."
+	/>
+	<Field
+		label="Période des congés"
+		name="leaveStartMonth"
+		options={Object.entries(leavePeriods)}
+		value="6"
+		hint="Une autre période que la convention s’inscrit au contrat."
+	/>
 </div>
 <label class="flex gap-3">
 	<input type="checkbox" name="modulated" checked />

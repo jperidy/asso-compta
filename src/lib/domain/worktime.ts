@@ -29,8 +29,15 @@ export type ContractKind = keyof typeof contractKinds;
 export type Absence = keyof typeof absences;
 export type Compensation = keyof typeof compensations;
 
+/** Article 7.1.1: the legal period unless the contract sets another */
+export const leavePeriods = {
+	6: 'Du 1er juin au 31 mai (convention du sport)',
+	1: 'Année civile',
+	9: 'Année scolaire, à partir du 1er septembre'
+} as const;
+
 /**
- * Sport convention, articles 5.1.3 and 5.2.3: 1 575 hours and the solidarity day, weeks from 0 to 48
+ * Sport convention, articles 5.1.3 and 5.2: 1 575 hours and the solidarity day, weeks from 0 to 48
  * hours. See docs/accounting.md for the sources.
  */
 export const sport = {
@@ -49,7 +56,16 @@ export const sport = {
 	averagedWeeks: 12,
 	averageMinutes: 44 * 60,
 	overtimeContingentMinutes: 70 * 60,
-	leaveDays: 25
+	leaveDays: 25,
+	apprenticeDayMinutes: 8 * 60,
+	/** Without modulation: how many weeks may reach 44 hours, and how many in a row */
+	busyWeekMinutes: 44 * 60,
+	busyWeeksPerYear: 15,
+	consecutiveBusyWeeks: 4,
+	/** Modulated part time: a week stays within a third of the contract, and below full time */
+	partTimeSwing: 1 / 3,
+	partTimeDayMinutes: 2 * 60,
+	partTimeMonthMinutes: 28 * 60
 };
 
 export interface Contract {
@@ -62,6 +78,7 @@ export interface Contract {
 	annualMinutes: number;
 	modulated: boolean;
 	leaveDays: number;
+	leaveStartMonth: number;
 }
 
 export interface Day {
@@ -148,27 +165,39 @@ export function publicHolidays(year: number) {
 	);
 }
 
-const yearDays = (year: number) => datesBetween(`${year}-01-01`, `${year}-12-31`).length;
-
-/** The share of a year a contract covers */
-function covered(contract: Contract, year: number) {
-	const from = contract.startDate > `${year}-01-01` ? contract.startDate : `${year}-01-01`;
-	const end = contract.endDate || `${year}-12-31`;
-	const to = end < `${year}-12-31` ? end : `${year}-12-31`;
-	return from > to ? 0 : datesBetween(from, to).length / yearDays(year);
+interface Period {
+	from: string;
+	to: string;
 }
 
-/** Hours owed and leave earned over a year, whatever the number of contracts */
-export function yearRights(contracts: Contract[], year: number) {
-	let annualMinutes = 0;
-	let leave = 0;
-	for (const contract of contracts) {
-		const share = covered(contract, year);
-		annualMinutes += contract.annualMinutes * share;
-		leave += contract.leaveDays * share;
-	}
-	return { annualMinutes: Math.round(annualMinutes / 60) * 60, leaveDays: Math.round(leave) };
+/** The share of a period of one year a contract covers */
+function covered(contract: Contract, period: Period) {
+	const from = contract.startDate > period.from ? contract.startDate : period.from;
+	const to = contract.endDate && contract.endDate < period.to ? contract.endDate : period.to;
+	return from > to
+		? 0
+		: datesBetween(from, to).length / datesBetween(period.from, period.to).length;
 }
+
+const calendarYear = (year: number) => ({ from: `${year}-01-01`, to: `${year}-12-31` });
+
+/** The leave period, starting the first of a month, that holds a day */
+export function leavePeriod(startMonth: number, date: string): Period {
+	const month = String(startMonth).padStart(2, '0');
+	const year = Number(date.slice(0, 4)) - (date.slice(5, 7) < month ? 1 : 0);
+	return { from: `${year}-${month}-01`, to: addDays(`${year + 1}-${month}-01`, -1) };
+}
+
+/** Hours owed over a calendar year, whatever the number of contracts */
+export function annualMinutes(contracts: Contract[], year: number) {
+	const period = calendarYear(year);
+	const owed = sum(contracts, (contract) => contract.annualMinutes * covered(contract, period));
+	return Math.round(owed / 60) * 60;
+}
+
+/** Days of leave of a leave period */
+export const leaveEntitlement = (contracts: Contract[], period: Period) =>
+	Math.round(sum(contracts, (contract) => contract.leaveDays * covered(contract, period)));
 
 export const contractOn = (contracts: Contract[], date: string) =>
 	contracts.find(
@@ -191,6 +220,27 @@ export const expectedOf = (day: Day) =>
 
 const sum = <T>(list: T[], value: (item: T) => number) =>
 	list.reduce((total, item) => total + value(item), 0);
+
+/**
+ * In modulated time, sick leave lowers the yearly overtime threshold by the average week and not by
+ * the hours that were planned (Cass. soc., 3 June 2026, n° 24-19.545). What to add to the planned
+ * hours of sick days to weigh them that way.
+ */
+export function sickShift(days: Day[], contracts: Contract[]) {
+	const sick = days.filter((day) => day.absence === 'SICK' && day.plannedMinutes > 0);
+	return sum(
+		groupBy(sick, (day) => weekStart(day.date)),
+		(week) => {
+			const contract = contractOn(contracts, week.days[0]!.date);
+			if (!contract?.modulated) return 0;
+			const average = Math.min(
+				contract.weeklyMinutes,
+				Math.round((week.days.length * contract.weeklyMinutes) / 5)
+			);
+			return average - sum(week.days, (day) => day.plannedMinutes);
+		}
+	);
+}
 
 export interface Totals {
 	plannedMinutes: number;
@@ -234,7 +284,17 @@ export function checkRules(days: Day[], contracts: Contract[]) {
 		.filter((day) => contractOn(contracts, day.date)?.convention === 'SPORT')
 		.sort((a, b) => a.date.localeCompare(b.date));
 
-	const long = sorted.filter((day) => expectedOf(day) > sport.dayMinutes);
+	const apprentice = (day: Day) => contractOn(contracts, day.date)!.kind === 'APPRENTICE';
+	for (const day of sorted) {
+		if (apprentice(day) && expectedOf(day) > sport.apprenticeDayMinutes) {
+			alert(
+				'error',
+				day.date,
+				`${formatDuration(expectedOf(day))} le ${french(day.date)} : 8 h au plus pour un apprenti`
+			);
+		}
+	}
+	const long = sorted.filter((day) => !apprentice(day) && expectedOf(day) > sport.dayMinutes);
 	for (const day of long) {
 		const minutes = expectedOf(day);
 		if (minutes > sport.exceptionalDayMinutes) {
@@ -265,6 +325,12 @@ export function checkRules(days: Day[], contracts: Contract[]) {
 		start: week.key,
 		minutes: sum(week.days, (day) => expectedOf(day)),
 		worked: week.days.filter((day) => expectedOf(day) > 0).length,
+		// A week cut by the year, or holding leave or a holiday, is short for a good reason
+		whole:
+			week.days.length === 7 &&
+			week.days.every(
+				(day) => !day.absence && !publicHolidays(Number(day.date.slice(0, 4))).has(day.date)
+			),
 		contract: contractOn(contracts, week.days[0]!.date)!
 	}));
 	const name = (start: string) => `semaine du ${french(start)}`;
@@ -272,6 +338,8 @@ export function checkRules(days: Day[], contracts: Contract[]) {
 	let high = 0;
 	let low = sport.lowWeeksBetween;
 	let full = 0;
+	let busy = 0;
+	let busyInARow = 0;
 	for (const [index, week] of weeks.entries()) {
 		const hours = formatDuration(week.minutes);
 		if (week.worked > 6) {
@@ -281,6 +349,21 @@ export function checkRules(days: Day[], contracts: Contract[]) {
 			alert('error', week.start, `${hours}, ${name(week.start)} : 48 h au plus`);
 		}
 		if (!week.contract.modulated) {
+			if (week.minutes >= sport.busyWeekMinutes) {
+				if (++busy === sport.busyWeeksPerYear + 1) {
+					alert('error', week.start, 'Plus de 15 semaines à 44 h ou plus dans l’année');
+				}
+				busyInARow++;
+			} else {
+				busyInARow = 0;
+			}
+			if (
+				busyInARow === sport.consecutiveBusyWeeks &&
+				(weeks[index + 1]?.minutes ?? 0) > sport.fullWeekMinutes
+			) {
+				const next = weeks[index + 1]!.start;
+				alert('error', next, `Après 4 semaines à 44 h, la ${name(next)} est de 35 h au plus`);
+			}
 			if (week.minutes > week.contract.weeklyMinutes) {
 				alert(
 					'warning',
@@ -289,6 +372,30 @@ export function checkRules(days: Day[], contracts: Contract[]) {
 				);
 			}
 			continue;
+		}
+		const agreed = week.contract.weeklyMinutes;
+		if (agreed < sport.fullWeekMinutes) {
+			const highest = Math.round(agreed * (1 + sport.partTimeSwing));
+			const lowest = Math.round(agreed * (1 - sport.partTimeSwing));
+			if (week.minutes >= sport.fullWeekMinutes) {
+				alert(
+					'error',
+					week.start,
+					`${hours}, ${name(week.start)} : un temps partiel reste sous 35 h`
+				);
+			} else if (week.minutes > highest) {
+				alert(
+					'error',
+					week.start,
+					`${hours}, ${name(week.start)} : ${formatDuration(highest)} au plus à temps partiel modulé`
+				);
+			} else if (week.whole && week.minutes > 0 && week.minutes < lowest) {
+				alert(
+					'warning',
+					week.start,
+					`${hours}, ${name(week.start)} : ${formatDuration(lowest)} au moins à temps partiel modulé`
+				);
+			}
 		}
 		if (week.minutes >= sport.weekMinutes && ++full === sport.fullWeeksPerYear + 1) {
 			alert('error', week.start, 'Plus de 14 semaines à 48 h dans l’année');
@@ -321,6 +428,32 @@ export function checkRules(days: Day[], contracts: Contract[]) {
 					`Moyenne de ${formatDuration(average)} sur les 12 semaines finissant la ${name(week.start)} : 44 h au plus`
 				);
 			}
+		}
+	}
+	const partTime = sorted.filter((day) => {
+		const contract = contractOn(contracts, day.date)!;
+		return contract.modulated && contract.weeklyMinutes < sport.fullWeekMinutes;
+	});
+	for (const day of partTime) {
+		const minutes = expectedOf(day);
+		if (minutes > 0 && minutes < sport.partTimeDayMinutes) {
+			alert(
+				'error',
+				day.date,
+				`${formatDuration(minutes)} le ${french(day.date)} : 2 h au moins à temps partiel modulé`
+			);
+		}
+	}
+	for (const month of groupBy(partTime, (day) => day.date.slice(0, 7))) {
+		const minutes = sum(month.days, (day) => expectedOf(day));
+		const complete = month.days.length >= 28 && month.days.every((day) => !day.absence);
+		if (complete && minutes > 0 && minutes < sport.partTimeMonthMinutes) {
+			const [year, number] = month.key.split('-');
+			alert(
+				'warning',
+				month.days[0]!.date,
+				`${formatDuration(minutes)} en ${number}/${year} : 28 h au moins par mois à temps partiel modulé`
+			);
 		}
 	}
 	return alerts.sort((a, b) => a.date.localeCompare(b.date));

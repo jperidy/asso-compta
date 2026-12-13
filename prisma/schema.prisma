@@ -1078,6 +1078,8 @@ model WorkContract {
   annualMinutes Int
   modulated     Boolean  @default(true)
   leaveDays     Int      @default(25)
+  /// First month of the period leave is counted over: 6 as the sport convention, 1 or 9 by contract
+  leaveStartMonth Int    @default(6)
 
   @@index([employeeId])
 }

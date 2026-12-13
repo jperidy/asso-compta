@@ -73,7 +73,8 @@ export function readContract(data: FormData): ContractInput {
 			startDate: date,
 			endDate: text,
 			modulated: checkbox,
-			leaveDays: optionalCount
+			leaveDays: optionalCount,
+			leaveStartMonth: z.enum(['1', '6', '9']).transform(Number)
 		},
 		data
 	);
