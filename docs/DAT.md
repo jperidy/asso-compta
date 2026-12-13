@@ -95,6 +95,17 @@ venir. « Fait » la transforme en ligne ordinaire à la date réelle. La même 
 jour sur plusieurs fiches s’affiche sur une ligne. Les opérations à faire réunissent ces maintenances
 et l’échéance portée par la fiche (péremption) ; sont annoncées celles en retard ou dans les 30 jours.
 
+### Emprunts et temps de travail
+
+Un `Loan` porte les conditions du prêt, `LoanDrawdown` les sommes versées, les échéances le tableau ;
+[loans.ts](../src/lib/domain/loans.ts) calcule échéancier et perspective à cinq ans.
+
+Module `temps` : `Employee` (lié ou non à un compte), `WorkContract`, `WorkDay` (prévu, fait,
+absence) et `OvertimeDeclaration`. Les règles de la convention sont pures, dans
+[worktime.ts](../src/lib/domain/worktime.ts). Les droits ne passent pas par les menus : le profil
+`STAFF` n’ouvre que `/temps`, `/profil` et `/aide`, `User.timeAccess` (`''`, `BOARD`, `DIRECTOR`)
+s’ajoute au profil, et le service du temps de travail vérifie chaque lecture et écriture.
+
 ### Fichiers
 
 Les justificatifs, photos et images de produits sont des `Attachment` ; `isPhoto` désigne l’image

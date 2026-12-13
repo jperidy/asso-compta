@@ -3,6 +3,7 @@ import {
 	buildSchedule,
 	drawnCapital,
 	hasTerms,
+	loanOutlook,
 	monthlyPayment,
 	nextInstalment,
 	remainingCapital
@@ -220,3 +221,8 @@ export async function postLoanInterest(yearId: number) {
 
 export const cancelLoanInterest = (yearId: number) =>
 	db().$transaction((tx) => reverseSource(tx, accrualSource(yearId), ['OD']));
+
+export async function outlook(now = today()) {
+	const loans = await db().loan.findMany({ include: full });
+	return loans.length ? { current: Number(now.slice(0, 4)), ...loanOutlook(loans, now) } : null;
+}

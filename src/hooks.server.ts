@@ -28,6 +28,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (access === 'write' && !canWrite(role)) {
 			error(403, 'Votre profil permet uniquement la consultation.');
 		}
+		if (role === 'STAFF' && path === '/') redirect(303, '/temps');
 		const level = levelForPath(role, event.locals.user.permissions, path);
 		if (level === 'none') error(403, 'Vous n’avez pas accès à cette partie de l’application.');
 		if (access === 'write' && level === 'read') {

@@ -90,8 +90,8 @@ export async function sessionUser(token: string) {
 		include: { user: true }
 	});
 	if (!session || session.expiresAt < new Date() || !session.user.active) return null;
-	const { id, email, name, role, permissions } = session.user;
-	return { id, email, name, role, permissions };
+	const { id, email, name, role, permissions, timeAccess } = session.user;
+	return { id, email, name, role, permissions, timeAccess };
 }
 
 export const logout = (token: string) =>

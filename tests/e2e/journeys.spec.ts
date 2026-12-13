@@ -1355,7 +1355,7 @@ test('records a loan with its schedule', async () => {
 	await expect(page.getByRole('status')).toContainText('Échéance ajoutée');
 	await accessible();
 
-	await page.getByRole('link', { name: 'Emprunts' }).first().click();
+	await page.goto('/emprunts');
 	await page.getByRole('link', { name: 'Ajouter un emprunt' }).click();
 	await field(/^Nom de l’emprunt/).fill('Prêt en deux fois');
 	await field(/^Capital emprunté/).fill('12000');
@@ -1373,6 +1373,13 @@ test('records a loan with its schedule', async () => {
 	await accessible();
 	await page.getByRole('link', { name: '← Prêt en deux fois' }).click();
 	await expect(page.getByText('Reste à débloquer')).toBeVisible();
+	await accessible();
+
+	await page.goto('/emprunts');
+	await expect(page.getByRole('heading', { name: 'Les cinq prochaines années' })).toBeVisible();
+	await accessible();
+	await page.goto('/budget');
+	await expect(page.getByRole('heading', { name: 'Ce que pèsent les emprunts' })).toBeVisible();
 	await accessible();
 });
 
@@ -1533,6 +1540,71 @@ test('follows an investment grant and posts its yearly release', async () => {
 	await button('Ajouter la subvention').click();
 	await expect(page.getByRole('status').first()).toContainText('Subvention ajoutée');
 	await expect(page.getByRole('cell', { name: 'Région : voiles' })).toBeVisible();
+});
+
+test('plans, records and checks the working time once the module is enabled', async () => {
+	await page.goto('/reglages/modules');
+	await page.getByRole('checkbox', { name: /Temps de travail/ }).check();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toBeVisible();
+
+	await page.goto('/temps');
+	await page.getByRole('link', { name: 'Ajouter une personne' }).click();
+	await accessible();
+	await field(/^Prénom et nom/).fill('Camille');
+	await field(/^Début du contrat/).fill('2027-01-01');
+	await button('Ajouter à l’équipe').click();
+	await expect(page.getByRole('status')).toContainText('ajoutée');
+
+	await page.goto('/temps/planifier?annee=2027');
+	await accessible();
+	await page.getByRole('checkbox', { name: 'Camille' }).check();
+	await button('Appliquer à la période').click();
+	await expect(page.getByRole('status')).toContainText('365 jours planifiés');
+
+	await page.goto('/temps?annee=2027');
+	await accessible();
+	await page.getByRole('link', { name: 'Camille', exact: true }).first().click();
+	await expect(page.getByText('dépasse le forfait')).toBeVisible();
+	await accessible();
+
+	await page.getByRole('link', { name: 'Ajuster le reste de l’année' }).click();
+	await accessible();
+	await button('Appliquer au prévisionnel').click();
+	await expect(page.getByRole('status')).toContainText('Prévisionnel ajusté');
+	const sheet = new URL(page.url()).pathname;
+
+	await page.goto(`${sheet}/semaine?du=2027-01-04`);
+	await page.locator('input[name="worked-2027-01-04"]').fill('8h30');
+	await page.locator('select[name="absence-2027-01-05"]').selectOption('LEAVE');
+	await button('Enregistrer la semaine').click();
+	await expect(page.getByRole('status')).toContainText('Semaine enregistrée');
+	await expect(page.locator('input[name="worked-2027-01-04"]')).toHaveValue('8h30');
+	await accessible();
+
+	await page.goto(`${sheet}/heures-sup?annee=2027`);
+	await field(/^Date/).fill('2027-03-06');
+	await field(/^Heures/).fill('4');
+	await button('Déclarer').click();
+	await expect(page.getByRole('status')).toContainText('déclarées');
+	await accessible();
+
+	await page.goto(`${sheet}/contrat`);
+	await accessible();
+	await page.goto('/temps/acces');
+	await accessible();
+
+	await page.setViewportSize({ width: 320, height: 700 });
+	for (const path of [
+		'/temps?annee=2027',
+		`${sheet}?annee=2027`,
+		`${sheet}/semaine`,
+		'/temps/acces'
+	]) {
+		await page.goto(path);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(320);
+	}
+	await page.setViewportSize({ width: 1280, height: 720 });
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

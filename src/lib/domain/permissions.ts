@@ -74,8 +74,16 @@ export function levelOn(role: string, permissions: string, areaId: string): Leve
 	return rank[chosen] < rank[top] ? chosen : top;
 }
 
+const staffPaths = ['/temps', '/profil', '/deconnexion', '/aide'];
+
 /** The level that decides whether a path may be opened; paths outside the areas are always open */
 export function levelForPath(role: string, permissions: string, path: string): Level {
+	// An employee account opens their working time and the way out, nothing else
+	if (role === 'STAFF') {
+		return staffPaths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+			? 'read'
+			: 'none';
+	}
 	const area = areaOf(path);
 	return area ? levelOn(role, permissions, area.id) : ceiling(role);
 }

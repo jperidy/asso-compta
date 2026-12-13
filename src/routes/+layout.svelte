@@ -67,7 +67,8 @@
 					links: [
 						['/contacts', 'Contacts', 'users'],
 						['/conventions', 'Conventions', 'file'],
-						['/inventaire', 'Inventaire', 'box']
+						['/inventaire', 'Inventaire', 'box'],
+						['/temps', 'Temps de travail', 'calendar']
 					]
 				},
 				{
@@ -85,6 +86,7 @@
 					([href]) =>
 						isEnabled(href, data.disabledModules) &&
 						(href !== '/archives' || data.hasArchives) &&
+						(href !== '/temps' || data.worktime) &&
 						(!data.user || canSee(data.user.role, data.user.permissions, href))
 				)
 			}))

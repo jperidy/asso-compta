@@ -2,6 +2,7 @@
 	import BudgetNav from '#lib/components/BudgetNav.svelte';
 	import HundredBars from '#lib/components/HundredBars.svelte';
 	import LandingTable from '#lib/components/LandingTable.svelte';
+	import LoanOutlook from '#lib/components/LoanOutlook.svelte';
 	import Waterfall from '#lib/components/Waterfall.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -120,6 +121,21 @@
 			</p>
 		{/if}
 	</Card>
+
+	{#if data.debt && data.current}
+		<Card
+			title="Ce que pèsent les emprunts"
+			description="D’après les échéanciers. Le remboursement du capital n’est pas une charge : il se paie sur ce qu’il reste."
+		>
+			<LoanOutlook
+				outlook={data.debt}
+				incomeCents={sumOf('forecast', ['REVENUE', 'SUBSIDY', 'OTHER_INCOME'])}
+				selfFinancingCents={data.forecastCents -
+					sumOf('forecast', ['DEPRECIATION', 'GRANT_RELEASE'])}
+				framed={false}
+			/>
+		</Card>
+	{/if}
 
 	<p class="text-muted text-sm">
 		Dans les graphiques en cascade : en <strong class="text-green-700">vert (+)</strong> ce qui

@@ -39,7 +39,8 @@ export const roles = {
 	ADMIN: 'Administrateur',
 	EDITOR: 'Saisie',
 	VIEWER: 'Lecture',
-	ACCOUNTANT: 'Cabinet comptable'
+	ACCOUNTANT: 'Cabinet comptable',
+	STAFF: 'Salarié (temps de travail seulement)'
 } as const;
 
 export const units = [

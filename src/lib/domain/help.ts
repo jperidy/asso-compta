@@ -49,6 +49,32 @@ export const help: { section: string; items: { question: string; steps: string[]
 		]
 	},
 	{
+		section: 'Temps de travail',
+		items: [
+			{
+				question: 'Je veux noter mes heures de la semaine',
+				steps: [
+					'Menu « Temps de travail », puis « Mes heures ».',
+					'Notez les heures faites de chaque jour, ou l’absence.',
+					'« Enregistrer la semaine ».'
+				]
+			}
+		]
+	},
+	{
+		section: 'Emprunts',
+		items: [
+			{
+				question: 'Je n’ai pas le tableau d’amortissement du prêteur',
+				steps: [
+					'Ouvrez l’emprunt, « Modifier » : taux, durée et date de la première échéance.',
+					'Prêt versé en plusieurs fois : « Déblocages », une ligne par somme reçue.',
+					'Sur la page des échéances, « Calculer les échéances à venir ».'
+				]
+			}
+		]
+	},
+	{
 		section: 'Inventaire',
 		items: [
 			{

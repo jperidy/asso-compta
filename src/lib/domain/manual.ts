@@ -38,7 +38,7 @@ export const manual: ManualChapter[] = [
 					'« Dépenses » : les factures à payer et les frais à rembourser.',
 					'« Recettes » : devis, factures clients, caisse enregistreuse, autres recettes.',
 					'« Suivi de l’argent » : banque, caisse, emprunts, budget, comptabilité, archives.',
-					'« Association » : contacts, conventions, inventaire.',
+					'« Association » : contacts, conventions, inventaire, temps de travail.',
 					'Une partie absente du menu est désactivée, ou votre profil ne l’ouvre pas.'
 				],
 				link: { href: '/', label: 'Ouvrir le tableau de bord' }
@@ -59,7 +59,8 @@ export const manual: ManualChapter[] = [
 					'Administrateur : tout, y compris les réglages, la clôture et les sauvegardes.',
 					'Saisie : enregistre et modifie les dépenses, les ventes, la banque, l’inventaire…',
 					'Lecture : consulte sans rien changer.',
-					'Cabinet comptable : consulte et télécharge les pièces et les exports.'
+					'Cabinet comptable : consulte et télécharge les pièces et les exports.',
+					'Salarié : uniquement son temps de travail.'
 				],
 				link: { href: '/profil', label: 'Voir mon profil' }
 			},
@@ -100,7 +101,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Choisir les parties utiles',
-				text: 'Banque, budget, inventaire, conventions, emprunts, ventes d’un outil externe et régularisations se désactivent si vous n’en avez pas l’usage. La caisse enregistreuse est à activer. Les données restent.',
+				text: 'Banque, budget, inventaire, conventions, emprunts, ventes d’un outil externe et régularisations se désactivent si vous n’en avez pas l’usage. La caisse enregistreuse et le temps de travail sont à activer. Les données restent.',
 				link: { href: '/reglages/modules', label: 'Modules' }
 			},
 			{
@@ -399,6 +400,10 @@ export const manual: ManualChapter[] = [
 				link: { href: '/budget', label: 'Ouvrir le budget' }
 			},
 			{
+				title: 'Le poids des emprunts',
+				text: 'Avec des emprunts saisis, « Budget » montre pour l’année en cours « Ce que pèsent les emprunts » : le capital restant dû, les échéances de l’année, la part de 100 € gagnés qui les rembourse, et le nombre d’années qu’il faudrait pour tout rembourser avec ce que l’activité laisse.'
+			},
+			{
 				title: 'Préparer le budget',
 				steps: [
 					'« Détail et saisie » : un montant par poste, les dépenses en négatif.',
@@ -504,8 +509,69 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Emprunts',
-				text: '« Ajouter un emprunt » avec le tableau d’amortissement du prêteur : capital restant dû et intérêts courus se calculent.',
+				steps: [
+					'« Ajouter un emprunt » : montant, taux, durée et date de la première échéance, d’après le contrat.',
+					'Prêt versé en plusieurs fois : « Déblocages », une ligne par somme reçue.',
+					'Les échéances à venir se calculent. Avec le tableau du prêteur, saisissez plutôt ses montants sur la page des échéances : ils font foi.'
+				],
 				link: { href: '/emprunts', label: 'Emprunts' }
+			},
+			{
+				title: 'Suivre les emprunts',
+				text: 'La page « Emprunts » donne le capital restant dû, les échéances des cinq prochaines années (capital et intérêts) et ce qui restera dû à la fin de chaque année. Un prêt qui n’est pas encore versé en entier a des échéances provisoires.',
+				link: { href: '/emprunts', label: 'Emprunts' }
+			}
+		]
+	},
+	{
+		slug: 'temps',
+		title: 'Le temps de travail',
+		about:
+			'Module facultatif : prévoir l’année de l’équipe, noter les heures faites, suivre les écarts.',
+		sections: [
+			{
+				title: 'Qui fait quoi',
+				points: [
+					'La direction (ou un administrateur) ajoute les personnes, prévoit l’année et corrige tout.',
+					'Chaque salarié saisit ses heures, jour par jour.',
+					'Les membres du bureau consultent tout et peuvent déclarer des heures supplémentaires.',
+					'Les droits se règlent dans « Temps de travail » > « Qui voit quoi » (administrateurs).'
+				]
+			},
+			{
+				title: 'Démarrer',
+				steps: [
+					'Réglages > Modules : activez le temps de travail.',
+					'« Temps de travail » > « Ajouter une personne » : son nom, son compte s’il y en a un, et son contrat.',
+					'Pour un salarié qui ne doit rien voir d’autre, invitez-le avec le profil « Salarié ».',
+					'« Planifier » : une semaine type appliquée à une période. Recommencez pour chaque saison.'
+				],
+				link: { href: '/reglages/modules', label: 'Modules' }
+			},
+			{
+				title: 'Saisir ses heures',
+				steps: [
+					'« Temps de travail » > « Mes heures » (ou « Saisir mes heures » sur sa fiche).',
+					'Pour chaque jour : les heures faites (7, 7h30 ou 7,5), ou l’absence (congé, maladie, férié…).',
+					'« Enregistrer la semaine ».'
+				]
+			},
+			{
+				title: 'Lire les indicateurs',
+				points: [
+					'« Reste à faire » : le forfait de l’année moins les heures faites.',
+					'« Écart au prévu » : sur les jours saisis seulement ; en plus ou en moins.',
+					'« Jours à saisir » : journées passées, prévues et non notées.',
+					'« Points à vérifier » : durées maximales par jour, par semaine et sur douze semaines de la convention du sport. Le repos de 11 h et l’amplitude ne sont pas contrôlés.'
+				]
+			},
+			{
+				title: 'Ajuster le reste de l’année',
+				text: 'Quand les heures faites et prévues dépassent le forfait, la fiche l’annonce. « Ajuster le reste » montre mois par mois comment raccourcir les journées à venir, puis « Appliquer au prévisionnel ». Le passé et les congés ne bougent pas.'
+			},
+			{
+				title: 'Heures supplémentaires',
+				text: 'La direction ou un membre du bureau les déclare sur la fiche (« Heures supplémentaires »), avec la contrepartie : repos ou paiement.'
 			}
 		]
 	},
@@ -523,6 +589,8 @@ export const manual: ManualChapter[] = [
 				title: 'Sauvegardes',
 				points: [
 					'Automatique à la première visite quand la dernière a plus de 24 heures ; « Sauvegarder maintenant » avant une opération délicate.',
+					'Le fichier téléchargé contient aussi les justificatifs et les photos : il suffit à tout reconstruire ailleurs.',
+					'La restauration ne redépose que les fichiers absents : aucun doublon. S’il en manque encore, la page de connexion le dit.',
 					'La phrase de chiffrement des sauvegardes se garde dans un lieu sûr : sans elle, elles sont illisibles.',
 					'« Restaurer » remplace tout le contenu : choisissez le fichier et tapez RESTAURER.'
 				],

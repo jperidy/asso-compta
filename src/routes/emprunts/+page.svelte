@@ -6,8 +6,10 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatDate } from '#lib/domain/dates';
+	import LoanOutlook from '#lib/components/LoanOutlook.svelte';
 
 	let { data } = $props();
+
 	const write = $derived(canWrite(data.user?.role));
 </script>
 
@@ -18,7 +20,11 @@
 	{#if write}<Button href="/emprunts/nouveau">Ajouter un emprunt</Button>{/if}
 </PageHeader>
 
-<Card>
+{#if data.outlook}
+	<LoanOutlook outlook={data.outlook} />
+{/if}
+
+<Card title="Chaque emprunt">
 	<DataTable
 		caption="Emprunts"
 		columns={['Emprunt', 'Prêteur', 'Capital restant dû', 'Prochaine échéance']}

@@ -162,23 +162,27 @@
 				aria-label="Chiffre d’affaires par poste"
 				tabindex="0"
 			>
-				<table class="w-full max-w-2xl text-sm sm:text-base">
+				<table class="w-full max-w-2xl text-xs sm:text-base">
 					<caption class="text-left font-semibold">Chiffre d’affaires par poste</caption>
 					<thead>
 						<tr class="border-line border-b">
-							<th scope="col" class="text-left">Poste</th>
-							<th scope="col" class="text-right">{data.year - 1}</th>
-							<th scope="col" class="text-right">{data.year}</th>
-							<th scope="col" class="text-right">Écart</th>
+							<th scope="col" class="pr-2 text-left">Poste</th>
+							<th scope="col" class="px-1 text-right">{data.year - 1}</th>
+							<th scope="col" class="px-1 text-right">{data.year}</th>
+							<th scope="col" class="px-1 text-right">Écart</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each lines as line (line.id)}
 							<tr class="border-line border-b">
-								<th scope="row" class="text-left font-normal">{line.name}</th>
-								<td class="text-right tabular-nums">{formatEuros(line.previousCents)}</td>
-								<td class="text-right tabular-nums">{formatEuros(line.forecastCents)}</td>
-								<td class="text-right tabular-nums">
+								<th scope="row" class="py-1 pr-2 text-left font-normal">{line.name}</th>
+								<td class="px-1 text-right whitespace-nowrap tabular-nums">
+									{formatEuros(line.previousCents)}
+								</td>
+								<td class="px-1 text-right whitespace-nowrap tabular-nums">
+									{formatEuros(line.forecastCents)}
+								</td>
+								<td class="px-1 text-right whitespace-nowrap tabular-nums">
 									{line.delta > 0 ? '+' : ''}{formatEuros(line.delta)}
 								</td>
 							</tr>

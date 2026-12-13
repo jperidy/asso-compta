@@ -1,0 +1,98 @@
+<script lang="ts">
+	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
+	import DataTable from '#lib/components/ui/DataTable.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import YearSelect from '#lib/components/YearSelect.svelte';
+	import Figure from '#lib/components/worktime/Figure.svelte';
+	import Quota from '#lib/components/worktime/Quota.svelte';
+	import { formatDuration, formatGap } from '#lib/domain/worktime';
+
+	let { data } = $props();
+	const sum = (value: (row: (typeof data.rows)[number]) => number) =>
+		data.rows.reduce((total, row) => total + value(row), 0);
+	const quota = $derived(sum((row) => row.annualMinutes));
+	const errors = $derived(sum((row) => row.errors));
+	const over = $derived(data.rows.filter((row) => row.excessMinutes > 0).length);
+	const currentYear = $derived(Number(data.today.slice(0, 4)));
+	const years = $derived([currentYear + 1, currentYear, currentYear - 1, currentYear - 2]);
+</script>
+
+<PageHeader
+	title="Temps de travail {data.year}"
+	description="L’équipe : ce qui est prévu, ce qui est fait, ce qui reste dû."
+>
+	{#if data.access.director}
+		<Button href="/temps/planifier?annee={data.year}">Planifier</Button>
+		<Button href="/temps/nouveau" variant="secondary">Ajouter une personne</Button>
+	{/if}
+	{#if data.access.employeeId}
+		<Button href="/temps/{data.access.employeeId}/semaine" variant="secondary">Mes heures</Button>
+	{/if}
+	{#if data.user?.role === 'ADMIN'}
+		<Button href="/temps/acces" variant="secondary">Qui voit quoi</Button>
+	{/if}
+</PageHeader>
+
+<YearSelect name="annee" {years} selected={data.year} />
+
+{#if !data.rows.length}
+	<Card><p>Aucune personne dans l’équipe pour le moment.</p></Card>
+{:else}
+	<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+		<Figure
+			label="Heures faites"
+			value={formatDuration(sum((row) => row.doneMinutes))}
+			note="sur {formatDuration(quota)} dues dans l’année"
+		/>
+		<Figure
+			label="Attendu au 31 décembre"
+			value={formatDuration(sum((row) => row.expectedMinutes))}
+			note={over ? `${over} personne(s) au-delà du forfait` : 'Personne au-delà du forfait'}
+			alert={over > 0}
+		/>
+		<Figure
+			label="Congés restants"
+			value="{sum((row) => row.leaveDays - row.leaveTaken - row.leavePlanned)} jours"
+			note="{sum((row) => row.leaveTaken)} pris, {sum((row) => row.leavePlanned)} prévus"
+		/>
+		<Figure
+			label="Heures supplémentaires déclarées"
+			value={formatDuration(sum((row) => row.overtimeMinutes))}
+			note={errors ? `${errors} dépassement(s) de la convention` : 'Aucun dépassement relevé'}
+			alert={errors > 0}
+		/>
+	</div>
+
+	<Card title="Par personne">
+		<ul class="divide-line divide-y">
+			{#each data.rows as row (row.id)}
+				<li class="flex flex-col gap-1 py-3">
+					<p class="flex flex-wrap items-baseline justify-between gap-2">
+						<a href="/temps/{row.id}?annee={data.year}" class="font-semibold">{row.name}</a>
+						{#if row.errors}
+							<span class="text-sm text-red-800">{row.errors} dépassement(s)</span>
+						{/if}
+					</p>
+					<Quota done={row.doneMinutes} expected={row.expectedMinutes} quota={row.annualMinutes} />
+				</li>
+			{/each}
+		</ul>
+	</Card>
+
+	<Card title="Détail">
+		<DataTable
+			caption="Indicateurs par personne"
+			columns={['Personne', 'Écart au prévu', 'Jours non saisis', 'Congés restants', 'Alertes']}
+			rows={data.rows}
+		>
+			{#snippet cells(row)}
+				<td class="font-medium">{row.name}</td>
+				<td>{formatGap(row.gapMinutes)}</td>
+				<td>{row.missingDays}</td>
+				<td>{row.leaveDays - row.leaveTaken - row.leavePlanned} sur {row.leaveDays}</td>
+				<td>{row.errors + row.warnings}</td>
+			{/snippet}
+		</DataTable>
+	</Card>
+{/if}

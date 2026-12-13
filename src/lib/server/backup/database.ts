@@ -14,6 +14,10 @@ export const models = [
 	'staffRate',
 	'user',
 	'userToken',
+	'employee',
+	'workContract',
+	'workDay',
+	'overtimeDeclaration',
 	'session',
 	'loginAttempt',
 	'fiscalYear',
@@ -133,6 +137,12 @@ export const dumpDatabase = () =>
 // Nothing else refers to them: they can stay while everything else is replaced
 const accounts: readonly string[] = ['user', 'userToken', 'session', 'loginAttempt'];
 
+async function accountsByEmail(tx: Tx, dump: Dump) {
+	const current = new Map((await tx.user.findMany()).map((user) => [user.email, user.id]));
+	const former = new Map((dump.tables.user ?? []).map((user) => [user.id, String(user.email)]));
+	return (id: unknown) => current.get(former.get(id) ?? '') ?? null;
+}
+
 /** Replaces the whole content, or nothing at all */
 export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 	db().$transaction(
@@ -147,9 +157,13 @@ export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 				if (self) await table(tx, model).updateMany({ data: { [self]: null } });
 				await table(tx, model).deleteMany();
 			}
+			// Kept accounts have their own numbers: an employee finds theirs again by e-mail
+			const account = keepAccounts ? await accountsByEmail(tx, dump) : null;
 			for (const model of replaced) {
 				const self = selfReferencing[model];
 				const rows = (dump.tables[model] ?? []).map(decode);
+				if (account && model === 'employee')
+					for (const row of rows) row.userId = account(row.userId);
 				if (self) rows.sort((a, b) => Number(a.id) - Number(b.id));
 				// An object may have been created after the items attached to it
 				if (model === 'equipment')

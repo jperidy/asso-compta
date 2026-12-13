@@ -3,6 +3,7 @@ import {
 	accruedInterest,
 	buildSchedule,
 	drawnCapital,
+	loanOutlook,
 	monthlyPayment,
 	nextInstalment,
 	remainingCapital
@@ -79,5 +80,21 @@ describe('computed schedule', () => {
 	it('spreads a loan without interest', () => {
 		const rows = buildSchedule({ ...terms, rateHundredths: 0 }, []);
 		expect(rows.every((row) => row.principalCents === 100_000 && !row.interestCents)).toBe(true);
+	});
+});
+
+describe('outlook of the loans', () => {
+	it('adds up the years to come and what is still owed', () => {
+		const loan = {
+			principalCents: 100_000,
+			drawdowns: [],
+			instalments: schedule
+		};
+		const report = loanOutlook([loan], '2026-12-01', 2);
+		expect(report.owedCents).toBe(100_000);
+		expect(report.years).toEqual([
+			{ year: 2026, capitalCents: 5000, interestCents: 500, owedAtEndCents: 95_000 },
+			{ year: 2027, capitalCents: 5000, interestCents: 400, owedAtEndCents: 90_000 }
+		]);
 	});
 });

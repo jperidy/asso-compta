@@ -15,6 +15,9 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
   catégories et flottes,
   immobilisations et amortissements indicatifs, maintenances planifiées et rappelées 30 jours avant
 - Conventions (subventions, partenariats) : documents, échéancier, versements rattachés à la banque
+- Emprunts : échéancier calculé d’après le contrat, déblocages successifs, perspective à cinq ans
+- Temps de travail (module facultatif) : contrats, prévisionnel annuel, saisie par jour, heures
+  supplémentaires, contrôles de la convention du sport
 - Modules activables selon les besoins
 - Tableau de bord et liste « À faire »
 - Manuel d’utilisation intégré (menu « Aide ») et questions fréquentes
@@ -23,7 +26,7 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Écritures en partie double, export FEC, journal, grand livre, balance, résultat provisoire
 - Reprise de dépenses depuis un export CSV, avec rapprochement bancaire facultatif (Réglages)
 - Sauvegardes chiffrées et restauration
-- Rôles : administrateur, saisie, lecture
+- Rôles : administrateur, saisie, lecture, cabinet comptable, salarié
 
 Ce logiciel ne produit pas de bilan et ne remplace pas un cabinet comptable.
 

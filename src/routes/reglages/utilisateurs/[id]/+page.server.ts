@@ -19,7 +19,7 @@ export const actions = {
 	}),
 	update: action(async (data, { params, cookies }) => {
 		const input = parse(
-			{ role: z.enum(['ADMIN', 'EDITOR', 'VIEWER', 'ACCOUNTANT']), active: checkbox },
+			{ role: z.enum(['ADMIN', 'EDITOR', 'VIEWER', 'ACCOUNTANT', 'STAFF']), active: checkbox },
 			data
 		);
 		const chosen = Object.fromEntries(

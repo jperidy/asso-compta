@@ -1,3 +1,3 @@
-import { listLoans } from '#lib/server/services/loans';
+import { listLoans, outlook } from '#lib/server/services/loans';
 
-export const load = async () => ({ loans: await listLoans() });
+export const load = async () => ({ loans: await listLoans(), outlook: await outlook() });

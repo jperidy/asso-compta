@@ -291,3 +291,31 @@ Source : modèle officiel Cerfa n° 11580*05 (2041-RD), « Reçu des dons et ver
 ## Chèques-vacances : commission de l'ANCV
 
 Source : plaquettes tarifaires de l'ANCV pour les prestataires (PTL), static.ancv.com/ddmc/Documents/ANCV_Plaquette_tarifaire_2026_PTL.pdf et édition 2024 : le remboursement des chèques-vacances présentés à l'ANCV est assorti d'une commission de 2,5 % de leur valeur libératoire (le taux de 1 % de 2020-2021 était temporaire). L'ANCV verse donc la valeur faciale moins 2,5 %. Les paiements importés sont comptabilisés à leur valeur faciale sur 512 ; au rapprochement du virement, l'application cherche les chèques-vacances dont la valeur faciale diminuée de 2,5 % donne le montant reçu (tolérance de 0,60 €) et comptabilise la retenue au débit du 6278 (« Autres frais et commissions sur prestations de services »), au crédit du 512. Le choix du 6278 est celui de l'application, à faire confirmer par le cabinet. Les chèques-vacances sont interchangeables : les plus anciens sont retenus.
+
+## Working time (optional module)
+
+Not an accounting rule, kept here with its sources. Only the sport collective agreement (CCNS,
+IDCC 2511) is applied; other contracts are recorded without any check.
+
+- Year of 1582 hours at full time (1575 hours plus the solidarity day), weeks from 0 to 48 hours, at
+  most 14 weeks at 48 hours, no more than 8 consecutive weeks of 41 hours or more with two weeks of
+  35 hours at most between two such runs, contingent of 70 overtime hours in modulated time:
+  article 5.2.3 as reported by the FERC-CGT legal sheet on the sport agreement
+  (https://www.ferc-cgt.org/IMG/pdf/26-07-02_fiche_juridique_ccn_sport-n1.pdf).
+- 10 hours a day, 44 hours a week on average over 12 weeks, at most 6 days worked in a week: Code du
+  travail, articles L3121-18, L3121-22 and L3132-1. Public holidays: article L3133-1.
+- Days up to 12 hours, twice a week, three times a month and twelve times a year: article 5.1.3 of
+  the agreement, seen only through secondary summaries.
+
+To be confirmed against the official text of the agreement (Légifrance) before relying on the alerts:
+all the above come from secondary sources. Not checked: daily rest of 11 hours and daily span, since
+start and end times are not recorded. Choices of the application, to be confirmed: leave counted per
+calendar year, 25 days by default; a sick day keeps its planned hours; the yearly hours of a partial
+year are pro rata.
+
+## Loan schedules
+
+Computed from the terms: constant monthly instalment on the whole amount; while part of the loan is
+not paid out, the capital part is the one of the whole loan and the interest is on the sum received.
+Checked to the cent against schedules given by the association's lender, not against an official
+rule: the lender's schedule always prevails.

@@ -24,8 +24,9 @@ essayer.
 
 - **choisir dès l’installation** : changer de mode ne déplace pas les fichiers déjà déposés, qui
   deviennent illisibles dans l’application ;
-- avec un stockage extérieur, les sauvegardes ne contiennent pas les justificatifs : ne jamais les
-  supprimer chez le fournisseur ;
+- les sauvegardes conservées (sur le serveur et à l’extérieur) ne contiennent pas les
+  justificatifs : ne jamais les supprimer chez le fournisseur. Seul le fichier téléchargé depuis
+  Réglages > Sauvegardes les embarque ;
 - les sauvegardes envoyées à l’extérieur ne sont jamais effacées par l’application (seules les
   30 dernières restent sur le serveur).
 
@@ -262,8 +263,15 @@ Réglages > Sauvegardes. Une sauvegarde est faite automatiquement à la premièr
 connectée quand la dernière a plus de 24 heures : aucune tâche planifiée à créer, et rien ne change
 les jours sans visite. Un échec est signalé dans les réglages et retenté après une heure. Les
 30 dernières restent sur le serveur ; avec un stockage `s3` ou `google-drive`, chacune y est aussi
-envoyée, sans les justificatifs, qui y sont déjà. En mode local, chaque archive contient tous les
-justificatifs : surveiller l’espace disque, et en télécharger une copie hors du serveur.
+envoyée. Ces archives ne contiennent que la base, les fichiers n’étant jamais modifiés ni effacés :
+ils sont ajoutés au moment du téléchargement. **Télécharger régulièrement une copie hors du serveur**,
+surtout en mode local, où elle est la seule autre copie des justificatifs.
+
+La restauration redépose seulement les fichiers de l’archive absents du stockage (sur Google Drive,
+retrouvés par leur nom) : rien en double. Le nombre de fichiers encore manquants est annoncé ; l’export
+comptable les liste dans `justificatifs-manquants.txt` au lieu d’échouer. Pour passer d’un
+environnement à un autre (local vers production), les deux doivent être à la même version : télécharger
+la sauvegarde sur le premier, la restaurer sur le second.
 
 Restaurer remplace tout le contenu et ferme les sessions ; une sauvegarde de l’état précédent est
 faite juste avant. Les comptes utilisateurs du serveur sont conservés, sauf si « Garder les comptes
@@ -282,7 +290,7 @@ Aucune supervision n’est fournie. À regarder :
 | Sauvegardes qui échouent   | Réglages > Sauvegardes (date du dernier succès et du dernier échec) |
 | Cohérence des écritures    | Réglages > Contrôles                                                |
 | Mise à jour en échec       | `~/asso-compta-update/`                                             |
-| Espace disque (mode local) | chaque sauvegarde contient tous les justificatifs                   |
+| Espace disque (mode local) | les justificatifs ; les 30 sauvegardes ne contiennent que la base   |
 
 Les symptômes courants sont dans le [README](../README.md#en-cas-de-problème).
 

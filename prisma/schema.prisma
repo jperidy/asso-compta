@@ -28,6 +28,8 @@ enum Role {
   EDITOR
   VIEWER
   ACCOUNTANT
+  // Sees their own working time and nothing else
+  STAFF
 }
 
 enum CategoryKind {
@@ -151,6 +153,9 @@ model User {
   role         Role        @default(VIEWER)
   /// Areas where this user has less than the profile allows, e.g. "banque:read,caisse:none"
   permissions  String      @default("")
+  // Working time: DIRECTOR plans it for the team, BOARD reads it all
+  timeAccess   String      @default("")
+  employee     Employee?
   active       Boolean     @default(true)
   sessions     Session[]
   tokens       UserToken[]
@@ -1048,4 +1053,57 @@ model ActivityBudget {
   amountCents Int
 
   @@id([year, activity])
+}
+
+model Employee {
+  id        Int                   @id @default(autoincrement())
+  name      String
+  userId    Int?                  @unique
+  user      User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  active    Boolean               @default(true)
+  contracts WorkContract[]
+  days      WorkDay[]
+  overtime  OvertimeDeclaration[]
+}
+
+model WorkContract {
+  id            Int      @id @default(autoincrement())
+  employeeId    Int
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  kind          String
+  convention    String   @default("SPORT")
+  startDate     String
+  endDate       String   @default("")
+  weeklyMinutes Int
+  annualMinutes Int
+  modulated     Boolean  @default(true)
+  leaveDays     Int      @default(25)
+
+  @@index([employeeId])
+}
+
+model WorkDay {
+  id             Int      @id @default(autoincrement())
+  employeeId     Int
+  employee       Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date           String
+  plannedMinutes Int      @default(0)
+  workedMinutes  Int?
+  absence        String   @default("")
+
+  @@unique([employeeId, date])
+}
+
+model OvertimeDeclaration {
+  id           Int      @id @default(autoincrement())
+  employeeId   Int
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date         String
+  minutes      Int
+  compensation String
+  reason       String   @default("")
+  declaredBy   String   @default("")
+  createdAt    DateTime @default(now())
+
+  @@index([employeeId])
 }

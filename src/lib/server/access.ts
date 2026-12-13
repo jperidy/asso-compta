@@ -40,6 +40,8 @@ export function requiredAccess(path: string, method: string): Access {
 	const open = ['/connexion', '/installation', '/mot-de-passe-oublie'];
 	if (open.includes(path) || path.startsWith('/mot-de-passe/')) return 'public';
 	if (path.startsWith('/reglages') || path === '/bienvenue') return 'admin';
+	// Who may change what is decided per employee, by the working time service
+	if (path === '/temps' || path.startsWith('/temps/')) return 'read';
 	// Taking sales over writes the books in bulk
 	if (path === '/ventes/import') return 'admin';
 	if (path === '/inventaire/import') return 'admin';

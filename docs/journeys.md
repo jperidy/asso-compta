@@ -214,7 +214,7 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Hypothèses et versions du budget** (Budget > Hypothèses, Versions validées) : des variables nommées (effectifs, tarifs, hausses) avec leur explication, et la validation du budget sous un nom, avec la date et l’instance (texte libre). La version fige les montants prévus et les hypothèses ; sa page montre ce qui a changé depuis. Le calcul des postes à partir des variables reste à venir.
 
-- **Emprunts** (menu Emprunts, module facultatif) : le tableau d’amortissement donné par le prêteur (date, capital, intérêts), le capital restant dû et les intérêts courus à ce jour. En fin d’exercice, Comptabilité > Préparer les intérêts courus passe la charge (6611 / 1688) avec son extourne le lendemain ; la clôture le réclame.
+- **Emprunts** (menu Emprunts, module facultatif) : montant, taux, durée et première échéance du contrat ; les « Déblocages » quand le prêt est versé en plusieurs fois. Les échéances se calculent, ou se saisissent d’après le tableau du prêteur, qui fait foi. La page donne le capital restant dû, les échéances des cinq prochaines années et leur poids sur 100 € gagnés ; le budget de l’année en cours reprend ces repères. En fin d’exercice, Comptabilité > Préparer les intérêts courus passe la charge (6611 / 1688) avec son extourne le lendemain ; la clôture le réclame.
 
 - **Acompte sur un devis** (devis émis > Acomptes) : l’argent reçu avant la facture est gardé en avance client (4191). Quand le devis devient facture, l’acompte est imputé sur la facture (OD : 4191 / 411) et devient l’un de ses règlements ; le reste à payer se règle ensuite normalement. Le rapprochement bancaire d’un acompte n’est pas encore proposé.
 
@@ -326,3 +326,13 @@ réglages restent réservés aux administrateurs.
   l’installation est en cours, puis son résultat, avec le journal en cas d’échec.
 - Restaurer : Réglages > Sauvegardes > choisir le fichier > garder ou non les comptes actuels >
   saisir RESTAURER.
+
+## Temps de travail
+
+Module facultatif, désactivé par défaut. La direction ajoute une personne (contrat, convention,
+heures par semaine et par an), puis « Planifie » une semaine type sur une période. Chaque salarié
+saisit sa semaine (heures faites ou absence) ; la fiche montre le reste à faire, l’écart au prévu,
+les congés, les jours à saisir et les dépassements de la convention, par mois et par semaine. Si le
+fait et le prévu dépassent le forfait, « Ajuster le reste » réduit les journées à venir après avoir
+montré l’effet mois par mois. La direction et le bureau déclarent les heures supplémentaires ; le
+bureau consulte tout sans modifier le planning.

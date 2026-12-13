@@ -102,3 +102,35 @@ export function buildSchedule(terms: Terms, drawdowns: Drawdown[], recorded: Ins
 	}
 	return schedule;
 }
+
+export interface LoanState {
+	principalCents: number;
+	drawdowns: Drawdown[];
+	instalments: Instalment[];
+}
+
+/** What all the loans cost this year and the following ones, and what is still owed at each end */
+export function loanOutlook(loans: LoanState[], now: string, count = 6) {
+	const first = Number(now.slice(0, 4));
+	const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+	const drawn = loans.map((loan) => drawnCapital(loan.principalCents, loan.drawdowns, now));
+	const owedOn = (date: string) =>
+		sum(loans.map((loan, index) => remainingCapital(drawn[index]!, loan.instalments, date)));
+	const years = Array.from({ length: count }, (_, index) => {
+		const year = first + index;
+		const due = loans.flatMap((loan) =>
+			loan.instalments.filter((item) => item.dueDate.startsWith(`${year}-`))
+		);
+		return {
+			year,
+			capitalCents: sum(due.map((item) => item.principalCents)),
+			interestCents: sum(due.map((item) => item.interestCents)),
+			owedAtEndCents: owedOn(`${year}-12-31`)
+		};
+	});
+	return {
+		owedCents: owedOn(now),
+		toDrawCents: sum(loans.map((loan, index) => loan.principalCents - drawn[index]!)),
+		years
+	};
+}

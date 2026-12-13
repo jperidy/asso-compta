@@ -1,0 +1,144 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { requiredAccess } from '#lib/server/access';
+import { levelForPath } from '#lib/domain/permissions';
+import { createBackup, readBackup, restoreBackup } from '#lib/server/backup';
+import { db } from '#lib/server/db';
+import {
+	accessOf,
+	applyAdjustment,
+	applyPattern,
+	canEnterTime,
+	canOpenWorktime,
+	canReadTime,
+	createEmployee,
+	declareOvertime,
+	proposeAdjustment,
+	saveDays,
+	setTimeAccess,
+	yearOf
+} from '#lib/server/services/worktime';
+import { freshDatabase } from './setup';
+
+let context: Awaited<ReturnType<typeof freshDatabase>>;
+let employeeId: number;
+let staffId: number;
+
+const user = (email: string, role: 'STAFF' | 'VIEWER') =>
+	db().user.create({ data: { email, name: email, role } });
+
+beforeAll(async () => {
+	context = await freshDatabase();
+	staffId = (await user('camille@example.org', 'STAFF')).id;
+	employeeId = (
+		await createEmployee(
+			{ name: 'Camille', userId: staffId, active: true },
+			{
+				kind: 'CDI',
+				convention: 'SPORT',
+				startDate: '2027-01-01',
+				endDate: '',
+				weeklyMinutes: 35 * 60,
+				annualMinutes: null,
+				modulated: true,
+				leaveDays: 25
+			}
+		)
+	).id;
+});
+
+afterAll(() => context.dispose());
+
+describe('working time', () => {
+	it('plans a year around the holidays', async () => {
+		await applyPattern({
+			employeeIds: [employeeId],
+			from: '2027-01-01',
+			to: '2027-12-31',
+			week: [420, 420, 420, 420, 420, 0, 0],
+			skipHolidays: true
+		});
+		const year = (await yearOf(employeeId, 2027, '2027-01-01'))!;
+		expect(year.annualMinutes).toBe(1582 * 60);
+		expect(year.days.find((day) => day.date === '2027-05-06')?.plannedMinutes).toBe(0);
+		// 254 working days of 7 hours go beyond the yearly hours
+		expect(year.excessMinutes).toBe(254 * 420 - 1582 * 60);
+	});
+
+	it('compares what is entered with what was planned and counts leave', async () => {
+		await saveDays(
+			employeeId,
+			[
+				{ date: '2027-01-04', workedMinutes: 480, absence: '', plannedMinutes: 0 },
+				{ date: '2027-01-05', workedMinutes: null, absence: 'LEAVE' }
+			],
+			{ planned: false }
+		);
+		const year = (await yearOf(employeeId, 2027, '2027-01-08'))!;
+		expect(year.gapMinutes).toBe(60);
+		expect(year.days[3]?.plannedMinutes).toBe(420);
+		expect([year.leaveTaken, year.leavePlanned]).toEqual([1, 0]);
+		expect(year.missingDays).toBe(2);
+	});
+
+	it('brings the days to come back to the yearly hours, overtime included', async () => {
+		await declareOvertime(
+			{ employeeId, date: '2027-03-01', minutes: 600, compensation: 'REST', reason: 'Régate' },
+			'La présidence'
+		);
+		const proposal = (await proposeAdjustment(employeeId, 2027, '2027-06-30'))!;
+		expect(proposal.proposedMinutes).toBeLessThan(proposal.currentMinutes);
+		await applyAdjustment(employeeId, 2027, '2027-06-30');
+		const year = (await yearOf(employeeId, 2027, '2027-06-30'))!;
+		expect(Math.abs(year.excessMinutes)).toBeLessThan(15);
+		expect(year.days.find((day) => day.date === '2027-01-07')?.plannedMinutes).toBe(420);
+	});
+
+	it('follows the employee through a backup that keeps the accounts', async () => {
+		const backup = await readBackup(await createBackup());
+		await restoreBackup(backup, { keepAccounts: true });
+		expect((await db().employee.findUniqueOrThrow({ where: { id: employeeId } })).userId).toBe(
+			staffId
+		);
+	});
+});
+
+describe('who sees what', () => {
+	const reader = async (id: number) => (await db().user.findUniqueOrThrow({ where: { id } }))!;
+
+	it('lets an employee read and enter their own time only', async () => {
+		const access = await accessOf(await reader(staffId));
+		expect([canReadTime(access, employeeId), canEnterTime(access, employeeId)]).toEqual([
+			true,
+			true
+		]);
+		expect([canReadTime(access, employeeId + 1), access.board, access.director]).toEqual([
+			false,
+			false,
+			false
+		]);
+	});
+
+	it('gives the board a reading and the director everything', async () => {
+		const other = await user('dominique@example.org', 'VIEWER');
+		expect(await canOpenWorktime(await reader(other.id))).toBe(false);
+		await setTimeAccess(other.id, 'BOARD');
+		let access = await accessOf(await reader(other.id));
+		expect([canReadTime(access, employeeId), canEnterTime(access, employeeId)]).toEqual([
+			true,
+			false
+		]);
+		await setTimeAccess(other.id, 'DIRECTOR');
+		access = await accessOf(await reader(other.id));
+		expect(canEnterTime(access, employeeId)).toBe(true);
+	});
+
+	it('shuts an employee account out of everything else', () => {
+		for (const path of ['/', '/depenses', '/banque', '/contacts', '/budget', '/pieces/1']) {
+			expect(levelForPath('STAFF', '', path), path).toBe('none');
+		}
+		for (const path of ['/temps', '/temps/1/semaine', '/profil', '/aide']) {
+			expect(levelForPath('STAFF', '', path), path).toBe('read');
+		}
+		expect(requiredAccess('/temps/1/semaine', 'POST')).toBe('read');
+	});
+});

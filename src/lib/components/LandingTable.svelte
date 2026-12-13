@@ -58,6 +58,10 @@
 			]}
 		>
 			{name}
+			<!-- The column is off screen on a phone until the table is scrolled -->
+			<span class="text-muted block text-xs font-normal sm:hidden">
+				{current ? 'Atterrissage' : 'Total'} : {shown(forecast)}
+			</span>
 		</th>
 		<td class="text-muted px-2 text-right whitespace-nowrap tabular-nums">{shown(previous)}</td>
 		<td class="px-2 text-right whitespace-nowrap tabular-nums">
