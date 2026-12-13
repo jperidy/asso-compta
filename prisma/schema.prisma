@@ -754,7 +754,25 @@ model Loan {
   principalCents Int
   startDate      String
   notes          String           @default("")
+  reference      String           @default("")
+  // Hundredths of percent a year; with the duration and the first due date it gives the schedule
+  rateHundredths Int              @default(0)
+  durationMonths Int              @default(0)
+  firstDueDate   String           @default("")
+  drawDeadline   String           @default("")
   instalments    LoanInstalment[]
+  drawdowns      LoanDrawdown[]
+}
+
+/// What the lender has paid out so far; a loan without any is taken as paid out in full
+model LoanDrawdown {
+  id          Int    @id @default(autoincrement())
+  loanId      Int
+  loan        Loan   @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  date        String
+  amountCents Int
+
+  @@index([loanId])
 }
 
 model LoanInstalment {

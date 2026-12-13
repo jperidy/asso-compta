@@ -8,6 +8,23 @@
 	const chart = $derived(waterfall(steps));
 </script>
 
+{#snippet draw(bar: (typeof chart.bars)[number])}
+	<svg class="block h-6 w-full overflow-visible">
+		<rect
+			x="{bar.left}%"
+			y="2"
+			width="{bar.width}%"
+			height="20"
+			rx="3"
+			class={[
+				bar.total ? 'fill-primary' : bar.cents > 0 ? 'fill-green-700' : 'fill-red-700',
+				'[print-color-adjust:exact]'
+			]}
+		/>
+		<line x1="{chart.zero}%" x2="{chart.zero}%" y1="-6" y2="30" class="stroke-muted" />
+	</svg>
+{/snippet}
+
 <!-- A table that happens to draw: the bars repeat what the amounts say -->
 <ChartTip>
 	<table class="w-full table-fixed">
@@ -27,24 +44,15 @@
 				>
 					<th scope="row" class={['py-2 pr-2 pl-2 text-left', !bar.total && 'font-normal']}>
 						{bar.label}
+						<!-- A phone has no room for a column of its own: the bar goes under the label -->
+						<span class="block sm:hidden" aria-hidden="true">{@render draw(bar)}</span>
 					</th>
 					<td class="hidden w-1/2 sm:table-cell" aria-hidden="true">
-						<svg class="block h-6 w-full overflow-visible">
-							<rect
-								x="{bar.left}%"
-								y="2"
-								width="{bar.width}%"
-								height="20"
-								rx="3"
-								class={[
-									bar.total ? 'fill-primary' : bar.cents > 0 ? 'fill-green-700' : 'fill-red-700',
-									'[print-color-adjust:exact]'
-								]}
-							/>
-							<line x1="{chart.zero}%" x2="{chart.zero}%" y1="-6" y2="30" class="stroke-muted" />
-						</svg>
+						{@render draw(bar)}
 					</td>
-					<td class="w-32 py-2 pr-2 text-right whitespace-nowrap tabular-nums">
+					<td
+						class="w-28 py-2 pr-2 text-right align-top sm:w-32 sm:align-middle whitespace-nowrap tabular-nums"
+					>
 						{!bar.total && bar.cents > 0 ? '+' : ''}{formatEuros(bar.cents)}
 					</td>
 				</tr>

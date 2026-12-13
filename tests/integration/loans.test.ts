@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '#lib/server/db';
 import {
+	addDrawdown,
 	addLoanInstalment,
+	getLoan,
+	removeDrawdown,
 	cancelLoanInterest,
 	deleteLoan,
 	listLoans,
@@ -83,5 +86,43 @@ describe('loans', () => {
 	it('deletes the schedule with the loan', async () => {
 		await deleteLoan(loanId);
 		expect(await db().loanInstalment.count()).toBe(0);
+	});
+});
+
+describe('a loan paid out in several times', () => {
+	it('keeps the past instalments and recomputes those to come', async () => {
+		const loan = await saveLoan(
+			{
+				label: 'Prêt en deux fois',
+				lender: '',
+				principalCents: 1_200_000,
+				startDate: '2027-01-01',
+				notes: '',
+				rateHundredths: 300,
+				durationMonths: 12,
+				firstDueDate: '2027-02-01'
+			},
+			undefined,
+			'2027-01-02'
+		);
+		expect((await getLoan(loan.id))!.instalments).toHaveLength(12);
+
+		await addDrawdown(loan.id, { date: '2027-01-10', amountCents: 600_000 }, '2027-01-11');
+		const first = (await getLoan(loan.id))!.instalments[0]!;
+		expect(first.interestCents).toBe(1500);
+
+		await addDrawdown(loan.id, { date: '2027-03-10', amountCents: 600_000 }, '2027-03-11');
+		const after = (await getLoan(loan.id))!.instalments;
+		expect(after[0]!.interestCents).toBe(1500);
+		expect(after.reduce((sum, item) => sum + item.principalCents, 0)).toBe(1_200_000);
+
+		await expect(
+			addDrawdown(loan.id, { date: '2027-04-10', amountCents: 1 }, '2027-04-11')
+		).rejects.toThrow(/dépasse/);
+		const { drawdowns } = (await getLoan(loan.id))!;
+		await removeDrawdown(loan.id, drawdowns[1]!.id, '2027-03-11');
+		expect((await listLoans('2027-03-11')).find((l) => l.id === loan.id)?.toDrawCents).toBe(
+			600_000
+		);
 	});
 });

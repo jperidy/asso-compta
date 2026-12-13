@@ -46,6 +46,7 @@ and on MariaDB with `TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app` (`do
   no raw long list (chart accounts…) without the usual choices first and a search.
 - Tailwind classes only, no hand-written CSS; shared ones live in `components/ui/styles.ts`.
 - The application is private: keep it out of search engines.
+- Every page works on a phone, with nothing removed there: follow the `responsive` skill.
 - Accessibility target RGAA 4.1.2 (see `docs/accessibility.md`).
 - Lightweight dependencies only; no headless browser at runtime.
 - The repository is public material: no data from any real association, even in tests.
@@ -59,9 +60,10 @@ Config lives in `vite.config.ts` (no `svelte.config.js`), `$lib` is replaced by 
 
 1. `npm run verify` and the E2E tests pass.
 2. Review with `/review-change` (code, security, accounting, accessibility).
-3. Documentation updated in the same change (`docs-update` skill): the in-app manual and every
+3. Interface changes checked on phone, narrow window and desktop with the `responsive` skill.
+4. Documentation updated in the same change (`docs-update` skill): the in-app manual and every
    project document the change touches.
-4. `package.json` is already at the version the next tag will carry. A tag cannot be moved or reused, and
+5. `package.json` is already at the version the next tag will carry. A tag cannot be moved or reused, and
    the release workflow refuses a tag that differs from `package.json`. So the first change made after
    a tag raises the version (`npm version X.Y.Z --no-git-tag-version`, which also updates the lock file),
    once and not per commit; later changes before that tag leave it alone. Never tag or push without the

@@ -147,7 +147,7 @@ describe('purchases', () => {
 		await attach({ purchaseId: id }, new File(['%PDF-1.7 test'], '../facture.pdf'));
 		const stored = await db().attachment.findFirstOrThrow({ where: { purchaseId: id } });
 		expect(stored.fileName).not.toContain('/');
-		expect((await readAttachment(stored.id))?.content.toString()).toContain('%PDF');
+		expect((await readAttachment(stored.id))?.content!.toString()).toContain('%PDF');
 		expect(await readAttachment(999)).toBeNull();
 
 		const tasks = await dashboard();

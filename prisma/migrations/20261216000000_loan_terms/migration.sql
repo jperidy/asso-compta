@@ -1,0 +1,15 @@
+ALTER TABLE "Loan" ADD COLUMN "reference" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Loan" ADD COLUMN "rateHundredths" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "Loan" ADD COLUMN "durationMonths" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "Loan" ADD COLUMN "firstDueDate" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Loan" ADD COLUMN "drawDeadline" TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE "LoanDrawdown" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "loanId" INTEGER NOT NULL,
+    "date" TEXT NOT NULL,
+    "amountCents" INTEGER NOT NULL,
+    CONSTRAINT "LoanDrawdown_loanId_fkey" FOREIGN KEY ("loanId") REFERENCES "Loan" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX "LoanDrawdown_loanId_idx" ON "LoanDrawdown"("loanId");

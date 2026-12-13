@@ -1344,7 +1344,7 @@ test('records a loan with its schedule', async () => {
 	await accessible();
 	await field(/^Nom de l’emprunt/).fill('Prêt du bateau');
 	await field(/^Capital emprunté/).fill('10000');
-	await field(/^Date de déblocage/).fill('2026-01-15');
+	await field(/^Date du contrat/).fill('2026-01-15');
 	await button('Enregistrer l’emprunt').click();
 	await expect(page.getByRole('status')).toContainText('Emprunt enregistré');
 	await page.getByRole('link', { name: 'Gérer les échéances' }).click();
@@ -1353,6 +1353,26 @@ test('records a loan with its schedule', async () => {
 	await field(/^Intérêts/).fill('40');
 	await button('Ajouter l’échéance').click();
 	await expect(page.getByRole('status')).toContainText('Échéance ajoutée');
+	await accessible();
+
+	await page.getByRole('link', { name: 'Emprunts' }).first().click();
+	await page.getByRole('link', { name: 'Ajouter un emprunt' }).click();
+	await field(/^Nom de l’emprunt/).fill('Prêt en deux fois');
+	await field(/^Capital emprunté/).fill('12000');
+	await field(/^Date du contrat/).fill('2027-01-01');
+	await field(/^Taux d’intérêt/).fill('3');
+	await field(/^Durée/).fill('12');
+	await field(/^Première échéance/).fill('2027-02-01');
+	await button('Enregistrer l’emprunt').click();
+	await expect(page.getByRole('status')).toContainText('Emprunt enregistré');
+	await page.getByRole('link', { name: 'Déblocages' }).click();
+	await field(/^Date du versement/).fill('2027-01-10');
+	await field(/^Montant reçu/).fill('6000');
+	await button('Ajouter le déblocage').click();
+	await expect(page.getByRole('status')).toContainText('recalculé');
+	await accessible();
+	await page.getByRole('link', { name: '← Prêt en deux fois' }).click();
+	await expect(page.getByText('Reste à débloquer')).toBeVisible();
 	await accessible();
 });
 

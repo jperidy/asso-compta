@@ -20,6 +20,15 @@
 	description="Les lignes du tableau d’amortissement donné par le prêteur."
 />
 
+{#if loan.durationMonths}
+	<Card
+		title="Calculer l’échéancier"
+		description="D’après le taux, la durée et les déblocages. Les échéances passées restent telles qu’elles sont ; celles à venir sont remplacées."
+	>
+		<Form action="?/compute"><div><Button>Calculer les échéances à venir</Button></div></Form>
+	</Card>
+{/if}
+
 <Card title="Échéances saisies">
 	{#if loan.instalments.length}
 		<ul class="divide-line divide-y">

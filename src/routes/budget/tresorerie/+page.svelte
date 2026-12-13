@@ -1,6 +1,5 @@
 <script lang="ts">
 	import BudgetNav from '#lib/components/BudgetNav.svelte';
-	import HundredBars from '#lib/components/HundredBars.svelte';
 	import FundingChart from '#lib/components/FundingChart.svelte';
 	import Waterfall from '#lib/components/Waterfall.svelte';
 	import YearCurves from '#lib/components/YearCurves.svelte';
@@ -52,11 +51,7 @@
 		: 'Année terminée, d’après la banque.'}
 >
 	{#if mounted.current}
-		<span class="print:hidden">
-			<button type="button" class="{button} bg-white" onclick={() => window.print()}>
-				Imprimer
-			</button>
-		</span>
+		<button type="button" class="{button} bg-white" onclick={() => window.print()}>Imprimer</button>
 	{/if}
 </PageHeader>
 
@@ -232,16 +227,6 @@
 				</p>
 			</div>
 		{/if}
-	</Card>
-
-	<Card
-		title="Pour 100 € encaissés, où va l’argent ?"
-		description="D’après la banque, sur 100 € encaissés de ventes, de subventions et d’autres recettes : ce qui paie les salaires, les achats et les frais, et ce qui reste. Les {Math.min(
-			5,
-			data.series.length
-		)} dernières années, pour voir l’évolution. Le trait pointillé marque 100 €."
-	>
-		<HundredBars points={data.series.slice(-5)} />
 	</Card>
 
 	{#if data.funding.totals.some(Boolean)}

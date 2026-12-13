@@ -116,7 +116,7 @@ export async function completeBackup(name: string) {
 		const path = `files/${storageKey}`;
 		if (entries[path]) continue;
 		try {
-			entries[path] = await files.get(storageKey);
+			entries[path] = new Uint8Array(await files.get(storageKey));
 		} catch (error) {
 			console.error(`Attached file ${storageKey} left out of the backup`, error);
 		}

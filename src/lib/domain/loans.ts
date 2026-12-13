@@ -29,3 +29,76 @@ export const nextInstalment = (instalments: Instalment[], date: string) =>
 	[...instalments]
 		.sort((a, b) => a.dueDate.localeCompare(b.dueDate))
 		.find((instalment) => instalment.dueDate > date);
+
+export interface Drawdown {
+	date: string;
+	amountCents: number;
+}
+
+export interface Terms {
+	principalCents: number;
+	rateHundredths: number;
+	durationMonths: number;
+	firstDueDate: string;
+}
+
+export const hasTerms = (terms: Terms) => terms.durationMonths > 0 && terms.firstDueDate !== '';
+
+/** The same day some months later, or the last day of a month too short for it */
+export function addMonths(date: string, months: number) {
+	const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+	const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+	return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last)))
+		.toISOString()
+		.slice(0, 10);
+}
+
+/** Money received from the lender up to a day */
+export const drawnCapital = (principalCents: number, drawdowns: Drawdown[], date: string) =>
+	drawdowns.length
+		? drawdowns
+				.filter((drawdown) => drawdown.date <= date)
+				.reduce((sum, drawdown) => sum + drawdown.amountCents, 0)
+		: principalCents;
+
+/** The equal payment that repays the whole loan over its duration */
+export function monthlyPayment({ principalCents, rateHundredths, durationMonths }: Terms) {
+	const rate = rateHundredths / 120_000;
+	return Math.round(
+		rate
+			? (principalCents * rate) / (1 - (1 + rate) ** -durationMonths)
+			: principalCents / durationMonths
+	);
+}
+
+/**
+ * The instalments that follow those already recorded. As banks do while a loan is paid out in several
+ * times, the capital of each instalment is the one of the whole loan and the interest is owed on what
+ * has been received only.
+ */
+export function buildSchedule(terms: Terms, drawdowns: Drawdown[], recorded: Instalment[] = []) {
+	const { principalCents, rateHundredths, durationMonths, firstDueDate } = terms;
+	const rate = rateHundredths / 120_000;
+	const payment = monthlyPayment(terms);
+	const last =
+		recorded
+			.map((instalment) => instalment.dueDate)
+			.sort()
+			.at(-1) ?? '';
+	let repaid = recorded.reduce((sum, instalment) => sum + instalment.principalCents, 0);
+	let theoretical = principalCents;
+	const schedule: Instalment[] = [];
+	for (let index = 0; index < durationMonths; index++) {
+		const dueDate = addMonths(firstDueDate, index);
+		const planned = payment - Math.round(theoretical * rate);
+		theoretical -= planned;
+		if (dueDate <= last) continue;
+		const owed = Math.max(0, drawnCapital(principalCents, drawdowns, dueDate) - repaid);
+		const capital = index === durationMonths - 1 ? owed : Math.min(planned, owed);
+		const interest = Math.round(owed * rate);
+		if (capital + interest === 0) continue;
+		repaid += capital;
+		schedule.push({ dueDate, principalCents: capital, interestCents: interest });
+	}
+	return schedule;
+}

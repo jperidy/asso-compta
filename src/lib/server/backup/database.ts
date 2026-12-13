@@ -21,6 +21,7 @@ export const models = [
 	'budgetLine',
 	'loan',
 	'loanInstalment',
+	'loanDrawdown',
 	'budgetVariable',
 	'budgetVersion',
 	'account',

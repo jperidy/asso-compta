@@ -28,7 +28,14 @@
 		{#snippet cells(loan)}
 			<td class="font-medium"><a href="/emprunts/{loan.id}">{loan.label}</a></td>
 			<td>{loan.lender}</td>
-			<td><Money cents={loan.remainingCents} /></td>
+			<td>
+				<Money cents={loan.remainingCents} />
+				{#if loan.toDrawCents > 0}
+					<span class="text-muted block text-sm">
+						reste à débloquer : <Money cents={loan.toDrawCents} />
+					</span>
+				{/if}
+			</td>
 			<td>
 				{#if loan.next}
 					{formatDate(loan.next.dueDate)} :

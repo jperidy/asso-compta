@@ -24,7 +24,7 @@ const formPages = [
 	/^\/exports\/od\/(nouvelle|\d+\/justificatifs)$/,
 	/^\/operations\/cotisations\/nouvelle$/,
 	/^\/exports\/validation$/,
-	/^\/emprunts\/(nouveau|\d+\/(modifier|echeances))$/,
+	/^\/emprunts\/(nouveau|\d+\/(modifier|echeances|deblocages))$/,
 	/^\/contacts\/\d+\/modifier$/,
 	/^\/budget\/(investissements|financeurs|hypotheses)\/(nouveau|\d+)$/,
 	/^\/budget\/hypotheses\/calculs\/nouveau$/,

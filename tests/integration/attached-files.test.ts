@@ -51,7 +51,7 @@ describe('attached files follow the data', () => {
 	});
 
 	it('restores a lost file once, however many times the backup is restored', async () => {
-		rmSync(join(filesFolder(), files()[0]));
+		rmSync(join(filesFolder(), files()[0]!));
 		expect((await readAttachment(attachmentId))?.content).toBeNull();
 
 		expect(await restoreBackup(complete)).toEqual({ missingFiles: 0 });
@@ -61,10 +61,10 @@ describe('attached files follow the data', () => {
 	});
 
 	it('still builds the accountant archive when a file is gone, and says so', async () => {
-		rmSync(join(filesFolder(), files()[0]));
+		rmSync(join(filesFolder(), files()[0]!));
 		const year = await db().fiscalYear.findFirstOrThrow();
 		const archive = unzipSync((await accountantArchive(year.id)).content);
-		expect(strFromU8(archive['justificatifs-manquants.txt'])).toContain('facture.pdf');
+		expect(strFromU8(archive['justificatifs-manquants.txt']!)).toContain('facture.pdf');
 	});
 
 	it('reports the files that neither the backup nor the storage holds', async () => {

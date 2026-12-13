@@ -47,19 +47,13 @@
 		: 'Année terminée, d’après la comptabilité.'}
 >
 	{#if mounted.current}
-		<span class="print:hidden">
-			<button type="button" class="{button} bg-white" onclick={() => window.print()}>
-				Imprimer
-			</button>
-		</span>
+		<button type="button" class="{button} bg-white" onclick={() => window.print()}>Imprimer</button>
 	{/if}
-	<span class="flex flex-wrap gap-2 print:hidden">
-		<Button href="/budget/activites?annee={data.year}" variant="secondary">Activités</Button>
-		<Button href="/budget/historique" variant="secondary">Années passées</Button>
-		<Button href="/budget/investissements" variant="secondary">Plan d’investissement</Button>
-		<Button href="/budget/hypotheses" variant="secondary">Hypothèses</Button>
-		<Button href="/budget/versions" variant="secondary">Versions validées</Button>
-	</span>
+	<Button href="/budget/activites?annee={data.year}" variant="secondary">Activités</Button>
+	<Button href="/budget/historique" variant="secondary">Années passées</Button>
+	<Button href="/budget/investissements" variant="secondary">Plan d’investissement</Button>
+	<Button href="/budget/hypotheses" variant="secondary">Hypothèses</Button>
+	<Button href="/budget/versions" variant="secondary">Versions validées</Button>
 </PageHeader>
 
 <BudgetNav years={data.years} year={data.year} />

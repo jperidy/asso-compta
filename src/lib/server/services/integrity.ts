@@ -8,67 +8,73 @@ import { sendMail } from './mail';
 import pkg from '../../../../package.json' with { type: 'json' };
 
 async function load(): Promise<CheckData> {
-	const [years, accounts, entries, purchases, sales, payments, agreements] = await Promise.all([
-		db().fiscalYear.findMany(),
-		db().account.findMany({ select: { code: true } }),
-		db().journalEntry.findMany({
-			select: {
-				id: true,
-				fiscalYearId: true,
-				number: true,
-				journal: true,
-				date: true,
-				sourceType: true,
-				sourceId: true,
-				reversesId: true,
-				lines: { select: { accountCode: true, debitCents: true, creditCents: true } }
-			}
-		}),
-		db().purchase.findMany({
-			select: {
-				id: true,
-				amountCents: true,
-				contactId: true,
-				supplierRef: true,
-				invoiceDate: true,
-				invoicePayments: { select: { amountCents: true } },
-				cancelledAt: true,
-				bankMatches: { select: { id: true } }
-			}
-		}),
-		db().salesDocument.findMany({
-			select: {
-				id: true,
-				kind: true,
-				status: true,
-				number: true,
-				totalCents: true,
-				discountBasisPoints: true,
-				lines: { select: { quantityHundredths: true, unitPriceCents: true } },
-				externalSystem: true,
-				sourceId: true,
-				payments: {
-					where: { method: { not: 'CUSTOMER_CREDIT' } },
-					select: { amountCents: true }
-				},
-				invoicePayments: { select: { amountCents: true } },
-				bankMatches: { select: { id: true } }
-			}
-		}),
-		db().invoicePayment.findMany({
-			where: { OR: [{ purchaseId: null }, { purchase: { cancelledAt: null } }] },
-			select: { id: true, entryId: true }
-		}),
-		db().agreement.findMany({
-			select: {
-				id: true,
-				endDate: true,
-				amountCents: true,
-				cancelledAt: true,
-				transactions: { select: { amountCents: true } }
-			}
-		})
-	]);
+	const [years, accounts, entries, purchases, sales, payments, agreements, received] =
+		await Promise.all([
+			db().fiscalYear.findMany(),
+			db().account.findMany({ select: { code: true } }),
+			db().journalEntry.findMany({
+				select: {
+					id: true,
+					fiscalYearId: true,
+					number: true,
+					journal: true,
+					date: true,
+					sourceType: true,
+					sourceId: true,
+					reversesId: true,
+					lines: { select: { accountCode: true, debitCents: true, creditCents: true } }
+				}
+			}),
+			db().purchase.findMany({
+				select: {
+					id: true,
+					amountCents: true,
+					contactId: true,
+					supplierRef: true,
+					invoiceDate: true,
+					invoicePayments: { select: { amountCents: true } },
+					cancelledAt: true,
+					bankMatches: { select: { id: true } }
+				}
+			}),
+			db().salesDocument.findMany({
+				select: {
+					id: true,
+					kind: true,
+					status: true,
+					number: true,
+					totalCents: true,
+					discountBasisPoints: true,
+					lines: { select: { quantityHundredths: true, unitPriceCents: true } },
+					externalSystem: true,
+					sourceId: true,
+					invoicePayments: { select: { amountCents: true } },
+					bankMatches: { select: { id: true } }
+				}
+			}),
+			db().invoicePayment.findMany({
+				where: { OR: [{ purchaseId: null }, { purchase: { cancelledAt: null } }] },
+				select: { id: true, entryId: true }
+			}),
+			db().agreement.findMany({
+				select: {
+					id: true,
+					endDate: true,
+					amountCents: true,
+					cancelledAt: true,
+					transactions: { select: { amountCents: true } }
+				}
+			}),
+			// Read apart: filtered inside the sales, Prisma cannot split the list of ids and SQLite refuses it
+			db().salesPayment.findMany({
+				where: { method: { not: 'CUSTOMER_CREDIT' }, documentId: { not: null } },
+				select: { documentId: true, amountCents: true }
+			})
+		]);
+	const receivedByDocument = new Map<number, number>();
+	for (const { documentId, amountCents } of received) {
+		receivedByDocument.set(documentId!, (receivedByDocument.get(documentId!) ?? 0) + amountCents);
+	}
 	return {
 		today: today(),
 		payments,
@@ -92,12 +98,12 @@ async function load(): Promise<CheckData> {
 			cancelled: p.cancelledAt !== null,
 			matched: p.bankMatches.length > 0
 		})),
-		sales: sales.map(({ bankMatches, externalSystem, payments, invoicePayments, ...sale }) => ({
+		sales: sales.map(({ bankMatches, externalSystem, invoicePayments, ...sale }) => ({
 			...sale,
 			matched: bankMatches.length > 0,
 			paidCents: paidOf(invoicePayments),
 			external: externalSystem !== '',
-			receivedCents: payments.reduce((sum, payment) => sum + payment.amountCents, 0)
+			receivedCents: receivedByDocument.get(sale.id) ?? 0
 		}))
 	};
 }

@@ -7,15 +7,19 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { carry } from '#lib/components/origin';
 	import { formatDate } from '#lib/domain/dates';
+	import { addMonths, nextInstalment } from '#lib/domain/loans';
+	import { toDecimalString } from '#lib/domain/money';
 
 	let { data } = $props();
 	const loan = $derived(data.loan);
 	const write = $derived(canWrite(data.user?.role));
+	const next = $derived(nextInstalment(loan.instalments, data.today));
 	const base = $derived(`/emprunts/${loan.id}`);
 </script>
 
 <PageHeader back={['/emprunts', 'Emprunts']} title={loan.label}>
 	{#if write}
+		<Button href={carry(`${base}/deblocages`)} variant="secondary">Déblocages</Button>
 		<Button href={carry(`${base}/echeances`)} variant="secondary">Gérer les échéances</Button>
 		<Button href={carry(`${base}/modifier`)} variant="secondary">Modifier l’emprunt</Button>
 	{/if}
@@ -28,7 +32,7 @@
 			<dd><Money cents={loan.principalCents} /></dd>
 		</div>
 		<div>
-			<dt class="text-muted text-sm">Débloqué le</dt>
+			<dt class="text-muted text-sm">Contrat du</dt>
 			<dd>{formatDate(loan.startDate)}</dd>
 		</div>
 		<div>
@@ -39,7 +43,47 @@
 			<dt class="text-muted text-sm">Intérêts courus au {formatDate(data.today)}</dt>
 			<dd><Money cents={data.figures.accruedCents} /></dd>
 		</div>
+		{#if data.figures.toDrawCents > 0}
+			<div>
+				<dt class="text-muted text-sm">
+					Reste à débloquer{loan.drawDeadline ? ` avant le ${formatDate(loan.drawDeadline)}` : ''}
+				</dt>
+				<dd><Money cents={data.figures.toDrawCents} /></dd>
+			</div>
+		{/if}
+		{#if loan.durationMonths}
+			<div>
+				<dt class="text-muted text-sm">Taux et durée</dt>
+				<dd>
+					{toDecimalString(loan.rateHundredths).replace('.', ',')} % sur {loan.durationMonths} mois
+				</dd>
+			</div>
+		{/if}
+		{#if next}
+			<div>
+				<dt class="text-muted text-sm">Prochaine échéance</dt>
+				<dd>
+					{formatDate(next.dueDate)} : <Money cents={next.principalCents + next.interestCents} />
+				</dd>
+			</div>
+			<div>
+				<dt class="text-muted text-sm">Fin du prêt</dt>
+				<dd>
+					{formatDate(
+						loan.durationMonths
+							? addMonths(loan.firstDueDate, loan.durationMonths - 1)
+							: loan.instalments.at(-1)!.dueDate
+					)}
+				</dd>
+			</div>
+		{/if}
 	</dl>
+	{#if data.figures.toDrawCents > 0 && loan.durationMonths}
+		<p class="text-muted text-sm">
+			Échéancier provisoire, calculé sur les sommes reçues : il est recalculé à chaque déblocage.
+		</p>
+	{/if}
+	{#if loan.reference}<p>Numéro du prêt : {loan.reference}</p>{/if}
 	{#if loan.lender}<p>Prêteur : {loan.lender}</p>{/if}
 	{#if loan.notes}<p class="whitespace-pre-line">{loan.notes}</p>{/if}
 </Card>

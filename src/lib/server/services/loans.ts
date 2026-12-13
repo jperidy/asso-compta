@@ -1,6 +1,14 @@
-import { accruedInterest, nextInstalment, remainingCapital } from '#lib/domain/loans';
+import {
+	accruedInterest,
+	buildSchedule,
+	drawnCapital,
+	hasTerms,
+	monthlyPayment,
+	nextInstalment,
+	remainingCapital
+} from '#lib/domain/loans';
 import { addDays, formatDate, isIsoDate, today } from '#lib/domain/dates';
-import { db } from '../db';
+import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { post, reverseSource } from './ledger';
 
@@ -10,37 +18,107 @@ export interface LoanInput {
 	principalCents: number;
 	startDate: string;
 	notes: string;
+	reference?: string;
+	rateHundredths?: number;
+	durationMonths?: number;
+	firstDueDate?: string;
+	drawDeadline?: string;
 }
 
 function validate(input: LoanInput) {
 	if (!input.label.trim()) throw new BusinessError('Donnez un nom à l’emprunt.');
 	if (input.principalCents <= 0) throw new BusinessError('Le capital emprunté doit être positif.');
-	if (!isIsoDate(input.startDate)) throw new BusinessError('Date de début invalide.');
+	if (!isIsoDate(input.startDate)) throw new BusinessError('Date du contrat invalide.');
+	if ((input.durationMonths ?? 0) > 600) throw new BusinessError('La durée dépasse 50 ans.');
+	if ((input.rateHundredths ?? 0) > 3000) throw new BusinessError('Vérifiez le taux d’intérêt.');
+	if (Boolean(input.durationMonths) !== Boolean(input.firstDueDate)) {
+		throw new BusinessError('Indiquez la durée et la date de la première échéance ensemble.');
+	}
 }
 
-export async function saveLoan(input: LoanInput, id?: number) {
-	validate(input);
-	return id ? db().loan.update({ where: { id }, data: input }) : db().loan.create({ data: input });
+const full = {
+	instalments: { orderBy: { dueDate: 'asc' } },
+	drawdowns: { orderBy: { date: 'asc' } }
+} as const;
+
+/** Replaces what is still to come; what is already due stays as recorded */
+async function recompute(tx: Tx, loanId: number, now: string) {
+	const loan = await tx.loan.findUniqueOrThrow({ where: { id: loanId }, include: full });
+	if (!hasTerms(loan)) return 0;
+	const past = loan.instalments.filter((instalment) => instalment.dueDate <= now);
+	const rows = buildSchedule(loan, loan.drawdowns, past);
+	await tx.loanInstalment.deleteMany({ where: { loanId, dueDate: { gt: now } } });
+	await tx.loanInstalment.createMany({ data: rows.map((row) => ({ loanId, ...row })) });
+	return rows.length;
 }
+
+export async function computeSchedule(loanId: number, now = today()) {
+	const count = await db().$transaction(async (tx) => {
+		const loan = await tx.loan.findUniqueOrThrow({ where: { id: loanId } });
+		if (!hasTerms(loan)) {
+			throw new BusinessError(
+				'Complétez d’abord le taux, la durée et la première échéance de l’emprunt.'
+			);
+		}
+		return recompute(tx, loanId, now);
+	});
+	return count;
+}
+
+const terms = ['principalCents', 'rateHundredths', 'durationMonths', 'firstDueDate'] as const;
+
+export async function saveLoan(input: LoanInput, id?: number, now = today()) {
+	validate(input);
+	return db().$transaction(async (tx) => {
+		const before = id ? await tx.loan.findUniqueOrThrow({ where: { id } }) : null;
+		const loan = id
+			? await tx.loan.update({ where: { id }, data: input })
+			: await tx.loan.create({ data: input });
+		// A schedule typed by hand is only replaced when the terms it comes from change
+		if (terms.some((key) => loan[key] !== before?.[key])) await recompute(tx, loan.id, now);
+		return loan;
+	});
+}
+
+export async function addDrawdown(
+	loanId: number,
+	input: { date: string; amountCents: number },
+	now = today()
+) {
+	if (!isIsoDate(input.date)) throw new BusinessError('Date invalide.');
+	if (input.amountCents <= 0) throw new BusinessError('Indiquez le montant reçu.');
+	await db().$transaction(async (tx) => {
+		const loan = await tx.loan.findUniqueOrThrow({ where: { id: loanId }, include: full });
+		const total = loan.drawdowns.reduce((sum, d) => sum + d.amountCents, input.amountCents);
+		if (total > loan.principalCents) {
+			throw new BusinessError('Le total débloqué dépasse le capital emprunté.');
+		}
+		await tx.loanDrawdown.create({ data: { loanId, ...input } });
+		await recompute(tx, loanId, now);
+	});
+}
+
+export const removeDrawdown = (loanId: number, id: number, now = today()) =>
+	db().$transaction(async (tx) => {
+		await tx.loanDrawdown.deleteMany({ where: { id, loanId } });
+		await recompute(tx, loanId, now);
+	});
 
 export const deleteLoan = (id: number) => db().loan.delete({ where: { id } });
 
-export const getLoan = (id: number) =>
-	db().loan.findUnique({
-		where: { id },
-		include: { instalments: { orderBy: { dueDate: 'asc' } } }
-	});
+export const getLoan = (id: number) => db().loan.findUnique({ where: { id }, include: full });
 
 export async function listLoans(now = today()) {
-	const loans = await db().loan.findMany({
-		include: { instalments: true },
-		orderBy: { startDate: 'desc' }
+	const loans = await db().loan.findMany({ include: full, orderBy: { startDate: 'desc' } });
+	return loans.map(({ instalments, drawdowns, ...loan }) => {
+		const drawn = drawnCapital(loan.principalCents, drawdowns, now);
+		return {
+			...loan,
+			remainingCents: remainingCapital(drawn, instalments, now),
+			toDrawCents: loan.principalCents - drawn,
+			next: nextInstalment(instalments, now) ?? null
+		};
 	});
-	return loans.map(({ instalments, ...loan }) => ({
-		...loan,
-		remainingCents: remainingCapital(loan.principalCents, instalments, now),
-		next: nextInstalment(instalments, now) ?? null
-	}));
 }
 
 export async function addLoanInstalment(
@@ -64,8 +142,11 @@ export const removeLoanInstalment = (loanId: number, id: number) =>
 export async function loanFigures(id: number, date: string) {
 	const loan = await getLoan(id);
 	if (!loan) return null;
+	const drawn = drawnCapital(loan.principalCents, loan.drawdowns, date);
 	return {
-		remainingCents: remainingCapital(loan.principalCents, loan.instalments, date),
+		remainingCents: remainingCapital(drawn, loan.instalments, date),
+		toDrawCents: loan.principalCents - drawn,
+		paymentCents: hasTerms(loan) ? monthlyPayment(loan) : null,
 		accruedCents: accruedInterest(loan.instalments, loan.startDate, date)
 	};
 }

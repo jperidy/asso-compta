@@ -50,7 +50,15 @@
 	row?: LandingRow
 )}
 	<tr class={['border-line border-b', strong && 'bg-surface font-semibold']}>
-		<th scope="row" class={['px-2 py-2 text-left', !strong && 'font-normal']}>{name}</th>
+		<th
+			scope="row"
+			class={[
+				'sticky left-0 min-w-28 px-2 py-2 text-left',
+				strong ? 'bg-surface' : 'bg-white font-normal'
+			]}
+		>
+			{name}
+		</th>
 		<td class="text-muted px-2 text-right whitespace-nowrap tabular-nums">{shown(previous)}</td>
 		<td class="px-2 text-right whitespace-nowrap tabular-nums">
 			{budget === null ? '—' : shown(budget)}
@@ -96,7 +104,7 @@
 		<caption class="sr-only">{caption}</caption>
 		<thead>
 			<tr class="border-line border-b">
-				<th scope="col" class="px-2 text-left">Poste</th>
+				<th scope="col" class="sticky left-0 bg-white px-2 text-left">Poste</th>
 				<th scope="col" class="px-2 text-right">{year - 1}</th>
 				<th scope="col" class="px-2 text-right">Budget</th>
 				<th scope="col" class="px-2 text-right">Réalisé</th>
