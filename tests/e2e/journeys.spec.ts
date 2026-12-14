@@ -1543,6 +1543,7 @@ test('follows an investment grant and posts its yearly release', async () => {
 });
 
 test('plans, records and checks the working time once the module is enabled', async () => {
+	test.setTimeout(90_000);
 	await page.goto('/reglages/modules');
 	await page.getByRole('checkbox', { name: /Temps de travail/ }).check();
 	await button('Enregistrer').click();
@@ -1552,7 +1553,7 @@ test('plans, records and checks the working time once the module is enabled', as
 	await page.getByRole('link', { name: 'Ajouter une personne' }).click();
 	await accessible();
 	await field(/^Prénom et nom/).fill('Camille');
-	await field(/^Début du contrat/).fill('2027-01-01');
+	await field(/^Début du contrat/).fill('2025-01-01');
 	await button('Ajouter à l’équipe').click();
 	await expect(page.getByRole('status')).toContainText('ajoutée');
 
@@ -1574,12 +1575,37 @@ test('plans, records and checks the working time once the module is enabled', as
 	await expect(page.getByRole('status')).toContainText('Prévisionnel ajusté');
 	const sheet = new URL(page.url()).pathname;
 
-	await page.goto(`${sheet}/semaine?du=2027-01-04`);
-	await page.locator('input[name="worked-2027-01-04"]').fill('8h30');
-	await page.locator('select[name="absence-2027-01-05"]').selectOption('LEAVE');
-	await button('Enregistrer la semaine').click();
-	await expect(page.getByRole('status')).toContainText('Semaine enregistrée');
-	await expect(page.locator('input[name="worked-2027-01-04"]')).toHaveValue('8h30');
+	// A week that is over: nothing is filled in until someone enters it
+	await page.goto('/temps/planifier?annee=2025');
+	await page.getByRole('checkbox', { name: 'Camille' }).check();
+	await button('Appliquer à la période').click();
+	await expect(page.getByRole('status')).toContainText('365 jours planifiés');
+	await page.goto(`${sheet}?vue=semaine&du=2025-03-03`);
+	const monday = page.getByRole('textbox', { name: /^03\/03\/2025/ });
+	await expect(monday).toHaveValue('');
+	await monday.fill('8h30');
+	await page.getByRole('combobox', { name: 'Absence, 04/03/2025' }).selectOption('C');
+	await expect(page.getByText('2 case(s) modifiée(s)')).toBeVisible();
+	await accessible();
+	await button('Enregistrer').last().click();
+	await expect(page.getByRole('status')).toContainText('2 journée(s) enregistrée(s)');
+	await expect(monday).toHaveValue('8h30');
+	await expect(page.getByText(/Saisi par/).first()).toBeVisible();
+
+	// The end of the year follows the plan as it is typed
+	await page.goto(`${sheet}?vue=mois&mois=2027-03`);
+	const landing = page.getByText(/^Atterrissage au 31 décembre 2027/);
+	const before = await landing.innerText();
+	await page.getByRole('textbox', { name: /^01\/03\/2027/ }).fill('10');
+	await expect(landing).not.toHaveText(before);
+	await accessible();
+	await page.getByRole('button', { name: 'Annuler' }).click();
+	await expect(landing).toHaveText(before);
+
+	await page.goto(`${sheet}?annee=2027`);
+	await page.getByRole('textbox', { name: /^02\/03\/2027/ }).fill('C');
+	await button('Enregistrer').last().click();
+	await expect(page.getByRole('status')).toContainText('1 journée(s) enregistrée(s)');
 	await accessible();
 
 	await page.goto(`${sheet}/heures-sup?annee=2027`);
@@ -1598,7 +1624,8 @@ test('plans, records and checks the working time once the module is enabled', as
 	for (const path of [
 		'/temps?annee=2027',
 		`${sheet}?annee=2027`,
-		`${sheet}/semaine`,
+		`${sheet}?vue=semaine`,
+		`${sheet}?vue=mois`,
 		'/temps/acces'
 	]) {
 		await page.goto(path);

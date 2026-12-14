@@ -39,6 +39,8 @@ and on MariaDB with `TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app` (`do
 - Journal entries are never updated or deleted: reverse and post again.
 - Issued sales documents are immutable; cancel an invoice with a credit note.
 - Forms must work without JavaScript; JavaScript only improves them.
+- The working-time calendar (`/temps/[id]`) is the one exception to the next rule, asked by the
+  owner: days are typed in place, no modal and no other page.
 - A page that displays a record only displays it. Creating, editing, deleting, adding a journal line
   or a file each happen on their own page, reached by a button; never an edit form under the record.
   Saving or cancelling returns to the page the user came from, and the back link points there.

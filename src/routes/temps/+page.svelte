@@ -27,7 +27,9 @@
 		<Button href="/temps/nouveau" variant="secondary">Ajouter une personne</Button>
 	{/if}
 	{#if data.access.employeeId}
-		<Button href="/temps/{data.access.employeeId}/semaine" variant="secondary">Mes heures</Button>
+		<Button href="/temps/{data.access.employeeId}?vue=semaine" variant="secondary">
+			Mes heures
+		</Button>
 	{/if}
 	{#if data.user?.role === 'ADMIN'}
 		<Button href="/temps/acces" variant="secondary">Qui voit quoi</Button>

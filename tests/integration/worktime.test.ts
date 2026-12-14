@@ -12,6 +12,7 @@ import {
 	canReadTime,
 	createEmployee,
 	declareOvertime,
+	enterDays,
 	proposeAdjustment,
 	saveDays,
 	setTimeAccess,
@@ -97,9 +98,49 @@ describe('working time', () => {
 		expect(year.days.find((day) => day.date === '2027-01-07')?.plannedMinutes).toBe(420);
 	});
 
+	it('writes the cells changed on the calendar and keeps who entered them', async () => {
+		const today = '2027-07-07';
+		const direction = { name: 'La direction', director: true };
+		const row = (date: string) =>
+			db().workDay.findUniqueOrThrow({ where: { employeeId_date: { employeeId, date } } });
+		const { plannedMinutes } = await row('2027-07-08');
+		const changed = await enterDays(
+			[
+				{ employeeId, date: '2027-07-06', value: '6h30' },
+				{ employeeId, date: '2027-07-09', value: '5' },
+				{ employeeId, date: '2027-07-08', value: 'C' }
+			],
+			direction,
+			today
+		);
+		expect(changed).toBe(3);
+		expect(await row('2027-07-06')).toMatchObject({
+			workedMinutes: 390,
+			enteredBy: 'La direction'
+		});
+		expect((await row('2027-07-06')).enteredAt).toBeInstanceOf(Date);
+		// A change of plan is not an entry
+		expect(await row('2027-07-09')).toMatchObject({ plannedMinutes: 300, enteredBy: '' });
+		expect(await row('2027-07-08')).toMatchObject({ absence: 'LEAVE', plannedMinutes });
+		expect(
+			await enterDays([{ employeeId, date: '2027-07-06', value: '6,5' }], direction, today)
+		).toBe(0);
+		await expect(
+			enterDays(
+				[{ employeeId, date: '2027-07-12', value: '4' }],
+				{ name: 'Camille', director: false },
+				today
+			)
+		).rejects.toThrow('seule la direction');
+	});
+
 	it('follows the employee through a backup that keeps the accounts', async () => {
 		const backup = await readBackup(await createBackup());
 		await restoreBackup(backup, { keepAccounts: true });
+		const entered = await db().workDay.findUniqueOrThrow({
+			where: { employeeId_date: { employeeId, date: '2027-07-06' } }
+		});
+		expect(entered.enteredAt).toBeInstanceOf(Date);
 		expect((await db().employee.findUniqueOrThrow({ where: { id: employeeId } })).userId).toBe(
 			staffId
 		);
@@ -140,9 +181,9 @@ describe('who sees what', () => {
 		for (const path of ['/', '/depenses', '/banque', '/contacts', '/budget', '/pieces/1']) {
 			expect(levelForPath('STAFF', '', path), path).toBe('none');
 		}
-		for (const path of ['/temps', '/temps/1/semaine', '/profil', '/aide']) {
+		for (const path of ['/temps', '/temps/1', '/profil', '/aide']) {
 			expect(levelForPath('STAFF', '', path), path).toBe('read');
 		}
-		expect(requiredAccess('/temps/1/semaine', 'POST')).toBe('read');
+		expect(requiredAccess('/temps/1', 'POST')).toBe('read');
 	});
 });

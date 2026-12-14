@@ -330,9 +330,15 @@ réglages restent réservés aux administrateurs.
 ## Temps de travail
 
 Module facultatif, désactivé par défaut. La direction ajoute une personne (contrat, convention,
-heures par semaine et par an), puis « Planifie » une semaine type sur une période. Chaque salarié
-saisit sa semaine (heures faites ou absence) ; la fiche montre le reste à faire, l’écart au prévu,
-les congés, les jours à saisir et les dépassements de la convention, par mois et par semaine. Si le
-fait et le prévu dépassent le forfait, « Ajuster le reste » réduit les journées à venir après avoir
-montré l’effet mois par mois. La direction et le bureau déclarent les heures supplémentaires ; le
-bureau consulte tout sans modifier le planning.
+heures par semaine et par an), puis « Planifie » une semaine type sur une période.
+
+La fiche d’une personne est un calendrier : année (par défaut), mois ou semaine. On saisit
+directement dans les cases (heures, ou C, M, F, A pour une absence) puis « Enregistrer » ; il n’y a
+ni modale ni page de saisie, exception voulue à la règle « une page affiche ou modifie ». Une
+journée passée non saisie reste vide : le prévu n’est ni montré ni recopié. Les journées à venir
+portent le prévu, que seule la direction change. L’atterrissage au 31 décembre (heures en trop ou
+manquantes) suit la saisie avant même l’enregistrement. Chaque saisie garde son auteur et sa date.
+Sous la semaine, le reste de l’équipe : la direction y saisit, le bureau consulte.
+
+Si le fait et le prévu dépassent le forfait, « Ajuster le reste » réduit les journées à venir après
+avoir montré l’effet mois par mois. La direction et le bureau déclarent les heures supplémentaires.

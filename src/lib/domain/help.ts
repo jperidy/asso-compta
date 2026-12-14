@@ -55,8 +55,16 @@ export const help: { section: string; items: { question: string; steps: string[]
 				question: 'Je veux noter mes heures de la semaine',
 				steps: [
 					'Menu « Temps de travail », puis « Mes heures ».',
-					'Notez les heures faites de chaque jour, ou l’absence.',
-					'« Enregistrer la semaine ».'
+					'Notez dans la case de chaque jour les heures faites, ou choisissez l’absence.',
+					'« Enregistrer ».'
+				]
+			},
+			{
+				question: 'Je veux savoir s’il y aura trop ou pas assez d’heures en fin d’année',
+				steps: [
+					'Menu « Temps de travail », puis le nom de la personne.',
+					'Lisez « Atterrissage au 31 décembre ».',
+					'La direction peut changer les heures des journées à venir dans le calendrier : le total suit pendant la saisie. « Enregistrer » pour le garder.'
 				]
 			}
 		]

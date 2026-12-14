@@ -112,6 +112,14 @@ export function formatDuration(minutes: number) {
 	return `${minutes < 0 && size ? '-' : ''}${Math.floor(size / 60)} h${rest ? ` ${String(rest).padStart(2, '0')}` : ''}`;
 }
 
+/** Where the year ends against the hours owed, in words */
+export const gapText = (gap: number) =>
+	gap > 0
+		? `${formatDuration(gap)} de trop`
+		: gap < 0
+			? `il manque ${formatDuration(-gap)}`
+			: 'pile le forfait';
+
 export const formatGap = (minutes: number) => `${minutes > 0 ? '+' : ''}${formatDuration(minutes)}`;
 
 const weekday = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
@@ -502,4 +510,106 @@ export function rebalance(days: { date: string; plannedMinutes: number }[], targ
 		}
 	}
 	return result.map(({ date, plannedMinutes }) => ({ date, plannedMinutes }));
+}
+
+const absenceLetters = { C: 'LEAVE', M: 'SICK', F: 'HOLIDAY', A: 'OTHER' } as const;
+
+export const absenceLetter = (absence: string) =>
+	Object.entries(absenceLetters).find(([, code]) => code === absence)?.[0] ?? '';
+
+/** The hours as typed in a cell of the calendar: 7 or 7h30 */
+export const cellHours = (minutes: number) =>
+	`${Math.floor(minutes / 60)}${minutes % 60 ? `h${String(minutes % 60).padStart(2, '0')}` : ''}`;
+
+/**
+ * What a cell of the calendar shows. A day to come holds what is planned; a day that has arrived only
+ * holds what someone entered, so that the plan does not suggest the answer.
+ */
+export function cellText(day: Day, today: string) {
+	if (day.absence) return absenceLetter(day.absence);
+	if (day.date > today) return day.plannedMinutes ? cellHours(day.plannedMinutes) : '';
+	return day.workedMinutes === null ? '' : cellHours(day.workedMinutes);
+}
+
+export type CellState = 'done' | 'todo' | 'today' | 'planned' | 'leave' | 'sick' | 'off' | 'other';
+
+export function cellState(day: Day, today: string): CellState {
+	if (day.absence === 'LEAVE') return 'leave';
+	if (day.absence === 'SICK') return 'sick';
+	if (day.absence) return 'other';
+	if (day.date === today && day.workedMinutes === null) return 'today';
+	if (day.date > today) return day.plannedMinutes ? 'planned' : 'off';
+	if (day.workedMinutes !== null) return 'done';
+	return day.plannedMinutes ? 'todo' : 'off';
+}
+
+export class CellError extends Error {}
+
+/**
+ * What typing a value in a cell changes: hours, or C, M, F or A for an absence. A day to come changes
+ * the plan, which only the director decides; a day that has arrived records what was done.
+ */
+export function enterCell(
+	day: Day,
+	value: string,
+	{ today, director }: { today: string; director: boolean }
+): Day {
+	const text = value.trim();
+	const absence = absenceLetters[text.toUpperCase() as keyof typeof absenceLetters] ?? '';
+	const minutes = absence ? null : parseDuration(text);
+	const french = day.date.split('-').reverse().join('/');
+	if (minutes === undefined) {
+		throw new CellError(`Le ${french} : des heures (7, 7h30) ou la lettre C, M, F ou A.`);
+	}
+	if (day.date > today) {
+		if (absence) return { ...day, absence };
+		if (minutes !== null && !director) {
+			throw new CellError(`Le ${french} est à venir : seule la direction change le prévu.`);
+		}
+		// Emptying an absence gives the day its plan back
+		if (minutes === null && (day.absence || !director)) return { ...day, absence: '' };
+		return { ...day, absence: '', plannedMinutes: minutes ?? 0 };
+	}
+	return { ...day, absence, workedMinutes: minutes };
+}
+
+/**
+ * Where the year will end: what was done, then what is planned for the rest, and how far that is from
+ * the yearly hours once declared overtime is set apart. Above zero there are too many hours.
+ */
+export function landing(
+	days: Day[],
+	contracts: Contract[],
+	annual: number,
+	overtimeMinutes: number
+) {
+	const minutes = sum(days, expectedOf);
+	return { minutes, gap: minutes + sickShift(days, contracts) - annual - overtimeMinutes };
+}
+
+/**
+ * A cell is sent with what it showed, so that only what the person changed is written. The list of
+ * absences and the field say the same thing: the field wins when it was touched.
+ */
+export function pickCell(shown: string, typed: string, chosen: string | null) {
+	if (typed.trim().toUpperCase() !== shown.toUpperCase()) return typed.trim();
+	const before = absenceLetter(absenceOf(shown));
+	return chosen !== null && chosen !== before ? chosen : undefined;
+}
+
+export const absenceOf = (value: string) =>
+	absenceLetters[value.trim().toUpperCase() as keyof typeof absenceLetters] ?? '';
+
+/** The days of a month by week, Monday first, with holes where the month does not reach */
+export function monthWeeks(month: string) {
+	const first = `${month}-01`;
+	const weeks: (string | null)[][] = [];
+	for (let start = weekStart(first); start.slice(0, 7) <= month; start = addDays(start, 7)) {
+		weeks.push(
+			Array.from({ length: 7 }, (_, index) => addDays(start, index)).map((date) =>
+				date.startsWith(month) ? date : null
+			)
+		);
+	}
+	return weeks;
 }

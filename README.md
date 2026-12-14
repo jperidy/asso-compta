@@ -16,7 +16,7 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
   immobilisations et amortissements indicatifs, maintenances planifiées et rappelées 30 jours avant
 - Conventions (subventions, partenariats) : documents, échéancier, versements rattachés à la banque
 - Emprunts : échéancier calculé d’après le contrat, déblocages successifs, perspective à cinq ans
-- Temps de travail (module facultatif) : contrats, prévisionnel annuel, saisie par jour, heures
+- Temps de travail (module facultatif) : contrats, prévisionnel annuel, calendrier de saisie (année, mois, semaine) avec atterrissage en direct, heures
   supplémentaires, contrôles de la convention du sport
 - Modules activables selon les besoins
 - Tableau de bord et liste « À faire »

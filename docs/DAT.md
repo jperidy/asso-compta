@@ -101,10 +101,14 @@ Un `Loan` porte les conditions du prêt, `LoanDrawdown` les sommes versées, les
 [loans.ts](../src/lib/domain/loans.ts) calcule échéancier et perspective à cinq ans.
 
 Module `temps` : `Employee` (lié ou non à un compte), `WorkContract` (dont la période des congés), `WorkDay` (prévu, fait,
-absence) et `OvertimeDeclaration`. Les règles de la convention sont pures, dans
+absence, auteur et date de la dernière saisie) et `OvertimeDeclaration`. Les règles de la convention sont pures, dans
 [worktime.ts](../src/lib/domain/worktime.ts). Les droits ne passent pas par les menus : le profil
 `STAFF` n’ouvre que `/temps`, `/profil` et `/aide`, `User.timeAccess` (`''`, `BOARD`, `DIRECTOR`)
 s’ajoute au profil, et le service du temps de travail vérifie chaque lecture et écriture.
+
+Le calendrier est un seul formulaire : chaque case part avec la valeur qu’elle montrait (`was-`),
+seules les cases modifiées sont écrites (`enterDays`). Le navigateur recalcule l’atterrissage avec
+les mêmes règles pures que le serveur ; sans JavaScript, il se met à jour à l’enregistrement.
 
 ### Fichiers
 

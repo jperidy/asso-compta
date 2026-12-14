@@ -13,7 +13,14 @@ import {
 	leavePeriod,
 	sickShift,
 	type Contract,
-	type Day
+	type Day,
+	cellState,
+	cellText,
+	enterCell,
+	gapText,
+	landing,
+	monthWeeks,
+	pickCell
 } from '#lib/domain/worktime';
 
 const contract: Contract = {
@@ -164,5 +171,78 @@ describe('rebalancing the planned days', () => {
 	it('never goes beyond ten hours a day, nor below nothing', () => {
 		expect(rebalance(days, 5000).map((day) => day.plannedMinutes)).toEqual([600, 600, 600]);
 		expect(rebalance(days, -60).map((day) => day.plannedMinutes)).toEqual([0, 0, 0]);
+	});
+});
+
+describe('the calendar', () => {
+	const today = '2027-03-10';
+	const day = (date: string, change: Partial<Day> = {}): Day => ({
+		date,
+		plannedMinutes: 420,
+		workedMinutes: null,
+		absence: '',
+		...change
+	});
+	const director = { today, director: true };
+	const employee = { today, director: false };
+
+	it('never shows the plan of a day that has arrived', () => {
+		expect(cellText(day('2027-03-09'), today)).toBe('');
+		expect(cellText(day(today), today)).toBe('');
+		expect(cellText(day('2027-03-11'), today)).toBe('7');
+		expect(cellText(day('2027-03-09', { workedMinutes: 450 }), today)).toBe('7h30');
+		expect(cellText(day('2027-03-09', { absence: 'SICK' }), today)).toBe('M');
+		expect(cellState(day('2027-03-09'), today)).toBe('todo');
+		expect(cellState(day(today), today)).toBe('today');
+		expect(cellState(day('2027-03-11'), today)).toBe('planned');
+		expect(cellState(day('2027-03-09', { plannedMinutes: 0 }), today)).toBe('off');
+	});
+
+	it('records what was done on a day that has arrived and plans a day to come', () => {
+		expect(enterCell(day('2027-03-09'), '8h', employee).workedMinutes).toBe(480);
+		expect(enterCell(day('2027-03-09', { workedMinutes: 420 }), '', employee).workedMinutes).toBe(
+			null
+		);
+		expect(enterCell(day('2027-03-09'), 'c', employee)).toMatchObject({ absence: 'LEAVE' });
+		expect(enterCell(day('2027-03-11'), '6', director)).toMatchObject({
+			plannedMinutes: 360,
+			workedMinutes: null
+		});
+		expect(enterCell(day('2027-03-11'), '', director).plannedMinutes).toBe(0);
+		expect(enterCell(day('2027-03-11', { absence: 'LEAVE' }), '', director)).toMatchObject({
+			plannedMinutes: 420,
+			absence: ''
+		});
+		expect(enterCell(day('2027-03-11'), 'C', employee)).toMatchObject({ absence: 'LEAVE' });
+		expect(() => enterCell(day('2027-03-11'), '6', employee)).toThrow('seule la direction');
+		expect(() => enterCell(day('2027-03-09'), 'x', director)).toThrow('09/03/2027');
+	});
+
+	it('writes only what the person changed, the field before the list', () => {
+		expect(pickCell('7', '7', '')).toBeUndefined();
+		expect(pickCell('C', 'c', 'C')).toBeUndefined();
+		expect(pickCell('', '7', '')).toBe('7');
+		expect(pickCell('7', '7', 'C')).toBe('C');
+		expect(pickCell('C', 'C', '')).toBe('');
+		expect(pickCell('C', '7', 'C')).toBe('7');
+		expect(pickCell('', '', null)).toBeUndefined();
+	});
+
+	it('says where the year ends, too many or not enough hours', () => {
+		const days = [day('2027-03-09'), day('2027-03-10', { workedMinutes: 480 })];
+		expect(landing(days, [], 900, 0)).toEqual({ minutes: 900, gap: 0 });
+		expect(landing(days, [], 800, 40).gap).toBe(60);
+		expect([gapText(60), gapText(-90), gapText(0)]).toEqual([
+			'1 h de trop',
+			'il manque 1 h 30',
+			'pile le forfait'
+		]);
+	});
+
+	it('lays a month out week by week', () => {
+		const weeks = monthWeeks('2027-03');
+		expect(weeks).toHaveLength(5);
+		expect(weeks[0]![0]).toBe('2027-03-01');
+		expect(weeks[4]).toEqual(['2027-03-29', '2027-03-30', '2027-03-31', null, null, null, null]);
 	});
 });

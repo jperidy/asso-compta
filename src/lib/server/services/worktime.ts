@@ -1,7 +1,11 @@
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
 import {
+	CellError,
+	cellText,
 	checkRules,
 	datesBetween,
+	enterCell,
+	landing,
 	expectedOf,
 	patternDays,
 	plannedOf,
@@ -11,7 +15,6 @@ import {
 	leaveEntitlement,
 	leavePeriod,
 	leavePeriods,
-	sickShift,
 	sport,
 	totals,
 	type Day
@@ -131,8 +134,10 @@ export const getEmployee = (id: number) =>
 export const listEmployees = () =>
 	db().employee.findMany({ orderBy: [{ active: 'desc' }, { name: 'asc' }] });
 
+export type EnteredDay = Day & { enteredBy: string; enteredAt: Date | null };
+
 /** Every day of the period, blank ones included */
-export async function daysOf(employeeId: number, from: string, to: string): Promise<Day[]> {
+export async function daysOf(employeeId: number, from: string, to: string): Promise<EnteredDay[]> {
 	const rows = await db().workDay.findMany({
 		where: { employeeId, date: { gte: from, lte: to } }
 	});
@@ -143,7 +148,9 @@ export async function daysOf(employeeId: number, from: string, to: string): Prom
 			date,
 			plannedMinutes: row?.plannedMinutes ?? 0,
 			workedMinutes: row?.workedMinutes ?? null,
-			absence: row?.absence ?? ''
+			absence: row?.absence ?? '',
+			enteredBy: row?.enteredBy ?? '',
+			enteredAt: row?.enteredAt ?? null
 		};
 	});
 }
@@ -167,7 +174,7 @@ export async function yearOf(employeeId: number, year: number, now = currentDay(
 	});
 	const overtimeMinutes = overtime.reduce((sum, item) => sum + item.minutes, 0);
 	const overall = totals(days);
-	const expectedMinutes = days.reduce((sum, day) => sum + expectedOf(day), 0);
+	const end = landing(days, employee.contracts, owed, overtimeMinutes);
 	return {
 		employee,
 		days,
@@ -177,9 +184,9 @@ export async function yearOf(employeeId: number, year: number, now = currentDay(
 		leavePeriod: period,
 		...overall,
 		/** What the year will weigh: what was done, then what is still planned */
-		expectedMinutes,
+		expectedMinutes: end.minutes,
 		/** Above the yearly hours, declared overtime set apart */
-		excessMinutes: expectedMinutes + sickShift(days, employee.contracts) - owed - overtimeMinutes,
+		excessMinutes: end.gap,
 		overtimeMinutes,
 		leaveTaken: leave.filter((day) => day.date <= now).length,
 		leavePlanned: leave.filter((day) => day.date > now).length,
@@ -229,6 +236,65 @@ export async function saveDays(employeeId: number, entries: DayEntry[], { planne
 			});
 		}
 	});
+}
+
+export interface CellEntry {
+	employeeId: number;
+	date: string;
+	/** Hours, or C, M, F or A; see `enterCell` */
+	value: string;
+}
+
+/**
+ * The cells changed on the calendar. Whoever records hours or an absence is kept with the day; a change
+ * of plan is not an entry and leaves that trace alone.
+ */
+export async function enterDays(
+	cells: CellEntry[],
+	author: { name: string; director: boolean },
+	today = currentDay()
+) {
+	if (cells.some((cell) => !isIsoDate(cell.date))) throw new BusinessError('Date invalide.');
+	return db().$transaction(
+		async (tx) => {
+			let changed = 0;
+			for (const { employeeId, date, value } of cells) {
+				const row = await tx.workDay.findUnique({
+					where: { employeeId_date: { employeeId, date } }
+				});
+				const day = {
+					date,
+					plannedMinutes: row?.plannedMinutes ?? 0,
+					workedMinutes: row?.workedMinutes ?? null,
+					absence: row?.absence ?? ''
+				};
+				let next: Day;
+				try {
+					next = enterCell(day, value, { today, director: author.director });
+				} catch (error) {
+					if (error instanceof CellError) throw new BusinessError(error.message);
+					throw error;
+				}
+				if (cellText(next, today) === cellText(day, today)) continue;
+				const { plannedMinutes, workedMinutes, absence } = next;
+				const entered = workedMinutes !== day.workedMinutes || absence !== day.absence;
+				const data = {
+					plannedMinutes,
+					workedMinutes,
+					absence,
+					...(entered && { enteredBy: author.name, enteredAt: new Date() })
+				};
+				await tx.workDay.upsert({
+					where: { employeeId_date: { employeeId, date } },
+					create: { employeeId, date, ...data },
+					update: data
+				});
+				changed++;
+			}
+			return changed;
+		},
+		{ timeout: 120000 }
+	);
 }
 
 export async function applyPattern(input: {

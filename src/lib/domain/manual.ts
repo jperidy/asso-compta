@@ -552,10 +552,25 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Saisir ses heures',
 				steps: [
-					'« Temps de travail » > « Mes heures » (ou « Saisir mes heures » sur sa fiche).',
-					'Pour chaque jour : les heures faites (7, 7h30 ou 7,5), ou l’absence (congé, maladie, férié…).',
-					'« Enregistrer la semaine ».'
+					'« Temps de travail » > « Mes heures » : le calendrier de la semaine s’ouvre. La fiche d’une personne s’ouvre sur l’année ; « Semaine », « Mois » et « Année » changent de vue.',
+					'Tapez directement dans la case du jour : des heures (7, 7h30 ou 7,5), ou une lettre : C congé, M maladie, F férié ou repos, A autre absence. En semaine et sur téléphone, la liste à côté de la case propose les absences.',
+					'« Enregistrer », en bas de l’écran. Tant que ce n’est pas fait, rien n’est compté.'
 				]
+			},
+			{
+				title: 'Lire le calendrier',
+				points: [
+					'Case pleine : heures réalisées, saisies par quelqu’un.',
+					'Case orange en pointillés : journée passée à saisir. Elle reste vide exprès, pour que le prévu n’influence pas la saisie ; il ne devient jamais du réalisé tout seul.',
+					'Case au contour clair : journée à venir, avec les heures prévues. Seule la direction les change ; un salarié peut y noter une absence.',
+					'Vider une case d’un jour passé la remet « à saisir ».',
+					'En vue semaine, « Saisi par … le … » dit qui a noté la journée et quand ; dans les autres vues, survolez la case.',
+					'La direction voit aussi, sous la semaine, le reste de l’équipe et peut saisir pour chacun ; le bureau le consulte.'
+				]
+			},
+			{
+				title: 'Savoir où l’année va finir',
+				text: '« Atterrissage au 31 décembre » additionne les heures faites et les heures prévues du reste de l’année, et dit s’il y en a de trop ou s’il en manque par rapport au forfait. Il change pendant que vous tapez, avant d’enregistrer : la direction peut ainsi ajuster les journées à venir et voir aussitôt l’effet. Une journée passée non saisie y compte pour ses heures prévues.'
 			},
 			{
 				title: 'Lire les indicateurs',
@@ -563,6 +578,7 @@ export const manual: ManualChapter[] = [
 					'« Reste à faire » : le forfait de l’année moins les heures faites.',
 					'« Écart au prévu » : sur les jours saisis seulement ; en plus ou en moins.',
 					'« Jours à saisir » : journées passées, prévues et non notées.',
+					'« Atterrissage au 31 décembre » : le total attendu et l’écart au forfait.',
 					'« Points à vérifier » : durées maximales par jour, par semaine et sur douze semaines de la convention du sport. Le repos de 11 h et l’amplitude ne sont pas contrôlés.'
 				]
 			},

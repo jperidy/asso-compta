@@ -1092,6 +1092,9 @@ model WorkDay {
   plannedMinutes Int      @default(0)
   workedMinutes  Int?
   absence        String   @default("")
+  /// Who last entered the hours or the absence of the day, and when
+  enteredBy      String   @default("")
+  enteredAt      DateTime?
 
   @@unique([employeeId, date])
 }
