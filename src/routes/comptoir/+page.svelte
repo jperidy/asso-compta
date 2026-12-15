@@ -44,7 +44,6 @@
 	title="Caisse enregistreuse"
 	description="Touchez les articles, choisissez le paiement, encaissez."
 >
-	{#if write}<Button href="/comptoir/produits" variant="secondary">Produits</Button>{/if}
 	<Button href="/comptoir/journee" variant="secondary">Clôturer la journée</Button>
 </PageHeader>
 

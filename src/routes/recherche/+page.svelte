@@ -15,7 +15,7 @@
 
 <form action="/recherche" role="search" class="flex flex-col gap-2 sm:flex-row sm:items-end">
 	<label class="flex flex-1 flex-col gap-1">
-		<span class="font-medium">Votre recherche</span>
+		<span class="font-medium">Chercher partout</span>
 		<input
 			type="search"
 			name="q"

@@ -165,7 +165,7 @@ test('records a bill to pay, then pays it', async () => {
 	await field('Non, elle reste à payer').check();
 	await button('Enregistrer la dépense').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
-	const waiting = page.getByRole('link', { name: /^Factures et frais/ });
+	const waiting = page.getByRole('link', { name: /^À faire/ });
 	await expect(waiting).toContainText('1');
 	await accessible();
 
@@ -324,7 +324,7 @@ test('moves between applications from the top bar', async () => {
 		'page'
 	);
 	await accessible();
-	await page.getByRole('searchbox', { name: 'Rechercher' }).fill('zzzzzz');
+	await page.getByRole('banner').getByRole('searchbox').first().fill('zzzzzz');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Recherche');
 	await expect(page.getByText('Aucun résultat.')).toBeVisible();
@@ -586,7 +586,7 @@ test('follows a budget from starter files', async () => {
 		.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
 		.toBeLessThanOrEqual(320);
 	await page.setViewportSize({ width: 1280, height: 720 });
-	await page.getByRole('link', { name: 'Détail et saisie' }).click();
+	await page.locator('#content').getByRole('link', { name: 'Détail et saisie' }).click();
 	await accessible();
 	await button('Tout déplier').click();
 	await accessible();
@@ -856,7 +856,11 @@ test('plans a maintenance, is reminded of it, then notes it done', async () => {
 
 	await page.goto('/');
 	await expect(page.getByText('Révision des coques')).toBeVisible();
-	await page.getByRole('link', { name: /^Matériel à faire/ }).click();
+	await page.getByRole('link', { name: /^Matériel Inventaire/ }).click();
+	await page
+		.getByRole('banner')
+		.getByRole('link', { name: /^Maintenances/ })
+		.click();
 	await accessible();
 	await page.getByText('2 matériels concernés').click();
 	await page.getByRole('link', { name: /^Fait : Révision des coques, Coque d’école n° 1/ }).click();
@@ -867,7 +871,7 @@ test('plans a maintenance, is reminded of it, then notes it done', async () => {
 	await expect(page.getByRole('status').first()).toContainText('faite sur 2 matériels');
 	await expect(page.getByText('Révision des coques')).toHaveCount(0);
 
-	await page.getByRole('link', { name: 'Accueil' }).first().click();
+	await page.goto('/');
 	await page.goto('/inventaire/materiel?q=coque');
 	await page.getByRole('link', { name: 'Coque d’école n° 2/2' }).click();
 	await expect(page.getByText('Révision des coques')).toBeVisible();
@@ -1675,7 +1679,7 @@ test('the data check finds nothing wrong after the journeys', async () => {
 });
 
 test('keeps the menu up to date while several people work', async () => {
-	const bills = page.getByRole('link', { name: /^Factures et frais/ });
+	const bills = page.getByRole('link', { name: /^À faire/ });
 	const count = async () => Number((await bills.innerText()).match(/\d+/)?.[0] ?? 0);
 	await page.goto('/contacts');
 	const before = await count();
@@ -1740,6 +1744,7 @@ test('invites only once e-mail is configured', async () => {
 
 test('offers a password reset without revealing accounts', async () => {
 	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.getByRole('banner').locator('details').last().locator('summary').click();
 	await button('Se déconnecter').click();
 	// What is typed can be read before sending it
 	await field(/^Mot de passe/).fill('un mot de passe');

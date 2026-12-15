@@ -2,6 +2,8 @@
 export interface AppTab {
 	href: string;
 	label: string;
+	/** Offered only to people with full access to the application */
+	full?: boolean;
 }
 
 export interface PlatformApp {
@@ -30,7 +32,7 @@ export const platformApps: PlatformApp[] = [
 			{ href: '/comptoir', label: 'Encaisser' },
 			{ href: '/comptoir/journee', label: 'Journée' },
 			{ href: '/caisse/comptage', label: 'Comptages' },
-			{ href: '/comptoir/produits', label: 'Produits' }
+			{ href: '/comptoir/produits', label: 'Produits', full: true }
 		]
 	},
 	{

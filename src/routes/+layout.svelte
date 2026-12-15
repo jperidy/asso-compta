@@ -7,6 +7,7 @@
 	import Toasts from '#lib/components/ui/Toasts.svelte';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import { appOf, currentTab } from '#lib/domain/apps';
+	import { levelOnApp } from '#lib/domain/permissions';
 	import { appsOf, countersByApp } from '#lib/domain/platform';
 
 	let { data, children } = $props();
@@ -48,6 +49,11 @@
 	const waiting = $derived(countersByApp(counters));
 	const total = $derived(Object.values(waiting).reduce((sum, count) => sum + count, 0));
 	const here = $derived(apps.find((app) => app.id === appOf(page.url.pathname)?.id));
+	const shownTabs = $derived(
+		here?.tabs.filter(
+			(entry) => !entry.full || levelOnApp(data.user?.access, here.id) === 'write'
+		) ?? []
+	);
 	const tab = $derived(here && currentTab(here.tabs, page.url.pathname, page.url.search));
 
 	const onHome = $derived(page.url.pathname === '/');
@@ -150,14 +156,14 @@
 					class="flex min-w-0 flex-1 justify-center max-sm:hidden"
 				>
 					<label class="relative block w-full max-w-md">
-						<span class="sr-only">Rechercher</span>
+						<span class="sr-only">Chercher partout</span>
 						<input
 							type="search"
 							name="q"
 							value={page.url.pathname === '/recherche'
 								? (page.url.searchParams.get('q') ?? '')
 								: ''}
-							placeholder="Rechercher…"
+							placeholder="Chercher partout…"
 							autocomplete="off"
 							class="border-line bg-surface focus:bg-white h-11 w-full rounded-lg border px-3"
 						/>
@@ -165,7 +171,7 @@
 				</form>
 				<span class="flex-1 sm:hidden"></span>
 
-				<a href="/recherche" class="{button} shrink-0 sm:hidden" aria-label="Rechercher">
+				<a href="/recherche" class="{button} shrink-0 sm:hidden" aria-label="Chercher partout">
 					<Icon name="search" />
 				</a>
 				<a href="/" class="{button} relative shrink-0 max-sm:px-3">
@@ -203,7 +209,7 @@
 			{#if here && tab}
 				<nav aria-label={here.label} class="mx-auto max-w-6xl px-4 sm:px-8">
 					<ul class="-mb-px flex gap-1 overflow-x-auto">
-						{#each here.tabs as entry (entry.href)}
+						{#each shownTabs as entry (entry.href)}
 							<li class="shrink-0">
 								<a
 									href={entry.href}
