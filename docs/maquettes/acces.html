@@ -1,15 +1,62 @@
-<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maquette - Accès</title><link rel="stylesheet" href="style.css">
-<style>.opt{display:flex;gap:.6rem;align-items:flex-start;padding:.7rem;border:1px solid var(--line);border-radius:.8rem;background:#fff;cursor:pointer}
-.opt:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}
-.opts{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
-select{font:inherit;padding:.3rem;border-radius:.4rem;border:1px solid var(--line)}
-.mini{display:flex;flex-wrap:wrap;gap:.5rem}.mini>span{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .6rem;border-radius:.6rem;background:#fff;border:1px solid var(--line);font-weight:600;font-size:.9rem}</style></head>
-<body><div id="root"></div>
-<script src="app.js"></script>
-<script>
-document.getElementById('root').innerHTML = mockBar() + topbar('admin', false, 1) + `
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Maquette - Accès</title>
+		<link rel="stylesheet" href="style.css" />
+		<style>
+			.opt {
+				display: flex;
+				gap: 0.6rem;
+				align-items: flex-start;
+				padding: 0.7rem;
+				border: 1px solid var(--line);
+				border-radius: 0.8rem;
+				background: #fff;
+				cursor: pointer;
+			}
+			.opt:has(input:checked) {
+				border-color: var(--primary);
+				background: var(--primary-soft);
+			}
+			.opts {
+				display: grid;
+				gap: 0.5rem;
+				grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+			}
+			select {
+				font: inherit;
+				padding: 0.3rem;
+				border-radius: 0.4rem;
+				border: 1px solid var(--line);
+			}
+			.mini {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem;
+			}
+			.mini > span {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.4rem;
+				padding: 0.3rem 0.6rem;
+				border-radius: 0.6rem;
+				background: #fff;
+				border: 1px solid var(--line);
+				font-weight: 600;
+				font-size: 0.9rem;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="root"></div>
+		<script src="app.js"></script>
+		<script>
+			document.getElementById('root').innerHTML =
+				mockBar() +
+				topbar('admin', false, 1) +
+				`
 <main>
   <nav class="crumb"><a href="${keep('index.html')}">Accueil</a> › Administration › <a href="#">Utilisateurs</a> › Camille Roux</nav>
   <h1>Camille Roux</h1>
@@ -17,7 +64,12 @@ document.getElementById('root').innerHTML = mockBar() + topbar('admin', false, 1
    <div style="display:flex;flex-direction:column;gap:1.5rem">
     <section class="card"><h2>1. Partir d’un modèle <span class="muted" style="font-weight:400">(facultatif)</span></h2>
       <p class="muted" style="margin-top:0">Un modèle ne fait que remplir le tableau ci-dessous. Cochez-en plusieurs pour cumuler : le niveau le plus haut l’emporte. Seuls les accès sont enregistrés, pas le modèle.</p>
-      <div class="opts">${Object.entries(PROFILES).map(([k,v]) => `<label class="opt"><input type="checkbox" name="tpl" value="${k}" ${k==='accueil'?'checked':''}><span><b>${v.label}</b><br><span class="muted">${v.d}</span></span></label>`).join('')}</div>
+      <div class="opts">${Object.entries(PROFILES)
+				.map(
+					([k, v]) =>
+						`<label class="opt"><input type="checkbox" name="tpl" value="${k}" ${k === 'accueil' ? 'checked' : ''}><span><b>${v.label}</b><br><span class="muted">${v.d}</span></span></label>`
+				)
+				.join('')}</div>
     </section>
     <section class="card"><h2>2. Accès par application</h2>
       <table><thead><tr><th>Application</th><th>Accès</th></tr></thead><tbody id="rows"></tbody></table>
@@ -32,23 +84,44 @@ document.getElementById('root').innerHTML = mockBar() + topbar('admin', false, 1
   </form>
   <p class="note"><b>Ce que change cet écran.</b> Aujourd’hui : 5 rôles techniques et 13 zones à régler une par une. Demain : <b>plus de rôle</b>, seulement un niveau d’accès par application. Les modèles ne servent qu’à pré-remplir le tableau (cochez « Accueil » puis « Direction » pour voir le cumul), et l’aperçu montre le résultat. « Saisie limitée » est nouveau : pour un salarié, c’est <i>ses</i> heures seulement et compléter des fiches matériel sans pouvoir en créer ni supprimer.</p>
 </main>`;
-const rows = document.getElementById('rows'), prev = document.getElementById('preview');
-const rank = {n:0,r:1,c:2,w:3}, back = ['n','r','c','w'];
-function merge(){
-  const keys = [...document.querySelectorAll('input[name=tpl]:checked')].map(i => i.value);
-  return Object.fromEntries(APPS.map(a => [a.id, back[Math.max(0, ...keys.map(k => rank[PROFILES[k].lv[a.id]]))]]));
-}
-function fill(){
-  const lv = merge();
-  rows.innerHTML = APPS.map(a => `<tr><td><span style="display:flex;gap:.5rem;align-items:center">${chip(a)}${a.name}</span></td><td><select aria-label="Accès à ${a.name}" data-app="${a.id}">${Object.entries(LEVELS).map(([k,v])=>`<option value="${k}" ${k===lv[a.id]?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('');
-  rows.querySelectorAll('select').forEach(s => s.onchange = refresh);
-  refresh();
-}
-function refresh(){
-  const chosen = {};
-  rows.querySelectorAll('select').forEach(s => chosen[s.dataset.app] = s.value);
-  prev.innerHTML = APPS.filter(a => chosen[a.id] !== 'n').map(a => `<span style="${style(a)}"><span class="chip" style="width:1.5rem;height:1.5rem">${ic(a.icon)}</span>${a.name}${chosen[a.id]==='r'?' (lecture)':chosen[a.id]==='c'?' (limitée)':''}</span>`).join('') || '<span>Aucune application</span>';
-}
-document.querySelectorAll('input[name=tpl]').forEach(r => r.onchange = fill);
-fill();
-</script></body></html>
+			const rows = document.getElementById('rows'),
+				prev = document.getElementById('preview');
+			const rank = { n: 0, r: 1, c: 2, w: 3 },
+				back = ['n', 'r', 'c', 'w'];
+			function merge() {
+				const keys = [...document.querySelectorAll('input[name=tpl]:checked')].map((i) => i.value);
+				return Object.fromEntries(
+					APPS.map((a) => [a.id, back[Math.max(0, ...keys.map((k) => rank[PROFILES[k].lv[a.id]]))]])
+				);
+			}
+			function fill() {
+				const lv = merge();
+				rows.innerHTML = APPS.map(
+					(a) =>
+						`<tr><td><span style="display:flex;gap:.5rem;align-items:center">${chip(a)}${a.name}</span></td><td><select aria-label="Accès à ${a.name}" data-app="${a.id}">${Object.entries(
+							LEVELS
+						)
+							.map(
+								([k, v]) => `<option value="${k}" ${k === lv[a.id] ? 'selected' : ''}>${v}</option>`
+							)
+							.join('')}</select></td></tr>`
+				).join('');
+				rows.querySelectorAll('select').forEach((s) => (s.onchange = refresh));
+				refresh();
+			}
+			function refresh() {
+				const chosen = {};
+				rows.querySelectorAll('select').forEach((s) => (chosen[s.dataset.app] = s.value));
+				prev.innerHTML =
+					APPS.filter((a) => chosen[a.id] !== 'n')
+						.map(
+							(a) =>
+								`<span style="${style(a)}"><span class="chip" style="width:1.5rem;height:1.5rem">${ic(a.icon)}</span>${a.name}${chosen[a.id] === 'r' ? ' (lecture)' : chosen[a.id] === 'c' ? ' (limitée)' : ''}</span>`
+						)
+						.join('') || '<span>Aucune application</span>';
+			}
+			document.querySelectorAll('input[name=tpl]').forEach((r) => (r.onchange = fill));
+			fill();
+		</script>
+	</body>
+</html>

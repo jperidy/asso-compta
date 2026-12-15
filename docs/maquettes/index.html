@@ -1,29 +1,46 @@
-<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maquette - Accueil</title><link rel="stylesheet" href="style.css"></head>
-<body><div id="root"></div>
-<script src="app.js"></script>
-<script>
-const id = who(), p = PERSONAS[id], pr = PROFILES[p.profile];
-const mine = APPS.filter(a => levelOf(id, a.id) !== 'n');
-const counts = {};
-p.todo.forEach(([a]) => counts[a] = (counts[a]||0) + 1);
-document.getElementById('root').innerHTML = mockBar() + topbar(null, false) + `
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Maquette - Accueil</title>
+		<link rel="stylesheet" href="style.css" />
+	</head>
+	<body>
+		<div id="root"></div>
+		<script src="app.js"></script>
+		<script>
+			const id = who(),
+				p = PERSONAS[id],
+				pr = PROFILES[p.profile];
+			const mine = APPS.filter((a) => levelOf(id, a.id) !== 'n');
+			const counts = {};
+			p.todo.forEach(([a]) => (counts[a] = (counts[a] || 0) + 1));
+			document.getElementById('root').innerHTML =
+				mockBar() +
+				topbar(null, false) +
+				`
 <main>
   <div class="head"><div><h1>Bonjour ${p.first}</h1><p class="muted" style="margin:.25rem 0 0">${pr.label} : ${pr.d}.</p></div></div>
-  <div class="head">${p.shortcuts.map(([t,a,main]) => `<a class="btn ${main?'primary big':''}" href="${keep(app(a).file)}">${main?ic('plus')+' ':''}${t}</a>`).join('')}</div>
+  <div class="head">${p.shortcuts.map(([t, a, main]) => `<a class="btn ${main ? 'primary big' : ''}" href="${keep(app(a).file)}">${main ? ic('plus') + ' ' : ''}${t}</a>`).join('')}</div>
   <div class="cols">
     <section aria-labelledby="h-apps"><h2 id="h-apps">Vos applications</h2>
-      <div class="tiles">${mine.map(a => `<a class="apptile" style="${style(a)}" href="${keep(a.file)}">
+      <div class="tiles">${mine
+				.map(
+					(a) => `<a class="apptile" style="${style(a)}" href="${keep(a.file)}">
         ${chip(a)}<b>${a.name}</b><span class="d">${a.d}</span>
-        ${levelOf(id,a.id)==='r' ? '<span class="ro">Lecture seule</span>' : levelOf(id,a.id)==='c' ? '<span class="ro">Saisie limitée</span>' : ''}
-        ${counts[a.id] ? `<span class="count">${counts[a.id]}</span>` : ''}</a>`).join('')}</div>
+        ${levelOf(id, a.id) === 'r' ? '<span class="ro">Lecture seule</span>' : levelOf(id, a.id) === 'c' ? '<span class="ro">Saisie limitée</span>' : ''}
+        ${counts[a.id] ? `<span class="count">${counts[a.id]}</span>` : ''}</a>`
+				)
+				.join('')}</div>
     </section>
     <section aria-labelledby="h-todo"><h2 id="h-todo">À faire pour vous</h2>
-      <div class="card"><ul class="todo">${p.todo.map(([a,t,s]) => `<li>${chip(app(a))}<a href="${keep(app(a).file)}">${t}${s?`<small>${s}</small>`:''}</a></li>`).join('')}</ul></div>
-      ${id==='tresorier' ? `<div class="card" style="margin-top:1rem"><h2>Situation</h2><p style="margin:0">À payer <b>8 420 €</b> · À encaisser <b>12 760 €</b><br><a href="${keep('application.html?app=banque')}">Voir la banque</a></p></div>` : ''}
+      <div class="card"><ul class="todo">${p.todo.map(([a, t, s]) => `<li>${chip(app(a))}<a href="${keep(app(a).file)}">${t}${s ? `<small>${s}</small>` : ''}</a></li>`).join('')}</ul></div>
+      ${id === 'tresorier' ? `<div class="card" style="margin-top:1rem"><h2>Situation</h2><p style="margin:0">À payer <b>8 420 €</b> · À encaisser <b>12 760 €</b><br><a href="${keep('application.html?app=banque')}">Voir la banque</a></p></div>` : ''}
     </section>
   </div>
   <p class="note"><b>Ce que change cet écran.</b> Le tableau de bord actuel (chiffres, files d’attente, matériel…) est pensé pour une seule personne. Ici l’accueil ne fait que deux choses : <b>lancer</b> (raccourcis, applications) et <b>rappeler</b> ce qui attend <i>cette</i> personne. Les chiffres détaillés vivent dans leur application. Changez « Voir comme » en haut pour comparer.</p>
 </main>`;
-</script></body></html>
+		</script>
+	</body>
+</html>

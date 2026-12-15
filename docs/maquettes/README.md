@@ -3,18 +3,18 @@
 Rien n'est développé. Ouvrir [index.html](index.html) dans un navigateur (aucun serveur nécessaire). La barre noire du
 haut permet de **voir comme** une autre personne et de passer d'une maquette à l'autre. Noms et chiffres fictifs.
 
-| Fichier                              | Ce qu'il montre                                                              |
-| ------------------------------------ | ---------------------------------------------------------------------------- |
-| [index.html](index.html)             | L'accueil (pour tous) : raccourcis, applications, « à faire pour vous »       |
-| [application.html](application.html) | Le cadre d'une application : sélecteur, onglets, actions, fil d'Ariane       |
-| [acces.html](acces.html)             | Donner des accès à une personne : modèles de départ, tableau, aperçu         |
-| [mobile.html](mobile.html)           | Les mêmes écrans sur téléphone                                               |
-| `application.html?app=banque&tab=3&as=directeur` | Trésorerie, onglet Espèces et chèques (écarts, sorties, chèques)  |
-| `application.html?app=caisse&as=accueil`         | Caisse enregistreuse ; `&tab=3` : comptage des espèces            |
-| `application.html?app=depenses&search=voile`     | Recherche ; `&year=2025` : exercice clôturé                       |
-| `application.html?app=caisse&tab=1&as=accueil`   | Caisse : journée (`&tab=2` : produits)                            |
-| `application.html?app=budget&as=chef`            | Budget : synthèse ; `&tab=2&edit=1` : mise à jour du reste prévu  |
-| `application.html?app=materiel&as=salarie`       | Matériel en saisie limitée ; `&fiche=1` : compléter une fiche     |
+| Fichier                                          | Ce qu'il montre                                                         |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| [index.html](index.html)                         | L'accueil (pour tous) : raccourcis, applications, « à faire pour vous » |
+| [application.html](application.html)             | Le cadre d'une application : sélecteur, onglets, actions, fil d'Ariane  |
+| [acces.html](acces.html)                         | Donner des accès à une personne : modèles de départ, tableau, aperçu    |
+| [mobile.html](mobile.html)                       | Les mêmes écrans sur téléphone                                          |
+| `application.html?app=banque&tab=3&as=directeur` | Trésorerie, onglet Espèces et chèques (écarts, sorties, chèques)        |
+| `application.html?app=caisse&as=accueil`         | Caisse enregistreuse ; `&tab=3` : comptage des espèces                  |
+| `application.html?app=depenses&search=voile`     | Recherche ; `&year=2025` : exercice clôturé                             |
+| `application.html?app=caisse&tab=1&as=accueil`   | Caisse : journée (`&tab=2` : produits)                                  |
+| `application.html?app=budget&as=chef`            | Budget : synthèse ; `&tab=2&edit=1` : mise à jour du reste prévu        |
+| `application.html?app=materiel&as=salarie`       | Matériel en saisie limitée ; `&fiche=1` : compléter une fiche           |
 
 ## Décisions prises (2026-12-15)
 
@@ -43,19 +43,19 @@ haut permet de **voir comme** une autre personne et de passer d'une maquette à 
 
 ## Du menu actuel aux applications
 
-| Application    | Reprend (menu actuel)                                                              |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Caisse         | Caisse enregistreuse (`/comptoir`), comptages et clôture (`/caisse`)               |
-| Dépenses       | Factures et frais (`/depenses`)                                                    |
-| Ventes         | Devis, Factures clients (`/ventes`), Autres recettes (`/operations`)               |
-| Adhésions      | Cotisations et reçus (`/operations/cotisations`, `/operations/recus`)              |
-| Trésorerie     | Banque (`/banque`), espèces à affecter, écarts et chèques (`/caisse`), Emprunts    |
-| Budget         | Budget (`/budget`)                                                                 |
-| Comptabilité   | Comptabilité (`/exports`), Archives                                                |
-| Matériel       | Inventaire (`/inventaire`)                                                         |
-| Équipe         | Temps de travail (`/temps`)                                                        |
-| Partenaires    | Contacts, Conventions                                                              |
-| Administration | Réglages, réservé aux administrateurs                                              |
+| Application    | Reprend (menu actuel)                                                           |
+| -------------- | ------------------------------------------------------------------------------- |
+| Caisse         | Caisse enregistreuse (`/comptoir`), comptages et clôture (`/caisse`)            |
+| Dépenses       | Factures et frais (`/depenses`)                                                 |
+| Ventes         | Devis, Factures clients (`/ventes`), Autres recettes (`/operations`)            |
+| Adhésions      | Cotisations et reçus (`/operations/cotisations`, `/operations/recus`)           |
+| Trésorerie     | Banque (`/banque`), espèces à affecter, écarts et chèques (`/caisse`), Emprunts |
+| Budget         | Budget (`/budget`)                                                              |
+| Comptabilité   | Comptabilité (`/exports`), Archives                                             |
+| Matériel       | Inventaire (`/inventaire`)                                                      |
+| Équipe         | Temps de travail (`/temps`)                                                     |
+| Partenaires    | Contacts, Conventions                                                           |
+| Administration | Réglages, réservé aux administrateurs                                           |
 
 Dans la barre du haut : cloche « à faire », aide, menu personnel.
 

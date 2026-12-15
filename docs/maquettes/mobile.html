@@ -1,13 +1,43 @@
-<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maquette - Téléphone</title><link rel="stylesheet" href="style.css">
-<style>.row{display:flex;flex-wrap:wrap;gap:2rem;justify-content:center}figure{margin:0;text-align:center}
-iframe{width:390px;height:780px;border:10px solid #0f172a;border-radius:2rem;background:#fff}</style></head>
-<body><div id="root"></div><script src="app.js"></script>
-<script>document.getElementById('root').innerHTML = mockBar() + `<main><h1>Sur téléphone</h1>
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Maquette - Téléphone</title>
+		<link rel="stylesheet" href="style.css" />
+		<style>
+			.row {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 2rem;
+				justify-content: center;
+			}
+			figure {
+				margin: 0;
+				text-align: center;
+			}
+			iframe {
+				width: 390px;
+				height: 780px;
+				border: 10px solid #0f172a;
+				border-radius: 2rem;
+				background: #fff;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="root"></div>
+		<script src="app.js"></script>
+		<script>
+			document.getElementById('root').innerHTML =
+				mockBar() +
+				`<main><h1>Sur téléphone</h1>
 <p class="muted" style="margin:0">Chaque écran fonctionne sur mobile, rien n’est retiré. Le bouton « Applications » remplace le grand menu.</p>
 <div class="row">
  <figure><iframe title="Salariée, accueil" src="index.html?as=salarie"></iframe><figcaption>Salariée : l’accueil</figcaption></figure>
  <figure><iframe title="Salariée, équipe" src="application.html?app=equipe&as=salarie"></iframe><figcaption>Salariée : Équipe</figcaption></figure>
  <figure><iframe title="Accueil, sélecteur" src="application.html?app=caisse&as=accueil&switcher=1"></iframe><figcaption>Accueil : sélecteur ouvert</figcaption></figure>
-</div></main>`;</script></body></html>
+</div></main>`;
+		</script>
+	</body>
+</html>
