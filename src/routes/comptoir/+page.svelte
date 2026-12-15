@@ -7,16 +7,15 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatEuros } from '#lib/domain/money';
-	import { canWrite, levelForPath } from '#lib/domain/permissions';
+	import { levelForPath } from '#lib/domain/permissions';
+	import { access } from '#lib/components/access.svelte';
 	import { button, fullControl } from '#lib/components/ui/styles';
 
 	let { data } = $props();
 	let quantities = $state<Record<number, string>>({});
 	let method = $state('CASH');
-	const write = $derived(canWrite(data.user?.role));
-	const invoices = $derived(
-		!!data.user && levelForPath(data.user.role, data.user.permissions, '/ventes') !== 'none'
-	);
+	const write = $derived(access.write);
+	const invoices = $derived(!!data.user && levelForPath(data.user.access, '/ventes') !== 'none');
 	const count = (id: number) => Number(quantities[id]) || 0;
 	const total = $derived(
 		data.products.reduce((sum, product) => sum + count(product.id) * product.unitPriceCents, 0)

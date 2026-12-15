@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAdmin } from '#lib/domain/permissions';
 	import { fullControl } from '#lib/components/ui/styles';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -9,7 +10,7 @@
 	import { formatDate } from '#lib/domain/dates';
 
 	let { data } = $props();
-	const admin = $derived(data.user?.role === 'ADMIN');
+	const admin = $derived(isAdmin(data.user));
 	const formats = [
 		['fec', 'Fichier des écritures (FEC)'],
 		['journal', 'Journal (CSV)'],

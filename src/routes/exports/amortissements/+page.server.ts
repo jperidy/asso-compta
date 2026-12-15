@@ -1,3 +1,4 @@
+import { isAdmin } from '#lib/domain/permissions';
 import { error } from '@sveltejs/kit';
 import { action, id, parse } from '#lib/server/forms';
 import {
@@ -7,12 +8,12 @@ import {
 } from '#lib/server/services/depreciation';
 import { listFiscalYears } from '#lib/server/services/ledger';
 
-const admin = (role?: string) => {
-	if (role !== 'ADMIN') error(403, 'Réservé aux administrateurs.');
+const admin = (user?: { access: string } | null) => {
+	if (!isAdmin(user)) error(403, 'Réservé aux administrateurs.');
 };
 
 export const load = async ({ url, locals }) => {
-	admin(locals.user?.role);
+	admin(locals.user);
 	const years = await listFiscalYears();
 	const year =
 		years.find((item) => String(item.id) === url.searchParams.get('exercice')) ?? years[0];
@@ -22,12 +23,12 @@ export const load = async ({ url, locals }) => {
 
 export const actions = {
 	post: action(async (data, { locals }) => {
-		admin(locals.user?.role);
+		admin(locals.user);
 		const count = await postDepreciation(parse({ year: id }, data).year);
 		return { done: `${count} compte(s) d’amortissement comptabilisé(s).` };
 	}),
 	cancel: action(async (data, { locals }) => {
-		admin(locals.user?.role);
+		admin(locals.user);
 		await cancelDepreciation(parse({ year: id }, data).year);
 		return { done: 'Dotations annulées.' };
 	})

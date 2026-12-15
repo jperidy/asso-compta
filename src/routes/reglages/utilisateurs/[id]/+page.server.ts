@@ -1,6 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { z } from 'zod';
-import { areas } from '#lib/domain/permissions';
+import { platformApps } from '#lib/domain/apps';
 import { redirectWith } from '#lib/server/flash';
 import { action, checkbox, parse } from '#lib/server/forms';
 import { isMailConfigured } from '#lib/server/services/mail';
@@ -18,14 +17,11 @@ export const actions = {
 		redirectWith(cookies, '/reglages/utilisateurs', 'Invitation renvoyée.');
 	}),
 	update: action(async (data, { params, cookies }) => {
-		const input = parse(
-			{ role: z.enum(['ADMIN', 'EDITOR', 'VIEWER', 'ACCOUNTANT', 'STAFF']), active: checkbox },
-			data
-		);
+		const input = parse({ active: checkbox }, data);
 		const chosen = Object.fromEntries(
-			areas.map(({ id }) => [id, String(data.get(`area-${id}`) ?? '')])
+			platformApps.map(({ id }) => [id, String(data.get(`app-${id}`) ?? '')])
 		);
-		await updateUser(Number(params.id), input.role, input.active, chosen);
+		await updateUser(Number(params.id), input.active, chosen);
 		redirectWith(cookies, '/reglages/utilisateurs', 'Utilisateur mis à jour.');
 	})
 };

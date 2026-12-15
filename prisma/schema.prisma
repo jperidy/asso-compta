@@ -153,6 +153,8 @@ model User {
   role         Role        @default(VIEWER)
   /// Areas where this user has less than the profile allows, e.g. "banque:read,caisse:none"
   permissions  String      @default("")
+  /// Level on each application, e.g. "caisse:limited,depenses:write"; null until the legacy role and permissions are converted
+  access       String?
   // Working time: DIRECTOR plans it for the team, BOARD reads it all
   timeAccess   String      @default("")
   employee     Employee?

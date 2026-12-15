@@ -5,11 +5,11 @@ import { sessionUser } from '#lib/server/auth';
 import { backupIfDue } from '#lib/server/backup';
 import { isInstalled } from '#lib/server/setup';
 import { sessionCookie } from '#lib/server/session';
-import { requiredAccess } from '#lib/server/access';
+import { limitedAllows, requiredAccess } from '#lib/server/access';
 import { disabledModules, isSetupComplete } from '#lib/server/organization';
 import { forgetMenuCounters, writeCookie } from '#lib/server/services/counters';
 import { isEnabled } from '#lib/domain/modules';
-import { canWrite, levelForPath } from '#lib/domain/permissions';
+import { isAdmin, levelForPath } from '#lib/domain/permissions';
 import { runAs } from '#lib/server/actor';
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -23,18 +23,21 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (!event.locals.user) {
 			redirect(303, (await isInstalled()) ? '/connexion' : '/installation');
 		}
-		const { role } = event.locals.user;
-		if (access === 'admin' && role !== 'ADMIN') error(403, 'Réservé aux administrateurs.');
-		if (access === 'write' && !canWrite(role)) {
-			error(403, 'Votre profil permet uniquement la consultation.');
-		}
-		if (role === 'STAFF' && path === '/') redirect(303, '/temps');
-		const level = levelForPath(role, event.locals.user.permissions, path);
+		const { user } = event.locals;
+		if (access === 'admin' && !isAdmin(user)) error(403, 'Réservé aux administrateurs.');
+		const level = levelForPath(user.access, path);
 		if (level === 'none') error(403, 'Vous n’avez pas accès à cette partie de l’application.');
 		if (access === 'write' && level === 'read') {
 			error(403, 'Vous disposez uniquement de la consultation sur cette partie.');
 		}
-		if (role === 'ADMIN' && !['/bienvenue', '/deconnexion'].includes(path)) {
+		if (
+			access === 'write' &&
+			level === 'limited' &&
+			!limitedAllows(path, event.request.method, event.url.search)
+		) {
+			error(403, 'Votre accès ne permet pas cette action.');
+		}
+		if (isAdmin(user) && !['/bienvenue', '/deconnexion'].includes(path)) {
 			if (!(await isSetupComplete())) redirect(303, '/bienvenue');
 		}
 	}

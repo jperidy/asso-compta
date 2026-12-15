@@ -5,7 +5,7 @@
 	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { roles } from '#lib/domain/labels';
+	import AccessFields from '#lib/components/AccessFields.svelte';
 
 	let { data } = $props();
 </script>
@@ -19,14 +19,11 @@
 <Card>
 	{#if data.mailReady}
 		<Form>
-			<div class="grid items-start gap-4 sm:grid-cols-3">
+			<div class="grid items-start gap-4 sm:grid-cols-2">
 				<Field label="Nom" name="name" placeholder="Prénom Nom" required />
 				<Field label="Adresse e-mail" name="email" type="email" required />
-				<Field label="Profil" name="role" options={Object.entries(roles)} value="EDITOR" />
 			</div>
-			<p class="text-muted text-sm">
-				Administrateur : tout. Saisie : dépenses, devis, factures. Lecture : consultation seule.
-			</p>
+			<AccessFields />
 			<div class={actions}>
 				<Button>Envoyer l’invitation</Button>
 				<Button href="/reglages/utilisateurs" variant="secondary">Annuler</Button>

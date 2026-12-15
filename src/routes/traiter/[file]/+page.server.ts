@@ -9,7 +9,7 @@ export const load = async ({ params, url, locals, cookies }) => {
 	if (!isQueueId(params.file)) error(404, 'Cette liste n’existe pas.');
 	const queue = queues[params.file];
 	const user = locals.user!;
-	if (!canSee(user.role, user.permissions, queue.list)) {
+	if (!canSee(user.access, queue.list)) {
 		error(403, 'Vous n’avez pas accès à cette partie de l’application.');
 	}
 	const skipped = skippedIds(url.searchParams.get('sauf'));

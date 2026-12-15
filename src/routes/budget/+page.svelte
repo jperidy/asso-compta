@@ -14,7 +14,7 @@
 	import { formatDate } from '#lib/domain/dates';
 	import { ebeRoles, isProductRole } from '#lib/domain/landing';
 	import { formatEuros } from '#lib/domain/money';
-	import { canWrite } from '#lib/domain/permissions';
+	import { access } from '#lib/components/access.svelte';
 
 	let { data } = $props();
 
@@ -172,7 +172,7 @@
 			sign={1}
 			sales={{ budgetCents: data.revenueBudget, byActivity: data.revenueByActivity }}
 			current={data.current}
-			editable={canWrite(data.user?.role)}
+			editable={access.write}
 		/>
 		{#if !data.revenueByActivity && data.revenueBudget !== null}
 			<p class="text-muted text-sm">
@@ -189,7 +189,7 @@
 			rows={expenses}
 			sign={-1}
 			current={data.current}
-			editable={canWrite(data.user?.role)}
+			editable={access.write}
 		/>
 		<p><a href="/budget/detail?annee={data.year}" class="print:hidden">Saisir le budget</a></p>
 	</Card>

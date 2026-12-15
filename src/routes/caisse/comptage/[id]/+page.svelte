@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { canWrite } from '#lib/domain/permissions';
+	import { access } from '#lib/components/access.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Confirm from '#lib/components/ui/Confirm.svelte';
@@ -11,7 +11,7 @@
 
 	let { data } = $props();
 	const count = $derived(data.count);
-	const write = $derived(canWrite(data.user?.role));
+	const write = $derived(access.write);
 </script>
 
 <PageHeader back={['/caisse', 'Caisse']} title="Comptage du {formatDate(count.date)}" />

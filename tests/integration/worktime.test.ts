@@ -15,7 +15,6 @@ import {
 	enterDays,
 	proposeAdjustment,
 	saveDays,
-	setTimeAccess,
 	yearOf
 } from '#lib/server/services/worktime';
 import { freshDatabase } from './setup';
@@ -24,12 +23,12 @@ let context: Awaited<ReturnType<typeof freshDatabase>>;
 let employeeId: number;
 let staffId: number;
 
-const user = (email: string, role: 'STAFF' | 'VIEWER') =>
-	db().user.create({ data: { email, name: email, role } });
+const user = (email: string, access: string) =>
+	db().user.create({ data: { email, name: email, access } });
 
 beforeAll(async () => {
 	context = await freshDatabase();
-	staffId = (await user('camille@example.org', 'STAFF')).id;
+	staffId = (await user('camille@example.org', 'equipe:limited')).id;
 	employeeId = (
 		await createEmployee(
 			{ name: 'Camille', userId: staffId, active: true },
@@ -148,7 +147,10 @@ describe('working time', () => {
 });
 
 describe('who sees what', () => {
-	const reader = async (id: number) => (await db().user.findUniqueOrThrow({ where: { id } }))!;
+	const reader = async (id: number) => {
+		const row = await db().user.findUniqueOrThrow({ where: { id } });
+		return { ...row, access: row.access ?? '' };
+	};
 
 	it('lets an employee read and enter their own time only', async () => {
 		const access = await accessOf(await reader(staffId));
@@ -164,25 +166,28 @@ describe('who sees what', () => {
 	});
 
 	it('gives the board a reading and the director everything', async () => {
-		const other = await user('dominique@example.org', 'VIEWER');
+		const other = await user('dominique@example.org', 'depenses:read');
 		expect(await canOpenWorktime(await reader(other.id))).toBe(false);
-		await setTimeAccess(other.id, 'BOARD');
+		await db().user.update({ where: { id: other.id }, data: { access: 'equipe:read' } });
 		let access = await accessOf(await reader(other.id));
 		expect([canReadTime(access, employeeId), canEnterTime(access, employeeId)]).toEqual([
 			true,
 			false
 		]);
-		await setTimeAccess(other.id, 'DIRECTOR');
+		await db().user.update({ where: { id: other.id }, data: { access: 'equipe:write' } });
 		access = await accessOf(await reader(other.id));
 		expect(canEnterTime(access, employeeId)).toBe(true);
 	});
 
 	it('shuts an employee account out of everything else', () => {
-		for (const path of ['/', '/depenses', '/banque', '/contacts', '/budget', '/pieces/1']) {
-			expect(levelForPath('STAFF', '', path), path).toBe('none');
+		for (const path of ['/depenses', '/banque', '/contacts', '/budget']) {
+			expect(levelForPath('equipe:limited', path), path).toBe('none');
 		}
-		for (const path of ['/temps', '/temps/1', '/profil', '/aide']) {
-			expect(levelForPath('STAFF', '', path), path).toBe('read');
+		for (const path of ['/temps', '/temps/1']) {
+			expect(levelForPath('equipe:limited', path), path).toBe('limited');
+		}
+		for (const path of ['/profil', '/aide']) {
+			expect(levelForPath('equipe:limited', path), path).toBe('limited');
 		}
 		expect(requiredAccess('/temps/1', 'POST')).toBe('read');
 	});

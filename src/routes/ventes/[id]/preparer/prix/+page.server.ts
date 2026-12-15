@@ -18,7 +18,7 @@ export const load = async ({ params, locals }) => {
 			minParticipants: sale.minParticipants
 		},
 		done: stepsState(sale),
-		costing: canEstimateCosts(locals.user?.role) ? await costingData(sale.id) : null
+		costing: canEstimateCosts(locals.user) ? await costingData(sale.id) : null
 	};
 };
 

@@ -32,7 +32,7 @@ afterAll(() => context.dispose());
 
 describe('external sales on the dashboard', () => {
 	it('lists what is left to pay apart from the invoices to collect', async () => {
-		const data = await dashboard('2027-06-01', 'ADMIN');
+		const data = await dashboard('2027-06-01', { access: 'administration:write' });
 		expect(data.toCollect).toEqual([]);
 		expect(data.externalOpen.map((s) => [s.externalRef, s.remainingCents])).toEqual([
 			['C1', 10000]

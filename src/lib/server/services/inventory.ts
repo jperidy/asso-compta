@@ -3,6 +3,7 @@ import {
 	dueSoonDays,
 	countOperations,
 	dueStatus,
+	missingDetails,
 	operationStatus,
 	type Operation,
 	shareOf,
@@ -876,3 +877,24 @@ export const importInventory = (
 		},
 		{ timeout: 120000 }
 	);
+
+/** The records to complete, in the order of the list, without those set aside for now */
+export async function incompleteEquipment(skipped: number[] = []) {
+	const items = await listEquipment();
+	return items
+		.map((item) => ({ item, missing: missingDetails(item) }))
+		.filter(({ item, missing }) => missing.length > 0 && !skipped.includes(item.id));
+}
+
+export async function fillEquipment(id: number, input: { serialNumber: string; photo?: File }) {
+	if (!input.serialNumber.trim() && !input.photo) {
+		throw new BusinessError('Indiquez le numéro de série ou ajoutez une photo.');
+	}
+	if (input.serialNumber.trim()) {
+		await db().equipment.update({
+			where: { id },
+			data: { serialNumber: input.serialNumber.trim() }
+		});
+	}
+	if (input.photo) await setPhoto(id, input.photo);
+}

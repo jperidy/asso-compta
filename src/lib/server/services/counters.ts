@@ -3,6 +3,7 @@ import { countOpen } from './bank';
 import { cashBook } from './cash';
 import { upcomingOperations } from './inventory';
 import { groupOperations } from '#lib/domain/inventory';
+import { canSee } from '#lib/domain/permissions';
 
 /** What waits for someone behind each entry of the menu, by the link it points to */
 export async function menuCounters() {
@@ -43,3 +44,9 @@ export async function cachedMenuCounters(since = 0) {
 export const forgetMenuCounters = () => {
 	remembered = null;
 };
+
+/** The counters of the entries a person may open: the others tell nothing they should know */
+export async function countersFor(access: string, since = 0) {
+	const all = await cachedMenuCounters(since);
+	return Object.fromEntries(Object.entries(all).filter(([href]) => canSee(access, href)));
+}

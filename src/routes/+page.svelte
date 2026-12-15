@@ -24,8 +24,7 @@
 	const apps = $derived(appsOf(data.user, context));
 	const waiting = $derived(countersByApp(data.counters));
 	const quick = $derived(shortcutsFor(data.user, context).slice(0, 4));
-	const levelOf = (path: string) =>
-		data.user ? levelForPath(data.user.role, data.user.permissions, path) : 'none';
+	const levelOf = (path: string) => (data.user ? levelForPath(data.user.access, path) : 'none');
 	const seen = (path: string) => levelOf(path.split('?')[0]!) !== 'none';
 	const bankOn = $derived(isEnabled('/banque', data.disabledModules) && seen('/banque'));
 	const bankOpen = $derived(bankOn ? data.bankOpen : 0);

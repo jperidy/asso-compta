@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAdmin } from '#lib/domain/permissions';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
@@ -15,7 +16,7 @@
 	description="Les écritures saisies à la main : régularisations de fin d’année, affectation du résultat, corrections."
 />
 
-{#if data.user?.role === 'ADMIN'}
+{#if isAdmin(data.user)}
 	<div><Button href="/exports/od/nouvelle">Saisir une écriture</Button></div>
 {/if}
 

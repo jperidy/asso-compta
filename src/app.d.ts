@@ -1,5 +1,3 @@
-import type { Role } from '#lib/server/generated/prisma/client';
-
 declare global {
 	namespace App {
 		interface Locals {
@@ -7,8 +5,7 @@ declare global {
 				id: number;
 				email: string;
 				name: string;
-				role: Role;
-				permissions: string;
+				access: string;
 				timeAccess: string;
 			} | null;
 		}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	missingDetails,
 	acquisitionYears,
 	countOperations,
 	depreciation,
@@ -157,5 +158,19 @@ describe('operations to do', () => {
 		expect(acquisitionYears(['', '2024-03-01'])).toBe('2024');
 		expect(acquisitionYears(['2025-01-01', '2021-06-01', '2025-09-01'])).toBe('2021 – 2025');
 		expect(acquisitionYears([])).toBe('');
+	});
+});
+
+describe('records to complete', () => {
+	it('lists what is missing, nothing for an item that left', () => {
+		expect(missingDetails({ serialNumber: '', photoId: null, state: 'IN_SERVICE' })).toEqual([
+			'numéro de série',
+			'photo'
+		]);
+		expect(missingDetails({ serialNumber: ' 123 ', photoId: null, state: 'IN_SERVICE' })).toEqual([
+			'photo'
+		]);
+		expect(missingDetails({ serialNumber: '1', photoId: 4, state: 'IN_SERVICE' })).toEqual([]);
+		expect(missingDetails({ serialNumber: '', photoId: null, state: 'DISPOSED' })).toEqual([]);
 	});
 });

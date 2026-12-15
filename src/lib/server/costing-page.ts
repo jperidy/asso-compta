@@ -86,7 +86,11 @@ export async function costingData(saleId?: number) {
 	};
 }
 
-export async function saveSubmittedCosting(saleId: number, data: FormData, role?: string) {
-	if (!canEstimateCosts(role) || !data.has('equipmentDays')) return;
+export async function saveSubmittedCosting(
+	saleId: number,
+	data: FormData,
+	user?: { access: string } | null
+) {
+	if (!canEstimateCosts(user) || !data.has('equipmentDays')) return;
 	await saveCosting(saleId, await readCosting(data));
 }

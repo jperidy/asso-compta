@@ -47,7 +47,8 @@ const long = {
 	Loan: { label: 'VarChar(500)', notes: 'VarChar(2000)' },
 	AccountantReview: { remark: 'VarChar(500)' },
 	ExpenseDraft: { label: 'VarChar(500)', refusalReason: 'VarChar(500)' },
-	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' }
+	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' },
+	User: { access: 'VarChar(500)' }
 };
 
 export function mysqlSchema(source) {

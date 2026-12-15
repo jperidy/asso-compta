@@ -4,10 +4,11 @@ import { db } from '../db';
 import { countOpen } from './bank';
 import { reminders, settledCents } from '#lib/domain/agreements';
 import { cashBook, cashControls } from './cash';
+import { isAdmin } from '#lib/domain/permissions';
 import { integrityReport } from './integrity';
 import { upcomingOperations } from './inventory';
 
-export async function dashboard(now = today(), role?: string) {
+export async function dashboard(now = today(), user?: { access: string } | null) {
 	const organization = await db().organization.findUnique({ where: { id: 1 } });
 	const [toPay, toCollect, drafts, quotes, toReview, missingFiles] = await Promise.all([
 		db().purchase.findMany({
@@ -111,7 +112,7 @@ export async function dashboard(now = today(), role?: string) {
 		quotes,
 		toReview,
 		missingFiles,
-		integrityErrors: role === 'ADMIN' ? (await integrityReport()).errors : 0,
+		integrityErrors: isAdmin(user) ? (await integrityReport()).errors : 0,
 		soon: addDays(now, 7),
 		today: now
 	};

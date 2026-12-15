@@ -1,3 +1,4 @@
+import { isAdmin } from '#lib/domain/permissions';
 import { error } from '@sveltejs/kit';
 import { ZodError } from 'zod';
 import { today } from '#lib/domain/dates';
@@ -19,15 +20,15 @@ import { db } from '#lib/server/db';
 import { attach } from '#lib/server/services/attachments';
 import { recordManualEntry } from '#lib/server/services/manual-entries';
 
-const admin = (role?: string) => {
-	if (role !== 'ADMIN') error(403, 'Réservé aux administrateurs.');
+const admin = (user?: { access: string } | null) => {
+	if (!isAdmin(user)) error(403, 'Réservé aux administrateurs.');
 };
 
 const startRows = 4;
 const maximumRows = 40;
 
 export const load = async ({ url, locals }) => {
-	admin(locals.user?.role);
+	admin(locals.user);
 	const accounts = await db().account.findMany({
 		where: { active: true },
 		select: { code: true, label: true },
@@ -74,7 +75,7 @@ function readRows(data: FormData) {
 
 export const actions = {
 	default: action(async (data, { locals, cookies }) => {
-		admin(locals.user?.role);
+		admin(locals.user);
 		if (data.get('intent') === 'more') {
 			let count = 0;
 			while (data.has(`account_${count}`)) count += 1;

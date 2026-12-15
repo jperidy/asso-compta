@@ -7,10 +7,10 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatDate } from '#lib/domain/dates';
-	import { canWrite } from '#lib/domain/permissions';
+	import { access } from '#lib/components/access.svelte';
 
 	let { data } = $props();
-	const write = $derived(canWrite(data.user?.role));
+	const write = $derived(access.contribute);
 </script>
 
 <PageHeader

@@ -1644,16 +1644,13 @@ test('plans, records and checks the working time once the module is enabled', as
 
 	await page.goto(`${sheet}/contrat`);
 	await accessible();
-	await page.goto('/temps/acces');
-	await accessible();
 
 	await page.setViewportSize({ width: 320, height: 700 });
 	for (const path of [
 		'/temps?annee=2027',
 		`${sheet}?annee=2027`,
 		`${sheet}?vue=semaine`,
-		`${sheet}?vue=mois`,
-		'/temps/acces'
+		`${sheet}?vue=mois`
 	]) {
 		await page.goto(path);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(320);
@@ -1727,6 +1724,9 @@ test('invites only once e-mail is configured', async () => {
 	await page.goto('/reglages/utilisateurs');
 	await page.getByRole('link', { name: 'Inviter une personne' }).click();
 	await expect(button('Envoyer l’invitation')).toBeVisible();
+	await expect(page.getByLabel('Caisse', { exact: true })).toHaveValue('none');
+	await page.getByRole('checkbox', { name: /Accueil/ }).check();
+	await expect(page.getByLabel('Caisse', { exact: true })).toHaveValue('limited');
 	await accessible();
 });
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { canWrite } from '#lib/domain/permissions';
+	import { access } from '#lib/components/access.svelte';
 	import YearSelect from '#lib/components/YearSelect.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -14,7 +14,7 @@
 
 	let { data } = $props();
 
-	const write = $derived(canWrite(data.user?.role));
+	const write = $derived(access.write);
 	const rows = [
 		['Investissements (matériel amorti)', 'assetCents'],
 		['Petit matériel (charges)', 'expenseCents'],

@@ -394,12 +394,12 @@ describe('price control', () => {
 		const data = new FormData();
 		data.set('equipmentDays', '');
 		data.set('travel', '12,50');
-		await saveSubmittedCosting(quote.id, data, 'VIEWER');
+		await saveSubmittedCosting(quote.id, data, { access: 'ventes:read' });
 		expect((await costingData(quote.id)).input?.expenses.travel).toBe(0);
-		await saveSubmittedCosting(quote.id, data, 'EDITOR');
+		await saveSubmittedCosting(quote.id, data, { access: 'ventes:write' });
 		expect((await costingData(quote.id)).input?.expenses).toMatchObject({ fuel: 0, travel: 1250 });
 		data.set('travel', '20');
-		await saveSubmittedCosting(quote.id, data, 'ADMIN');
+		await saveSubmittedCosting(quote.id, data, { access: 'administration:write,ventes:write' });
 		expect((await costingData(quote.id)).input?.expenses.travel).toBe(2000);
 	});
 });

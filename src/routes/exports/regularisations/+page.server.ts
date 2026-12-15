@@ -1,3 +1,4 @@
+import { isAdmin } from '#lib/domain/permissions';
 import { error } from '@sveltejs/kit';
 import { action, id, parse, text } from '#lib/server/forms';
 import { listFiscalYears } from '#lib/server/services/ledger';
@@ -11,20 +12,20 @@ export const load = async ({ url }) => {
 	return { years, ...(await proposeCutoff(year.id)) };
 };
 
-const admin = (role?: string) => {
-	if (role !== 'ADMIN') error(403, 'Réservé aux administrateurs.');
+const admin = (user?: { access: string } | null) => {
+	if (!isAdmin(user)) error(403, 'Réservé aux administrateurs.');
 };
 
 export const actions = {
 	post: action(async (data, { locals }) => {
-		admin(locals.user?.role);
+		admin(locals.user);
 		const { year } = parse({ year: id }, data);
 		const keys = data.getAll('key').map((key) => text.parse(key));
 		const count = await postCutoff(year, keys);
 		return { done: `${count} lignes régularisées, avec leur extourne à l’ouverture.` };
 	}),
 	cancel: action(async (data, { locals }) => {
-		admin(locals.user?.role);
+		admin(locals.user);
 		const { year } = parse({ year: id }, data);
 		await cancelCutoff(year);
 		return { done: 'Régularisations annulées.' };

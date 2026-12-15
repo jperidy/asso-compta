@@ -8,7 +8,6 @@
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import { appOf, currentTab } from '#lib/domain/apps';
 	import { appsOf, countersByApp } from '#lib/domain/platform';
-	import { roles } from '#lib/domain/labels';
 
 	let { data, children } = $props();
 
@@ -165,7 +164,6 @@
 					>
 						<p class="text-sm">
 							<strong class="block">{data.user!.name}</strong>
-							<span class="text-muted">{roles[data.user!.role]}</span>
 						</p>
 						<a
 							href="/profil"

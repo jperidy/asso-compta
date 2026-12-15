@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { actions } from '#lib/components/ui/styles';
-	import { canWrite } from '#lib/domain/permissions';
+	import { access } from '#lib/components/access.svelte';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -15,7 +15,7 @@
 
 	let { data } = $props();
 	const agreement = $derived(data.agreement);
-	const write = $derived(canWrite(data.user?.role));
+	const write = $derived(access.write);
 	const base = $derived(`/conventions/${agreement.id}`);
 	const left = $derived(Math.max(0, agreement.amountCents - data.settledCents));
 </script>

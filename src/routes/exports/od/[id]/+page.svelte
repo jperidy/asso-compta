@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAdmin } from '#lib/domain/permissions';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -10,7 +11,7 @@
 
 	let { data } = $props();
 	const entry = $derived(data.entry);
-	const admin = $derived(data.user?.role === 'ADMIN');
+	const admin = $derived(isAdmin(data.user));
 </script>
 
 <PageHeader title={entry.label} back={['/exports/od', 'Opérations diverses']} />

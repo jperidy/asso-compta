@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAdmin } from '#lib/domain/permissions';
 	import SaleStatus from '#lib/components/SaleStatus.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -18,7 +19,7 @@
 	let { data } = $props();
 	const quotes = $derived(data.kind === 'QUOTE');
 	const importing = $derived(
-		data.user?.role === 'ADMIN' && isEnabled('/ventes/import', data.disabledModules)
+		isAdmin(data.user) && isEnabled('/ventes/import', data.disabledModules)
 	);
 	const type = $derived(quotes ? 'devis' : 'factures');
 </script>

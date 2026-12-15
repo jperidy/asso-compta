@@ -3,8 +3,7 @@ import { isEnabled } from './modules';
 import { canSee, levelForPath, type Level } from './permissions';
 
 export interface PlatformUser {
-	role: string;
-	permissions: string;
+	access: string;
 }
 
 export interface PlatformContext {
@@ -19,8 +18,7 @@ export function canOpen(user: PlatformUser | null, context: PlatformContext, hre
 	if (!isEnabled(path, context.disabledModules)) return false;
 	if (path === '/archives' && !context.hasArchives) return false;
 	if (path === '/temps' && !context.worktime) return false;
-	if (path.startsWith('/reglages')) return user?.role === 'ADMIN';
-	return user ? canSee(user.role, user.permissions, path) : false;
+	return user ? canSee(user.access, path) : false;
 }
 
 export const appsOf = (user: PlatformUser | null, context: PlatformContext): OpenApp[] =>
@@ -53,13 +51,13 @@ export const shortcuts: Shortcut[] = [
 	{ href: '/banque/importer', label: 'Importer un relevé', needs: 'write' }
 ];
 
-/** Shortcuts the person may follow; only the staff account keeps the hours one, as it is their whole use */
+/** Shortcuts the person may follow; the hours one only for those who enter their own hours */
 export function shortcutsFor(user: PlatformUser | null, context: PlatformContext) {
 	if (!user) return [];
 	return shortcuts.filter((shortcut) => {
 		if (!canOpen(user, context, shortcut.href)) return false;
-		const level = levelForPath(user.role, user.permissions, shortcut.href.split('?')[0]!);
+		const level = levelForPath(user.access, shortcut.href.split('?')[0]!);
 		if (level !== 'write' && shortcut.needs === 'write') return false;
-		return shortcut.href !== '/temps' || user.role === 'STAFF';
+		return shortcut.href !== '/temps' || level === 'limited';
 	});
 }

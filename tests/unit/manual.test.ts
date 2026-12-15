@@ -30,9 +30,12 @@ describe('user manual', () => {
 	});
 
 	it('offers only the links the reader may follow', () => {
-		const admin = { role: 'ADMIN', permissions: '' };
-		const editor = { role: 'EDITOR', permissions: 'budget:none,banque:read' };
-		const viewer = { role: 'VIEWER', permissions: '' };
+		const admin = {
+			access:
+				'administration:write,depenses:write,ventes:write,tresorerie:write,budget:write,materiel:write'
+		};
+		const editor = { access: 'depenses:write,ventes:write,tresorerie:read' };
+		const viewer = { access: 'depenses:read' };
 		const add = { href: '/depenses/nouvelle', write: true };
 		expect(canFollow(admin, [], { href: '/reglages/ouverture' })).toBe(true);
 		expect(canFollow(editor, [], { href: '/reglages/ouverture' })).toBe(false);

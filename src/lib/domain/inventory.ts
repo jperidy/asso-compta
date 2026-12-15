@@ -305,3 +305,16 @@ export function findInvoices<T extends Invoice>(
 				b.date.localeCompare(a.date)
 		);
 }
+
+/** What a record still lacks to be complete: a person on the floor can fill these in */
+export function missingDetails(item: {
+	serialNumber: string;
+	photoId: number | null;
+	state: string;
+}) {
+	if (item.state === 'DISPOSED') return [];
+	return [
+		...(item.serialNumber.trim() ? [] : ['numéro de série']),
+		...(item.photoId === null ? ['photo'] : [])
+	];
+}

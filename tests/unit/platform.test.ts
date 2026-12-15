@@ -1,25 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { accessTemplates, serializeAccess } from '#lib/domain/permissions';
 import { appsOf, canOpen, countersByApp, shortcutsFor } from '#lib/domain/platform';
 
 const context = { disabledModules: [] as string[], hasArchives: true, worktime: true };
-const editor = { role: 'EDITOR', permissions: '' };
+const editor = {
+	access: serializeAccess(accessTemplates.find((t) => t.id === 'direction')!.levels)
+};
+const admin = { access: serializeAccess(accessTemplates[0]!.levels) };
 
 describe('platform', () => {
 	it('opens every application but the administration to an editor', () => {
 		const ids = appsOf(editor, context).map((app) => app.id);
 		expect(ids).toContain('tresorerie');
 		expect(ids).not.toContain('administration');
-		expect(appsOf({ role: 'ADMIN', permissions: '' }, context).map((app) => app.id)).toContain(
-			'administration'
-		);
+		expect(appsOf(admin, context).map((app) => app.id)).toContain('administration');
 	});
 
 	it('follows the areas refused to a person', () => {
-		const ids = appsOf({ role: 'EDITOR', permissions: 'banque:none,caisse:none,emprunts:none' }, context).map(
-			(app) => app.id
-		);
-		expect(ids).not.toContain('tresorerie');
-		expect(ids).toContain('depenses');
+		const ids = appsOf({ access: 'depenses:write,ventes:write' }, context).map((app) => app.id);
+		expect(ids).toEqual(['depenses', 'ventes']);
 	});
 
 	it('hides what a disabled module or an empty archive holds', () => {
@@ -32,14 +31,14 @@ describe('platform', () => {
 	});
 
 	it('gives an employee account the team application only', () => {
-		const staff = { role: 'STAFF', permissions: '' };
+		const staff = { access: 'equipe:limited' };
 		expect(appsOf(staff, context).map((app) => app.id)).toEqual(['equipe']);
 		expect(appsOf(staff, { ...context, worktime: false })).toEqual([]);
 		expect(shortcutsFor(staff, context).map((s) => s.label)).toEqual(['Saisir mes heures']);
 	});
 
 	it('offers no writing shortcut to a read-only profile', () => {
-		const viewer = { role: 'VIEWER', permissions: '' };
+		const viewer = { access: 'depenses:read,ventes:read,tresorerie:read' };
 		expect(shortcutsFor(viewer, context)).toEqual([]);
 		expect(shortcutsFor(editor, context).map((s) => s.label)).toContain('Ajouter une dépense');
 		expect(shortcutsFor(null, context)).toEqual([]);

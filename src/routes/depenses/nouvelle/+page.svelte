@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { access } from '#lib/components/access.svelte';
 	import { actions } from '#lib/components/ui/styles';
 	import PaymentFields from '#lib/components/PaymentFields.svelte';
 	import PurchaseForm from '#lib/components/PurchaseForm.svelte';
@@ -58,8 +59,10 @@
 		</div>
 	</Card>
 	<div class={actions}>
-		<Button>Enregistrer la dépense</Button>
-		<Button variant="secondary" formaction="?/draft" formnovalidate>Garder en brouillon</Button>
+		{#if access.write}<Button>Enregistrer la dépense</Button>{/if}
+		<Button variant={access.write ? 'secondary' : 'primary'} formaction="?/draft" formnovalidate>
+			{access.write ? 'Garder en brouillon' : 'Proposer la dépense'}
+		</Button>
 	</div>
 </Form>
 {#if data.draft}

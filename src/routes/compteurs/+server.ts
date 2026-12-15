@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { cachedMenuCounters, writeCookie } from '#lib/server/services/counters';
+import { countersFor, writeCookie } from '#lib/server/services/counters';
 
-export const GET = async ({ cookies }) =>
-	json(await cachedMenuCounters(Number(cookies.get(writeCookie)) || 0));
+export const GET = async ({ cookies, locals }) =>
+	json(await countersFor(locals.user?.access ?? '', Number(cookies.get(writeCookie)) || 0));

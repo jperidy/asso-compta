@@ -1,3 +1,4 @@
+import { levelOnApp } from '#lib/domain/permissions';
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
 import {
 	CellError,
@@ -25,8 +26,7 @@ import { BusinessError } from '../errors';
 export interface Reader {
 	id: number;
 	name: string;
-	role: string;
-	timeAccess: string;
+	access: string;
 }
 
 export interface Access {
@@ -39,13 +39,11 @@ export interface Access {
 }
 
 export async function accessOf(user: Reader): Promise<Access> {
-	const director = user.role === 'ADMIN' || user.timeAccess === 'DIRECTOR';
-	const own = await db().employee.findUnique({ where: { userId: user.id } });
-	return {
-		director,
-		board: director || user.timeAccess === 'BOARD',
-		employeeId: own?.id ?? null
-	};
+	const level = levelOnApp(user.access, 'equipe');
+	const director = level === 'write';
+	const own =
+		level === 'none' ? null : await db().employee.findUnique({ where: { userId: user.id } });
+	return { director, board: director || level === 'read', employeeId: own?.id ?? null };
 }
 
 export async function canOpenWorktime(user: Reader) {
@@ -411,17 +409,10 @@ export async function accounts() {
 		orderBy: { name: 'asc' },
 		include: { employee: true }
 	});
-	return users.map(({ id, name, email, role, timeAccess, employee }) => ({
+	return users.map(({ id, name, email, employee }) => ({
 		id,
 		name,
 		email,
-		role,
-		timeAccess,
 		employeeName: employee?.name ?? ''
 	}));
-}
-
-export async function setTimeAccess(userId: number, timeAccess: string) {
-	if (!['', 'BOARD', 'DIRECTOR'].includes(timeAccess)) throw new BusinessError('Choix inconnu.');
-	await db().user.update({ where: { id: userId }, data: { timeAccess } });
 }

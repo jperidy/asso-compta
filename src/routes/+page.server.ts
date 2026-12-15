@@ -1,3 +1,26 @@
+import { canSee } from '#lib/domain/permissions';
 import { dashboard } from '#lib/server/services/dashboard';
 
-export const load = ({ locals }) => dashboard(undefined, locals.user?.role);
+/** The home page is built from every file: what a person may not open is not sent to them either */
+export const load = async ({ locals }) => {
+	const data = await dashboard(undefined, locals.user);
+	const access = locals.user?.access ?? '';
+	const sees = (path: string) => canSee(access, path);
+	return {
+		...data,
+		toPay: sees('/depenses') ? data.toPay : [],
+		toReview: sees('/depenses') ? data.toReview : [],
+		missingFiles: sees('/depenses') ? data.missingFiles : [],
+		toCollect: sees('/ventes') ? data.toCollect : [],
+		externalOpen: sees('/ventes') ? data.externalOpen : [],
+		drafts: sees('/ventes') ? data.drafts : [],
+		quotes: sees('/ventes') ? data.quotes : [],
+		cashToJustify: sees('/caisse') ? data.cashToJustify : [],
+		cashPending: sees('/caisse') ? data.cashPending : [],
+		cashLate: sees('/caisse') ? data.cashLate : 0,
+		bankOpen: sees('/banque') ? data.bankOpen : 0,
+		bankStale: sees('/banque') ? data.bankStale : null,
+		operations: sees('/inventaire') ? data.operations : [],
+		agreementReminders: sees('/conventions') ? data.agreementReminders : []
+	};
+};

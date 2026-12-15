@@ -12,6 +12,8 @@ export interface PlatformApp {
 	icon: string;
 	/** Pages that belong to the application, by prefix; the longest prefix wins across applications */
 	owns: string[];
+	/** What the limited access means here; absent when the application has none */
+	limited?: string;
 	/** The pages offered as tabs, in order; the first one opens the application */
 	tabs: AppTab[];
 }
@@ -19,6 +21,7 @@ export interface PlatformApp {
 export const platformApps: PlatformApp[] = [
 	{
 		id: 'caisse',
+		limited: 'Encaisser, compter et clôturer, sans modifier les produits ni les prix',
 		label: 'Caisse',
 		description: 'Encaisser, clôturer la journée, compter les espèces',
 		icon: 'wallet',
@@ -32,6 +35,7 @@ export const platformApps: PlatformApp[] = [
 	},
 	{
 		id: 'depenses',
+		limited: 'Proposer une dépense, sans la valider',
 		label: 'Dépenses',
 		description: 'Factures fournisseurs, notes de frais, justificatifs',
 		icon: 'receipt',
@@ -57,6 +61,7 @@ export const platformApps: PlatformApp[] = [
 	},
 	{
 		id: 'adhesions',
+		limited: 'Ajouter et corriger, sans supprimer',
 		label: 'Adhésions',
 		description: 'Cotisations et reçus fiscaux',
 		icon: 'card',
@@ -116,6 +121,7 @@ export const platformApps: PlatformApp[] = [
 	},
 	{
 		id: 'materiel',
+		limited: 'Compléter les fiches et marquer une tâche faite, sans créer ni supprimer',
 		label: 'Matériel',
 		description: 'Inventaire, maintenances, valeurs',
 		icon: 'box',
@@ -129,6 +135,7 @@ export const platformApps: PlatformApp[] = [
 	},
 	{
 		id: 'equipe',
+		limited: 'Saisir ses propres heures seulement',
 		label: 'Équipe',
 		description: 'Mes heures, planning, contrats',
 		icon: 'calendar',
@@ -137,6 +144,7 @@ export const platformApps: PlatformApp[] = [
 	},
 	{
 		id: 'partenaires',
+		limited: 'Ajouter et corriger un contact, sans supprimer',
 		label: 'Partenaires',
 		description: 'Contacts, conventions et subventions',
 		icon: 'users',

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { actions } from '#lib/components/ui/styles';
-	import { canWrite } from '#lib/domain/permissions';
+	import { access } from '#lib/components/access.svelte';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import PaymentList from '#lib/components/PaymentList.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -15,7 +15,7 @@
 
 	let { data } = $props();
 	const purchase = $derived(data.purchase);
-	const write = $derived(canWrite(data.user?.role));
+	const write = $derived(access.write);
 	const editable = $derived(write && !purchase.cancelledAt);
 	const base = $derived(`/depenses/${purchase.id}`);
 	const left = $derived(remainingOf(purchase.amountCents, purchase.invoicePayments));

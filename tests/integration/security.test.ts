@@ -1,3 +1,4 @@
+import { isAdmin } from '#lib/domain/permissions';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { canEstimateCosts, requiredAccess } from '#lib/server/access';
 import { login, logout, sessionUser, verifyPassword } from '#lib/server/auth';
@@ -58,7 +59,7 @@ afterAll(() => context.dispose());
 describe('authentication', () => {
 	it('opens and closes sessions', async () => {
 		const token = await login('Admin@example.org', 'correct horse battery');
-		expect((await sessionUser(token))?.role).toBe('ADMIN');
+		expect(isAdmin(await sessionUser(token))).toBe(true);
 		await logout(token);
 		expect(await sessionUser(token)).toBeNull();
 		expect(await verifyPassword('x', 'broken')).toBe(false);
@@ -98,12 +99,14 @@ describe('authentication', () => {
 		for (const path of ['/reglages/axe', '/reglages/verrouillage', '/reglages/ouverture']) {
 			expect(requiredAccess(path, 'POST')).toBe('admin');
 		}
-		expect(['ADMIN', 'EDITOR', 'VIEWER', undefined].map(canEstimateCosts)).toEqual([
-			true,
-			true,
-			false,
-			false
-		]);
+		expect(
+			[
+				{ access: 'ventes:write' },
+				{ access: 'ventes:limited' },
+				{ access: 'ventes:read' },
+				null
+			].map((user) => canEstimateCosts(user))
+		).toEqual([true, false, false, false]);
 	});
 
 	it('cannot be installed twice', async () => {
@@ -119,7 +122,7 @@ describe('invitations and passwords', () => {
 	it('refuses to invite while e-mail is not configured', async () => {
 		expect(await isMailConfigured()).toBe(false);
 		await expect(
-			users.inviteUser({ name: 'a', email: 'a@b.fr', role: 'VIEWER' }, origin)
+			users.inviteUser({ name: 'a', email: 'a@b.fr', access: { depenses: 'read' } }, origin)
 		).rejects.toThrow(/Configurez/);
 	});
 
@@ -127,7 +130,7 @@ describe('invitations and passwords', () => {
 		await saveMailSettings(settings);
 		await saveMailSettings({ ...settings, password: '' });
 		expect(await organizationView()).not.toHaveProperty('smtpPassword');
-		await users.inviteUser({ name: 'Ana', email: 'A@b.fr', role: 'VIEWER' }, origin);
+		await users.inviteUser({ name: 'Ana', email: 'A@b.fr', access: { depenses: 'read' } }, origin);
 		expect(mail.transport).toHaveBeenLastCalledWith(
 			expect.objectContaining({ auth: { user: 'robot', pass: 'smtp-secret' } })
 		);
@@ -149,17 +152,22 @@ describe('invitations and passwords', () => {
 	});
 
 	it('expires links and keeps one active administrator', async () => {
-		await users.inviteUser({ name: 'Bo', email: 'bo@b.fr', role: 'ADMIN' }, origin);
+		await users.inviteUser(
+			{ name: 'Bo', email: 'bo@b.fr', access: { administration: 'write' } },
+			origin
+		);
 		await db().userToken.updateMany({ data: { expiresAt: new Date(0) } });
 		expect(await users.tokenUser(lastToken())).toBeNull();
 		const admin = (await users.listUsers()).find((u) => u.email === 'admin@example.org')!;
-		await expect(users.updateUser(admin.id, 'VIEWER', true)).rejects.toThrow(/administrateur/);
+		await expect(users.updateUser(admin.id, true, { depenses: 'read' })).rejects.toThrow(
+			/administrateur/
+		);
 		await expect(
-			users.inviteUser({ name: 'x', email: admin.email, role: 'VIEWER' }, origin)
+			users.inviteUser({ name: 'x', email: admin.email, access: { depenses: 'read' } }, origin)
 		).rejects.toThrow(/utilisée/);
 		const pending = (await users.listUsers()).find((u) => u.email === 'bo@b.fr')!;
 		expect(pending.pending).toBe(true);
-		await users.updateUser(pending.id, 'EDITOR', false);
+		await users.updateUser(pending.id, false, { depenses: 'write' });
 	});
 });
 

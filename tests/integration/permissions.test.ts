@@ -23,33 +23,47 @@ beforeAll(async () => {
 });
 afterAll(() => context.dispose());
 
-describe('user permissions', () => {
-	it('stores only the exceptions and gives them to the session', async () => {
-		await users.updateUser(userId, 'EDITOR', true, {
+describe('user access', () => {
+	it('stores the levels by application and gives them to the session', async () => {
+		await users.updateUser(userId, true, {
 			depenses: 'write',
-			banque: 'read',
-			caisse: 'none'
+			tresorerie: 'read',
+			caisse: 'limited',
+			budget: 'none'
 		});
 		const stored = await db().user.findUniqueOrThrow({ where: { id: userId } });
-		expect(stored.permissions).toBe('banque:read,caisse:none');
+		expect(stored.access).toBe('caisse:limited,depenses:write,tresorerie:read');
 		const session = await sessionUser(await login('saisie@example.org', 'a long enough password'));
-		expect(session?.permissions).toBe('banque:read,caisse:none');
-		expect(levelForPath(session!.role, session!.permissions, '/caisse/export')).toBe('none');
-		expect(levelForPath(session!.role, session!.permissions, '/banque/operations')).toBe('read');
-		expect(levelForPath(session!.role, session!.permissions, '/depenses/nouvelle')).toBe('write');
+		expect(session?.access).toBe('caisse:limited,depenses:write,tresorerie:read');
+		expect(levelForPath(session!.access, '/budget')).toBe('none');
+		expect(levelForPath(session!.access, '/banque/operations')).toBe('read');
+		expect(levelForPath(session!.access, '/depenses/nouvelle')).toBe('write');
+		expect(levelForPath(session!.access, '/comptoir')).toBe('limited');
 	});
 
-	it('forgets the exceptions that a lower profile makes useless', async () => {
-		await users.updateUser(userId, 'VIEWER', true, { banque: 'read', depenses: 'write' });
+	it('gives reading where an application has no limited access', async () => {
+		await users.updateUser(userId, true, { tresorerie: 'limited', depenses: 'limited' });
 		const stored = await db().user.findUniqueOrThrow({ where: { id: userId } });
-		expect(stored.permissions).toBe('');
+		expect(stored.access).toBe('depenses:limited,tresorerie:read');
 	});
 
-	it('gives the accountant profile read access only', async () => {
-		await users.updateUser(userId, 'ACCOUNTANT', true, {});
-		const session = await db().user.findUniqueOrThrow({ where: { id: userId } });
-		expect(session.role).toBe('ACCOUNTANT');
-		expect(levelForPath(session.role, session.permissions, '/exports')).toBe('read');
-		expect(levelForPath(session.role, session.permissions, '/depenses/nouvelle')).toBe('read');
+	it('converts the legacy role and permissions once, at the first session', async () => {
+		const legacy = await db().user.create({
+			data: {
+				email: 'ancien@example.org',
+				name: 'Ancien',
+				role: 'ACCOUNTANT',
+				permissions: 'banque:none',
+				passwordHash: await hashPassword('a long enough password')
+			}
+		});
+		expect(legacy.access).toBeNull();
+		const session = await sessionUser(await login('ancien@example.org', 'a long enough password'));
+		expect(levelForPath(session!.access, '/exports')).toBe('read');
+		expect(levelForPath(session!.access, '/depenses/nouvelle')).toBe('read');
+		expect(levelForPath(session!.access, '/banque')).toBe('none');
+		expect((await db().user.findUniqueOrThrow({ where: { id: legacy.id } })).access).toBe(
+			session!.access
+		);
 	});
 });

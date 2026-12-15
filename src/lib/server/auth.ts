@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { db } from './db';
+import { legacyAccess } from '#lib/domain/legacy-access';
 import { BusinessError } from './errors';
 
 const derive = promisify(scrypt) as (
@@ -84,14 +85,37 @@ export async function login(email: string, password: string) {
 	return token;
 }
 
+/** The access of an account: as stored, or converted once from the legacy role and permissions */
+export async function accessOfAccount(user: {
+	id: number;
+	role: string;
+	permissions: string;
+	timeAccess: string;
+	access: string | null;
+}) {
+	if (user.access !== null) return user.access;
+	const employee = await db().employee.findUnique({
+		where: { userId: user.id },
+		select: { id: true }
+	});
+	const access = legacyAccess({
+		role: user.role,
+		permissions: user.permissions,
+		timeAccess: user.timeAccess,
+		hasEmployee: employee !== null
+	});
+	await db().user.updateMany({ where: { id: user.id, access: null }, data: { access } });
+	return access;
+}
+
 export async function sessionUser(token: string) {
 	const session = await db().session.findUnique({
 		where: { tokenHash: digest(token) },
 		include: { user: true }
 	});
 	if (!session || session.expiresAt < new Date() || !session.user.active) return null;
-	const { id, email, name, role, permissions, timeAccess } = session.user;
-	return { id, email, name, role, permissions, timeAccess };
+	const { id, email, name, timeAccess } = session.user;
+	return { id, email, name, access: await accessOfAccount(session.user), timeAccess };
 }
 
 export const logout = (token: string) =>

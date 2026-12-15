@@ -25,7 +25,7 @@ export const load = async ({ params, locals }) => {
 		axis: await axisChoices(),
 		discountBasisPoints: sale.discountBasisPoints,
 		done: stepsState(sale),
-		costingStep: canEstimateCosts(locals.user?.role),
+		costingStep: canEstimateCosts(locals.user),
 		products: await listProducts(true)
 	};
 };

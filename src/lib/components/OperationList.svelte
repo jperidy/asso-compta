@@ -6,7 +6,7 @@
 		operationStatus,
 		type Operation
 	} from '#lib/domain/inventory';
-	import { canWrite } from '#lib/domain/permissions';
+	import { access } from '#lib/components/access.svelte';
 	import { page } from '$app/state';
 	import { withOrigin } from '#lib/domain/navigation';
 	import Badge from './ui/Badge.svelte';
@@ -22,7 +22,7 @@
 
 	let { operations, today, limit, own }: Props = $props();
 
-	const write = $derived(canWrite(page.data.user?.role));
+	const write = $derived(access.contribute);
 	const groups = $derived(groupOperations(operations));
 	const shown = $derived(limit ? groups.slice(0, limit) : groups);
 	const origin = $derived(page.url.pathname);

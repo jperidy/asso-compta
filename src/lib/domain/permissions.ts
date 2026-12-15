@@ -1,93 +1,181 @@
-export type Level = 'none' | 'read' | 'write';
+import { appOf, platformApps } from './apps';
 
-export interface Area {
-	id: string;
-	label: string;
-	/** Pages that belong to the area, by prefix */
-	paths: string[];
-}
-
-/** What a user can be given or refused, one entry per menu; settings are always for administrators */
-export const areas: Area[] = [
-	{ id: 'depenses', label: 'Dépenses', paths: ['/depenses'] },
-	{ id: 'ventes', label: 'Devis et factures clients', paths: ['/ventes'] },
-	{ id: 'recettes', label: 'Autres recettes', paths: ['/operations'] },
-	{ id: 'comptoir', label: 'Caisse enregistreuse', paths: ['/comptoir'] },
-	{ id: 'banque', label: 'Banque', paths: ['/banque'] },
-	{ id: 'caisse', label: 'Caisse', paths: ['/caisse'] },
-	{ id: 'emprunts', label: 'Emprunts', paths: ['/emprunts'] },
-	{ id: 'budget', label: 'Budget', paths: ['/budget'] },
-	{ id: 'comptabilite', label: 'Comptabilité et exports', paths: ['/exports'] },
-	{ id: 'archives', label: 'Archives', paths: ['/archives'] },
-	{ id: 'contacts', label: 'Contacts', paths: ['/contacts'] },
-	{ id: 'conventions', label: 'Conventions', paths: ['/conventions'] },
-	{ id: 'inventaire', label: 'Inventaire', paths: ['/inventaire'] }
-];
+/** What a person may do in an application: nothing, read, fill in what they were asked for, or everything */
+export type Level = 'none' | 'read' | 'limited' | 'write';
 
 export const levels: Record<Level, string> = {
 	none: 'Aucun accès',
 	read: 'Lecture seule',
-	write: 'Lecture et saisie'
+	limited: 'Saisie limitée',
+	write: 'Complet'
 };
 
-const rank: Record<Level, number> = { none: 0, read: 1, write: 2 };
+export const rank: Record<Level, number> = { none: 0, read: 1, limited: 2, write: 3 };
 
-/** Profiles that may create and change things; the others only read */
-export const canWrite = (role?: string) => role === 'ADMIN' || role === 'EDITOR';
-
-/** The most a profile allows, whatever the areas say */
-const ceiling = (role: string): Level =>
-	canWrite(role) ? 'write' : role === 'VIEWER' || role === 'ACCOUNTANT' ? 'read' : 'none';
+export type Access = Record<string, Level>;
 
 const isLevel = (value: string): value is Level => Object.hasOwn(rank, value);
 
-export function parsePermissions(value: string) {
-	const found: Record<string, Level> = {};
-	for (const part of value.split(',')) {
+/** "caisse:limited,depenses:write" as a table; unknown applications and levels are dropped */
+export function parseAccess(value: string | null | undefined): Access {
+	const found: Access = {};
+	for (const part of (value ?? '').split(',')) {
 		const [id, level] = part.trim().split(':');
-		if (id && level && isLevel(level) && areas.some((area) => area.id === id)) found[id] = level;
+		if (
+			id &&
+			level &&
+			isLevel(level) &&
+			level !== 'none' &&
+			platformApps.some((a) => a.id === id)
+		) {
+			found[id] = level;
+		}
 	}
 	return found;
 }
 
-/** Only the exceptions are kept: an area left at the ceiling of the profile needs no entry */
-export function serializePermissions(chosen: Record<string, string>, role: string) {
-	const top = ceiling(role);
-	return areas
-		.flatMap(({ id }) => {
-			const level = chosen[id];
-			return level && isLevel(level) && rank[level] < rank[top] ? [`${id}:${level}`] : [];
+export function serializeAccess(access: Record<string, string>) {
+	return platformApps
+		.flatMap(({ id, limited }) => {
+			const chosen = access[id];
+			// An application with no limited access gives reading instead
+			const level = chosen === 'limited' && !limited ? 'read' : chosen;
+			return level && isLevel(level) && level !== 'none' ? [`${id}:${level}`] : [];
 		})
 		.join(',');
 }
 
-export const areaOf = (path: string) =>
-	areas.find((area) =>
-		area.paths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+export function levelOnApp(access: string | null | undefined, appId: string): Level {
+	return parseAccess(access)[appId] ?? 'none';
+}
+
+/** The level that decides whether a path may be opened; a page outside the applications (aide, profil) gets the highest level the person has anywhere, and at least reading */
+export function levelForPath(access: string | null | undefined, path: string): Level {
+	const app = appOf(path);
+	if (app) return levelOnApp(access, app.id);
+	const top = Object.values(parseAccess(access)).reduce<Level>(
+		(best, level) => (rank[level] > rank[best] ? level : best),
+		'read'
 	);
-
-/** The level of a user on an area: the profile caps what the area grants */
-export function levelOn(role: string, permissions: string, areaId: string): Level {
-	const top = ceiling(role);
-	if (role === 'ADMIN') return top;
-	const chosen = parsePermissions(permissions)[areaId] ?? top;
-	return rank[chosen] < rank[top] ? chosen : top;
+	return top;
 }
 
-const staffPaths = ['/temps', '/profil', '/deconnexion', '/aide'];
+export const canSee = (access: string | null | undefined, path: string) =>
+	levelForPath(access, path.split('?')[0]!) !== 'none';
 
-/** The level that decides whether a path may be opened; paths outside the areas are always open */
-export function levelForPath(role: string, permissions: string, path: string): Level {
-	// An employee account opens their working time and the way out, nothing else
-	if (role === 'STAFF') {
-		return staffPaths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
-			? 'read'
-			: 'none';
+/** Whether the person has the complete access on the application of a page */
+export const canWrite = (access: string | null | undefined, path: string) =>
+	levelForPath(access, path.split('?')[0]!) === 'write';
+
+export const isAdmin = (user?: { access: string } | null) =>
+	levelOnApp(user?.access, 'administration') === 'write';
+
+/** The highest level of each application across several tables */
+export function mergeAccess(...tables: Access[]): Access {
+	const merged: Access = {};
+	for (const table of tables) {
+		for (const [id, level] of Object.entries(table)) {
+			if (rank[level] > rank[merged[id] ?? 'none']) merged[id] = level;
+		}
 	}
-	const area = areaOf(path);
-	return area ? levelOn(role, permissions, area.id) : ceiling(role);
+	return merged;
 }
 
-/** Whether a link of the menu or a dashboard task should be shown */
-export const canSee = (role: string, permissions: string, path: string) =>
-	levelForPath(role, permissions, path.split('?')[0]!) !== 'none';
+export interface AccessTemplate {
+	id: string;
+	label: string;
+	description: string;
+	levels: Access;
+}
+
+/** Starting points that fill the table of accesses; nothing but the accesses is kept */
+export const accessTemplates: AccessTemplate[] = [
+	{
+		id: 'administrateur',
+		label: 'Administrateur',
+		description: 'Tout, y compris les réglages',
+		levels: Object.fromEntries(platformApps.map((app) => [app.id, 'write' as Level]))
+	},
+	{
+		id: 'direction',
+		label: 'Direction',
+		description: 'Tout piloter, justifier les écarts de caisse',
+		levels: Object.fromEntries(
+			platformApps
+				.filter((app) => app.id !== 'administration')
+				.map((app) => [app.id, 'write' as Level])
+		)
+	},
+	{
+		id: 'tresorier',
+		label: 'Trésorier·ère',
+		description: 'Gère l’argent au quotidien',
+		levels: {
+			caisse: 'write',
+			depenses: 'write',
+			ventes: 'write',
+			adhesions: 'write',
+			tresorerie: 'write',
+			budget: 'read',
+			comptabilite: 'write',
+			materiel: 'read',
+			equipe: 'read',
+			partenaires: 'write'
+		}
+	},
+	{
+		id: 'responsable',
+		label: 'Responsable d’activité',
+		description: 'Prévoit, planifie, suit le matériel',
+		levels: {
+			depenses: 'limited',
+			ventes: 'read',
+			budget: 'write',
+			materiel: 'write',
+			equipe: 'write',
+			partenaires: 'read'
+		}
+	},
+	{
+		id: 'accueil',
+		label: 'Accueil',
+		description: 'Encaisse et renseigne les visiteurs',
+		levels: {
+			caisse: 'limited',
+			ventes: 'read',
+			adhesions: 'limited',
+			materiel: 'read',
+			equipe: 'limited',
+			partenaires: 'limited'
+		}
+	},
+	{
+		id: 'salarie',
+		label: 'Salarié·e',
+		description: 'Saisit ses heures, complète l’inventaire',
+		levels: { materiel: 'limited', equipe: 'limited' }
+	},
+	{
+		id: 'cabinet',
+		label: 'Cabinet comptable',
+		description: 'Consulte et exporte',
+		levels: {
+			depenses: 'read',
+			ventes: 'read',
+			adhesions: 'read',
+			tresorerie: 'read',
+			budget: 'read',
+			comptabilite: 'read'
+		}
+	},
+	{
+		id: 'lecture',
+		label: 'Lecture (bureau, CA)',
+		description: 'Consulte tout sauf les heures',
+		levels: Object.fromEntries(
+			platformApps
+				.filter((app) => !['administration', 'equipe'].includes(app.id))
+				.map((app) => [app.id, 'read' as Level])
+		)
+	}
+];

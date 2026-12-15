@@ -5,12 +5,11 @@
 	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { roles } from '#lib/domain/labels';
 
 	let { data } = $props();
 </script>
 
-<PageHeader title="Mon profil" description="Votre rôle : {roles[data.user!.role]}." />
+<PageHeader title="Mon profil" description="Vos informations et votre mot de passe." />
 
 <Card
 	title="Mes informations"

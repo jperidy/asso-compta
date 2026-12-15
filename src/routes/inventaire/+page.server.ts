@@ -1,6 +1,7 @@
 import { today } from '#lib/domain/dates';
 import { overview, summary } from '#lib/server/inventory-groups';
 import {
+	incompleteEquipment,
 	listEquipment,
 	pendingPurchases,
 	upcomingOperations
@@ -15,6 +16,7 @@ export const load = async () => {
 		operations,
 		whole: summary(items, operations, now),
 		rows: await overview(items, operations, now),
-		pending: await pendingPurchases()
+		pending: await pendingPurchases(),
+		incomplete: (await incompleteEquipment()).length
 	};
 };

@@ -4,7 +4,8 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { roles } from '#lib/domain/labels';
+	import { platformApps } from '#lib/domain/apps';
+	import { levels, parseAccess } from '#lib/domain/permissions';
 
 	let { data } = $props();
 </script>
@@ -16,7 +17,7 @@
 <Card>
 	<DataTable
 		caption="Comptes existants"
-		columns={['Personne', 'Profil', 'État', 'Action']}
+		columns={['Personne', 'Accès', 'État', 'Action']}
 		rows={data.users}
 	>
 		{#snippet cells(user)}
@@ -24,7 +25,18 @@
 				<strong>{user.name}</strong>
 				<span class="text-muted block text-sm break-all">{user.email}</span>
 			</td>
-			<td>{roles[user.role]}</td>
+			<td>
+				{#each platformApps.flatMap((app) => {
+					const level = parseAccess(user.access)[app.id];
+					return level ? [{ app, level }] : [];
+				}) as { app, level } (app.id)}
+					<span class="block text-sm">
+						{app.label} : <span class="text-muted">{levels[level]}</span>
+					</span>
+				{:else}
+					<span class="text-muted text-sm">Aucune application</span>
+				{/each}
+			</td>
 			<td>
 				{#if user.pending}<Badge tone="warning" text="Invitation en attente" />
 				{:else if user.active}<Badge tone="good" text="Actif" />

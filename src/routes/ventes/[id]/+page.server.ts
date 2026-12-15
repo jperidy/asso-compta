@@ -8,7 +8,7 @@ export const load = async ({ params, locals }) => {
 	const sale = await saleOr404(params.id);
 	return {
 		sale: { ...sale, issuedSnapshot: null },
-		priceControl: canEstimateCosts(locals.user?.role) && sale.kind === 'QUOTE'
+		priceControl: canEstimateCosts(locals.user) && sale.kind === 'QUOTE'
 	};
 };
 

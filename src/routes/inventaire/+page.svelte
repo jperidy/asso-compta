@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAdmin } from '#lib/domain/permissions';
 	import OperationList from '#lib/components/OperationList.svelte';
 	import TodoBadges from '#lib/components/TodoBadges.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -9,10 +10,10 @@
 	import StatTile from '#lib/components/ui/StatTile.svelte';
 	import { actions, fullControl } from '#lib/components/ui/styles';
 	import { formatDate } from '#lib/domain/dates';
-	import { canWrite } from '#lib/domain/permissions';
+	import { access } from '#lib/components/access.svelte';
 
 	let { data } = $props();
-	const write = $derived(canWrite(data.user?.role));
+	const write = $derived(access.write);
 </script>
 
 <PageHeader title="Inventaire" description="Le matériel, ce qu’il vaut et ce qu’il reste à faire.">
@@ -101,10 +102,19 @@
 {:else}
 	<Card>
 		<p>
-			Aucun matériel pour le moment. Ajoutez une fiche{data.user?.role === 'ADMIN'
+			Aucun matériel pour le moment. Ajoutez une fiche{isAdmin(data.user)
 				? ', ou importez un inventaire existant'
 				: ''}.
 		</p>
+	</Card>
+{/if}
+
+{#if data.incomplete && (write || access.limited)}
+	<Card
+		title="Fiches à compléter ({data.incomplete})"
+		description="Un numéro de série ou une photo manque encore."
+	>
+		<div><Button href="/inventaire/completer">Les compléter à la suite</Button></div>
 	</Card>
 {/if}
 
@@ -152,7 +162,7 @@
 	<div class={actions}>
 		<Button href="/inventaire/classement" variant="secondary">Catégories et flottes</Button>
 		<Button href="/inventaire/valeurs" variant="secondary">Valeurs et amortissements</Button>
-		{#if data.user?.role === 'ADMIN'}
+		{#if isAdmin(data.user)}
 			<Button href="/inventaire/import" variant="secondary">Importer</Button>
 		{/if}
 	</div>

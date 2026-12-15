@@ -31,9 +31,6 @@
 			Mes heures
 		</Button>
 	{/if}
-	{#if data.user?.role === 'ADMIN'}
-		<Button href="/temps/acces" variant="secondary">Qui voit quoi</Button>
-	{/if}
 </PageHeader>
 
 <YearSelect name="annee" {years} selected={data.year} />

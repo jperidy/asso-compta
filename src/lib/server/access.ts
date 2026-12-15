@@ -1,10 +1,11 @@
 import { isEnabled } from '#lib/domain/modules';
-import { canWrite, levelForPath } from '#lib/domain/permissions';
+import { isAdmin, levelForPath, levelOnApp } from '#lib/domain/permissions';
 
 export type Access = 'public' | 'read' | 'write' | 'admin';
 
-/** Cost estimates rest on staff costs: whoever prepares quotes, never a read-only profile */
-export const canEstimateCosts = (role?: string) => role === 'ADMIN' || role === 'EDITOR';
+/** Cost estimates rest on staff costs: whoever has the complete access to the sales, never less */
+export const canEstimateCosts = (user?: { access: string } | null) =>
+	levelOnApp(user?.access, 'ventes') === 'write';
 
 /** Pages which are nothing but a form: a read-only profile has no use for them */
 const formPages = [
@@ -36,6 +37,34 @@ const formPages = [
 	/^\/banque\/(importer|comptes|virements)$/
 ];
 
+interface LimitedRule {
+	path: RegExp;
+	/** Named actions of the page allowed on a write; all of them when absent */
+	actions?: string[];
+}
+
+/** What a person with the limited access may write: the till and the counting, drafts, filling in records, contacts */
+const limitedWrites: LimitedRule[] = [
+	{ path: /^\/comptoir(\/journee)?$/ },
+	{ path: /^\/caisse\/comptage$/ },
+	{ path: /^\/depenses\/nouvelle$/, actions: ['draft', 'discard'] },
+	{ path: /^\/depenses\/brouillons$/, actions: ['submit'] },
+	{ path: /^\/inventaire\/completer$/ },
+	{ path: /^\/inventaire\/\d+\/journal\/\d+\/faite$/ },
+	{ path: /^\/operations\/cotisations\/nouvelle$/ },
+	{ path: /^\/contacts\/(nouveau|\d+\/modifier)$/ }
+];
+
+/** The action of a form post: `?/name` in the address, `default` otherwise */
+const actionOf = (search: string) => /^\?\/(\w+)/.exec(search)?.[1] ?? 'default';
+
+export function limitedAllows(path: string, method = 'GET', search = '') {
+	const rule = limitedWrites.find((entry) => entry.path.test(path));
+	if (!rule) return false;
+	if (!rule.actions || method === 'GET' || method === 'HEAD') return true;
+	return rule.actions.includes(actionOf(search));
+}
+
 export function requiredAccess(path: string, method: string): Access {
 	const open = ['/connexion', '/installation', '/mot-de-passe-oublie'];
 	if (open.includes(path) || path.startsWith('/mot-de-passe/')) return 'public';
@@ -54,7 +83,7 @@ export function requiredAccess(path: string, method: string): Access {
 
 /** Whether a link of the manual leads somewhere the reader is let in, and can act if it says so */
 export function canFollow(
-	user: { role: string; permissions: string },
+	user: { access: string },
 	disabled: string[],
 	{ href, write }: { href: string; write?: boolean }
 ) {
@@ -62,7 +91,8 @@ export function canFollow(
 	const required = requiredAccess(path, 'GET');
 	const needed = write && required !== 'admin' ? 'write' : required;
 	if (!isEnabled(path, disabled)) return false;
-	if (needed === 'admin') return user.role === 'ADMIN';
-	const level = levelForPath(user.role, user.permissions, path);
-	return needed === 'write' ? canWrite(user.role) && level === 'write' : level !== 'none';
+	if (needed === 'admin') return isAdmin(user);
+	const level = levelForPath(user.access, path);
+	if (needed === 'write') return level === 'write' || (level === 'limited' && limitedAllows(path));
+	return level !== 'none';
 }

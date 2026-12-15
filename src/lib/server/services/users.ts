@@ -1,9 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { serializePermissions } from '#lib/domain/permissions';
-import { digest as sessionDigest, hashPassword, verifyPassword } from '../auth';
+import { serializeAccess } from '#lib/domain/permissions';
+import { accessOfAccount, digest as sessionDigest, hashPassword, verifyPassword } from '../auth';
 import { db } from '../db';
 import { BusinessError } from '../errors';
-import type { Role } from '../generated/prisma/client';
 import { isMailConfigured, sendMail } from './mail';
 
 const hour = 60 * 60 * 1000;
@@ -14,15 +13,16 @@ const digest = (token: string) => createHash('sha256').update(token).digest('hex
 
 export async function listUsers() {
 	const users = await db().user.findMany({ orderBy: { name: 'asc' } });
-	return users.map(({ id, name, email, role, active, passwordHash, permissions }) => ({
-		id,
-		permissions,
-		name,
-		email,
-		role,
-		active,
-		pending: !passwordHash
-	}));
+	return Promise.all(
+		users.map(async (user) => ({
+			id: user.id,
+			name: user.name,
+			email: user.email,
+			access: await accessOfAccount(user),
+			active: user.active,
+			pending: !user.passwordHash
+		}))
+	);
 }
 
 const messages = {
@@ -63,7 +63,7 @@ export async function sendPasswordLink(
 }
 
 export async function inviteUser(
-	input: { name: string; email: string; role: Role },
+	input: { name: string; email: string; access: Record<string, string> },
 	origin: string
 ) {
 	if (!(await isMailConfigured())) {
@@ -73,7 +73,9 @@ export async function inviteUser(
 	if (await db().user.findUnique({ where: { email } })) {
 		throw new BusinessError('Cette adresse est déjà utilisée.');
 	}
-	const user = await db().user.create({ data: { name: input.name, email, role: input.role } });
+	const user = await db().user.create({
+		data: { name: input.name, email, access: serializeAccess(input.access) }
+	});
 	await sendPasswordLink(user.id, 'invitation', origin);
 }
 
@@ -113,22 +115,18 @@ export async function choosePassword(token: string, password: string) {
 	return user;
 }
 
-export async function updateUser(
-	id: number,
-	role: Role,
-	active: boolean,
-	chosen: Record<string, string> = {}
-) {
-	if (role !== 'ADMIN' || !active) {
-		const others = await db().user.count({
-			where: { role: 'ADMIN', active: true, passwordHash: { not: '' }, NOT: { id } }
+export async function updateUser(id: number, active: boolean, chosen: Record<string, string>) {
+	const access = serializeAccess(chosen);
+	if (!access.includes('administration:write') || !active) {
+		const others = await db().user.findMany({
+			where: { active: true, passwordHash: { not: '' }, NOT: { id } }
 		});
-		if (!others) throw new BusinessError('Il faut conserver au moins un administrateur actif.');
+		const administrators = await Promise.all(others.map((other) => accessOfAccount(other)));
+		if (!administrators.some((value) => value.includes('administration:write'))) {
+			throw new BusinessError('Il faut conserver au moins un administrateur actif.');
+		}
 	}
-	await db().user.update({
-		where: { id },
-		data: { role, active, permissions: serializePermissions(chosen, role) }
-	});
+	await db().user.update({ where: { id }, data: { active, access } });
 	if (!active) {
 		await db().session.deleteMany({ where: { userId: id } });
 		await db().userToken.deleteMany({ where: { userId: id } });
