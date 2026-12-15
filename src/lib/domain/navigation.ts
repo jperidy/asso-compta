@@ -12,4 +12,4 @@ export function withOrigin(href: string, origin: string | null) {
 }
 
 export const originLabel = (origin: string) =>
-	origin === '/' ? 'Tableau de bord' : origin.startsWith('/depenses') ? 'Dépenses' : 'Liste';
+	origin === '/' ? 'Accueil' : origin.startsWith('/depenses') ? 'Dépenses' : 'Liste';

@@ -143,7 +143,7 @@ test('walks through the mandatory setup', async () => {
 	await expect(page.getByRole('heading', { level: 2 })).toHaveText('Numérotation');
 	await page.getByRole('link', { name: 'Passer cette étape' }).click();
 	await button('Accéder à l’application').click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accueil');
 	await accessible();
 });
 
@@ -184,7 +184,7 @@ test('records a bill to pay, then pays it', async () => {
 	await expect(field('Montant payé')).toHaveValue(/^\d/);
 	await button('Enregistrer le paiement').click();
 	// The task began on the dashboard: that is where it ends, to handle the next one
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accueil');
 	await expect(page.getByRole('status')).toContainText('Paiement enregistré');
 	await expect(page.getByRole('heading', { name: /Factures fournisseurs à payer/ })).toHaveCount(0);
 	// The menu follows without the page being loaded again
@@ -304,13 +304,40 @@ test('deletes a quote that was never validated', async () => {
 	expect(gone?.status()).toBe(404);
 });
 
+test('moves between applications from the top bar', async () => {
+	await page.goto('/');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accueil');
+	await expect(page.getByRole('heading', { name: 'Vos applications' })).toBeVisible();
+	await accessible();
+	const switcher = page.locator('summary', { hasText: 'Applications' });
+	await switcher.click();
+	const apps = page.getByRole('navigation', { name: 'Applications' });
+	await expect(apps.getByRole('link', { name: /^Trésorerie/ })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(apps).toBeHidden();
+	await switcher.click();
+	await apps.getByRole('link', { name: /^Dépenses/ }).click();
+	await expect(page).toHaveURL(/\/depenses$/);
+	const tabs = page.getByRole('navigation', { name: 'Dépenses' });
+	await expect(tabs.getByRole('link', { name: 'Factures et frais' })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await accessible();
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto('/');
+	await expect(page.locator('summary', { hasText: 'Applications' })).toBeVisible();
+	await accessible();
+	await page.setViewportSize({ width: 1280, height: 720 });
+});
+
 test('edits the profile', async () => {
 	await page.goto('/profil');
 	await accessible();
 	await field(/^Nom et prénom/).fill('Alex Martin');
 	await button('Enregistrer').click();
 	await expect(page.getByRole('status')).toContainText('Profil enregistré');
-	await expect(page.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
+	await expect(page.locator('summary', { hasText: 'Applications' })).toBeVisible();
 	await expect(page.getByText('Alex Martin').first()).toBeVisible();
 	await field(/^Adresse e-mail/).fill('nouvelle@example.org');
 	await button('Enregistrer').click();
@@ -835,7 +862,7 @@ test('plans a maintenance, is reminded of it, then notes it done', async () => {
 	await expect(page.getByRole('status').first()).toContainText('faite sur 2 matériels');
 	await expect(page.getByText('Révision des coques')).toHaveCount(0);
 
-	await page.getByRole('link', { name: 'Tableau de bord' }).first().click();
+	await page.getByRole('link', { name: 'Accueil' }).first().click();
 	await page.goto('/inventaire/materiel?q=coque');
 	await page.getByRole('link', { name: 'Coque d’école n° 2/2' }).click();
 	await expect(page.getByText('Révision des coques')).toBeVisible();
@@ -1143,7 +1170,7 @@ test('handles the bills to pay one after the other from the dashboard', async ()
 	await expect(banner.getByRole('link', { name: 'Passer à un autre' })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Enregistrer le paiement' }).click();
 	await button('Enregistrer le paiement').click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tableau de bord');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accueil');
 	await expect(page.getByRole('status')).toContainText('Tout est traité');
 });
 

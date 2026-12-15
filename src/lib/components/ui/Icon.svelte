@@ -21,7 +21,9 @@
 		calendar: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
 		box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
 		bell: 'M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4',
-		book: 'M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2zM4 20a2 2 0 002 1h13v-3'
+		book: 'M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2zM4 20a2 2 0 002 1h13v-3',
+		grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+		card: 'M3 6h18v12H3zM3 10h18M7 15h4'
 	};
 	export type IconName = keyof typeof paths;
 </script>

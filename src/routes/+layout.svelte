@@ -6,13 +6,14 @@
 	import QueueBanner from '#lib/components/QueueBanner.svelte';
 	import Toasts from '#lib/components/ui/Toasts.svelte';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
+	import { appOf, currentTab } from '#lib/domain/apps';
+	import { appsOf, countersByApp } from '#lib/domain/platform';
 	import { roles } from '#lib/domain/labels';
-	import { isEnabled } from '#lib/domain/modules';
-	import { canSee } from '#lib/domain/permissions';
 
 	let { data, children } = $props();
 
-	let open = $state(false);
+	let appMenu = $state<HTMLDetailsElement>();
+	let userMenu = $state<HTMLDetailsElement>();
 	// Refreshed apart from the page, which must not reload under someone filling a form
 	let counters = $derived(data.counters);
 	const refreshCounters = async () => {
@@ -29,92 +30,42 @@
 		const timer = setInterval(refreshCounters, 30_000);
 		return () => clearInterval(timer);
 	});
+	const closeMenus = () => {
+		if (appMenu) appMenu.open = false;
+		if (userMenu) userMenu.open = false;
+	};
 	afterNavigate(() => {
-		open = false;
+		closeMenus();
 		void refreshCounters();
 	});
 
-	type Link = [href: string, label: string, icon: IconName];
-
-	// Grouped by what the person is doing: spending, earning, following the money, the association
-	const sections = $derived(
-		(
-			[
-				{ title: '', links: [['/', 'Tableau de bord', 'home']] },
-				{ title: 'Dépenses', links: [['/depenses', 'Factures et frais', 'receipt']] },
-				{
-					title: 'Recettes',
-					links: [
-						['/ventes?type=devis', 'Devis', 'quote'],
-						['/ventes?type=factures', 'Factures clients', 'invoice'],
-						['/comptoir', 'Caisse enregistreuse', 'invoice'],
-						['/operations', 'Autres recettes', 'invoice']
-					]
-				},
-				{
-					title: 'Suivi de l’argent',
-					links: [
-						['/banque', 'Banque', 'bank'],
-						['/caisse', 'Caisse', 'wallet'],
-						['/emprunts', 'Emprunts', 'bank'],
-						['/budget', 'Budget', 'chart'],
-						['/exports', 'Comptabilité', 'book'],
-						['/archives', 'Archives', 'box']
-					]
-				},
-				{
-					title: 'Association',
-					links: [
-						['/contacts', 'Contacts', 'users'],
-						['/conventions', 'Conventions', 'file'],
-						['/inventaire', 'Inventaire', 'box'],
-						['/temps', 'Temps de travail', 'calendar']
-					]
-				},
-				{
-					title: '',
-					links: [
-						...(data.user?.role === 'ADMIN' ? [['/reglages', 'Réglages', 'settings']] : []),
-						['/aide', 'Aide', 'help']
-					]
-				}
-			] as { title: string; links: Link[] }[]
-		)
-			.map(({ title, links }) => ({
-				title,
-				links: links.filter(
-					([href]) =>
-						isEnabled(href, data.disabledModules) &&
-						(href !== '/archives' || data.hasArchives) &&
-						(href !== '/temps' || data.worktime) &&
-						(!data.user || canSee(data.user.role, data.user.permissions, href))
-				)
-			}))
-			.filter(({ links }) => links.length)
+	const apps = $derived(
+		appsOf(data.user, {
+			disabledModules: data.disabledModules,
+			hasArchives: data.hasArchives,
+			worktime: data.worktime
+		})
 	);
+	const waiting = $derived(countersByApp(counters));
+	const total = $derived(Object.values(waiting).reduce((sum, count) => sum + count, 0));
+	const here = $derived(apps.find((app) => app.id === appOf(page.url.pathname)?.id));
+	const tab = $derived(here && currentTab(here.tabs, page.url.pathname, page.url.search));
 
-	const current = (href: string) => {
-		const [path, query] = href.split('?');
-		const samePath = path === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(path!);
-		if (!samePath) return undefined;
-		return !query || page.url.search.includes(query) ? 'page' : undefined;
-	};
-
-	// Announced in the header too, where the menu is folded away on a phone
-	const upcoming = $derived(
-		isEnabled('/inventaire', data.disabledModules) &&
-			data.user &&
-			canSee(data.user.role, data.user.permissions, '/inventaire')
-			? (counters['/inventaire'] ?? 0)
-			: 0
-	);
-
+	const onHome = $derived(page.url.pathname === '/');
 	const bare = $derived(!data.user || page.url.pathname === '/bienvenue');
 </script>
 
 <Toasts />
 
-<svelte:document onvisibilitychange={refreshCounters} />
+<svelte:document
+	onvisibilitychange={refreshCounters}
+	onkeydown={(event) => event.key === 'Escape' && closeMenus()}
+	onclick={(event) => {
+		const target = event.target as Node;
+		if (appMenu?.open && !appMenu.contains(target)) appMenu.open = false;
+		if (userMenu?.open && !userMenu.contains(target)) userMenu.open = false;
+	}}
+/>
 
 <a
 	href="#content"
@@ -123,96 +74,130 @@
 	Aller au contenu
 </a>
 
-<div class={['min-h-screen', !bare && 'print:block! lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]']}>
+{#snippet pastille(count: number | undefined, label: string)}
+	{#if count}
+		<span class="bg-primary rounded-full px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
+			{count}<span class="sr-only"> {label}</span>
+		</span>
+	{/if}
+{/snippet}
+
+<div class="min-h-screen">
 	{#if !bare}
-		<header
-			class="border-line border-b bg-white print:hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0"
-		>
-			<div class="flex items-center gap-2 px-4 py-4 lg:flex-wrap lg:gap-3 lg:px-5">
-				<p class="mr-auto flex min-w-0 items-center gap-2 font-bold lg:w-full">
+		<header class="border-line sticky top-0 z-20 border-b bg-white print:hidden">
+			<div class="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 sm:px-8">
+				<details bind:this={appMenu} class="relative">
+					<summary class="{button} list-none [&::-webkit-details-marker]:hidden max-sm:px-3">
+						<Icon name="grid" /> <span class="max-sm:sr-only">Applications</span>
+					</summary>
+					<div
+						class="border-line absolute top-full left-0 z-30 mt-2 w-[min(24rem,92vw)] rounded-2xl border bg-white p-3 shadow-xl"
+					>
+						<a
+							href="/"
+							aria-current={onHome ? 'page' : undefined}
+							class="hover:bg-primary-soft flex items-center gap-2 rounded-lg px-2 py-2 font-semibold aria-[current=page]:bg-primary-soft"
+						>
+							<Icon name="home" /> Accueil
+						</a>
+						<hr class="border-line my-2" />
+						<nav aria-label="Applications">
+							<ul class="grid grid-cols-3 gap-1">
+								{#each apps as app (app.id)}
+									<li>
+										<a
+											href={app.home}
+											aria-current={app.id === here?.id ? 'page' : undefined}
+											class="hover:bg-primary-soft aria-[current=page]:bg-primary-soft flex flex-col items-center gap-1.5 rounded-xl px-1 py-3 text-center text-sm font-semibold"
+										>
+											<span
+												class="bg-primary-soft text-primary-dark grid size-10 place-items-center rounded-xl"
+											>
+												<Icon name={app.icon as IconName} />
+											</span>
+											{app.label}
+											{@render pastille(waiting[app.id], 'à traiter')}
+										</a>
+									</li>
+								{/each}
+							</ul>
+						</nav>
+					</div>
+				</details>
+
+				<a href="/" class="flex min-w-0 items-center gap-2 font-bold">
 					<span class="bg-primary grid size-9 shrink-0 place-items-center rounded-xl text-white">
 						<Icon name="chart" />
 					</span>
-					Gestion associative
-				</p>
-				{#if upcoming}
+					<span class={here ? 'sr-only' : 'max-sm:sr-only'}>Gestion associative</span>
+				</a>
+				{#if here}
 					<a
-						href="/inventaire/maintenances"
-						class="{button} relative shrink-0 max-lg:px-3 lg:w-full"
+						href={here.home}
+						class="border-line flex min-w-0 items-center gap-2 border-l pl-3 font-bold"
 					>
-						<Icon name="bell" />
-						<span class="max-lg:sr-only">Matériel à faire</span>
 						<span
-							class="bg-primary rounded-full px-2 py-0.5 text-xs font-semibold text-white tabular-nums max-lg:absolute max-lg:-top-2 max-lg:-right-2"
+							class="bg-primary-soft text-primary-dark grid size-9 shrink-0 place-items-center rounded-xl"
 						>
-							{upcoming}
+							<Icon name={here.icon as IconName} />
 						</span>
+						<span class="truncate">{here.label}</span>
 					</a>
 				{/if}
-				<button
-					type="button"
-					class="{button} shrink-0 max-sm:px-3 lg:hidden"
-					aria-expanded={open}
-					aria-controls="menu"
-					onclick={() => (open = !open)}
-				>
-					<Icon name="menu" /> <span class="max-sm:sr-only">Menu</span>
-				</button>
-			</div>
-			<div
-				id="menu"
-				class={[
-					'flex-1 flex-col justify-between overflow-y-auto px-3 pb-4 lg:flex',
-					open ? 'flex' : 'hidden'
-				]}
-			>
-				<nav aria-label="Menu principal">
-					{#each sections as { title, links }, index (index)}
-						{#if title}
-							<p class="text-muted mt-4 px-3 pb-1 text-xs font-semibold uppercase">{title}</p>
-						{/if}
-						<ul class={['flex flex-col gap-1', !title && index > 0 && 'mt-4']}>
-							{#each links as [href, label, icon] (href)}
-								<li>
-									<a
-										{href}
-										aria-current={current(href)}
-										class="text-muted hover:bg-surface hover:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-dark flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition aria-[current=page]:font-semibold"
-									>
-										<Icon name={icon} />
-										<span class="flex-1">{label}</span>
-										{#if counters[href]}
-											<span
-												class="bg-primary rounded-full px-2 py-0.5 text-xs font-semibold text-white tabular-nums"
-											>
-												{counters[href]}<span class="sr-only"> à traiter</span>
-											</span>
-										{/if}
-									</a>
-								</li>
-							{/each}
-						</ul>
-					{/each}
-				</nav>
-				<form
-					method="POST"
-					action="/deconnexion"
-					class="border-line mt-4 flex flex-col gap-2 border-t px-2 pt-4"
-				>
-					<p class="text-sm">
-						<strong class="block">{data.user!.name}</strong>
-						<span class="text-muted">{roles[data.user!.role]}</span>
-					</p>
-					<a
-						href="/profil"
-						aria-current={current('/profil')}
-						class="text-primary-dark font-medium underline"
+
+				<span class="flex-1"></span>
+
+				<a href="/" class="{button} relative shrink-0 max-sm:px-3">
+					<Icon name="bell" />
+					<span class="max-sm:sr-only">À faire</span>
+					{@render pastille(total, 'à traiter')}
+				</a>
+
+				<details bind:this={userMenu} class="relative shrink-0">
+					<summary class="{button} list-none [&::-webkit-details-marker]:hidden max-sm:px-3">
+						<Icon name="users" />
+						<span class="max-w-40 truncate max-sm:sr-only">{data.user!.name}</span>
+					</summary>
+					<form
+						method="POST"
+						action="/deconnexion"
+						class="border-line absolute top-full right-0 z-30 mt-2 flex w-64 flex-col gap-2 rounded-2xl border bg-white p-4 shadow-xl"
 					>
-						Mon profil
-					</a>
-					<button class={button}><Icon name="logout" /> Se déconnecter</button>
-				</form>
+						<p class="text-sm">
+							<strong class="block">{data.user!.name}</strong>
+							<span class="text-muted">{roles[data.user!.role]}</span>
+						</p>
+						<a
+							href="/profil"
+							aria-current={page.url.pathname === '/profil' ? 'page' : undefined}
+							class="text-primary-dark font-medium underline"
+						>
+							Mon profil
+						</a>
+						<a href="/aide" class="text-primary-dark font-medium underline">Aide</a>
+						<button class={button}><Icon name="logout" /> Se déconnecter</button>
+					</form>
+				</details>
 			</div>
+
+			{#if here && tab}
+				<nav aria-label={here.label} class="mx-auto max-w-6xl px-4 sm:px-8">
+					<ul class="-mb-px flex gap-1 overflow-x-auto">
+						{#each here.tabs as entry (entry.href)}
+							<li class="shrink-0">
+								<a
+									href={entry.href}
+									aria-current={entry.href === tab.href ? 'page' : undefined}
+									class="text-muted hover:text-ink aria-[current=page]:border-primary aria-[current=page]:text-primary-dark flex items-center gap-2 border-b-[3px] border-transparent px-3 py-2.5 font-semibold"
+								>
+									{entry.label}
+									{@render pastille(counters[entry.href], 'à traiter')}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</nav>
+			{/if}
 		</header>
 	{/if}
 

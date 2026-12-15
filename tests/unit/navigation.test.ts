@@ -30,7 +30,7 @@ describe('origin of a task', () => {
 	});
 
 	it('names where the way back leads', () => {
-		expect(originLabel('/')).toBe('Tableau de bord');
+		expect(originLabel('/')).toBe('Accueil');
 		expect(originLabel('/depenses?a-payer=on')).toBe('Dépenses');
 		expect(originLabel('/ventes?type=devis')).toBe('Liste');
 	});

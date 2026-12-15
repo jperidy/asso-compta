@@ -6,7 +6,8 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import StatTile from '#lib/components/ui/StatTile.svelte';
+	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
+	import { appsOf, countersByApp, shortcutsFor } from '#lib/domain/platform';
 	import { formatDate } from '#lib/domain/dates';
 	import { isEnabled } from '#lib/domain/modules';
 	import { withOrigin } from '#lib/domain/navigation';
@@ -15,6 +16,14 @@
 	import { saleReference } from '#lib/domain/sales';
 
 	let { data } = $props();
+	const context = $derived({
+		disabledModules: data.disabledModules,
+		hasArchives: data.hasArchives,
+		worktime: data.worktime
+	});
+	const apps = $derived(appsOf(data.user, context));
+	const waiting = $derived(countersByApp(data.counters));
+	const quick = $derived(shortcutsFor(data.user, context).slice(0, 4));
 	const levelOf = (path: string) =>
 		data.user ? levelForPath(data.user.role, data.user.permissions, path) : 'none';
 	const seen = (path: string) => levelOf(path.split('?')[0]!) !== 'none';
@@ -155,46 +164,52 @@
 	const total = (tasks: Task[]) => tasks.reduce((sum, task) => sum + (task.cents ?? 0), 0);
 </script>
 
-<PageHeader title="Tableau de bord" description="L’essentiel et ce qui reste à faire.">
-	{#if levelOf('/depenses') === 'write'}
-		<Button href="/depenses/nouvelle">Ajouter une dépense</Button>
-	{/if}
-	{#if levelOf('/ventes') === 'write'}
-		<Button href="/ventes/nouveau?type=devis" variant="secondary">Créer un devis</Button>
-		<Button href="/ventes/nouveau?type=factures" variant="secondary">
-			Créer une facture client
-		</Button>
-	{/if}
-</PageHeader>
+<PageHeader
+	title="Accueil"
+	description="Bonjour {data.user?.name.split(' ')[0] ??
+		''}. Choisissez une application ou reprenez ce qui reste à faire."
+/>
 
-<div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-	<StatTile
-		label="À payer"
-		cents={total(purchases(data.toPay))}
-		note="{data.toPay.length} facture(s)"
-		icon="receipt"
-	/>
-	<StatTile
-		label="À encaisser"
-		cents={total(sales(data.toCollect))}
-		note="{data.toCollect.length} facture(s)"
-		icon="wallet"
-	/>
-	<StatTile
-		label="Dépenses {data.year}"
-		cents={data.spentCents}
-		note="Factures reçues"
-		icon="chart"
-	/>
-	<StatTile
-		label="Facturé {data.year}"
-		cents={data.billedCents}
-		note="Factures émises, avoirs déduits"
-		icon="invoice"
-	/>
-</div>
+{#if quick.length}
+	<div class="flex flex-wrap gap-3">
+		{#each quick as shortcut, index (shortcut.href)}
+			<Button href={shortcut.href} variant={index === 0 ? 'primary' : 'secondary'}>
+				{shortcut.label}
+			</Button>
+		{/each}
+	</div>
+{/if}
 
-<h2>À faire</h2>
+<section aria-labelledby="applications" class="flex flex-col gap-3">
+	<h2 id="applications">Vos applications</h2>
+	<ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+		{#each apps as app (app.id)}
+			<li class="contents">
+				<a
+					href={app.home}
+					class="border-line hover:border-primary relative flex flex-col gap-2 rounded-2xl border bg-white p-4 no-underline shadow-card transition"
+				>
+					<span
+						class="bg-primary-soft text-primary-dark grid size-11 place-items-center rounded-xl"
+					>
+						<Icon name={app.icon as IconName} class="size-6" />
+					</span>
+					<strong class="text-ink text-lg">{app.label}</strong>
+					<span class="text-muted text-sm">{app.description}</span>
+					{#if waiting[app.id]}
+						<span
+							class="bg-primary absolute top-4 right-4 rounded-full px-2 py-0.5 text-xs font-semibold text-white tabular-nums"
+						>
+							{waiting[app.id]}<span class="sr-only"> à traiter</span>
+						</span>
+					{/if}
+				</a>
+			</li>
+		{/each}
+	</ul>
+</section>
+
+<h2>À faire pour vous</h2>
 
 {#if data.integrityErrors}
 	<Card title="Contrôle des données">

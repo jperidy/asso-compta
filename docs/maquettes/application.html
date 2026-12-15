@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette - Application</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="root"></div>
+<script src="app.js"></script>
+<script>
+const key = params.get('app') || 'depenses', a = app(key);
+const tab = +params.get('tab') || 0;
+const lvl = levelOf(who(), key);
+const past = YEAR_APPS.includes(key) && YEAR() !== 2026;
+const money = '<span style="font-variant-numeric:tabular-nums">';
+const eur = c => (c/100).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f') + '\u00a0€';
+const actionsByApp = {
+  depenses:[['Ajouter une dépense',1,1],['Saisir une note de frais'],['Importer des justificatifs']],
+  caisse:[['Compter la caisse',0,1],['Clôturer la journée',0,1]],
+  ventes:[['Créer une facture',1],['Créer un devis']],
+  banque:[['Importer un relevé',1],['Traiter à la suite']],
+  adhesions:[['Enregistrer une cotisation',1,1],['Générer les reçus fiscaux']],
+  budget:[['Mettre à jour le reste prévu',1],['Ajouter une hypothèse']],
+  compta:[['Télécharger les exports',1],['Saisir une écriture diverse']],
+  materiel:[['Ajouter du matériel',1],['Planifier une maintenance'],['Compléter les fiches',0,1]],
+  equipe:[['Saisir mes heures',1,1],['Planifier']],
+  partenaires:[['Ajouter un contact',1,1],['Nouvelle convention']]
+}[key] || [];
+const tabActions = {'caisse:3':[['Ajouter un produit',1]],'budget:2':[]}[key+':'+tab];
+
+const depenses = `  <div class="stats">
+    <div class="card stat"><span class="muted">À payer</span><b>${money}8 420 €</span></b><span class="muted">6 factures</span></div>
+    <div class="card stat"><span class="muted">Dépenses ${YEAR()}</span><b>${money}61 380 €</span></b><span class="muted">Factures reçues</span></div>
+    <div class="card stat"><span class="muted">Justificatifs manquants</span><b>3</b><a href="#">Les ajouter</a></div>
+  </div>
+  <div class="cols">
+    <section class="card"><h2>À faire ici</h2><ul class="todo">
+      <li><a href="#">6 factures à payer<small>Dont 2 en retard</small></a><span class="badge bad">En retard</span></li>
+      <li><a href="#">3 justificatifs manquants</a><span class="badge warn">À compléter</span></li>
+      <li><a href="#">2 brouillons à terminer</a></li></ul></section>
+    <section class="card"><h2>Dernières dépenses</h2><table><thead><tr><th>Fournisseur</th><th class="r">Montant</th></tr></thead><tbody>
+      <tr><td>Atelier Voiles Exemple</td><td class="r">1 240,00 €</td></tr>
+      <tr><td>Assurance Exemple</td><td class="r">860,00 €</td></tr>
+      <tr><td>Garage Exemple</td><td class="r">212,40 €</td></tr></tbody></table><p style="margin:.75rem 0 0"><a href="#">Voir toutes les factures</a></p></section>
+  </div>
+`;
+const equipe = `<div class="cols"><section class="card"><h2>Semaine du 14 décembre</h2><table><thead><tr><th>Jour</th><th class="r">Heures</th></tr></thead><tbody><tr><td>Lundi</td><td class="r">7 h</td></tr><tr><td>Mardi</td><td class="r">7 h</td></tr><tr><td>Mercredi</td><td class="r">7 h</td></tr><tr><td>Jeudi</td><td class="r"><a href="#">Saisir</a></td></tr><tr><td>Vendredi</td><td class="r muted">-</td></tr></tbody></table></section><section class="card"><h2>Compteur</h2><p style="margin:0"><b style="font-size:1.5rem">21 h</b> sur 35 h<br><span class="muted">Congés restants : 12 jours</span></p></section></div>`;
+
+const canW = (lvl === 'w' || lvl === 'c') && !past;
+const btn = (t, primary) => canW ? `<a class="btn ${primary?'primary':''}" href="#">${t}</a>` : `<span class="btn" aria-disabled="true" style="opacity:.45">${t}</span>`;
+
+const SALES = [
+ ['09:12','Cours particulier 1 h','Camille Exemple','Carte',4500],['09:40','Casquette ×2','','Espèces',2400],['09:55','Boisson ×3','','Espèces',600],
+ ['10:20','Planche, demi-journée','','Espèces',2500],['10:45','Kayak, 1 h ×2','','Carte',3000],['11:05','Crème solaire','','Espèces',900],
+ ['11:30','Boisson','','Espèces',200],['12:10','Cours collectif','Association Voile Exemple','Chèque',2500],['13:05','Kayak, 1 h','','Espèces',1500],
+ ['13:30','Boisson ×2','','Espèces',400],['14:15','Adhésion annuelle','Particulier Exemple','Chèque',3000],['14:40','Casquette','','Espèces',1200]];
+const FUND = 15000;
+const CASH_IN = SALES.filter(s => s[3]==='Espèces').reduce((t,s)=>t+s[4],0);
+const SALES_TOTAL = SALES.reduce((t,s)=>t+s[4],0);
+const EXPECTED = FUND + CASH_IN;
+
+const journee = `
+  <div class="card strip"><span>Journée du <b>15 décembre</b> <span class="badge ok">Ouverte</span></span><span class="spacer"></span><a class="btn" href="#">◀ 14 déc.</a><span class="btn" aria-disabled="true" style="opacity:.45">Demain ▶</span></div>
+  <div class="stats">
+    <div class="card stat"><span class="muted">Ventes</span><b>${SALES.length}</b><span class="muted">${eur(SALES_TOTAL)} encaissés</span></div>
+    ${['Espèces','Carte','Chèque'].map(m => `<div class="card stat"><span class="muted">${m}</span><b>${eur(SALES.filter(s=>s[3]===m).reduce((t,s)=>t+s[4],0))}</b><span class="muted">${SALES.filter(s=>s[3]===m).length} ventes</span></div>`).join('')}
+    <div class="card stat"><span class="muted">Espèces attendues en caisse</span><b>${eur(EXPECTED)}</b><span class="muted">dont fond de caisse ${eur(FUND)}</span></div>
+  </div>
+  <section class="card"><h2>Ventes de la journée</h2><div style="overflow-x:auto"><table><thead><tr><th>Heure</th><th>Vente</th><th>Client</th><th>Paiement</th><th class="r">Montant</th><th></th></tr></thead><tbody>
+   ${SALES.slice().reverse().map(s => `<tr><td>${s[0]}</td><td>${s[1]}</td><td>${s[2]||'<span class="muted">-</span>'}</td><td>${s[3]}</td><td class="r">${eur(s[4])}</td><td class="r"><a href="#">Voir</a></td></tr>`).join('')}</tbody></table></div></section>
+  <p class="note"><b>Fin de journée</b> : « Compter la caisse » puis « Clôturer la journée » (en haut). Une vente enregistrée ne se modifie pas : on l’annule par un avoir, depuis sa page.</p>`;
+
+const produits = `
+  <section class="card"><div style="overflow-x:auto"><table><thead><tr><th>Produit</th><th>Catégorie</th><th class="r">Prix</th><th>À la caisse</th><th></th></tr></thead><tbody>
+   ${[['Cours particulier 1 h','Cours',4500,1],['Cours collectif','Cours',2500,1],['Stage découverte 2 j','Stages',18000,1],['Stage perfectionnement 5 j','Stages',29000,1],['Planche, demi-journée','Locations',2500,1],['Kayak, 1 h','Locations',1500,1],['Adhésion annuelle','Adhésion',3000,1],['Casquette','Boutique',1200,1],['Crème solaire','Boutique',900,1],['Boisson','Boutique',200,1],['Ancien tarif planche','Locations',2200,0]].map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td><td class="r">${eur(p[2])}</td><td>${p[3]?'<span class="badge ok">Affiché</span>':'<span class="badge">Masqué</span>'}</td><td class="r"><a href="#">Modifier</a></td></tr>`).join('')}</tbody></table></div></section>
+  <p class="note">Le compte comptable n’apparaît pas ici : il se déduit de la catégorie. Un produit se modifie sur sa propre page.</p>`;
+
+/* Budget */
+const POSTES = {
+ 'Recettes':[['Stages',6200000,5480000,800000],['Cours',2800000,2510000,350000],['Locations',1900000,1820000,100000],['Subventions',2200000,2200000,0]],
+ 'Dépenses':[['Salaires',7100000,6450000,650000],['Entretien du matériel',1400000,1570000,100000],['Assurances',680000,680000,0],['Carburant',520000,590000,30000]]};
+const projOf = p => p[2] + p[3];
+const budgetRows = (kind, rows) => rows.map(p => { const proj = projOf(p), over = kind==='Dépenses' ? proj > p[1] : false, pct = Math.min(100, Math.round(p[2]*100/p[1]));
+  return `<tr><td>${p[0]}</td><td class="r">${eur(p[1])}</td><td class="r">${eur(p[2])}</td><td style="min-width:7rem"><div style="height:.5rem;border-radius:99px;background:var(--line)" role="img" aria-label="${pct} % du prévu réalisé"><div style="height:100%;width:${pct}%;border-radius:99px;background:${over?'var(--bad)':'var(--primary)'}"></div></div></td><td class="r">${eur(p[3])}</td><td class="r">${over?`<span class="badge bad">+${eur(proj-p[1])}</span>`:'<span class="badge ok">Dans le prévu</span>'}</td></tr>`; }).join('');
+const sum = (k, i) => POSTES[k].reduce((t,p)=>t+p[i],0);
+const projTot = k => POSTES[k].reduce((t,p)=>t+projOf(p),0);
+const budgetHead = '<thead><tr><th>Poste</th><th class="r">Prévu</th><th class="r">Réalisé</th><th><span class="sr">Avancement</span></th><th class="r">Reste prévu</th><th class="r">Fin d’année</th></tr></thead>';
+const budget = `
+  <div class="card strip"><span>Version <b>validée du 10 nov.</b></span><span class="muted">Dernière mise à jour du reste prévu : <b>il y a 5 semaines</b></span></div>
+  <div class="stats">
+    <div class="card stat"><span class="muted">Recettes prévues</span><b>${eur(sum('Recettes',1))}</b><span class="muted">Réalisé ${eur(sum('Recettes',2))}</span></div>
+    <div class="card stat"><span class="muted">Dépenses prévues</span><b>${eur(sum('Dépenses',1))}</b><span class="muted">Réalisé ${eur(sum('Dépenses',2))}</span></div>
+    <div class="card stat"><span class="muted">Résultat prévu fin d’année</span><b>${eur(projTot('Recettes')-projTot('Dépenses'))}</b><span class="muted">au lieu de ${eur(sum('Recettes',1)-sum('Dépenses',1))} au budget</span></div>
+  </div>
+  <div class="cols"><div style="display:flex;flex-direction:column;gap:1.5rem">
+   ${['Recettes','Dépenses'].map(k => `<section class="card"><h2>${k}</h2><div style="overflow-x:auto"><table>${budgetHead}<tbody>${budgetRows(k, POSTES[k])}</tbody></table></div></section>`).join('')}</div>
+   <section class="card" style="align-self:start"><h2>À faire ici</h2><ul class="todo">
+    <li><a href="${keep('application.html?app=budget&tab=2')}">Mettre à jour le reste prévu<small>Dernière mise à jour il y a 5 semaines</small></a><span class="badge warn">À faire</span></li>
+    <li><a href="#">2 postes dépassent le prévu<small>Entretien du matériel, Carburant</small></a><span class="badge bad">Dépassement</span></li>
+    <li><a href="#">1 version à valider</a></li></ul></section></div>
+  <p class="note"><b>Pour le responsable.</b> Un coup d’œil : où l’on en est, ce qui dépasse, ce qu’il reste à faire. Le détail des hypothèses et des financeurs est dans les autres onglets. Un salarié ou l’accueil ne voient pas cette application.</p>`;
+
+const restePrevu = `
+  <section class="card"><p class="muted" style="margin-top:0">Le reste prévu est ce que vous pensez encore dépenser ou encaisser d’ici la fin de l’exercice. </p>
+   <div style="overflow-x:auto"><table><thead><tr><th>Poste</th><th class="r">Réalisé</th><th class="r">Reste prévu</th><th class="r">Fin d’année</th><th class="r">Prévu au budget</th></tr></thead><tbody>
+   ${Object.entries(POSTES).flatMap(([k,rows]) => rows.map(p => `<tr><td>${p[0]} <span class="muted">(${k.toLowerCase()})</span></td><td class="r">${eur(p[2])}</td><td class="r">${eur(p[3])}</td><td class="r">${eur(projOf(p))}</td><td class="r">${eur(p[1])}</td></tr>`)).join('')}</tbody></table></div></section>`;
+const resteEdit = `
+  <form class="card" onsubmit="return false"><p class="muted" style="margin-top:0">Pour chaque poste, indiquez ce qu’il reste à dépenser ou à encaisser d’ici le 31 décembre. Le réalisé est celui de la comptabilité, vous n’avez pas à le ressaisir.</p>
+   <div style="overflow-x:auto"><table><thead><tr><th>Poste</th><th class="r">Réalisé</th><th class="r">Reste prévu (€)</th><th class="r">Fin d’année</th></tr></thead><tbody>
+   ${Object.entries(POSTES).flatMap(([k,rows]) => rows.map(p => `<tr><td>${p[0]}</td><td class="r">${eur(p[2])}</td><td class="r"><input class="num" inputmode="decimal" value="${(p[3]/100).toFixed(0)}" aria-label="Reste prévu : ${p[0]}"></td><td class="r">${eur(projOf(p))}</td></tr>`)).join('')}</tbody></table></div>
+   <p style="margin:1rem 0 0"><a class="btn primary" href="${keep('application.html?app=budget&tab=0')}">Enregistrer</a> <a class="btn" href="${keep('application.html?app=budget&tab=0')}">Annuler</a></p>
+   <p class="muted" style="font-size:.9rem">Exception voulue à la règle « voir et modifier séparément » : 15 postes se mettent à jour d’un seul tenant, le réalisé à côté de chaque champ.</p></form>`;
+
+/* Matériel */
+const ITEMS = [
+ ['Dériveur n° 1','Dériveurs','En service','12 janv.',''],['Dériveur n° 2','Dériveurs','En service','Dans 9 j','n° de série, photo'],['Dériveur n° 3','Dériveurs','Au chantier','En retard',''],
+ ['Voile d’avant n° 3','Voiles','En service','-','photo'],['Kayak 2 places n° 5','Kayaks','En service','Dans 21 j','n° de série'],['Moteur hors-bord 6 CV','Moteurs','En service','Dans 5 j','n° de série, photo'],
+ ['Annexe n° 1','Annexes','En service','-','']];
+const isLimited = lvl === 'c';
+const materiel = `
+  ${isLimited ? `<div class="note" style="display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center"><span><b>4 fiches à compléter</b> (numéro de série, photo). Vous ne voyez que ce que vous pouvez remplir.</span><span class="spacer"></span><a class="btn primary" href="${keep('application.html?app=materiel&fiche=1')}">Les compléter à la suite</a></div>` : ''}
+  <div class="head"><label>Catégorie <select class="num" style="width:auto"><option>Toutes</option><option>Dériveurs</option><option>Kayaks</option></select></label>
+   <label>État <select class="num" style="width:auto"><option>Tous</option><option>En service</option></select></label>
+   <label><input type="checkbox" ${isLimited?'checked':''}> À compléter seulement</label></div>
+  <section class="card"><div style="overflow-x:auto"><table><thead><tr><th>Matériel</th><th>Catégorie</th><th>État</th><th>Prochaine échéance</th><th>Fiche</th><th></th></tr></thead><tbody>
+   ${ITEMS.filter(i => !isLimited || i[4]).map(i => `<tr><td>${i[0]}</td><td>${i[1]}</td><td>${i[2]}</td><td>${i[3]==='En retard'?'<span class="badge bad">En retard</span>':i[3]}</td><td>${i[4]?`<span class="badge warn">À compléter : ${i[4]}</span>`:'<span class="badge ok">Complète</span>'}</td><td class="r">${isLimited ? `<a class="btn" href="${keep('application.html?app=materiel&fiche=1')}">Compléter</a>` : `<a href="#">Ouvrir</a>`}</td></tr>`).join('')}</tbody></table></div></section>
+  ${isLimited ? '<p class="note"><b>Saisie limitée.</b> Pas de bouton d’ajout ni de suppression, pas de valeur ni d’amortissement, seulement les fiches à compléter et les tâches à marquer faites.</p>' : ''}`;
+const fiche = `
+  <div class="cols"><form class="card" onsubmit="return false"><h2>Dériveur n° 2</h2>
+    <p class="muted" style="margin-top:0">Dériveurs · En service · Dans 9 jours : contrôle du gréement</p>
+    <p><label>Numéro de série<br><input class="num" style="width:100%;text-align:left" placeholder="Gravé sur la coque, près du tableau arrière"></label></p>
+    <p><label>Photo<br><input type="file" accept="image/*" capture="environment"></label></p>
+    <p style="margin:1rem 0 0"><a class="btn primary" href="${keep('application.html?app=materiel')}">Enregistrer et passer au suivant</a> <a class="btn" href="${keep('application.html?app=materiel')}">Annuler</a></p></form>
+   <aside class="card" style="align-self:start"><h2>Fiches restantes</h2><p style="margin:0"><b style="font-size:1.5rem">1 sur 4</b><br><span class="muted">Dériveur n° 2, Voile d’avant n° 3, Kayak 2 places n° 5, Moteur 6 CV</span></p></aside></div>
+  <p class="note">Une page, un but : ici, on ne remplit que ce qui manque. Le nom, la catégorie et la valeur ne sont pas modifiables avec la saisie limitée. Sur téléphone, le champ photo ouvre l’appareil.</p>`;
+const maint = `
+  <section class="card"><div style="overflow-x:auto"><table><thead><tr><th>Échéance</th><th>Matériel</th><th>Tâche</th><th></th></tr></thead><tbody>
+   <tr><td><span class="badge bad">En retard (8 déc.)</span></td><td>Dériveur n° 3</td><td>Réparer le safran</td><td class="r"><a class="btn" href="#">Marquer faite</a></td></tr>
+   <tr><td><span class="badge warn">Dans 5 jours</span></td><td>Moteur hors-bord 6 CV</td><td>Révision annuelle</td><td class="r"><a class="btn" href="#">Marquer faite</a></td></tr>
+   <tr><td>Dans 9 jours</td><td>Dériveur n° 2</td><td>Contrôle du gréement</td><td class="r"><a class="btn" href="#">Marquer faite</a></td></tr>
+   <tr><td>Dans 21 jours</td><td>Kayak 2 places n° 5</td><td>Contrôle des flotteurs</td><td class="r"><a class="btn" href="#">Marquer faite</a></td></tr></tbody></table></div></section>
+  <p class="note">« Marquer faite » est permis avec la saisie limitée ; planifier une nouvelle maintenance ne l’est pas.</p>`;
+
+const cash = `
+  <div class="note" style="display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center"><span><b>5 éléments à traiter</b> : 2 écarts, 3 sorties d’espèces.</span><span class="spacer"></span>${btn('Les traiter à la suite', 1)}</div>
+  <div class="stats">
+    <div class="card stat"><span class="muted">Espèces en caisse (théorique)</span><b>${eur(84250)}</b><span class="muted">Dernier comptage : 12 déc.</span></div>
+    <div class="card stat"><span class="muted">Écarts à justifier</span><b>2</b><span class="muted">${eur(-1200)} et ${eur(550)}</span></div>
+    <div class="card stat"><span class="muted">Sorties à affecter</span><b>3</b><span class="muted">${eur(7340)} au total</span></div>
+    <div class="card stat"><span class="muted">Chèques à remettre en banque</span><b>4</b><span class="muted">${eur(64000)}</span></div>
+  </div>
+  <section class="card"><h2>Écarts de caisse à justifier <span class="badge bad">2</span></h2>
+   <div style="overflow-x:auto"><table><thead><tr><th>Comptage du</th><th>Compté par</th><th class="r">Attendu</th><th class="r">Compté</th><th class="r">Écart</th><th></th></tr></thead><tbody>
+   <tr><td>8 déc.</td><td>Camille R.</td><td class="r">${eur(31000)}</td><td class="r">${eur(29800)}</td><td class="r"><span class="badge bad">${eur(-1200)}</span></td><td class="r">${btn('Justifier')}</td></tr>
+   <tr><td>12 déc.</td><td>Robin L.</td><td class="r">${eur(24600)}</td><td class="r">${eur(25150)}</td><td class="r"><span class="badge warn">${eur(550)}</span></td><td class="r">${btn('Justifier')}</td></tr></tbody></table></div>
+   <p class="muted" style="margin-bottom:0">Le comptage lui-même se fait dans <a href="${keep('application.html?app=caisse&tab=2')}">Caisse</a>. Ici on ne fait qu’expliquer l’écart.</p></section>
+  <section class="card"><h2>Sorties d’espèces à affecter <span class="badge warn">3</span></h2>
+   <div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Libellé</th><th class="r">Montant</th><th></th></tr></thead><tbody>
+   <tr><td>9 déc.</td><td>Achat de visserie</td><td class="r">${eur(-1840)}</td><td class="r">${btn('Affecter à une dépense')}</td></tr>
+   <tr><td>10 déc.</td><td>Remboursement de frais (Léa B.)</td><td class="r">${eur(-3500)}</td><td class="r">${btn('Affecter à une dépense')}</td></tr>
+   <tr><td>11 déc.</td><td>Sortie sans libellé</td><td class="r">${eur(-2000)}</td><td class="r">${btn('Affecter à une dépense')}</td></tr></tbody></table></div></section>
+  <section class="card"><h2>Chèques à remettre en banque</h2>
+   <div style="overflow-x:auto"><table><thead><tr><th><span class="sr">Choisir</span></th><th>Reçu le</th><th>Émetteur</th><th class="r">Montant</th></tr></thead><tbody>
+   <tr><td><input type="checkbox" checked aria-label="Choisir"></td><td>5 déc.</td><td>Association Voile Exemple</td><td class="r">${eur(24000)}</td></tr>
+   <tr><td><input type="checkbox" checked aria-label="Choisir"></td><td>9 déc.</td><td>Camille Exemple</td><td class="r">${eur(3000)}</td></tr>
+   <tr><td><input type="checkbox" checked aria-label="Choisir"></td><td>12 déc.</td><td>Club Exemple</td><td class="r">${eur(30000)}</td></tr>
+   <tr><td><input type="checkbox" checked aria-label="Choisir"></td><td>13 déc.</td><td>Particulier Exemple</td><td class="r">${eur(7000)}</td></tr></tbody></table></div>
+   <p style="margin:.75rem 0 0">${btn('Préparer la remise de 4 chèques (' + eur(64000) + ')', 1)}</p></section>
+  <p class="note"><b>Pourquoi ici.</b> Justifier un écart, affecter une sortie d’espèces et remettre des chèques sont des gestes de trésorerie : même file « mouvements sans pièce » que la banque. L’accueil compte et clôture dans Caisse, et n’a pas accès à cet onglet. Chaque bouton ouvre sa propre page (règle « voir et modifier séparément »).</p>`;
+
+const till = `
+  <div class="card strip"><span>Journée du <b>15 décembre</b> <span class="badge ok">Ouverte</span></span><span>Ventes <b>${SALES.length}</b></span><span>Encaissé <b>${eur(SALES_TOTAL)}</b></span><span>Espèces attendues en caisse <b>${eur(EXPECTED)}</b></span></div>
+  <div class="till">
+   <section aria-label="Produits"><div class="cats" role="group" aria-label="Catégories" id="cats"></div><div class="pgrid" id="pgrid" style="margin-top:1rem"></div></section>
+   <aside class="card" aria-label="Ticket en cours" style="display:flex;flex-direction:column;gap:1rem"><h2 style="margin:0">Ticket en cours</h2>
+     <div id="lines" aria-live="polite"></div>
+     <div id="client"></div>
+     <div class="total"><span>Total</span><span id="tot">0,00 €</span></div>
+     <div class="pay" role="group" aria-label="Moyen de paiement" id="pay"></div>
+     <div id="cashbox" hidden><label>Reçu en espèces <input class="num" id="given" inputmode="decimal" value=""></label> <b id="change"></b></div>
+     <button class="btn primary big" id="go" style="justify-content:center" disabled>Encaisser</button>
+     <a href="#" class="muted" style="text-align:center" id="clear">Vider le ticket</a>
+   </aside></div>
+  <p class="note"><b>Pensé pour l’accueil.</b> De gros boutons, un seul geste par produit, le client facultatif, le montant à rendre calculé. Aucun menu comptable. Sur téléphone, le ticket passe sous les produits.</p>`;
+
+const count = `
+  <div class="cols"><section class="card"><h2>Comptage du 15 décembre</h2>
+   <div style="overflow-x:auto"><table><thead><tr><th>Valeur</th><th class="r">Quantité</th><th class="r">Montant</th></tr></thead><tbody id="den"></tbody></table></div></section>
+   <aside class="card" style="align-self:start"><h2>Résultat</h2>
+    <p style="margin:0">Attendu en caisse<br><b style="font-size:1.3rem">${eur(EXPECTED)}</b></p>
+    <p>Compté<br><b style="font-size:1.3rem" id="counted">0,00 €</b></p>
+    <p>Écart<br><span class="badge" id="gap">-</span></p>
+    <p class="muted" style="font-size:.9rem">Un écart est transmis à la direction, qui le justifie. Vous n’avez rien d’autre à faire.</p>
+    <p style="margin:0"><a class="btn primary" href="#">Enregistrer le comptage</a></p></aside></div>`;
+
+const blocked = `<div class="card"><h2>Cette application n’est pas dans vos accès</h2><p class="muted">${a.name} n’apparaît pas dans votre sélecteur. Demandez à un administrateur si vous en avez besoin. <a href="${keep('index.html')}">Retour à l’accueil</a></p></div>`;
+const placeholder = `<p class="card muted">Contenu de cet onglet non maquetté : seul le cadre est à valider. Voir Dépenses, Équipe, Caisse (Encaisser, Comptages) ou Trésorerie (Espèces et chèques).</p>`;
+const pick = () => {
+  if (lvl==='n') return blocked;
+  const k = key+':'+tab;
+  if (params.get('fiche') && key==='materiel') return fiche;
+  return ({'depenses:0':depenses,'equipe:0':equipe,'banque:3':cash,'caisse:0':till,'caisse:1':journee,'caisse:3':produits,'caisse:2':count,'budget:0':budget,'budget:2':resteEdit,'materiel:0':materiel,'materiel:1':maint})[k] || placeholder;
+};
+const content = pick();
+const editing = !!(params.get('fiche') && key==='materiel');
+const actions = (lvl==='n' || editing) ? '' : (tabActions || actionsByApp).filter(x => lvl==='w' || (lvl==='c' && x[2])).map(([t,m]) => btn(`${m?ic('plus')+' ':''}${t}`, m || lvl==='c')).join('');
+const tabName = a.tabs[tab] || a.tabs[0];
+document.getElementById('root').innerHTML = mockBar() + topbar(key, params.get('switcher')==='1') + `
+<main>
+  <nav class="crumb" aria-label="Fil d’Ariane"><a href="${keep('index.html')}">Accueil</a> › ${editing ? `<a href="${keep('application.html?app='+key+'&tab='+(key==='budget'?2:0))}">${a.name}</a> › ${'Compléter une fiche'}` : `${a.name} › ${tabName}`}</nav>
+  ${yearBanner(key)}
+  <div class="head"><h1>${editing ? ('Compléter une fiche') : a.name}</h1><span class="spacer"></span>${actions}${lvl==='r'?'<span class="badge">Lecture seule</span>':''}${lvl==='c'?'<span class="badge">Saisie limitée</span>':''}</div>
+  ${content}
+  ${key==='depenses' && tab===0 ? `<p class="note"><b>Barre du haut.</b> <b>Recherche</b> : toujours à la même place, raccourci « / », limitée aux applications auxquelles vous avez accès (essayez <a href="${keep('application.html?app=depenses&search=voile')}">« voile »</a>, puis changez de profil). <b>Exercice</b> : affiché seulement dans les applications qui en dépendent (pas dans Caisse, Matériel, Partenaires), et un exercice clôturé grise les boutons d’ajout (<a href="${keep('application.html?app=depenses&year=2025')}">voir 2025</a>).</p>` : ''}
+</main>`;
+
+/* Caisse enregistreuse */
+if (key==='caisse' && tab===0 && lvl!=='n') {
+  const prods = [['Cours','Cours particulier 1 h',4500],['Cours','Cours collectif',2500],['Stages','Stage découverte 2 j',18000],['Stages','Stage perfectionnement 5 j',29000],['Locations','Planche, demi-journée',2500],['Locations','Kayak, 1 h',1500],['Adhésion','Adhésion annuelle',3000],['Boutique','Casquette',1200],['Boutique','Crème solaire',900],['Boutique','Boisson',200]];
+  const cats = ['Tout',...new Set(prods.map(p=>p[0]))]; let cat='Tout', lines=[], pay=null, client=null;
+  const $ = id => document.getElementById(id);
+  const draw = () => {
+    $('cats').innerHTML = cats.map(c=>`<button type="button" class="btn" aria-pressed="${c===cat}" data-c="${c}">${c}</button>`).join('');
+    $('pgrid').innerHTML = prods.map((p,i)=>[p,i]).filter(([p])=>cat==='Tout'||p[0]===cat).map(([p,i])=>`<button type="button" class="prod" data-p="${i}"><b>${p[1]}</b><span>${eur(p[2])}</span></button>`).join('');
+    $('lines').innerHTML = lines.length ? lines.map((l,i)=>`<div style="display:flex;align-items:center;gap:.5rem;padding:.4rem 0;border-top:1px solid var(--line)"><span style="flex:1">${l.n}</span><span class="qty"><button type="button" aria-label="Moins" data-m="${i}">−</button> <b>${l.q}</b> <button type="button" aria-label="Plus" data-a="${i}">+</button></span><span style="min-width:5rem;text-align:right">${eur(l.c*l.q)}</span></div>`).join('') : '<p class="muted" style="margin:0">Touchez un produit pour l’ajouter.</p>';
+    $('client').innerHTML = client ? `<p style="margin:0;display:flex;gap:.5rem;align-items:center"><span class="badge ok">Client</span> <b>${client}</b> <button type="button" class="btn" data-noclient="1">Retirer</button></p>` : `<details><summary class="btn" style="display:inline-flex">Ajouter un client (facultatif)</summary><div style="margin-top:.5rem;display:flex;flex-direction:column;gap:.25rem">${['Camille Exemple (adhérent)','Association Voile Exemple','Particulier Exemple'].map(c=>`<button type="button" class="btn" data-client="${c}" style="justify-content:flex-start">${c}</button>`).join('')}<a href="#">Nouveau contact</a></div></details>`;
+    const t = lines.reduce((s,l)=>s+l.c*l.q,0); $('tot').textContent = eur(t);
+    $('pay').innerHTML = ['Espèces','Carte','Chèque','Virement'].map(m=>`<button type="button" class="btn" aria-pressed="${m===pay}" data-pay="${m}">${m}</button>`).join('');
+    $('cashbox').hidden = pay!=='Espèces' || !t;
+    const g = Math.round(parseFloat(($('given').value||'0').replace(',','.'))*100)||0; $('change').textContent = g>=t && g ? `À rendre : ${eur(g-t)}` : '';
+    $('go').disabled = !t || !pay; $('go').textContent = t && pay ? `Encaisser ${eur(t)} (${pay.toLowerCase()})` : 'Encaisser';
+  };
+  document.body.addEventListener('click', e => {
+    const b = e.target.closest('button,a'); if(!b) return;
+    if (b.dataset.client) client=b.dataset.client; else if (b.dataset.noclient) client=null; else if (b.dataset.c) cat=b.dataset.c; else if (b.dataset.p) { const p=prods[+b.dataset.p]; const l=lines.find(x=>x.n===p[1]); l?l.q++:lines.push({n:p[1],c:p[2],q:1}); }
+    else if (b.dataset.a) lines[+b.dataset.a].q++; else if (b.dataset.m) { lines[+b.dataset.m].q--; lines=lines.filter(l=>l.q>0); }
+    else if (b.dataset.pay) pay=b.dataset.pay; else if (b.id==='clear') { e.preventDefault(); lines=[]; pay=null; client=null; } else return;
+    draw();
+  });
+  $('given').addEventListener('input', draw); draw();
+}
+/* Comptage */
+if (key==='caisse' && tab===2 && lvl!=='n') {
+  const d = [['Billet de 50 €',5000],['Billet de 20 €',2000],['Billet de 10 €',1000],['Billet de 5 €',500],['Pièce de 2 €',200],['Pièce de 1 €',100],['Pièce de 0,50 €',50],['Pièce de 0,20 €',20],['Pièces de 0,10 € et moins',10]];
+  const q = [2,5,3,6,8,10,4,5,0];
+  document.getElementById('den').innerHTML = d.map((x,i)=>`<tr><td>${x[0]}</td><td class="r"><input class="num" type="number" min="0" value="${q[i]}" data-i="${i}" aria-label="Quantité : ${x[0]}"></td><td class="r" id="s${i}"></td></tr>`).join('');
+  const calc = () => { let t=0; document.querySelectorAll('#den input').forEach(inp=>{const i=+inp.dataset.i, v=(+inp.value||0)*d[i][1]; t+=v; document.getElementById('s'+i).textContent=eur(v);});
+    document.getElementById('counted').textContent=eur(t); const g=t-EXPECTED, el=document.getElementById('gap'); el.textContent = g===0?'Aucun écart':eur(g); el.className='badge '+(g===0?'ok':'warn'); };
+  document.getElementById('den').addEventListener('input', calc); calc();
+}
+</script></body></html>
