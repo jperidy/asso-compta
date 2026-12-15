@@ -311,7 +311,7 @@ Légifrance refuses automated reading, so compare with it before a dispute.
 - 5.2.4, modulated part time: a week never reaches 35 hours and stays within a third of the average
   agreed, at least 2 hours in a day worked and 28 hours in a month, no more than the yearly hours of
   the contract.
-- 7.1.1: 30 working days (ouvrables) of leave, the application counting 25 ouvrés; period from
+- 7.1.1: 30 working days (ouvrables) of leave: a contract carries its days worked a week (5 or 6) and proposes 25 or 30 days of leave, editable, and the sick-week average divides by those days; period from
   1 June to 31 May, which a contract may set otherwise (calendar or school year).
 
 Law, read on the ministry's copy of the code (https://code.travail.gouv.fr/code-du-travail/l3121-44

@@ -1,6 +1,12 @@
 <script lang="ts">
 	import Field from '#lib/components/ui/Field.svelte';
-	import { contractKinds, conventions, leavePeriods, sport } from '#lib/domain/worktime';
+	import {
+		contractKinds,
+		conventions,
+		leaveDaysFor,
+		leavePeriods,
+		sport
+	} from '#lib/domain/worktime';
 </script>
 
 <div class="grid gap-4 sm:grid-cols-2">
@@ -21,11 +27,20 @@
 		hint="Vide : calculé d’après la semaine ({sport.annualMinutes / 60} h à temps plein)."
 	/>
 	<Field
+		label="Jours travaillés par semaine"
+		name="workDays"
+		options={[
+			[5, '5 jours, du lundi au vendredi'],
+			[6, '6 jours, du lundi au samedi']
+		]}
+		value="5"
+		hint="Les congés se comptent dans les mêmes jours : 25 sur 5 jours, 30 sur 6."
+	/>
+	<Field
 		label="Jours de congés par an"
 		name="leaveDays"
 		inputmode="numeric"
-		value="25"
-		hint="En jours ouvrés : 25 font cinq semaines."
+		hint="Vide : {leaveDaysFor(5)} sur 5 jours par semaine, {leaveDaysFor(6)} sur 6."
 	/>
 	<Field
 		label="Période des congés"

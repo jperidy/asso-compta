@@ -100,7 +100,7 @@ et l’échéance portée par la fiche (péremption) ; sont annoncées celles en
 Un `Loan` porte les conditions du prêt, `LoanDrawdown` les sommes versées, les échéances le tableau ;
 [loans.ts](../src/lib/domain/loans.ts) calcule échéancier et perspective à cinq ans.
 
-Module `temps` : `Employee` (lié ou non à un compte), `WorkContract` (dont la période des congés), `WorkDay` (prévu, fait,
+Module `temps` : `Employee` (lié ou non à un compte), `WorkContract` (dont la période des congés et les jours travaillés par semaine, 5 ou 6), `WorkDay` (prévu, fait,
 absence, auteur et date de la dernière saisie) et `OvertimeDeclaration`. Les règles de la convention sont pures, dans
 [worktime.ts](../src/lib/domain/worktime.ts). Les droits ne passent pas par les menus : le profil
 `STAFF` n’ouvre que `/temps`, `/profil` et `/aide`, `User.timeAccess` (`''`, `BOARD`, `DIRECTOR`)

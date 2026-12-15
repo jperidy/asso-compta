@@ -1080,6 +1080,8 @@ model WorkContract {
   annualMinutes Int
   modulated     Boolean  @default(true)
   leaveDays     Int      @default(25)
+  /// Days worked in a week, 5 or 6: 25 or 30 days of leave, a sick week averaged over as many days
+  workDays      Int      @default(5)
   /// First month of the period leave is counted over: 6 as the sport convention, 1 or 9 by contract
   leaveStartMonth Int    @default(6)
 

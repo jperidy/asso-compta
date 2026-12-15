@@ -33,7 +33,7 @@
 					<span class="text-muted block text-sm">
 						{formatDuration(contract.weeklyMinutes)} par semaine, {formatDuration(
 							contract.annualMinutes
-						)} par an, {contract.leaveDays} jours de congés, {conventions[
+						)} par an, {contract.workDays} jours par semaine, {contract.leaveDays} jours de congés, {conventions[
 							contract.convention as Convention
 						]}
 					</span>

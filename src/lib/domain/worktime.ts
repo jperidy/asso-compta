@@ -79,6 +79,8 @@ export interface Contract {
 	modulated: boolean;
 	leaveDays: number;
 	leaveStartMonth: number;
+	/** Days worked in a week: 5, or 6 when Saturday is a working day */
+	workDays: number;
 }
 
 export interface Day {
@@ -203,6 +205,9 @@ export function annualMinutes(contracts: Contract[], year: number) {
 	return Math.round(owed / 60) * 60;
 }
 
+/** Leave of a full year: 25 working days over five days a week, 30 over six (L3141-3 and L3141-4 count 2.5 working days a month) */
+export const leaveDaysFor = (workDays: number) => (workDays === 6 ? 30 : 25);
+
 /** Days of leave of a leave period */
 export const leaveEntitlement = (contracts: Contract[], period: Period) =>
 	Math.round(sum(contracts, (contract) => contract.leaveDays * covered(contract, period)));
@@ -243,7 +248,7 @@ export function sickShift(days: Day[], contracts: Contract[]) {
 			if (!contract?.modulated) return 0;
 			const average = Math.min(
 				contract.weeklyMinutes,
-				Math.round((week.days.length * contract.weeklyMinutes) / 5)
+				Math.round((week.days.length * contract.weeklyMinutes) / contract.workDays)
 			);
 			return average - sum(week.days, (day) => day.plannedMinutes);
 		}

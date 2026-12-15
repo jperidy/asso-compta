@@ -332,7 +332,8 @@ Complet. La recherche (loupe en haut) ne cherche que dans les applications ouver
 ## Temps de travail
 
 Module facultatif, désactivé par défaut. La direction ajoute une personne (contrat, convention,
-heures par semaine et par an), puis « Planifie » une semaine type sur une période.
+heures par semaine et par an, jours travaillés par semaine : 5 ou 6, qui proposent 25 ou 30 jours de congés,
+modifiables), puis « Planifie » une semaine type sur une période.
 
 La fiche d’une personne est un calendrier : année (par défaut), mois ou semaine. On saisit
 directement dans les cases (heures, ou C, M, F, A pour une absence) puis « Enregistrer » ; il n’y a

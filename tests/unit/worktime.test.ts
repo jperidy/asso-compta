@@ -9,6 +9,7 @@ import {
 	weekNumber,
 	weekStart,
 	annualMinutes,
+	leaveDaysFor,
 	leaveEntitlement,
 	leavePeriod,
 	sickShift,
@@ -32,7 +33,8 @@ const contract: Contract = {
 	annualMinutes: 1582 * 60,
 	modulated: true,
 	leaveDays: 25,
-	leaveStartMonth: 6
+	leaveStartMonth: 6,
+	workDays: 5
 };
 
 /** Weeks of the same hours a day, Monday to Friday unless told otherwise, from 4 January 2027 */
@@ -153,6 +155,26 @@ describe('other contracts and sick leave', () => {
 		}));
 		expect(sickShift(sick, [contract])).toBe(-10 * 60);
 		expect(sickShift(sick, [{ ...contract, modulated: false }])).toBe(0);
+	});
+
+	it('averages a sick week over the days the team works', () => {
+		const four = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'].map((date) => ({
+			date,
+			plannedMinutes: 9 * 60,
+			workedMinutes: null,
+			absence: 'SICK'
+		}));
+		expect(sickShift(four, [contract])).toBe(28 * 60 - 36 * 60);
+		expect(sickShift(four, [{ ...contract, workDays: 6 }])).toBe(
+			Math.round((4 * 35 * 60) / 6) - 36 * 60
+		);
+	});
+
+	it('gives 25 days of leave over five days a week and 30 over six', () => {
+		expect(leaveDaysFor(5)).toBe(25);
+		expect(leaveDaysFor(6)).toBe(30);
+		const saturdays = { ...contract, leaveDays: 30, workDays: 6 };
+		expect(leaveEntitlement([saturdays], leavePeriod(6, '2027-07-14'))).toBe(30);
 	});
 });
 

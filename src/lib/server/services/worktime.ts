@@ -74,6 +74,7 @@ export interface ContractInput {
 	modulated: boolean;
 	leaveDays: number;
 	leaveStartMonth: number;
+	workDays: number;
 }
 
 async function checkEmployee(input: EmployeeInput, id?: number) {
@@ -99,6 +100,9 @@ export function contractData(input: ContractInput) {
 	const yearly = input.annualMinutes ?? Math.round((sport.annualMinutes * share) / 60) * 60;
 	if (!(input.leaveStartMonth in leavePeriods)) {
 		throw new BusinessError('Période des congés inconnue.');
+	}
+	if (input.workDays !== 5 && input.workDays !== 6) {
+		throw new BusinessError('Un contrat compte 5 ou 6 jours travaillés par semaine.');
 	}
 	if (input.leaveDays < 0 || input.leaveDays > 60) {
 		throw new BusinessError('Vérifiez le nombre de jours de congés.');

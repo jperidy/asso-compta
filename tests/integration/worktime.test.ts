@@ -4,6 +4,7 @@ import { levelForPath } from '#lib/domain/permissions';
 import { createBackup, readBackup, restoreBackup } from '#lib/server/backup';
 import { db } from '#lib/server/db';
 import {
+	contractData,
 	accessOf,
 	applyAdjustment,
 	applyPattern,
@@ -41,7 +42,8 @@ beforeAll(async () => {
 				annualMinutes: null,
 				modulated: true,
 				leaveDays: 25,
-				leaveStartMonth: 6
+				leaveStartMonth: 6,
+				workDays: 5
 			}
 		)
 	).id;
@@ -143,6 +145,24 @@ describe('working time', () => {
 		expect((await db().employee.findUniqueOrThrow({ where: { id: employeeId } })).userId).toBe(
 			staffId
 		);
+	});
+});
+
+describe('contract days', () => {
+	it('refuses a week that is not of five or six days', () => {
+		const base = {
+			kind: 'CDI',
+			convention: 'SPORT',
+			startDate: '2027-01-01',
+			endDate: '',
+			weeklyMinutes: 35 * 60,
+			annualMinutes: null,
+			modulated: true,
+			leaveDays: 30,
+			leaveStartMonth: 6
+		};
+		expect(contractData({ ...base, workDays: 6 }).leaveDays).toBe(30);
+		expect(() => contractData({ ...base, workDays: 7 })).toThrow('5 ou 6 jours');
 	});
 });
 

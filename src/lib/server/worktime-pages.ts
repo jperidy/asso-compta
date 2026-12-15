@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { today } from '#lib/domain/dates';
 import { optionalCount, parse, required, text, checkbox, optionalId, date } from './forms';
-import { parseDuration } from '#lib/domain/worktime';
+import { leaveDaysFor, parseDuration } from '#lib/domain/worktime';
 import { z } from 'zod';
 import { BusinessError } from './errors';
 import {
@@ -73,6 +73,7 @@ export function readContract(data: FormData): ContractInput {
 			startDate: date,
 			endDate: text,
 			modulated: checkbox,
+			workDays: z.enum(['5', '6']).transform(Number),
 			leaveDays: optionalCount,
 			leaveStartMonth: z.enum(['1', '6', '9']).transform(Number)
 		},
@@ -82,7 +83,7 @@ export function readContract(data: FormData): ContractInput {
 		...input,
 		weeklyMinutes: duration(data, 'weekly', 'Heures par semaine', 48) ?? 0,
 		annualMinutes: annual(data),
-		leaveDays: input.leaveDays ?? 0
+		leaveDays: input.leaveDays ?? leaveDaysFor(input.workDays)
 	};
 }
 
