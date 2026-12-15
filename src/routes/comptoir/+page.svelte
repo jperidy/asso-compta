@@ -14,12 +14,16 @@
 	let { data } = $props();
 	let quantities = $state<Record<number, string>>({});
 	let method = $state('CASH');
+	let given = $state('');
 	const write = $derived(access.write);
 	const invoices = $derived(!!data.user && levelForPath(data.user.access, '/ventes') !== 'none');
 	const count = (id: number) => Number(quantities[id]) || 0;
 	const total = $derived(
 		data.products.reduce((sum, product) => sum + count(product.id) * product.unitPriceCents, 0)
 	);
+	const basket = $derived(data.products.filter((product) => count(product.id) > 0));
+	const givenCents = $derived(Math.round(Number(given.replace(',', '.')) * 100) || 0);
+	const changeCents = $derived(givenCents - total);
 	const methods: [string, string][] = [
 		['CASH', 'Espèces'],
 		['CARD', 'Carte bancaire'],
@@ -32,6 +36,7 @@
 		if (!data.sold) return;
 		quantities = {};
 		method = 'CASH';
+		given = '';
 	});
 </script>
 
@@ -39,7 +44,7 @@
 	title="Caisse enregistreuse"
 	description="Touchez les articles, choisissez le paiement, encaissez."
 >
-	<Button href="/comptoir/produits" variant="secondary">Produits</Button>
+	{#if write}<Button href="/comptoir/produits" variant="secondary">Produits</Button>{/if}
 	<Button href="/comptoir/journee" variant="secondary">Clôturer la journée</Button>
 </PageHeader>
 
@@ -118,6 +123,18 @@
 				{/each}
 			</ul>
 		</Card>
+		{#if basket.length}
+			<Card title="Le ticket en cours">
+				<ul class="divide-line divide-y">
+					{#each basket as product (product.id)}
+						<li class="flex justify-between gap-3 py-2">
+							<span>{count(product.id)} × {product.name}</span>
+							<Money cents={count(product.id) * product.unitPriceCents} />
+						</li>
+					{/each}
+				</ul>
+			</Card>
+		{/if}
 		<Card title="2. Le paiement">
 			<fieldset>
 				<legend class="sr-only">Moyen de paiement</legend>
@@ -132,6 +149,30 @@
 					{/each}
 				</div>
 			</fieldset>
+			{#if method === 'CASH'}
+				<div class="grid gap-4 sm:grid-cols-2">
+					<div>
+						<label class="font-medium" for="given">Espèces reçues, en euros (facultatif)</label>
+						<input
+							id="given"
+							type="text"
+							inputmode="decimal"
+							autocomplete="off"
+							class="{fullControl} mt-1 text-lg"
+							bind:value={given}
+						/>
+					</div>
+					{#if givenCents > 0 && total > 0}
+						<p class="self-end text-xl" role="status">
+							{#if changeCents >= 0}
+								Monnaie à rendre <strong>{formatEuros(changeCents)}</strong>
+							{:else}
+								Il manque <strong>{formatEuros(-changeCents)}</strong>
+							{/if}
+						</p>
+					{/if}
+				</div>
+			{/if}
 			<details>
 				<summary class="text-primary-dark cursor-pointer font-medium underline">
 					Autre date, ou vente au nom d’une personne

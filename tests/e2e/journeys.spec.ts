@@ -1532,7 +1532,10 @@ test('sells at the counter once the module is enabled', async () => {
 	await field('Ajouter un : Initiation voile').click();
 	await field('Ajouter un : Initiation voile').click();
 	await expect(page.getByRole('status').filter({ hasText: 'Total' })).toContainText('48');
-	await page.getByLabel('Espèces').check();
+	await page.getByLabel('Espèces', { exact: true }).check();
+	await page.getByLabel(/^Espèces reçues/).fill('50');
+	await expect(page.getByRole('status').filter({ hasText: 'Monnaie' })).toContainText('2,00');
+	await expect(page.getByText('2 × Initiation voile')).toBeVisible();
 	await button('Encaisser').click();
 	await expect(page.getByRole('status').first()).toContainText('encaissée');
 	await expect(page.getByRole('status').filter({ hasText: 'Total' })).toContainText('0,00');
