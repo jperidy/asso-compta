@@ -4,6 +4,18 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	server: {
+		watch: {
+			ignored: [
+				'**/coverage/**',
+				'**/test-results/**',
+				'**/playwright-report/**',
+				'**/build/**',
+				'**/data/**',
+				'**/docs/**'
+			]
+		}
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({
