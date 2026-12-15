@@ -542,7 +542,7 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'Réglages > Modules : activez le temps de travail.',
 					'« Temps de travail » > « Ajouter une personne » : son nom, son compte s’il y en a un, et son contrat.',
-					'La « Période des congés » est celle de la convention (du 1er juin au 31 mai) ; choisissez l’année civile ou scolaire si le contrat le prévoit. Pour en changer : « Contrats ».',
+					'La « Période des congés » est celle de la convention (du 1er juin au 31 mai) ; choisissez l’année civile ou scolaire si le contrat le prévoit. Pour en changer : « Contrats », puis « Modifier » sur le contrat (un renouvellement est un nouveau contrat : donnez une fin à l’ancien).',
 					'« Jours travaillés par semaine » : 5 (lundi au vendredi) ou 6 (jusqu’au samedi). Les congés se comptent dans les mêmes jours : 25 sur 5 jours, 30 sur 6, valeur proposée si le champ « Jours de congés » reste vide ; vous pouvez la modifier.',
 					'Pour un salarié qui ne doit rien voir d’autre, invitez-le avec le profil « Salarié ».',
 					'« Planifier » : une semaine type appliquée à une période. Recommencez pour chaque saison.'

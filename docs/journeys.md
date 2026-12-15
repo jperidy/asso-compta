@@ -333,7 +333,8 @@ Complet. La recherche (loupe en haut) ne cherche que dans les applications ouver
 
 Module facultatif, désactivé par défaut. La direction ajoute une personne (contrat, convention,
 heures par semaine et par an, jours travaillés par semaine : 5 ou 6, qui proposent 25 ou 30 jours de congés,
-modifiables), puis « Planifie » une semaine type sur une période.
+modifiables), puis « Planifie » une semaine type sur une période. Un contrat se modifie sur sa propre page
+(Contrats > Modifier) ; un renouvellement est un nouveau contrat, l'ancien recevant sa date de fin.
 
 La fiche d’une personne est un calendrier : année (par défaut), mois ou semaine. On saisit
 directement dans les cases (heures, ou C, M, F, A pour une absence) puis « Enregistrer » ; il n’y a

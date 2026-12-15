@@ -124,6 +124,12 @@ export async function updateEmployee(id: number, input: EmployeeInput) {
 export const addContract = (employeeId: number, input: ContractInput) =>
 	db().workContract.create({ data: { employeeId, ...contractData(input) } });
 
+export async function updateContract(employeeId: number, id: number, input: ContractInput) {
+	const data = contractData(input);
+	const { count } = await db().workContract.updateMany({ where: { id, employeeId }, data });
+	if (!count) throw new BusinessError('Contrat introuvable.');
+}
+
 export const removeContract = (employeeId: number, id: number) =>
 	db().workContract.deleteMany({ where: { id, employeeId } });
 

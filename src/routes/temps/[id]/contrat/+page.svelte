@@ -20,7 +20,7 @@
 <PageHeader
 	back={[`/temps/${data.employee.id}`, data.employee.name]}
 	title="Contrats"
-	description="Un changement d’horaire ou un renouvellement est un nouveau contrat : fermez l’ancien en le retirant puis en le ressaisissant avec sa date de fin."
+	description="Un renouvellement est un nouveau contrat : modifiez l’ancien pour lui donner sa date de fin, puis ajoutez le suivant."
 />
 
 <Card title="Contrats saisis">
@@ -38,14 +38,23 @@
 						]}
 					</span>
 				</span>
-				<Confirm
-					action="?/remove"
-					label="Retirer"
-					context="le contrat du {formatDate(contract.startDate)}"
-					explanation="Les heures saisies restent ; le forfait de l’année est recalculé."
-				>
-					<input type="hidden" name="contract" value={contract.id} />
-				</Confirm>
+				<span class="flex flex-wrap items-center gap-2">
+					<Button
+						href="/temps/{data.employee.id}/contrat/{contract.id}/modifier"
+						variant="secondary"
+						aria-label="Modifier le contrat du {formatDate(contract.startDate)}"
+					>
+						Modifier
+					</Button>
+					<Confirm
+						action="?/remove"
+						label="Retirer"
+						context="le contrat du {formatDate(contract.startDate)}"
+						explanation="Les heures saisies restent ; le forfait de l’année est recalculé."
+					>
+						<input type="hidden" name="contract" value={contract.id} />
+					</Confirm>
+				</span>
 			</li>
 		{:else}
 			<li class="text-muted py-2">Aucun contrat.</li>

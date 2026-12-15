@@ -1656,6 +1656,14 @@ test('plans, records and checks the working time once the module is enabled', as
 
 	await page.goto(`${sheet}/contrat`);
 	await accessible();
+	await page.getByRole('link', { name: /^Modifier le contrat du/ }).click();
+	await accessible();
+	await expect(field(/^Jours travaillés par semaine/)).toHaveValue('5');
+	await field(/^Jours travaillés par semaine/).selectOption('6');
+	await field(/^Jours de congés/).fill('30');
+	await button('Enregistrer le contrat').click();
+	await expect(page.getByRole('status')).toContainText('Contrat mis à jour');
+	await expect(page.getByText('6 jours par semaine, 30 jours de congés')).toBeVisible();
 
 	await page.setViewportSize({ width: 320, height: 700 });
 	for (const path of [

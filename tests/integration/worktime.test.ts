@@ -14,6 +14,9 @@ import {
 	createEmployee,
 	declareOvertime,
 	enterDays,
+	getEmployee,
+	listEmployees,
+	updateContract,
 	proposeAdjustment,
 	saveDays,
 	yearOf
@@ -163,6 +166,31 @@ describe('contract days', () => {
 		};
 		expect(contractData({ ...base, workDays: 6 }).leaveDays).toBe(30);
 		expect(() => contractData({ ...base, workDays: 7 })).toThrow('5 ou 6 jours');
+	});
+});
+
+describe('changing a contract', () => {
+	it('updates a contract of the person only', async () => {
+		const employee = (await listEmployees())[0]!;
+		const [contract] = (await getEmployee(employee.id))!.contracts;
+		const input = {
+			kind: 'CDI',
+			convention: 'SPORT',
+			startDate: contract!.startDate,
+			endDate: '',
+			weeklyMinutes: contract!.weeklyMinutes,
+			annualMinutes: contract!.annualMinutes,
+			modulated: true,
+			leaveDays: 30,
+			leaveStartMonth: 6,
+			workDays: 6
+		};
+		await updateContract(employee.id, contract!.id, input);
+		const changed = (await getEmployee(employee.id))!.contracts.find((c) => c.id === contract!.id);
+		expect(changed).toMatchObject({ leaveDays: 30, workDays: 6 });
+		await expect(updateContract(employee.id + 100, contract!.id, input)).rejects.toThrow(
+			'introuvable'
+		);
 	});
 });
 
