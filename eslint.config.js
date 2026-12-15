@@ -8,6 +8,7 @@ export default ts.config(
 		ignores: [
 			'_data_banque/',
 			'build',
+			'docs/maquettes/',
 			'.svelte-kit',
 			'coverage',
 			'src/lib/server/generated',

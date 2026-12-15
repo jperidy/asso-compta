@@ -16,7 +16,7 @@ const long = {
 		smtpPassword: 'VarChar(1000)',
 		cashWords: 'VarChar(1000)'
 	},
-	User: { passwordHash: 'VarChar(500)', permissions: 'VarChar(500)' },
+	User: { passwordHash: 'VarChar(500)', permissions: 'VarChar(500)', access: 'VarChar(500)' },
 	Category: { explanation: 'VarChar(2000)', keywords: 'VarChar(2000)' },
 	Contact: { address: 'VarChar(500)', notes: 'VarChar(2000)' },
 	Purchase: { label: 'VarChar(500)' },
@@ -47,8 +47,7 @@ const long = {
 	Loan: { label: 'VarChar(500)', notes: 'VarChar(2000)' },
 	AccountantReview: { remark: 'VarChar(500)' },
 	ExpenseDraft: { label: 'VarChar(500)', refusalReason: 'VarChar(500)' },
-	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' },
-	User: { access: 'VarChar(500)' }
+	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' }
 };
 
 export function mysqlSchema(source) {

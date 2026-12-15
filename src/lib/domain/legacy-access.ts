@@ -88,10 +88,6 @@ export function levelForPath(role: string, permissions: string, path: string): L
 	return area ? levelOn(role, permissions, area.id) : ceiling(role);
 }
 
-/** Whether a link of the menu or a dashboard task should be shown */
-const canSee = (role: string, permissions: string, path: string) =>
-	levelForPath(role, permissions, path.split('?')[0]!) !== 'none';
-
 /** The applications fed by each legacy area: an application takes the lowest level of its areas, never more than before */
 const areaApps: Record<string, string[]> = {
 	depenses: ['depenses'],
