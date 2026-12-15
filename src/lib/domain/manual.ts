@@ -19,7 +19,7 @@ export const manual: ManualChapter[] = [
 	{
 		slug: 'commencer',
 		title: 'Pour commencer',
-		about: 'À quoi sert l’application, comment s’y repérer et quoi faire selon votre rôle.',
+		about: 'À quoi sert l’application, comment s’y repérer et quoi faire selon vos accès.',
 		sections: [
 			{
 				title: 'L’idée en une phrase',
@@ -32,16 +32,15 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Se repérer',
-				text: 'Le menu est rangé par ce que l’on fait. Sur téléphone, il s’ouvre par le bouton en haut de l’écran.',
+				text: 'L’application est une suite d’applications. L’accueil les présente et rappelle ce qui reste à faire : commencez toujours par là. Le bouton en forme de grille, en haut à gauche, passe d’une application à l’autre ; la loupe cherche un contact, une dépense, une facture ou un matériel.',
 				points: [
-					'« Tableau de bord » : ce qui reste à faire. Commencez toujours par là.',
-					'« Dépenses » : les factures à payer et les frais à rembourser.',
-					'« Recettes » : devis, factures clients, caisse enregistreuse, autres recettes.',
-					'« Suivi de l’argent » : banque, caisse, emprunts, budget, comptabilité, archives.',
-					'« Association » : contacts, conventions, inventaire, temps de travail.',
-					'Une partie absente du menu est désactivée, ou votre profil ne l’ouvre pas.'
+					'Caisse, Dépenses, Ventes, Adhésions : l’accueil de l’association et les factures.',
+					'Trésorerie, Budget, Comptabilité : l’argent, de la banque aux comptes.',
+					'Matériel, Équipe, Partenaires : l’inventaire, le temps de travail, les contacts et conventions.',
+					'Administration : les réglages, réservés aux administrateurs.',
+					'Une application absente est désactivée, ou vos accès ne l’ouvrent pas. Chaque application s’ouvre sur l’exercice en cours.'
 				],
-				link: { href: '/', label: 'Ouvrir le tableau de bord' }
+				link: { href: '/', label: 'Ouvrir l’accueil' }
 			},
 			{
 				title: 'Sur votre téléphone',
@@ -77,7 +76,7 @@ export const manual: ManualChapter[] = [
 				title: 'Au fil de l’année',
 				points: [
 					'Dès qu’une facture arrive : l’ajouter dans « Dépenses ».',
-					'Chaque semaine : regarder le tableau de bord, importer le relevé, traiter les opérations.',
+					'Chaque semaine : regarder l’accueil, importer le relevé, traiter les opérations.',
 					'Chaque mois : compter la caisse, vérifier, verrouiller le mois.',
 					'Une fois par an : préparer le budget, puis clôturer l’exercice avec le cabinet comptable.'
 				]
@@ -113,7 +112,7 @@ export const manual: ManualChapter[] = [
 				title: 'Donner des accès',
 				steps: [
 					'Réglez une fois l’envoi des e-mails : Réglages > E-mail, puis « Envoyer un test ».',
-					'Réglages > Utilisateurs > « Inviter une personne » : nom, adresse, profil.',
+					'Réglages > Utilisateurs > « Inviter une personne » : nom, adresse, puis le niveau d’accès sur chaque application (modèles de départ au choix).',
 					'La personne reçoit un lien pour choisir son mot de passe.'
 				],
 				link: { href: '/reglages/utilisateurs', label: 'Utilisateurs' }
@@ -366,7 +365,7 @@ export const manual: ManualChapter[] = [
 					'Le solde de la banque affiché est celui du relevé.',
 					'Les factures clients en retard sont relancées.'
 				],
-				link: { href: '/', label: 'Ouvrir le tableau de bord' }
+				link: { href: '/', label: 'Ouvrir l’accueil' }
 			},
 			{
 				title: 'Verrouiller (administrateurs)',
@@ -375,7 +374,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Contrôler les données (administrateurs)',
-				text: 'Le tableau de bord signale les anomalies. Réglages > Contrôles les explique et permet d’envoyer le rapport au mainteneur.',
+				text: 'L’accueil signale les anomalies. Réglages > Contrôles les explique et permet d’envoyer le rapport au mainteneur.',
 				link: { href: '/reglages/controles', label: 'Contrôles' }
 			},
 			{
@@ -459,7 +458,7 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'« Comptabilité » > choisissez l’exercice > « Télécharger l’archive complète ».',
 					'La page rappelle combien d’écritures ont été saisies depuis le dernier envoi.',
-					'Le cabinet peut aussi recevoir un accès avec le profil « Cabinet comptable ».'
+					'Le cabinet peut aussi recevoir un accès avec le modèle « Cabinet comptable » (lecture seule).'
 				],
 				link: { href: '/exports', label: 'Ouvrir la comptabilité' }
 			},
@@ -493,7 +492,7 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'« Ajouter une convention » : organisme, montant, dates, compte rendu à remettre.',
 					'Déposez les documents et rattachez les opérations de banque qu’elle explique.',
-					'Le tableau de bord rappelle les échéances ; « Solder » arrête les rappels.'
+					'L’accueil rappelle les échéances ; « Solder » arrête les rappels.'
 				],
 				link: { href: '/conventions', label: 'Conventions' }
 			},
@@ -607,7 +606,7 @@ export const manual: ManualChapter[] = [
 		sections: [
 			{
 				title: 'Utilisateurs et droits',
-				text: 'Réglages > Utilisateurs > la personne : le profil fixe le maximum, « Accès par menu » ferme ou met en lecture seule chaque partie. Retirez l’accès de qui quitte l’association.',
+				text: 'Réglages > Utilisateurs > la personne : chaque application a un niveau : Complet, Saisie limitée (propose ou saisit sans rien modifier d’existant : accueil, salariés), Lecture seule ou Aucun. Les modèles (Accueil, Direction, Salarié…) ne font que préremplir le tableau. Retirez l’accès de qui quitte l’association.',
 				link: { href: '/reglages/utilisateurs', label: 'Utilisateurs' }
 			},
 			{

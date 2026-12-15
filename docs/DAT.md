@@ -155,19 +155,25 @@ mémoire et les oublie après toute écriture.
 
 ### Accès
 
-Trois rôles : administrateur (tout, réglages compris), saisie, lecture. L’estimation des coûts d’un
-devis (`canEstimateCosts`) est ouverte aux deux premiers : les coûts horaires du personnel sur
-lesquels elle repose arrivent alors dans leur navigateur, la page qui les liste restant réservée aux
-administrateurs. Changer d’adresse e-mail demande le mot de passe, l’adresse recevant les liens de
+Il n’y a plus de rôle enregistré : chaque personne a un niveau par application (`User.access`,
+chaîne `application:niveau,…`) parmi Complet (`write`), Saisie limitée (`limited`), Lecture seule
+(`read`) et Aucun (`none`). Les dix applications et Administration sont définies dans
+`src/lib/domain/apps.ts` (chemins possédés, onglets). L’administration (`administration:write`) ouvre les
+réglages. L’estimation des coûts d’un devis (`canEstimateCosts`) demande le niveau Complet sur Ventes ;
+les coûts horaires du personnel arrivent alors dans le navigateur, la page qui les liste restant
+réservée aux administrateurs. Changer d’adresse e-mail demande le mot de passe, l’adresse recevant les liens de
 réinitialisation.
 
-En plus du rôle, un administrateur restreint une personne par domaine
-(`src/lib/domain/permissions.ts` : dépenses, factures clients, autres recettes, banque, caisse,
-budget, comptabilité, contacts, conventions, inventaire) : aucun accès, lecture, ou saisie. Le rôle
-est le plafond. Seules les exceptions sont enregistrées (`User.permissions`). Le point d’entrée
-(`src/hooks.server.ts`, règles dans `src/lib/server/access.ts`) refuse une adresse dont le domaine est
-fermé et une écriture en lecture seule ; le menu et le tableau de bord masquent ce qui est fermé. Les
-totaux du tableau de bord ne sont pas filtrés par domaine.
+Les « rôles » de l’interface (Accueil, Direction, Salarié, Cabinet…) sont des modèles qui préremplissent
+le tableau (`accessTemplates`), cumulables : le niveau le plus haut l’emporte. La Saisie limitée n’existe
+que sur les applications qui la décrivent (`limited`) ; `limitedAllows` dresse la liste des écritures
+permises (vente en caisse, brouillon de dépense, heures, fiches d’inventaire à compléter…). Le point
+d’entrée (`src/hooks.server.ts`) refuse une adresse d’une application fermée et toute écriture non
+permise par le niveau ; l’accueil, les compteurs et la recherche masquent ce qui est fermé.
+
+Les anciennes colonnes `role`, `permissions` et `timeAccess` restent en base : un compte sans `access`
+est converti à sa première session (`legacyAccess`, une application prend le niveau le plus bas de ses
+anciens domaines). Elles seront supprimées une fois tous les comptes convertis.
 
 ### Connexion et en-têtes
 
@@ -208,7 +214,7 @@ dont chaque valeur porte le nom de sa colonne.
 hors exercice, contre-passations inexactes, soldes fournisseurs et clients contredisant l’état payé,
 totaux de vente différents de leurs lignes, écritures sans source, comptes absents du plan, trous de
 numérotation, rapprochements sur des documents impayés. Résultat dans Réglages > Contrôles, et une
-carte sur le tableau de bord en cas d’erreur.
+carte sur l’accueil en cas d’erreur.
 
 Le rapport envoyé au mainteneur ne contient que des codes de contrôle, des nombres et des identifiants
 techniques (jamais un nom, un libellé ni un montant), la version, le type de base et la version de

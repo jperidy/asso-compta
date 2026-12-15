@@ -7,7 +7,7 @@ chaque changement a sa page, par un bouton, et l’on revient ensuite sur la fic
 même une page pour ajouter ou modifier.
 
 - **Facture à payer** : Dépenses > Ajouter > fichier, informations, « reste à payer ». Elle
-  apparaît dans le tableau de bord jusqu’au paiement : la dépense > Enregistrer le paiement.
+  apparaît dans le accueil jusqu’au paiement : la dépense > Enregistrer le paiement.
 - **Devis puis facture** : Créer un devis (client et prestation) > « Estimons vos coûts » (administrateurs et profils « Saisie », pas la lecture seule)
   > « Posons les produits » > « Contrôlons le prix » > relire > Valider et numéroter > PDF >
   > Transformer en facture > Valider > Enregistrer le règlement. Chaque étape se passe ou se reprend :
@@ -15,7 +15,7 @@ même une page pour ajouter ou modifier.
 - **Devis d’essai** : tant qu’il est un brouillon (pas encore « Valider et numéroter »), un devis ou une
   facture se supprime : le brouillon > Supprimer. Il n’a ni numéro ni destinataire, la numérotation ne
   change pas. Une fois validé, un devis ne se supprime plus ; une facture s’annule par un avoir.
-- **Traiter les tâches l’une après l’autre** : depuis le tableau de bord ou une liste filtrée, ouvrir une
+- **Traiter les tâches l’une après l’autre** : depuis le accueil ou une liste filtrée, ouvrir une
   fiche, faire l’action (payer, valider, ajouter un justificatif…) : on revient à l’endroit de départ,
   avec la confirmation. Le lien « Retour » de la fiche y mène aussi. Technique : l’adresse porte
   `?origine=…` (un chemin de l’application, jamais une adresse extérieure), les formulaires le
@@ -67,7 +67,7 @@ même une page pour ajouter ou modifier.
   Une ligne ouvre la page de la catégorie ou de la flotte (ses matériels en colonnes) ; « Voir tout
   le matériel » donne la liste filtrable.
 - **Prévoir un entretien** : « Planifier une maintenance » (Inventaire, flotte ou fiche) > quoi, quand,
-  sur quels matériels. Elle apparaît 30 jours avant sur la page Inventaire, le tableau de bord, le
+  sur quels matériels. Elle apparaît 30 jours avant sur la page Inventaire, le accueil, le
   menu et la cloche en haut de l’écran. « Fait » : date, coût, facture ; proposé aussi pour les autres
   matériels prévus le même jour. Le planning montre en retard, 30 jours et plus tard. Pas de répétition
   automatique : on planifie la suivante.
@@ -101,7 +101,7 @@ même une page pour ajouter ou modifier.
   ses données au format standard (commandes avec lignes, paiements), ou ajouter un connecteur dans
   `src/lib/domain/connectors/`.
   Ces ventes n’ont ni PDF ni règlement à saisir ici. Celles qui ne sont pas soldées forment un groupe à
-  part sur le tableau de bord, avec le reste dû ; il se met à jour au prochain import.
+  part sur le accueil, avec le reste dû ; il se met à jour au prochain import.
 - **Chiffre d’affaires par produit** : Ventes > Chiffre d’affaires : répartition par type de produit,
   compte, mois, meilleurs produits et encaissements par mode ; export CSV. Il se lit avant les
   régularisations de clôture.
@@ -126,7 +126,7 @@ même une page pour ajouter ou modifier.
 
 ## Contrôler les données
 
-Réglages, Contrôles (administrateurs). Le tableau de bord signale les anomalies. Chaque anomalie est
+Réglages, Contrôles (administrateurs). Le accueil signale les anomalies. Chaque anomalie est
 expliquée avec ses numéros techniques ; le rapport est affiché tel qu'il serait envoyé, puis envoyé au
 mainteneur (si `MAINTAINER_EMAIL` et l'e-mail sont configurés) ou téléchargé.
 
@@ -162,7 +162,7 @@ tout, avec les filtres « montant exact » et « cité dans le libellé », et l
 Suivi de l’argent > Caisse : le montant en caisse est calculé à partir des mouvements. « Espèces reçues » (règlement d’une
 facture, recette sans facture, ou « à affecter » si l’on ne sait pas encore) et « Espèces versées » (paiement d’une dépense ou
 d’une note de frais, ou « à affecter » en attendant le justificatif). Les espèces à affecter se rattachent plus tard depuis la
-Caisse ou le tableau de bord. « Versement ou retrait en banque » se rapproche ensuite d’une ligne du relevé. « Compter la
+Caisse ou le accueil. « Versement ou retrait en banque » se rapproche ensuite d’une ligne du relevé. « Compter la
 caisse » remet le montant à ce qui est réellement en main : l’écart est enregistré (charge ou produit divers) et reste « à
 justifier » jusqu’à ce qu’on l’explique. Un comptage se refait ou s’annule à tout moment.
 Les mots qui font reconnaître un dépôt ou un retrait d’espèces dans un libellé de banque (VERST, DEPOT, RETRAIT, AUTOMATE…) se règlent dans Réglages > Caisse ; la liste d’origine peut être rétablie. Une opération proposée à tort se refuse avec « Pas des espèces ».
@@ -179,7 +179,7 @@ titre, type (subvention, partenariat, mise à disposition de locaux ou de matér
 remettre, notes. Les documents (convention signée, avenants, courriers) se déposent depuis « Gérer les documents ». Un
 échéancier liste les versements prévus. « Rattacher une opération » (ou, depuis une opération bancaire, « Rattacher à une
 convention ») dit quelle convention explique une ligne du relevé : le total reçu ou versé se compare au montant prévu. Le
-rattachement ne comptabilise rien : l’opération garde son traitement. Le tableau de bord signale la fin d’une convention, un
+rattachement ne comptabilise rien : l’opération garde son traitement. Le accueil signale la fin d’une convention, un
 compte rendu à remettre et un versement attendu qui n’est pas arrivé. Une convention sans document ni opération se supprime ;
 sinon elle se résilie et reste consultable. Une convention peut désigner un financeur du budget : « Rattacher les opérations
 du financeur » rattache en une fois les opérations libres du bon sens dont le libellé reconnaît ce financeur, entre 30 jours
@@ -187,12 +187,12 @@ avant le début et 60 jours après la fin de la convention.
 
 ## Traiter à la suite, verrouiller, archiver, répartir
 
-- **Traiter à la suite** : le menu affiche, pour Dépenses, Ventes, Caisse, Banque et Inventaire, le nombre d’éléments à traiter. Les boutons « Tout traiter à la suite » du tableau de bord ouvrent le premier dossier d’une file (`/traiter/<file>`) ; un bandeau permet de passer à un autre dossier ou d’arrêter, et la file se termine sur le tableau de bord.
+- **Traiter à la suite** : le menu affiche, pour Dépenses, Ventes, Caisse, Banque et Inventaire, le nombre d’éléments à traiter. Les boutons « Tout traiter à la suite » du accueil ouvrent le premier dossier d’une file (`/traiter/<file>`) ; un bandeau permet de passer à un autre dossier ou d’arrêter, et la file se termine sur le accueil.
 - **Verrouillage** (Réglages > Verrouillage) : jusqu’à la fin d’un mois contrôlé, plus aucune écriture ne se crée, ne se contre-passe ni ne se rapproche. Retirer ou reculer le verrou demande un motif, conservé dans le journal d’activité.
 - **Archives** (Réglages > Archives) : copie en lecture seule des opérations d’avant une date (banque, dépenses, ventes, règlements, caisse), consultable et exportable depuis le menu Archives.
 - **Répartir une dépense** : une facture peut porter plusieurs lignes (catégorie, axe, période concernée). La somme des lignes doit égaler le total ; les écritures sont recomptabilisées. L’**axe d’analyse** (Réglages > Axe d’analyse) est un second regard facultatif (activité, projet, site) choisi par ligne.
 
-- **Contrôles de la caisse** (Caisse > Contrôles) : entrées et sorties sans explication, versements ou retraits à retrouver en banque, écarts de comptage non expliqués. Au-delà du délai réglé dans Réglages > Caisse (10 jours par défaut), un mouvement est « en retard » et le tableau de bord le signale.
+- **Contrôles de la caisse** (Caisse > Contrôles) : entrées et sorties sans explication, versements ou retraits à retrouver en banque, écarts de comptage non expliqués. Au-delà du délai réglé dans Réglages > Caisse (10 jours par défaut), un mouvement est « en retard » et le accueil le signale.
 
 - **Clôture de l’exercice** (Comptabilité > Préparer la clôture, administrateur) : liste de contrôle (mois verrouillés, aucun brouillon, banque et caisse traitées), puis confirmation en tapant l’exercice. La clôture est définitive ; le report à nouveau est passé au premier jour de l’exercice suivant (résultat en 120 ou 129). Une erreur découverte plus tard se corrige par une écriture à cette date, avec la mention de la date d’origine.
 
@@ -310,12 +310,14 @@ personnes connectées apparaissent en moins d’une minute.
 
 ## Droits des utilisateurs
 
-Réglages > Utilisateurs > choisir la personne : le profil (administrateur, saisie, lecture) fixe le maximum, et
-« Accès par menu » restreint chaque partie (dépenses, devis et factures clients, autres recettes, banque, caisse,
-budget, comptabilité, contacts, conventions, inventaire) à « Aucun accès », « Lecture seule » ou « Lecture et saisie ».
-Une partie sans accès disparaît du menu et du tableau de bord, et ses pages sont refusées ; en lecture seule, les
-pages de saisie et les actions sont refusées. Le tableau de bord, l’aide et le profil restent ouverts à tous, les
-réglages restent réservés aux administrateurs.
+Réglages > Utilisateurs > choisir la personne : un tableau donne un niveau par application (Caisse, Dépenses,
+Ventes, Adhésions, Trésorerie, Budget, Comptabilité, Matériel, Équipe, Partenaires, Administration) : « Complet »,
+« Saisie limitée », « Lecture seule » ou « Aucun ». Des modèles (Accueil, Direction, Salarié, Cabinet comptable…)
+préremplissent le tableau et se combinent. Saisie limitée : l'accueil encaisse en caisse, propose des dépenses et des
+adhésions ; un salarié saisit ses heures et complète les fiches d'inventaire. Une application sans accès disparaît de
+l'accueil et de la barre du haut, et ses pages sont refusées ; en lecture seule, les actions sont refusées. L'accueil,
+l'aide et le profil restent ouverts à tous. Le prévisionnel (Budget > Reste prévu) se saisit en place, par le niveau
+Complet. La recherche (loupe en haut) ne cherche que dans les applications ouvertes.
 
 ## Réglages et sauvegardes
 

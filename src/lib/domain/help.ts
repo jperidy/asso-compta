@@ -7,7 +7,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 				steps: [
 					'Menu « Dépenses », puis « Ajouter une dépense ».',
 					'Glissez le PDF ou la photo, puis choisissez le fournisseur et le montant.',
-					'Répondez « Non, elle reste à payer ». Elle apparaît dans le tableau de bord.',
+					'Répondez « Non, elle reste à payer ». Elle apparaît à l’accueil.',
 					'Le jour du paiement, ouvrez-la : indiquez le montant, la date et le moyen, puis « Enregistrer le paiement ».'
 				]
 			},
@@ -106,7 +106,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 				steps: [
 					'Menu « Inventaire » (ou la page d’une flotte, ou une fiche) : « Planifier une maintenance ».',
 					'Indiquez quoi, la date, et cochez le matériel concerné.',
-					'Elle est rappelée 30 jours avant (cloche en haut de l’écran et tableau de bord). Une fois faite : « Fait ».'
+					'Elle est rappelée 30 jours avant (cloche en haut de l’écran et accueil). Une fois faite : « Fait ».'
 				]
 			},
 			{
@@ -134,7 +134,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 				question: 'Je veux suivre le compte en banque',
 				steps: [
 					'Sur le site de la banque, téléchargez les opérations au format OFX, sur une période choisie.',
-					'Menu « Banque », « Importer un relevé ». À refaire chaque mois.',
+					'Application « Trésorerie », « Importer un relevé ». À refaire chaque mois.',
 					'Ouvrez « Opérations à traiter » et acceptez d’abord les rapprochements.',
 					'Classez ensuite le reste, en retenant des règles pour les libellés qui reviennent.'
 				]
@@ -223,7 +223,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 				question: 'Je veux donner un accès à quelqu’un',
 				steps: [
 					'Un administrateur configure une fois l’envoi d’e-mails (Réglages, E-mail).',
-					'Réglages, Utilisateurs, « Inviter une personne » : le nom, l’adresse et le profil.',
+					'Réglages, Utilisateurs, « Inviter une personne » : le nom, l’adresse et le niveau d’accès sur chaque application.',
 					'La personne reçoit un lien pour choisir son mot de passe.'
 				]
 			},
