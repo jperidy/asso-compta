@@ -6,6 +6,7 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import StatTile from '#lib/components/ui/StatTile.svelte';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import { appsOf, countersByApp, shortcutsFor } from '#lib/domain/platform';
 	import { formatDate } from '#lib/domain/dates';
@@ -176,6 +177,43 @@
 				{shortcut.label}
 			</Button>
 		{/each}
+	</div>
+{/if}
+
+{#if seen('/depenses') || seen('/ventes')}
+	<div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+		{#if seen('/depenses')}
+			<StatTile
+				label="À payer"
+				cents={total(purchases(data.toPay))}
+				note="{data.toPay.length} facture(s)"
+				icon="receipt"
+			/>
+		{/if}
+		{#if seen('/ventes')}
+			<StatTile
+				label="À encaisser"
+				cents={total(sales(data.toCollect))}
+				note="{data.toCollect.length} facture(s)"
+				icon="wallet"
+			/>
+		{/if}
+		{#if seen('/depenses')}
+			<StatTile
+				label="Dépenses {data.year}"
+				cents={data.spentCents}
+				note="Factures reçues"
+				icon="chart"
+			/>
+		{/if}
+		{#if seen('/ventes')}
+			<StatTile
+				label="Facturé {data.year}"
+				cents={data.billedCents}
+				note="Factures émises, avoirs déduits"
+				icon="invoice"
+			/>
+		{/if}
 	</div>
 {/if}
 

@@ -8,6 +8,8 @@ export const load = async ({ locals }) => {
 	const sees = (path: string) => canSee(access, path);
 	return {
 		...data,
+		spentCents: sees('/depenses') ? data.spentCents : 0,
+		billedCents: sees('/ventes') ? data.billedCents : 0,
 		toPay: sees('/depenses') ? data.toPay : [],
 		toReview: sees('/depenses') ? data.toReview : [],
 		missingFiles: sees('/depenses') ? data.missingFiles : [],

@@ -144,8 +144,30 @@
 					</a>
 				{/if}
 
-				<span class="flex-1"></span>
+				<form
+					action="/recherche"
+					role="search"
+					class="flex min-w-0 flex-1 justify-center max-sm:hidden"
+				>
+					<label class="relative block w-full max-w-md">
+						<span class="sr-only">Rechercher</span>
+						<input
+							type="search"
+							name="q"
+							value={page.url.pathname === '/recherche'
+								? (page.url.searchParams.get('q') ?? '')
+								: ''}
+							placeholder="Rechercher…"
+							autocomplete="off"
+							class="border-line bg-surface focus:bg-white h-11 w-full rounded-lg border px-3"
+						/>
+					</label>
+				</form>
+				<span class="flex-1 sm:hidden"></span>
 
+				<a href="/recherche" class="{button} shrink-0 sm:hidden" aria-label="Rechercher">
+					<Icon name="search" />
+				</a>
 				<a href="/" class="{button} relative shrink-0 max-sm:px-3">
 					<Icon name="bell" />
 					<span class="max-sm:sr-only">À faire</span>

@@ -96,7 +96,7 @@ export const platformApps: PlatformApp[] = [
 		tabs: [
 			{ href: '/budget', label: 'Budget' },
 			{ href: '/budget/tresorerie', label: 'Trésorerie' },
-			{ href: '/budget/reste', label: 'Reste prévu' },
+			{ href: '/budget/reste-prevu', label: 'Reste prévu' },
 			{ href: '/budget/detail', label: 'Détail et saisie' },
 			{ href: '/budget/hypotheses', label: 'Hypothèses' },
 			{ href: '/budget/financeurs', label: 'Financeurs' },

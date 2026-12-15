@@ -324,6 +324,11 @@ test('moves between applications from the top bar', async () => {
 		'page'
 	);
 	await accessible();
+	await page.getByRole('searchbox', { name: 'Rechercher' }).fill('zzzzzz');
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Recherche');
+	await expect(page.getByText('Aucun résultat.')).toBeVisible();
+	await accessible();
 	await page.setViewportSize({ width: 320, height: 700 });
 	await page.goto('/');
 	await expect(page.locator('summary', { hasText: 'Applications' })).toBeVisible();

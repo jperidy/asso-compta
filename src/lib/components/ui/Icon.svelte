@@ -23,7 +23,8 @@
 		bell: 'M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4',
 		book: 'M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2zM4 20a2 2 0 002 1h13v-3',
 		grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
-		card: 'M3 6h18v12H3zM3 10h18M7 15h4'
+		card: 'M3 6h18v12H3zM3 10h18M7 15h4',
+		search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4'
 	};
 	export type IconName = keyof typeof paths;
 </script>
