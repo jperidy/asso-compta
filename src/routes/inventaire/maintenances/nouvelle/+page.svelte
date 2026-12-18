@@ -45,7 +45,9 @@
 			equipment={data.equipment}
 			selected={data.selected}
 			legend="Matériel concerné"
-			hint="Cochez un ou plusieurs matériels."
+			hint={data.selected.length
+				? 'Cette maintenance concerne le matériel coché. Vous pouvez en ajouter d’autres.'
+				: 'Cochez un ou plusieurs matériels.'}
 		/>
 		<Field label="Précisions" name="notes" placeholder="Ex. prestataire, pièces" multiline />
 		<div class={actions}>

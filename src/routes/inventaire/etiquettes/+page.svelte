@@ -8,7 +8,7 @@
 	const mounted = useMounted();
 </script>
 
-<div class="print:hidden">
+<div class="flex min-w-0 flex-col gap-6 print:hidden">
 	<PageHeader
 		back={[data.back, 'Retour']}
 		title="Étiquettes QR"
@@ -16,7 +16,7 @@
 	>
 		{#if mounted.current}<Button onclick={() => window.print()}>Imprimer</Button>{/if}
 	</PageHeader>
-	<p class="text-muted mb-4">
+	<p class="text-muted">
 		Le QR code contient l’adresse de ce site ({data.labels[0]?.link.split('/m/')[0]}) : imprimez
 		depuis l’adresse de production.
 	</p>

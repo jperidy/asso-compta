@@ -70,7 +70,7 @@
 					equipment={data.equipment}
 					selected={[item.id]}
 					legend="Matériel concerné"
-					hint="{item.name} est coché ; cochez d’autres matériels si la ligne les concerne aussi. Le coût et la facture ne se notent que pour un seul matériel."
+					hint="Cette ligne concerne {item.name}. Vous pouvez ajouter d’autres matériels ; le coût et la facture ne se notent que pour un seul matériel."
 				/>
 			{/if}
 			{#if !planned}<InvoiceLink invoice={data.invoice} />{/if}

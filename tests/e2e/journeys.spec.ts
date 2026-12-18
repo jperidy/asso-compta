@@ -847,6 +847,7 @@ test('labels equipment with a QR code, takes a public report and handles it', as
 	await page.goto('/inventaire/1');
 	await page.getByRole('link', { name: 'Ajouter au journal' }).click();
 	await expect(page.getByRole('checkbox', { name: /^Coque d’école n° 1\/2/ })).toBeChecked();
+	await page.locator('summary', { hasText: 'Ajouter d’autres matériels' }).click();
 	await expect(page.getByRole('checkbox', { name: /^Coque d’école n° 2\/2/ })).not.toBeChecked();
 	await page.getByRole('checkbox', { name: /^Coque d’école n° 2\/2/ }).check();
 	await field(/^Ce qui s’est passé/).fill('Contrôle des écoutes');
