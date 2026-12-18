@@ -5,6 +5,7 @@
 	interface Props {
 		item?: {
 			name: string;
+			reference?: string;
 			categoryId: number | null;
 			fleetId: number | null;
 			quantity: number;
@@ -29,11 +30,11 @@
 
 <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
 	<Field
-		label="Désignation"
+		label="Nom (facultatif)"
 		name="name"
-		placeholder="Ex. Voilier Optimist n° 12"
-		value={item?.name ?? name}
-		required
+		placeholder="Ex. Le Pen Duick"
+		hint="Un bateau a souvent un nom. Sans nom, la fiche porte son numéro d’identification, attribué à la création."
+		value={item ? (item.name === item.reference ? '' : item.name) : name}
 		maxlength={450}
 	/>
 	{#if !object}

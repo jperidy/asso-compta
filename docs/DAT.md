@@ -95,6 +95,14 @@ venir. « Fait » la transforme en ligne ordinaire à la date réelle. La même 
 jour sur plusieurs fiches s’affiche sur une ligne. Les opérations à faire réunissent ces maintenances
 et l’échéance portée par la fiche (péremption) ; sont annoncées celles en retard ou dans les 30 jours.
 
+Le numéro d’identification est `Equipment.reference` (`M-0001`) ; le nom est facultatif et, vide, prend ce
+numéro. Le QR code porte `/m/<publicCode>` : un code aléatoire de 8 caractères (`publicCode`, créé à la
+première demande d’étiquette), jamais l’identifiant. Cette page est l’une des seules **publiques**
+(`requiredAccess`) : elle n’expose que nom, numéro, catégorie et état, et reçoit un `EquipmentReport`
+(limité à 5 envois par 10 minutes et par adresse, champ piège, 10 signalements ouverts par matériel). Un
+utilisateur ayant accès à l’inventaire est redirigé vers la fiche. Les signalements ouverts s’ajoutent au
+compteur du menu Inventaire. L’adresse du QR est celle du site au moment de l’impression.
+
 ### Emprunts et temps de travail
 
 Un `Loan` porte les conditions du prêt, `LoanDrawdown` les sommes versées, les échéances le tableau ;

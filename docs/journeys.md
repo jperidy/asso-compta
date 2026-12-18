@@ -71,6 +71,12 @@ même une page pour ajouter ou modifier.
   menu et la cloche en haut de l’écran. « Fait » : date, coût, facture ; proposé aussi pour les autres
   matériels prévus le même jour. Le planning montre en retard, 30 jours et plus tard. Pas de répétition
   automatique : on planifie la suivante.
+- **Signaler un problème** : le QR code collé sur le matériel (Inventaire > fiche > Étiquette QR, ou
+  Étiquettes QR d'une catégorie ou flotte) ouvre `/m/<code>`. L'équipe connectée arrive sur la fiche ;
+  toute autre personne voit le nom, le numéro et la catégorie, et un formulaire de signalement (nom
+  facultatif). Les signalements ouverts comptent dans la pastille du menu et s'ouvrent dans
+  Inventaire > Signalements : planifier une maintenance (clôt le signalement), « C'est traité » ou
+  « Écarter ».
 - **Fiche d’un matériel** : Inventaire > la fiche, en lecture : photo, journal, valeurs (coque, voiles,
   moteur), documents. Chaque changement a sa page, par un bouton : Modifier la fiche, Changer la photo,
   Ajouter au journal (réparation, entretien, contrôle, avec sa facture), Ajouter une valeur, Gérer les

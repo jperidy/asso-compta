@@ -131,6 +131,7 @@ export const platformApps: PlatformApp[] = [
 		tabs: [
 			{ href: '/inventaire', label: 'Inventaire' },
 			{ href: '/inventaire/maintenances', label: 'Maintenances' },
+			{ href: '/inventaire/signalements', label: 'Signalements' },
 			{ href: '/inventaire/valeurs', label: 'Valeurs' },
 			{ href: '/inventaire/classement', label: 'Classement' }
 		]

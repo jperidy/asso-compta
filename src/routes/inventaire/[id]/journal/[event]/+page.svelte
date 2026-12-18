@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { actions } from '#lib/components/ui/styles';
+	import EquipmentPicker from '#lib/components/EquipmentPicker.svelte';
 	import InvoiceLink from '#lib/components/InvoiceLink.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -64,6 +65,14 @@
 					/>
 				{/if}
 			</div>
+			{#if !event}
+				<EquipmentPicker
+					equipment={data.equipment}
+					selected={[item.id]}
+					legend="Matériel concerné"
+					hint="{item.name} est coché ; cochez d’autres matériels si la ligne les concerne aussi. Le coût et la facture ne se notent que pour un seul matériel."
+				/>
+			{/if}
 			{#if !planned}<InvoiceLink invoice={data.invoice} />{/if}
 			<Field
 				label="Précisions"

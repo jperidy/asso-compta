@@ -1,27 +1,28 @@
 import { db } from '../db';
 import { countOpen } from './bank';
 import { cashBook } from './cash';
-import { upcomingOperations } from './inventory';
+import { countOpenReports, upcomingOperations } from './inventory';
 import { groupOperations } from '#lib/domain/inventory';
 import { canSee } from '#lib/domain/permissions';
 
 /** What waits for someone behind each entry of the menu, by the link it points to */
 export async function menuCounters() {
-	const [toPay, toCollect, cash, bank, equipment] = await Promise.all([
+	const [toPay, toCollect, cash, bank, equipment, reports] = await Promise.all([
 		db().purchase.count({ where: { paymentDate: null, cancelledAt: null } }),
 		db().salesDocument.count({
 			where: { kind: 'INVOICE', status: 'ISSUED', externalSystem: '' }
 		}),
 		cashBook(),
 		countOpen(),
-		upcomingOperations()
+		upcomingOperations(),
+		countOpenReports()
 	]);
 	return {
 		'/depenses': toPay,
 		'/ventes?type=factures': toCollect,
 		'/caisse': cash.pending.length + cash.counts.filter((count) => count.needsNote).length,
 		'/banque': bank,
-		'/inventaire': groupOperations(equipment).length
+		'/inventaire': groupOperations(equipment).length + reports
 	} as Record<string, number>;
 }
 

@@ -33,6 +33,11 @@
 	{#if write}<Button href="/inventaire/nouveau?classement={data.key}">
 			Ajouter du matériel
 		</Button>{/if}
+	{#if data.items.length}
+		<Button href="/inventaire/etiquettes?groupe={data.key}" variant="secondary">
+			Étiquettes QR
+		</Button>
+	{/if}
 </PageHeader>
 
 <div class="grid grid-cols-2 gap-3">

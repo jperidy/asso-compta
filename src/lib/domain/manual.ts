@@ -501,7 +501,10 @@ export const manual: ManualChapter[] = [
 				points: [
 					'« Ajouter du matériel », avec sa photo, ses valeurs et ses documents.',
 					'« Planifier une maintenance » : rappelée 30 jours avant ; une fois faite, « Fait ».',
-					'« Ajouter au journal » : réparation, contrôle, mise au rebut ou vente.',
+					'« Ajouter au journal » : réparation, contrôle, mise au rebut ou vente. La fiche d’où vous venez est cochée ; cochez d’autres matériels si la ligne les concerne aussi (le coût et la facture ne se notent que pour un seul).',
+					'Chaque matériel a un numéro d’identification, donné à la création ; le nom est facultatif (utile pour un bateau).',
+					'« Étiquette QR » : à imprimer et à coller. Le scanner ouvre la fiche pour l’équipe ; toute autre personne arrive sur une page restreinte (nom, numéro, catégorie) où elle signale un problème (goupille à changer, voile déchirée…).',
+					'« Signalements » : la pastille du menu les compte. Planifiez une maintenance (le signalement est alors clos), notez « C’est traité » ou « Écarter ».',
 					'« Catégories et flottes » : ranger le matériel.'
 				],
 				link: { href: '/inventaire', label: 'Inventaire' }

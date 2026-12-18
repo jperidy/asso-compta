@@ -14,7 +14,13 @@ import {
 } from '#lib/server/forms';
 import { equipmentOr404 } from '#lib/server/inventory-page';
 import { readLink } from '#lib/server/inventory-form';
-import { linkedInvoice, removeEvent, saveEvent } from '#lib/server/services/inventory';
+import {
+	addEvents,
+	formChoices,
+	linkedInvoice,
+	removeEvent,
+	saveEvent
+} from '#lib/server/services/inventory';
 
 const eventId = (value: string) => (value === 'nouveau' ? undefined : Number(value));
 
@@ -24,7 +30,8 @@ export const load = async ({ params }) => {
 	const event = id === undefined ? null : item.events.find((e) => e.id === id);
 	if (event === undefined) error(404, 'Ligne du journal introuvable.');
 	const invoice = event ? await linkedInvoice(event) : null;
-	return { item, event, invoice, today: today() };
+	const equipment = event || id !== undefined ? [] : (await formChoices()).equipment;
+	return { item, event, invoice, equipment, today: today() };
 };
 
 export const actions = {
@@ -57,11 +64,24 @@ export const actions = {
 			},
 			data
 		);
-		const saved = await saveEvent(
-			Number(params.id),
-			{ ...input, ...readLink(data), costCents: cost || null },
-			eventId(params.event)
-		);
+		const entry = { ...input, ...readLink(data), costCents: cost || null };
+		if (eventId(params.event) === undefined) {
+			const created = await addEvents(data.getAll('equipment').map(Number), entry);
+			const count = created.length;
+			if (count === 1 && data.get('next') === 'search') {
+				redirectWith(
+					cookies,
+					`/inventaire/factures?pour=journal-${created[0]}`,
+					'Journal mis à jour.'
+				);
+			}
+			redirectWith(
+				cookies,
+				cameFrom(data, `/inventaire/${params.id}`),
+				count > 1 ? `Journal mis à jour sur ${count} matériels.` : 'Journal mis à jour.'
+			);
+		}
+		const saved = await saveEvent(Number(params.id), entry, eventId(params.event));
 		if (data.get('next') === 'search') {
 			redirectWith(cookies, `/inventaire/factures?pour=journal-${saved}`, 'Journal mis à jour.');
 		}

@@ -61,6 +61,7 @@ export const models = [
 	'assetLine',
 	'assetShare',
 	'equipmentEvent',
+	'equipmentReport',
 	'cashCount',
 	'bankMatch',
 	'invoicePayment',

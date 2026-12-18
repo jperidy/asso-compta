@@ -12,7 +12,7 @@ const formPages = [
 	/^\/comptoir\/produits\/(nouveau|\d+)$/,
 	/^\/inventaire\/maintenances\/nouvelle$/,
 	/^\/inventaire\/\d+\/journal\/\d+\/faite$/,
-	/^\/inventaire\/(nouveau|factures|valeurs\/(nouvelle|\d+))$/,
+	/^\/inventaire\/(nouveau|etiquettes|factures|valeurs\/(nouvelle|\d+))$/,
 	/^\/inventaire\/\d+\/(modifier|photo|documents|rattacher|elements|journal\/\w+)$/,
 	/^\/inventaire\/classement\/(categorie|flotte)\/\w+$/,
 	/^\/depenses\/\d+\/(modifier|ventilation|paiement|abandon|banque|justificatifs)$/,
@@ -50,6 +50,7 @@ const limitedWrites: LimitedRule[] = [
 	{ path: /^\/depenses\/nouvelle$/, actions: ['draft', 'discard'] },
 	{ path: /^\/depenses\/brouillons$/, actions: ['submit'] },
 	{ path: /^\/inventaire\/completer$/ },
+	{ path: /^\/inventaire\/signalements$/ },
 	{ path: /^\/inventaire\/\d+\/journal\/\d+\/faite$/ },
 	{ path: /^\/operations\/cotisations\/nouvelle$/ },
 	{ path: /^\/contacts\/(nouveau|\d+\/modifier)$/ }
@@ -68,6 +69,8 @@ export function limitedAllows(path: string, method = 'GET', search = '') {
 export function requiredAccess(path: string, method: string): Access {
 	const open = ['/connexion', '/installation', '/mot-de-passe-oublie'];
 	if (open.includes(path) || path.startsWith('/mot-de-passe/')) return 'public';
+	// The page behind the QR code of an item: anyone who holds the label may report a problem
+	if (/^\/m\/[\w-]{8}$/.test(path)) return 'public';
 	if (path.startsWith('/reglages') || path === '/bienvenue') return 'admin';
 	// Who may change what is decided per employee, by the working time service
 	if (path === '/temps' || path.startsWith('/temps/')) return 'read';

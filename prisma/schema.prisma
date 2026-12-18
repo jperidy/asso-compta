@@ -23,6 +23,12 @@ enum EquipmentEventKind {
   OTHER
 }
 
+enum EquipmentReportState {
+  OPEN
+  HANDLED
+  DISMISSED
+}
+
 enum Role {
   ADMIN
   EDITOR
@@ -876,6 +882,8 @@ model Fleet {
 model Equipment {
   id              Int                @id @default(autoincrement())
   reference       String             @unique
+  // What the QR code on the item carries: never the id, so that nobody can walk through the records
+  publicCode      String?            @unique
   name            String
   categoryId      Int?
   category        EquipmentCategory? @relation(fields: [categoryId], references: [id])
@@ -897,6 +905,7 @@ model Equipment {
   createdAt       DateTime           @default(now())
   shares          AssetShare[]
   events          EquipmentEvent[]
+  reports         EquipmentReport[]
   attachments     Attachment[]
 
   @@index([parentId])
@@ -953,6 +962,23 @@ model EquipmentEvent {
   notes         String             @default("")
 
   @@index([equipmentId])
+}
+
+/// A problem noticed on an item, by a member through the QR code or by staff; it waits until someone deals with it
+model EquipmentReport {
+  id          Int                  @id @default(autoincrement())
+  equipmentId Int
+  equipment   Equipment            @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  description String
+  // Who wrote it, as they typed it; empty when they did not say
+  author      String               @default("")
+  state       EquipmentReportState @default(OPEN)
+  createdAt   DateTime             @default(now())
+  closedAt    DateTime?
+  closedBy    String               @default("")
+
+  @@index([equipmentId])
+  @@index([state])
 }
 
 /// A count of the cash on hand. The gap with the books is posted; the note explains it

@@ -1,6 +1,6 @@
 {
 	"name": "asso-compta",
-	"version": "0.1.20",
+	"version": "0.1.21",
 	"private": true,
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
@@ -16,6 +16,7 @@
 		"nodemailer": "10.6.3",
 		"pdfmake": "0.3.15",
 		"prisma": "7.10.1",
+		"qrcode-generator": "2.0.4",
 		"zod": "4.6.7"
 	},
 	"devDependencies": {

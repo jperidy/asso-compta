@@ -49,7 +49,7 @@
 
 	const facts = $derived(
 		[
-			['Référence', item.reference],
+			['Numéro d’identification', item.reference],
 			['Catégorie', item.category?.name ?? ''],
 			['Articles dans le lot', item.quantity > 1 ? String(item.quantity) : ''],
 			['Numéro de série', item.serialNumber],
@@ -82,8 +82,29 @@
 		{/if}
 		<Button href="{base}/journal/nouveau" variant="secondary">Ajouter au journal</Button>
 		<Button href="{base}/modifier" variant="secondary">Modifier la fiche</Button>
+		<Button href="/inventaire/etiquettes?fiche={item.id}" variant="secondary">Étiquette QR</Button>
 	{/if}
 </PageHeader>
+
+{#if item.reports.length}
+	<Card title="Signalements" description="Problèmes signalés, à traiter.">
+		<ul class="divide-line divide-y">
+			{#each item.reports as report (report.id)}
+				<li class="py-2">
+					<p class="whitespace-pre-line">{report.description}</p>
+					<p class="text-muted text-sm">
+						Le {formatDate(report.createdAt.toISOString().slice(0, 10))}{report.author
+							? `, par ${report.author}`
+							: ''}
+					</p>
+				</li>
+			{/each}
+		</ul>
+		<div>
+			<Button href="/inventaire/signalements" variant="secondary">Traiter les signalements</Button>
+		</div>
+	</Card>
+{/if}
 
 {#if planned.length}
 	<Card title="À faire">

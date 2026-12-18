@@ -21,7 +21,7 @@ const classKey = z
 export function readEquipment(data: FormData): EquipmentInput {
 	const { quantity, classement, ...input } = parse(
 		{
-			name: required,
+			name: z.string().trim().max(450).default(''),
 			classement: classKey,
 			quantity: optionalCount,
 			state: z.enum(['IN_SERVICE', 'OUT_OF_SERVICE', 'DISPOSED']).default('IN_SERVICE'),

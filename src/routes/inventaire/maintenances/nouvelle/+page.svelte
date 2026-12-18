@@ -21,12 +21,14 @@
 
 <Card>
 	<Form>
+		{#if data.report}<input type="hidden" name="report" value={data.report} />{/if}
 		<div class="grid items-start gap-4 sm:grid-cols-2">
 			<div class="sm:col-span-2">
 				<Field
 					label="Ce qu’il faudra faire"
 					name="label"
 					placeholder="Ex. Révision du moteur"
+					value={data.label}
 					required
 					maxlength={450}
 				/>

@@ -703,7 +703,7 @@ test('keeps an inventory of equipment', async () => {
 	await page.goto('/inventaire');
 	await accessible();
 	await page.getByRole('link', { name: 'Ajouter du matériel' }).click();
-	await field(/^Désignation/).fill('Coque d’école');
+	await field(/^Nom \(facultatif\)/).fill('Coque d’école');
 	await field(/^Catégorie ou flotte/).selectOption({ label: 'Dériveurs · Flotte école' });
 	await field(/^Date d’acquisition/).fill('2026-04-01');
 	await field(/^Nombre d’articles/).fill('2');
@@ -806,7 +806,7 @@ test('keeps an inventory of equipment', async () => {
 
 	await page.goto('/inventaire/1');
 	await page.getByRole('link', { name: 'Créer un élément' }).click();
-	await field(/^Désignation/).fill('Grand-voile');
+	await field(/^Nom \(facultatif\)/).fill('Grand-voile');
 	await button('Créer', { exact: true }).click();
 	await expect(page).toHaveURL(/\/inventaire\/1$/);
 	await page.getByRole('link', { name: 'Grand-voile' }).click();
@@ -838,6 +838,56 @@ test('keeps an inventory of equipment', async () => {
 	await page.goto('/inventaire');
 	await expect(page.getByRole('link', { name: 'Radeau', exact: true })).toBeVisible();
 	await accessible();
+});
+
+test('labels equipment with a QR code, takes a public report and handles it', async ({
+	browser
+}) => {
+	test.setTimeout(90_000);
+	await page.goto('/inventaire/1');
+	await page.getByRole('link', { name: 'Ajouter au journal' }).click();
+	await expect(page.getByRole('checkbox', { name: /^Coque d’école n° 1\/2/ })).toBeChecked();
+	await expect(page.getByRole('checkbox', { name: /^Coque d’école n° 2\/2/ })).not.toBeChecked();
+	await page.getByRole('checkbox', { name: /^Coque d’école n° 2\/2/ }).check();
+	await field(/^Ce qui s’est passé/).fill('Contrôle des écoutes');
+	await accessible();
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page.getByRole('status').first()).toContainText('sur 2 matériels');
+
+	await page.goto('/inventaire/1');
+	await page.getByRole('link', { name: 'Étiquette QR' }).click();
+	await expect(page.getByRole('img', { name: /^QR code de Coque d’école n° 1/ })).toBeVisible();
+	await accessible();
+	const link = (await page.getByTestId('label-link').textContent())!;
+	expect(link).toMatch(/\/m\/[\w-]{8}$/);
+
+	const visitor = await browser.newContext();
+	const outside = await visitor.newPage();
+	await outside.goto(link);
+	await expect(outside.getByRole('heading', { name: 'Coque d’école n° 1/2' })).toBeVisible();
+	await expect(outside.getByText('Dériveurs')).toBeVisible();
+	await expect(outside.getByText('Hangar')).toHaveCount(0);
+	await accessible(outside);
+	await outside.getByLabel(/^Ce que vous avez remarqué/).fill('Goupille de safran à changer');
+	await outside.getByLabel(/^Votre nom/).fill('Sam');
+	await outside.getByRole('button', { name: 'Envoyer le signalement' }).click();
+	await expect(outside.getByRole('status').first()).toContainText('l’équipe est prévenue');
+	await outside.goto('/inventaire/1');
+	await expect(outside).toHaveURL(/\/connexion/);
+	await visitor.close();
+
+	await page.goto('/');
+	await expect(page.getByRole('link', { name: /Matériel/ }).first()).toContainText('à traiter');
+	await page.goto('/inventaire/1');
+	await expect(page.getByText('Goupille de safran à changer')).toBeVisible();
+	await page.goto('/inventaire/signalements');
+	await accessible();
+	await page.getByRole('link', { name: /^Planifier une maintenance/ }).click();
+	await expect(field(/^Ce qu’il faudra faire/)).toHaveValue('Goupille de safran à changer');
+	await field(/^Date prévue/).fill('2099-01-01');
+	await button('Planifier').click();
+	await page.goto('/inventaire/signalements');
+	await expect(page.getByText('Aucun signalement en attente')).toBeVisible();
 });
 
 test('plans a maintenance, is reminded of it, then notes it done', async () => {

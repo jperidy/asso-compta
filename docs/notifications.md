@@ -21,4 +21,5 @@ Pour chaque événement : qui est prévenu, quand, et si la personne peut le ré
 | Versement de convention attendu non arrivé                                       | Directeur                     | À la date prévue + 15 jours                | Conventions              |
 | Compte rendu de subvention à remettre                                            | Directeur                     | 30 jours avant                             | Conventions              |
 | Maintenance, contrôle ou péremption du matériel bientôt à échéance, ou en retard | Responsable de la maintenance | 30 jours avant                             | Inventaire               |
+| Problème signalé sur un matériel (QR code ou équipe)                             | Équipe du matériel            | Dès le signalement, jusqu'à traitement     | Inventaire               |
 | Brouillon oublié                                                                 | Son auteur                    | 7 jours                                    | Dépenses, notes de frais |

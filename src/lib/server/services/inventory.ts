@@ -14,7 +14,9 @@ import {
 } from '#lib/domain/inventory';
 import type { readEquipmentCsv, readValueCsv } from '#lib/domain/inventory';
 import { addDays, fiscalYearBounds, today } from '#lib/domain/dates';
+import { randomBytes } from 'node:crypto';
 import { db, type Tx } from '../db';
+import { currentActor } from '../actor';
 import { attach } from './attachments';
 import { BusinessError } from '../errors';
 
@@ -133,7 +135,8 @@ export async function getEquipment(id: number, now = today()) {
 				include: { purchase: true, transaction: true },
 				orderBy: [{ date: 'desc' }, { id: 'desc' }]
 			},
-			attachments: { orderBy: { id: 'asc' } }
+			attachments: { orderBy: { id: 'asc' } },
+			reports: { where: { state: 'OPEN' }, orderBy: { id: 'asc' } }
 		}
 	});
 	if (!item) return null;
@@ -267,7 +270,11 @@ export const createEquipment = (
 		const data = { ...input, ...classification, parentId: object?.id ?? null };
 		const ids: number[] = [];
 		for (const [index, reference] of (await nextReferences(tx, count)).entries()) {
-			const name = count > 1 ? `${input.name} n° ${index + 1}/${count}` : input.name;
+			const name = !input.name
+				? reference
+				: count > 1
+					? `${input.name} n° ${index + 1}/${count}`
+					: input.name;
 			ids.push((await tx.equipment.create({ data: { ...data, name, reference } })).id);
 		}
 		const category = classification.categoryId
@@ -286,7 +293,11 @@ export const updateEquipment = (id: number, input: EquipmentInput) =>
 			include: { parent: true }
 		});
 		const classification = await classify(tx, parent ?? input);
-		await tx.equipment.update({ where: { id }, data: { ...input, ...classification } });
+		const current = await tx.equipment.findUniqueOrThrow({ where: { id } });
+		await tx.equipment.update({
+			where: { id },
+			data: { ...input, name: input.name || current.reference, ...classification }
+		});
 		await tx.equipment.updateMany({ where: { parentId: id }, data: classification });
 	});
 
@@ -319,6 +330,31 @@ export const saveEvent = (equipmentId: number, input: EventInput, id?: number) =
 			await tx.equipment.update({ where: { id: equipmentId }, data: { state: 'DISPOSED' } });
 		}
 		return saved.id;
+	});
+
+/** The same line in the journal of each record, one cost or invoice being that of a single record */
+export const addEvents = (equipmentIds: number[], input: EventInput) =>
+	db().$transaction(async (tx) => {
+		const ids = [...new Set(equipmentIds)];
+		if (!ids.length) throw new BusinessError('Cochez au moins un matériel.');
+		const hasCost = input.costCents || input.purchaseId || input.transactionId;
+		if (ids.length > 1 && hasCost) {
+			throw new BusinessError(
+				'Un coût ou une facture se note pour un seul matériel : ajoutez la ligne à chacun.'
+			);
+		}
+		if ((await tx.equipment.count({ where: { id: { in: ids } } })) !== ids.length) {
+			throw new BusinessError('Un des matériels choisis n’existe plus.');
+		}
+		await checkLink(tx, input, null);
+		const created: number[] = [];
+		for (const equipmentId of ids) {
+			created.push((await tx.equipmentEvent.create({ data: { ...input, equipmentId } })).id);
+			if (input.kind === 'DISPOSAL') {
+				await tx.equipment.update({ where: { id: equipmentId }, data: { state: 'DISPOSED' } });
+			}
+		}
+		return created;
 	});
 
 export async function removeEvent(equipmentId: number, id: number) {
@@ -898,3 +934,84 @@ export async function fillEquipment(id: number, input: { serialNumber: string; p
 	}
 	if (input.photo) await setPhoto(id, input.photo);
 }
+
+const newCode = () => randomBytes(6).toString('base64url');
+
+/** What the QR code carries; made the first time it is asked for, and kept */
+export async function publicCodes(ids: number[]) {
+	const found = await db().equipment.findMany({
+		where: { id: { in: ids } },
+		select: { id: true, publicCode: true }
+	});
+	const codes = new Map<number, string>();
+	for (const { id, publicCode } of found) {
+		if (publicCode) {
+			codes.set(id, publicCode);
+			continue;
+		}
+		const code = newCode();
+		await db().equipment.updateMany({
+			where: { id, publicCode: null },
+			data: { publicCode: code }
+		});
+		const saved = await db().equipment.findUniqueOrThrow({ where: { id } });
+		codes.set(id, saved.publicCode!);
+	}
+	return codes;
+}
+
+/** What anyone holding the QR code may see: nothing about money, people or documents */
+export async function publicEquipment(code: string) {
+	if (!/^[\w-]{8}$/.test(code)) return null;
+	const item = await db().equipment.findUnique({
+		where: { publicCode: code },
+		include: classed
+	});
+	if (!item) return null;
+	return {
+		id: item.id,
+		reference: item.reference,
+		name: item.name,
+		group: classLabel(item),
+		state: item.state
+	};
+}
+
+const openReportsPerItem = 10;
+
+export async function reportProblem(equipmentId: number, description: string, author: string) {
+	const item = await db().equipment.findUnique({ where: { id: equipmentId } });
+	if (!item || item.state === 'DISPOSED') throw new BusinessError('Ce matériel n’existe plus.');
+	const open = await db().equipmentReport.findMany({
+		where: { equipmentId, state: 'OPEN' }
+	});
+	if (open.some((report) => report.description === description)) return;
+	if (open.length >= openReportsPerItem) {
+		throw new BusinessError(
+			'Ce matériel a déjà plusieurs signalements : l’équipe en est informée.'
+		);
+	}
+	await db().equipmentReport.create({ data: { equipmentId, description, author } });
+}
+
+export const openReports = () =>
+	db().equipmentReport.findMany({
+		where: { state: 'OPEN', equipment: { state: { not: 'DISPOSED' } } },
+		include: { equipment: true },
+		orderBy: { id: 'asc' }
+	});
+
+export const countOpenReports = () =>
+	db().equipmentReport.count({
+		where: { state: 'OPEN', equipment: { state: { not: 'DISPOSED' } } }
+	});
+
+export async function closeReport(id: number, state: 'HANDLED' | 'DISMISSED') {
+	await db().equipmentReport.updateMany({
+		where: { id, state: 'OPEN' },
+		data: { state, closedAt: new Date(), closedBy: currentActor()?.name ?? '' }
+	});
+}
+
+export const getReport = (id: number) =>
+	db().equipmentReport.findFirst({ where: { id, state: 'OPEN' } });
