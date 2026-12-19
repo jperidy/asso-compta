@@ -41,11 +41,10 @@ describe('the inventory handed to the accountant', () => {
 	let kept: number;
 	beforeAll(async () => {
 		database = await freshDatabase();
-		const [old, recent, scrapped] = await Promise.all(
-			['Coque', 'Voile neuve', 'Moteur'].map(
-				async (name) => (await inventory.createEquipment(equipment(name))).ids[0]!
-			)
-		);
+		const created: number[] = [];
+		for (const name of ['Coque', 'Voile neuve', 'Moteur'])
+			created.push((await inventory.createEquipment(equipment(name))).ids[0]!);
+		const [old, recent, scrapped] = created;
 		await inventory.saveLine(value('Coque', '2020-01-01', 100000), [old!]);
 		await inventory.saveLine(value('Voile neuve', '2025-03-10', 50000), [recent!]);
 		await inventory.saveLine(value('Moteur', '2020-01-01', 80000), [scrapped!]);
