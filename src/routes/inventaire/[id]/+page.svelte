@@ -51,6 +51,7 @@
 		[
 			['Numéro d’identification', item.reference],
 			['Catégorie', item.category?.name ?? ''],
+			['Type d’élément', item.kind],
 			['Articles dans le lot', item.quantity > 1 ? String(item.quantity) : ''],
 			['Numéro de série', item.serialNumber],
 			['Emplacement', item.location],

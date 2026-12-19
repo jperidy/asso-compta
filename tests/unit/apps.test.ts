@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { appById, appOf, currentTab, openApps, platformApps } from '#lib/domain/apps';
+import { levelOnApp, serializeAccess } from '#lib/domain/permissions';
+import { accessApps, appById, appOf, currentTab, openApps, platformApps } from '#lib/domain/apps';
 
 describe('platform applications', () => {
 	it('has unique identifiers and at least one tab each', () => {
 		const ids = platformApps.map((app) => app.id);
 		expect(new Set(ids).size).toBe(ids.length);
 		for (const app of platformApps) expect(app.tabs.length).toBeGreaterThan(0);
+	});
+
+	it('splits the team planning from each person’s own hours, on one access level', () => {
+		expect(appOf('/temps/3')?.id).toBe('equipe');
+		expect(appOf('/mes-heures/calendrier')?.id).toBe('mes-heures');
+		expect(appById('mes-heures')?.levelFrom).toBe('equipe');
+		expect(levelOnApp('equipe:limited', 'mes-heures')).toBe('limited');
+		expect(levelOnApp('caisse:write', 'mes-heures')).toBe('none');
+		expect(accessApps.some((app) => app.id === 'mes-heures')).toBe(false);
+		expect(serializeAccess({ equipe: 'write', 'mes-heures': 'write' })).toBe('equipe:write');
 	});
 
 	it('finds the application of a page, the longest prefix winning', () => {

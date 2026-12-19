@@ -43,7 +43,8 @@
 		appsOf(data.user, {
 			disabledModules: data.disabledModules,
 			hasArchives: data.hasArchives,
-			worktime: data.worktime
+			worktime: data.worktime,
+			ownTime: data.ownTime
 		})
 	);
 	const waiting = $derived(countersByApp(counters));

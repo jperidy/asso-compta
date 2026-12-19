@@ -1,0 +1,1 @@
+ALTER TABLE "Employee" ADD COLUMN "reminder" BOOLEAN NOT NULL DEFAULT true;

@@ -22,6 +22,7 @@ import { BusinessError } from '../errors';
 
 export interface EquipmentInput {
 	name: string;
+	kind: string;
 	categoryId: number | null;
 	fleetId: number | null;
 	quantity: number;

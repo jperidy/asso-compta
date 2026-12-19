@@ -129,6 +129,19 @@ export function countOperations(operations: Operation[], today: string) {
 	return { late, soon: operations.length - late };
 }
 
+/** How many records of each kind (hull, sail…) a group holds; empty until at least one record has a kind */
+export function countKinds(items: { kind: string }[]) {
+	const counts = new Map<string, number>();
+	for (const item of items) {
+		const kind = item.kind.trim().toLowerCase();
+		counts.set(kind, (counts.get(kind) ?? 0) + 1);
+	}
+	if (![...counts.keys()].some(Boolean)) return [];
+	return [...counts]
+		.map(([kind, count]) => ({ kind: kind || 'sans type', count }))
+		.sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind, 'fr'));
+}
+
 /** Years over which the records of a group were acquired */
 export function acquisitionYears(dates: string[]) {
 	const years = [...new Set(dates.filter(Boolean).map((date) => date.slice(0, 4)))].sort();

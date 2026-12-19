@@ -217,6 +217,10 @@ export const contractOn = (contracts: Contract[], date: string) =>
 		(contract) => contract.startDate <= date && (!contract.endDate || date <= contract.endDate)
 	);
 
+/** Whether the evening reminder goes out: hours were expected and nothing was entered, and no leave or day off */
+export const needsReminder = (day: Day, enabled: boolean) =>
+	enabled && !day.absence && day.plannedMinutes > 0 && day.workedMinutes === null;
+
 /** Planned hours of a day of leave or holiday are not owed; those of a sick day count as done */
 export const plannedOf = (day: Day) =>
 	day.absence && day.absence !== 'SICK' ? 0 : day.plannedMinutes;

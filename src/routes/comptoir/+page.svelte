@@ -43,9 +43,7 @@
 <PageHeader
 	title="Caisse enregistreuse"
 	description="Touchez les articles, choisissez le paiement, encaissez."
->
-	<Button href="/comptoir/journee" variant="secondary">Clôturer la journée</Button>
-</PageHeader>
+></PageHeader>
 
 {#if data.sold}
 	<p class="border-line rounded-xl border bg-white p-4">

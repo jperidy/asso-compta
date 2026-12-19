@@ -5,6 +5,7 @@
 	interface Props {
 		item?: {
 			name: string;
+			kind: string;
 			reference?: string;
 			categoryId: number | null;
 			fleetId: number | null;
@@ -36,6 +37,14 @@
 		hint="Un bateau a souvent un nom. Sans nom, la fiche porte son numéro d’identification, attribué à la création."
 		value={item ? (item.name === item.reference ? '' : item.name) : name}
 		maxlength={450}
+	/>
+	<Field
+		label="Type d’élément (facultatif)"
+		name="kind"
+		placeholder="Ex. coque, voile, remorque"
+		hint="Ce que représente cette fiche dans sa flotte : le tableau de l’inventaire compte alors les coques, les voiles… séparément."
+		value={item?.kind}
+		maxlength={100}
 	/>
 	{#if !object}
 		<Field

@@ -69,7 +69,7 @@
 			caption="Matériel par catégorie et flotte"
 			columns={[
 				'Catégorie ou flotte',
-				'Matériels',
+				'Fiches',
 				'Valeur d’achat',
 				'Valeur actuelle',
 				'Acquis en',
@@ -86,7 +86,14 @@
 					</a>
 					{#if row.fleet}<span class="sr-only"> (flotte)</span>{/if}
 				</td>
-				<td class="text-right">{row.objects}</td>
+				<td class="text-right">
+					{row.objects}
+					{#if row.kinds.length}
+						<span class="text-muted block text-sm">
+							{row.kinds.map((each) => `${each.count} ${each.kind}`).join(' · ')}
+						</span>
+					{/if}
+				</td>
 				<td class="text-right whitespace-nowrap">
 					{#if row.valueCents}<Money cents={row.valueCents} />{/if}
 				</td>

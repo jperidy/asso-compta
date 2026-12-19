@@ -4,6 +4,7 @@ import {
 	CellError,
 	cellText,
 	checkRules,
+	needsReminder,
 	datesBetween,
 	enterCell,
 	landing,
@@ -425,4 +426,23 @@ export async function accounts() {
 		email,
 		employeeName: employee?.name ?? ''
 	}));
+}
+
+export const setReminder = (employeeId: number, reminder: boolean) =>
+	db().employee.update({ where: { id: employeeId }, data: { reminder } });
+
+/** The people who should be reminded to enter the hours of a day, with the address to reach them */
+export async function employeesToRemind(date: string) {
+	const employees = await db().employee.findMany({
+		where: { active: true, reminder: true, userId: { not: null } },
+		include: { user: true }
+	});
+	const due = [];
+	for (const employee of employees) {
+		const [day] = await daysOf(employee.id, date, date);
+		if (day && needsReminder(day, employee.reminder)) {
+			due.push({ employeeId: employee.id, name: employee.name, email: employee.user?.email ?? '' });
+		}
+	}
+	return due;
 }

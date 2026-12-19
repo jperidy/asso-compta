@@ -1,5 +1,5 @@
 <script lang="ts">
-	import BudgetNav from '#lib/components/BudgetNav.svelte';
+	import BudgetYear from '#lib/components/BudgetYear.svelte';
 	import HundredBars from '#lib/components/HundredBars.svelte';
 	import LandingTable from '#lib/components/LandingTable.svelte';
 	import LoanOutlook from '#lib/components/LoanOutlook.svelte';
@@ -52,12 +52,9 @@
 	{/if}
 	<Button href="/budget/activites?annee={data.year}" variant="secondary">Activités</Button>
 	<Button href="/budget/historique" variant="secondary">Années passées</Button>
-	<Button href="/budget/investissements" variant="secondary">Plan d’investissement</Button>
-	<Button href="/budget/hypotheses" variant="secondary">Hypothèses</Button>
-	<Button href="/budget/versions" variant="secondary">Versions validées</Button>
 </PageHeader>
 
-<BudgetNav years={data.years} year={data.year} />
+<BudgetYear years={data.years} year={data.year} />
 
 {#if !data.rows.length}
 	<Card>

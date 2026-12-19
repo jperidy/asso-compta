@@ -7,7 +7,7 @@ export const load = async ({ locals, url }) => {
 	const access = await reader(locals.user);
 	const year = yearParam(url);
 	if (!access.board) {
-		if (access.employeeId) redirect(303, `/temps/${access.employeeId}?annee=${year}`);
+		if (access.employeeId) redirect(303, '/mes-heures');
 		error(403, 'Aucune fiche de temps n’est liée à votre compte : voyez avec la direction.');
 	}
 	const rows = await team(year);

@@ -25,14 +25,9 @@
 </script>
 
 <PageHeader title={quotes ? 'Devis' : 'Factures clients et avoirs'}>
-	{#if quotes}<Button href="/ventes/produits" variant="secondary">Produits</Button>{:else}<Button
-			href="/ventes/chiffre-affaires"
-			variant="secondary"
-		>
-			Chiffre d’affaires
-		</Button>{#if importing}
-			<Button href="/ventes/import" variant="secondary">Importer des ventes</Button>
-		{/if}{/if}
+	{#if !quotes && importing}
+		<Button href="/ventes/import" variant="secondary">Importer des ventes</Button>
+	{/if}
 	<Button href="/ventes/nouveau?type={type}">
 		{quotes ? 'Créer un devis' : 'Créer une facture client'}
 	</Button>

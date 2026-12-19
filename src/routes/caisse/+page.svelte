@@ -42,7 +42,6 @@
 		<Button href="/caisse/entree">Espèces reçues</Button>
 		<Button href="/caisse/sortie" variant="secondary">Espèces versées</Button>
 		<Button href="/operations/mouvement" variant="secondary">Versement ou retrait en banque</Button>
-		<Button href="/caisse/comptage" variant="secondary">Compter la caisse</Button>
 	{/if}
 	<Button href="/caisse/cheques" variant="secondary">Chèques en main</Button>
 	<Button href="/caisse/controles" variant="secondary">Contrôles</Button>

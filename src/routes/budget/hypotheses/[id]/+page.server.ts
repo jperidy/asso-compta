@@ -1,31 +1,37 @@
 import { error } from '@sveltejs/kit';
 import { redirectWith } from '#lib/server/flash';
 import { action, hundredths, parse, required, text } from '#lib/server/forms';
-import { deleteVariable, listVariables, saveVariable } from '#lib/server/services/budget-versions';
+import { db } from '#lib/server/db';
+import { deleteVariable, saveVariable } from '#lib/server/services/budget-versions';
 
-export const load = async ({ params }) => {
+export const load = async ({ params, url }) => {
 	const variable =
 		params.id === 'nouveau'
 			? null
-			: (await listVariables()).find((item) => item.id === Number(params.id));
-	if (variable === undefined) error(404, 'Hypothèse introuvable.');
-	return { variable };
+			: await db().budgetVariable.findUnique({ where: { id: Number(params.id) } });
+	if (variable === undefined || (params.id !== 'nouveau' && !variable)) {
+		error(404, 'Hypothèse introuvable.');
+	}
+	const year =
+		variable?.year ?? (Number(url.searchParams.get('annee')) || new Date().getFullYear());
+	return { variable, year };
 };
 
 export const actions = {
 	save: action(async (data, { params, cookies }) => {
-		const { value, ...input } = parse(
-			{ name: required, value: hundredths, unit: text, explanation: text },
+		const { value, year, ...input } = parse(
+			{ name: required, value: hundredths, unit: text, explanation: text, year: required },
 			data
 		);
 		await saveVariable(
-			{ ...input, valueHundredths: value },
+			{ ...input, year: Number(year), valueHundredths: value },
 			params.id === 'nouveau' ? undefined : Number(params.id)
 		);
-		redirectWith(cookies, '/budget/hypotheses', 'Hypothèse enregistrée.');
+		redirectWith(cookies, `/budget/hypotheses?annee=${year}`, 'Hypothèse enregistrée.');
 	}),
-	delete: action(async (_, { params, cookies }) => {
+	delete: action(async (data, { params, cookies }) => {
 		await deleteVariable(Number(params.id));
-		redirectWith(cookies, '/budget/hypotheses', 'Hypothèse supprimée.');
+		const year = Number(data.get('year')) || new Date().getFullYear();
+		redirectWith(cookies, `/budget/hypotheses?annee=${year}`, 'Hypothèse supprimée.');
 	})
 };

@@ -13,6 +13,7 @@
 		data.rows.reduce((total, row) => total + value(row), 0);
 	const quota = $derived(sum((row) => row.annualMinutes));
 	const errors = $derived(sum((row) => row.errors));
+	const late = $derived(data.rows.filter((row) => row.missingDays > 0));
 	const over = $derived(data.rows.filter((row) => row.excessMinutes > 0).length);
 	const currentYear = $derived(Number(data.today.slice(0, 4)));
 	const years = $derived([currentYear + 1, currentYear, currentYear - 1, currentYear - 2]);
@@ -26,11 +27,6 @@
 		<Button href="/temps/planifier?annee={data.year}">Planifier</Button>
 		<Button href="/temps/nouveau" variant="secondary">Ajouter une personne</Button>
 	{/if}
-	{#if data.access.employeeId}
-		<Button href="/temps/{data.access.employeeId}?vue=semaine" variant="secondary">
-			Mes heures
-		</Button>
-	{/if}
 </PageHeader>
 
 <YearSelect name="annee" {years} selected={data.year} />
@@ -38,6 +34,26 @@
 {#if !data.rows.length}
 	<Card><p>Aucune personne dans l’équipe pour le moment.</p></Card>
 {:else}
+	{#if late.length}
+		<div role="alert" class="rounded-xl border border-red-300 bg-red-50 p-4 text-red-900">
+			<p class="font-semibold">
+				{late.length} personne(s) en retard pour saisir leurs heures
+			</p>
+			<ul class="mt-1">
+				{#each late as row (row.id)}
+					<li>
+						<a href="/temps/{row.id}?vue=mois&mois={data.today.slice(0, 7)}">{row.name}</a> :
+						{row.missingDays} journée(s) sans heures saisies
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{:else}
+		<p class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-emerald-900">
+			Tout le monde est à jour de ses saisies.
+		</p>
+	{/if}
+
 	<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 		<Figure
 			label="Heures faites"

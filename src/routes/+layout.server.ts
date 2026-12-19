@@ -4,7 +4,7 @@ import { hasArchives } from '#lib/server/services/archives';
 import { countersFor, writeCookie } from '#lib/server/services/counters';
 import { originParam } from '#lib/domain/navigation';
 import { parseAccess } from '#lib/domain/permissions';
-import { canOpenWorktime } from '#lib/server/services/worktime';
+import { accessOf, canOpenWorktime } from '#lib/server/services/worktime';
 import { itemKey, queueHref, queueOf } from '#lib/domain/queues';
 import { queues, remainingIn } from '#lib/server/services/queues';
 
@@ -28,6 +28,7 @@ export const load = async ({ locals, cookies, url }) => {
 	return {
 		user: locals.user,
 		worktime: locals.user ? await canOpenWorktime(locals.user) : false,
+		ownTime: locals.user ? (await accessOf(locals.user)).employeeId !== null : false,
 		flash: takeFlash(cookies),
 		disabledModules: locals.user ? await disabledModules() : [],
 		hasArchives: locals.user ? await hasArchives() : false,

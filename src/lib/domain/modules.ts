@@ -50,7 +50,7 @@ export const modules: AppModule[] = [
 		label: 'Temps de travail',
 		description:
 			'Planning annuel de l’équipe, saisie des heures et des congés, contrôles de la convention du sport.',
-		paths: ['/temps']
+		paths: ['/temps', '/mes-heures']
 	},
 	{
 		id: 'comptoir',

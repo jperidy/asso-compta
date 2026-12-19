@@ -4,11 +4,10 @@ import { action, id, parse } from '#lib/server/forms';
 import { listBudgetLines } from '#lib/server/services/budget';
 import { listVariables, saveFormula } from '#lib/server/services/budget-versions';
 
-export const load = async ({ url }) => ({
-	year: Number(url.searchParams.get('annee')) || new Date().getFullYear(),
-	lines: await listBudgetLines(),
-	variables: await listVariables()
-});
+export const load = async ({ url }) => {
+	const year = Number(url.searchParams.get('annee')) || new Date().getFullYear();
+	return { year, lines: await listBudgetLines(), variables: await listVariables(year) };
+};
 
 export const actions = {
 	default: action(async (data, { cookies }) => {

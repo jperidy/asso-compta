@@ -28,7 +28,6 @@
 	title="Plan d’investissement"
 	description="Les achats prévus sur cinq ans. Ce plan ne crée aucune écriture."
 >
-	<Button href="/budget" variant="secondary">Retour au budget</Button>
 	{#if write}
 		<Button href="/budget/investissements/nouveau?depuis={data.from}">Ajouter un achat</Button>
 	{/if}

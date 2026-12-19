@@ -20,7 +20,8 @@
 	const context = $derived({
 		disabledModules: data.disabledModules,
 		hasArchives: data.hasArchives,
-		worktime: data.worktime
+		worktime: data.worktime,
+		ownTime: data.ownTime
 	});
 	const apps = $derived(appsOf(data.user, context));
 	const waiting = $derived(countersByApp(data.counters));

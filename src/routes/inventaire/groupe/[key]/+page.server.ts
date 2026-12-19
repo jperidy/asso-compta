@@ -6,6 +6,12 @@ import { classification, listEquipment, upcomingOperations } from '#lib/server/s
 async function named(key: string) {
 	if (key === unclassified) return { name: 'Non classé', category: null };
 	for (const category of await classification()) {
+		if (key === `n${category.id}`) {
+			return {
+				name: `${category.name} : autres, sans flotte`,
+				category: { id: category.id, name: category.name }
+			};
+		}
 		if (key === `c${category.id}`) return { name: category.name, category: null };
 		const fleet = category.fleets.find((each) => key === `f${each.id}`);
 		if (fleet) return { name: fleet.name, category: { id: category.id, name: category.name } };

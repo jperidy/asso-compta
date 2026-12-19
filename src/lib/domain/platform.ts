@@ -10,6 +10,8 @@ export interface PlatformContext {
 	disabledModules: string[];
 	hasArchives: boolean;
 	worktime: boolean;
+	/** The person has a working-time record of their own */
+	ownTime?: boolean;
 }
 
 /** Whether a link of an application may be shown to this person */
@@ -17,7 +19,15 @@ export function canOpen(user: PlatformUser | null, context: PlatformContext, hre
 	const path = href.split('?')[0]!;
 	if (!isEnabled(path, context.disabledModules)) return false;
 	if (path === '/archives' && !context.hasArchives) return false;
-	if (path === '/temps' && !context.worktime) return false;
+	if (
+		path === '/temps' &&
+		(!context.worktime || (user && levelForPath(user.access, path) === 'limited'))
+	) {
+		return false;
+	}
+	if (path === '/mes-heures' || path.startsWith('/mes-heures/')) {
+		if (!(context.ownTime ?? context.worktime)) return false;
+	}
 	return user ? canSee(user.access, path) : false;
 }
 
@@ -44,7 +54,7 @@ export interface Shortcut {
 /** The gestures people start the day with, in the order they are offered */
 export const shortcuts: Shortcut[] = [
 	{ href: '/comptoir', label: 'Encaisser une vente', needs: 'write' },
-	{ href: '/temps', label: 'Saisir mes heures', needs: 'read' },
+	{ href: '/mes-heures', label: 'Saisir mes heures', needs: 'read' },
 	{ href: '/depenses/nouvelle', label: 'Ajouter une dépense', needs: 'write' },
 	{ href: '/ventes/nouveau?type=factures', label: 'Créer une facture client', needs: 'write' },
 	{ href: '/ventes/nouveau?type=devis', label: 'Créer un devis', needs: 'write' },
@@ -58,6 +68,6 @@ export function shortcutsFor(user: PlatformUser | null, context: PlatformContext
 		if (!canOpen(user, context, shortcut.href)) return false;
 		const level = levelForPath(user.access, shortcut.href.split('?')[0]!);
 		if (level !== 'write' && shortcut.needs === 'write') return false;
-		return shortcut.href !== '/temps' || level === 'limited';
+		return true;
 	});
 }

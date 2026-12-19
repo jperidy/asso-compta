@@ -14,6 +14,7 @@ import { category, freshDatabase } from './setup';
 
 const equipment = (name: string): inventory.EquipmentInput => ({
 	name,
+	kind: '',
 	categoryId: null,
 	fleetId: null,
 	quantity: 1,

@@ -22,6 +22,7 @@ export const load = async ({ url, cookies }) => {
 			category: item.category?.name ?? '',
 			fleet: item.fleet?.name ?? '',
 			location: item.location,
+			kind: item.kind,
 			serialNumber: item.serialNumber,
 			photoId: item.photoId
 		},

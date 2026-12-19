@@ -1,0 +1,1 @@
+ALTER TABLE "Equipment" ADD COLUMN "kind" TEXT NOT NULL DEFAULT '';

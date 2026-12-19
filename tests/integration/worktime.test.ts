@@ -13,7 +13,9 @@ import {
 	canReadTime,
 	createEmployee,
 	declareOvertime,
+	employeesToRemind,
 	enterDays,
+	setReminder,
 	getEmployee,
 	listEmployees,
 	updateContract,
@@ -238,5 +240,20 @@ describe('who sees what', () => {
 			expect(levelForPath('equipe:limited', path), path).toBe('limited');
 		}
 		expect(requiredAccess('/temps/1', 'POST')).toBe('read');
+	});
+});
+
+describe('evening reminder', () => {
+	it('reaches the people with hours to enter, unless they turned it off or are away', async () => {
+		const planned = (await yearOf(employeeId, 2027))!.days.find(
+			(d) => d.plannedMinutes > 0 && d.workedMinutes === null && !d.absence
+		)!;
+		const found = await employeesToRemind(planned.date);
+		expect(found.map((one) => one.email)).toEqual(['camille@example.org']);
+		await setReminder(employeeId, false);
+		expect(await employeesToRemind(planned.date)).toEqual([]);
+		await setReminder(employeeId, true);
+		await saveDays(employeeId, [{ date: planned.date, workedMinutes: null, absence: 'LEAVE' }]);
+		expect(await employeesToRemind(planned.date)).toEqual([]);
 	});
 });

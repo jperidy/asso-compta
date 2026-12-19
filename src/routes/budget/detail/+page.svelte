@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { access } from '#lib/components/access.svelte';
-	import BudgetNav from '#lib/components/BudgetNav.svelte';
+	import BudgetYear from '#lib/components/BudgetYear.svelte';
 	import StatementTable from '#lib/components/StatementTable.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -59,10 +59,9 @@
 		</Button>
 	{/if}
 	<Button href="/budget/natures" variant="secondary">Postes par nature</Button>
-	<Button href="/budget/investissements" variant="secondary">Plan d’investissement</Button>
 </PageHeader>
 
-<BudgetNav years={data.years} year={data.year} estimate={data.estimate} />
+<BudgetYear years={data.years} year={data.year} estimate={data.estimate} />
 
 {#if data.current && data.endCents !== null}
 	<Card title="Comparer les deux estimations">

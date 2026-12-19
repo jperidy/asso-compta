@@ -1,5 +1,5 @@
 <script lang="ts">
-	import BudgetNav from '#lib/components/BudgetNav.svelte';
+	import BudgetYear from '#lib/components/BudgetYear.svelte';
 	import FundingChart from '#lib/components/FundingChart.svelte';
 	import Waterfall from '#lib/components/Waterfall.svelte';
 	import YearCurves from '#lib/components/YearCurves.svelte';
@@ -55,7 +55,7 @@
 	{/if}
 </PageHeader>
 
-<BudgetNav years={data.years} year={data.year} estimate={data.estimate} />
+<BudgetYear years={data.years} year={data.year} estimate={data.estimate} />
 
 {#if !today}
 	<Card>

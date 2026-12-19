@@ -30,9 +30,16 @@ describe('platform', () => {
 		expect(caisse?.tabs.map((tab) => tab.label)).toEqual(['Comptages']);
 	});
 
-	it('gives an employee account the team application only', () => {
+	it('gives an employee account its own hours only, not the team planning', () => {
 		const staff = { access: 'equipe:limited' };
-		expect(appsOf(staff, context).map((app) => app.id)).toEqual(['equipe']);
+		expect(appsOf(staff, context).map((app) => app.id)).toEqual(['mes-heures']);
+		expect(appsOf({ access: 'equipe:read' }, context).map((app) => app.id)).toEqual([
+			'equipe',
+			'mes-heures'
+		]);
+		expect(
+			appsOf({ access: 'equipe:read' }, { ...context, ownTime: false }).map((a) => a.id)
+		).toEqual(['equipe']);
 		expect(appsOf(staff, { ...context, worktime: false })).toEqual([]);
 		expect(shortcutsFor(staff, context).map((s) => s.label)).toEqual(['Saisir mes heures']);
 	});

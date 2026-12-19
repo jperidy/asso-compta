@@ -1,4 +1,4 @@
-import { appOf, platformApps } from './apps';
+import { accessApps, appById, appOf, platformApps } from './apps';
 
 /** What a person may do in an application: nothing, read, fill in what they were asked for, or everything */
 export type Level = 'none' | 'read' | 'limited' | 'write';
@@ -21,13 +21,7 @@ export function parseAccess(value: string | null | undefined): Access {
 	const found: Access = {};
 	for (const part of (value ?? '').split(',')) {
 		const [id, level] = part.trim().split(':');
-		if (
-			id &&
-			level &&
-			isLevel(level) &&
-			level !== 'none' &&
-			platformApps.some((a) => a.id === id)
-		) {
+		if (id && level && isLevel(level) && level !== 'none' && accessApps.some((a) => a.id === id)) {
 			found[id] = level;
 		}
 	}
@@ -35,7 +29,7 @@ export function parseAccess(value: string | null | undefined): Access {
 }
 
 export function serializeAccess(access: Record<string, string>) {
-	return platformApps
+	return accessApps
 		.flatMap(({ id, limited }) => {
 			const chosen = access[id];
 			// An application with no limited access gives reading instead
@@ -46,7 +40,7 @@ export function serializeAccess(access: Record<string, string>) {
 }
 
 export function levelOnApp(access: string | null | undefined, appId: string): Level {
-	return parseAccess(access)[appId] ?? 'none';
+	return parseAccess(access)[appById(appId)?.levelFrom ?? appId] ?? 'none';
 }
 
 /** The level that decides whether a path may be opened; a page outside the applications (aide, profil) gets the highest level the person has anywhere, and at least reading */
@@ -94,14 +88,14 @@ export const accessTemplates: AccessTemplate[] = [
 		id: 'administrateur',
 		label: 'Administrateur',
 		description: 'Tout, y compris les réglages',
-		levels: Object.fromEntries(platformApps.map((app) => [app.id, 'write' as Level]))
+		levels: Object.fromEntries(accessApps.map((app) => [app.id, 'write' as Level]))
 	},
 	{
 		id: 'direction',
 		label: 'Direction',
 		description: 'Tout piloter, justifier les écarts de caisse',
 		levels: Object.fromEntries(
-			platformApps
+			accessApps
 				.filter((app) => app.id !== 'administration')
 				.map((app) => [app.id, 'write' as Level])
 		)

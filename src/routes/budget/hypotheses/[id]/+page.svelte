@@ -13,12 +13,13 @@
 </script>
 
 <PageHeader
-	back={['/budget/hypotheses', 'Hypothèses']}
-	title={variable ? variable.name : 'Ajouter une hypothèse'}
+	back={[`/budget/hypotheses?annee=${data.year}`, `Hypothèses ${data.year}`]}
+	title={variable ? variable.name : `Ajouter une hypothèse ${data.year}`}
 />
 
 <Card>
 	<Form action="?/save">
+		<input type="hidden" name="year" value={data.year} />
 		<div class="grid gap-3 sm:grid-cols-3">
 			<Field
 				label="Nom"
@@ -45,7 +46,7 @@
 		/>
 		<div class={actions}>
 			<Button>Enregistrer</Button>
-			<Button href="/budget/hypotheses" variant="secondary">Annuler</Button>
+			<Button href="/budget/hypotheses?annee={data.year}" variant="secondary">Annuler</Button>
 		</div>
 	</Form>
 	{#if variable}
@@ -53,6 +54,8 @@
 			label="Supprimer l’hypothèse"
 			explanation="Les versions déjà validées gardent la valeur qu’elle avait."
 			action="?/delete"
-		/>
+		>
+			<input type="hidden" name="year" value={data.year} />
+		</Confirm>
 	{/if}
 </Card>

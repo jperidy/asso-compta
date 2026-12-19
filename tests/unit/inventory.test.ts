@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	countKinds,
 	missingDetails,
 	acquisitionYears,
 	countOperations,
@@ -172,5 +173,26 @@ describe('records to complete', () => {
 		]);
 		expect(missingDetails({ serialNumber: '1', photoId: 4, state: 'IN_SERVICE' })).toEqual([]);
 		expect(missingDetails({ serialNumber: '', photoId: null, state: 'DISPOSED' })).toEqual([]);
+	});
+});
+
+describe('counting records by kind', () => {
+	it('says nothing until a kind is given, then counts each kind apart', () => {
+		expect(countKinds([{ kind: '' }, { kind: ' ' }])).toEqual([]);
+		expect(
+			countKinds([
+				{ kind: 'Voile' },
+				{ kind: 'coque' },
+				{ kind: 'voile' },
+				{ kind: 'Coque' },
+				{ kind: 'Remorque' },
+				{ kind: '' }
+			])
+		).toEqual([
+			{ kind: 'coque', count: 2 },
+			{ kind: 'voile', count: 2 },
+			{ kind: 'remorque', count: 1 },
+			{ kind: 'sans type', count: 1 }
+		]);
 	});
 });

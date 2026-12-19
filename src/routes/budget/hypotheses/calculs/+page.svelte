@@ -13,7 +13,7 @@
 </script>
 
 <PageHeader
-	back={['/budget/hypotheses', 'Hypothèses']}
+	back={[`/budget/hypotheses?annee=${data.year}`, `Hypothèses ${data.year}`]}
 	title="Postes calculés {data.year}"
 	description="Un poste peut se calculer en multipliant une quantité par un prix, tous deux pris dans les hypothèses : changer l’hypothèse met le budget à jour."
 >

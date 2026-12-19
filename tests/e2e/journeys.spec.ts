@@ -518,7 +518,10 @@ test('imports a bank statement and books what has no invoice', async () => {
 	await button('Fermer le message').click();
 	await expect(button('Fermer le message')).toBeHidden();
 	await accessible();
-	await page.getByRole('link', { name: /Opérations à traiter \(3\)/ }).click();
+	await page
+		.getByRole('link', { name: /^À traiter/ })
+		.first()
+		.click();
 	await accessible();
 	await page.getByRole('link', { name: 'FRAIS TENUE DE COMPTE' }).first().click();
 	await accessible();
@@ -586,7 +589,7 @@ test('follows a budget from starter files', async () => {
 		.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
 		.toBeLessThanOrEqual(320);
 	await page.setViewportSize({ width: 1280, height: 720 });
-	await page.locator('#content').getByRole('link', { name: 'Détail et saisie' }).click();
+	await page.getByRole('link', { name: 'Détail et saisie' }).click();
 	await accessible();
 	await button('Tout déplier').click();
 	await accessible();
@@ -1004,8 +1007,7 @@ test('keeps a cash book and counts the cash', async () => {
 
 	await page.getByRole('link', { name: 'Espèces versées' }).click();
 	await accessible();
-	await page.goto('/caisse');
-	await page.getByRole('link', { name: 'Compter la caisse' }).click();
+	await page.goto('/caisse/comptage');
 	await accessible();
 	await field(/^Montant compté/).fill('0');
 	await button('Enregistrer le comptage').click();
@@ -1415,6 +1417,13 @@ test('records the budget hypotheses and freezes a validated version', async () =
 	await button('Enregistrer').click();
 	await expect(page.getByRole('status')).toContainText('Hypothèse enregistrée');
 	await expect(page.getByRole('cell', { name: 'Nombre de stagiaires', exact: true })).toBeVisible();
+	const next = new Date().getFullYear() + 1;
+	await page.goto(`/budget/hypotheses?annee=${next}`);
+	await accessible();
+	await expect(page.getByRole('heading', { name: `Hypothèses ${next}` })).toBeVisible();
+	await button(`Reprendre les hypothèses de ${next - 1}`).click();
+	await expect(page.getByRole('status')).toContainText('reprise');
+	await expect(page.getByRole('cell', { name: 'Nombre de stagiaires', exact: true })).toBeVisible();
 	await page.goto('/budget/versions');
 	await accessible();
 	await page.getByRole('link', { name: 'Valider le budget' }).click();
@@ -1727,6 +1736,13 @@ test('plans, records and checks the working time once the module is enabled', as
 		expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(320);
 	}
 	await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test('explains to an account with no time record where its hours are', async () => {
+	await page.goto('/mes-heures');
+	await expect(page.getByRole('heading', { name: 'Mes heures' })).toBeVisible();
+	await expect(page.getByText('Aucune fiche de temps n’est liée')).toBeVisible();
+	await accessible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

@@ -16,6 +16,8 @@ export interface PlatformApp {
 	owns: string[];
 	/** What the limited access means here; absent when the application has none */
 	limited?: string;
+	/** Takes the access level of another application: no row of its own in the access table */
+	levelFrom?: string;
 	/** The pages offered as tabs, in order; the first one opens the application */
 	tabs: AppTab[];
 }
@@ -140,10 +142,24 @@ export const platformApps: PlatformApp[] = [
 		id: 'equipe',
 		limited: 'Saisir ses propres heures seulement',
 		label: 'Équipe',
-		description: 'Mes heures, planning, contrats',
-		icon: 'calendar',
+		description: 'Planning annuel de l’équipe, retards de saisie, contrats',
+		icon: 'users',
 		owns: ['/temps'],
-		tabs: [{ href: '/temps', label: 'Temps de travail' }]
+		tabs: [{ href: '/temps', label: 'Planning de l’équipe' }]
+	},
+	{
+		id: 'mes-heures',
+		levelFrom: 'equipe',
+		label: 'Mes heures',
+		description: 'Saisir mon temps du jour, voir le prévu et ce qui reste à faire',
+		icon: 'calendar',
+		owns: ['/mes-heures'],
+		tabs: [
+			{ href: '/mes-heures', label: 'Aujourd’hui' },
+			{ href: '/mes-heures/calendrier?vue=semaine', label: 'Semaine' },
+			{ href: '/mes-heures/calendrier?vue=mois', label: 'Mois' },
+			{ href: '/mes-heures/calendrier?vue=annee', label: 'Année' }
+		]
 	},
 	{
 		id: 'partenaires',
@@ -183,6 +199,9 @@ export function appOf(path: string): PlatformApp | undefined {
 	}
 	return best?.app;
 }
+
+/** The applications that have a row in the table of accesses */
+export const accessApps = platformApps.filter((app) => !app.levelFrom);
 
 export const appById = (id: string) => platformApps.find((app) => app.id === id);
 

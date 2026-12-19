@@ -21,7 +21,8 @@ import {
 	gapText,
 	landing,
 	monthWeeks,
-	pickCell
+	pickCell,
+	needsReminder
 } from '#lib/domain/worktime';
 
 const contract: Contract = {
@@ -266,5 +267,18 @@ describe('the calendar', () => {
 		expect(weeks).toHaveLength(5);
 		expect(weeks[0]![0]).toBe('2027-03-01');
 		expect(weeks[4]).toEqual(['2027-03-29', '2027-03-30', '2027-03-31', null, null, null, null]);
+	});
+});
+
+describe('evening reminder', () => {
+	const day = { date: '2027-03-02', plannedMinutes: 420, workedMinutes: null, absence: '' };
+	it('goes out when hours are expected and missing', () => {
+		expect(needsReminder(day, true)).toBe(true);
+	});
+	it('stays quiet when disabled, entered, on leave or on a day without work', () => {
+		expect(needsReminder(day, false)).toBe(false);
+		expect(needsReminder({ ...day, workedMinutes: 420 }, true)).toBe(false);
+		expect(needsReminder({ ...day, absence: 'LEAVE' }, true)).toBe(false);
+		expect(needsReminder({ ...day, plannedMinutes: 0 }, true)).toBe(false);
 	});
 });

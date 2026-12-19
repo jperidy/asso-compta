@@ -36,7 +36,7 @@ export const manual: ManualChapter[] = [
 				points: [
 					'Caisse, Dépenses, Ventes, Adhésions : l’accueil de l’association et les factures.',
 					'Trésorerie, Budget, Comptabilité : l’argent, de la banque aux comptes.',
-					'Matériel, Équipe, Partenaires : l’inventaire, le temps de travail, les contacts et conventions.',
+					'Matériel, Équipe, Mes heures, Partenaires : l’inventaire, le planning de l’équipe, ma saisie du temps, les contacts et conventions.',
 					'Administration : les réglages, réservés aux administrateurs.',
 					'Une application absente est désactivée, ou vos accès ne l’ouvrent pas. Chaque application s’ouvre sur l’exercice en cours.'
 				],
@@ -281,7 +281,7 @@ export const manual: ManualChapter[] = [
 				title: 'Importer le relevé (chaque semaine ou chaque mois)',
 				steps: [
 					'Sur le site de la banque, téléchargez les opérations au format OFX (le CSV est aussi accepté).',
-					'« Banque » > « Importer un relevé ».',
+					'Onglet « Banque » > bouton « Importer un relevé » (les autres pages de la Trésorerie sont les onglets du haut).',
 					'Les opérations déjà importées sont reconnues : les périodes peuvent se chevaucher.'
 				],
 				link: { href: '/banque/importer', label: 'Importer un relevé', write: true }
@@ -408,8 +408,8 @@ export const manual: ManualChapter[] = [
 					'« Détail et saisie » : un montant par poste, les dépenses en négatif.',
 					'« Enregistrer le budget ».',
 					'Pour l’an prochain, « Pré-remplir … avec l’atterrissage » puis ajustez.',
-					'Les achats prévus se notent dans « Plan d’investissement », les effectifs et tarifs dans « Hypothèses ».',
-					'Après le vote : « Versions validées » fige le budget avec sa date.'
+					'Les achats prévus se notent dans l’onglet « Investissements », les effectifs et tarifs dans « Hypothèses ». Chaque année a ses hypothèses : choisissez l’année, puis « Reprendre les hypothèses de l’année précédente » pour préparer le budget suivant sans toucher à l’ancien. Un budget validé garde une copie des siennes.',
+					'Après le vote : l’onglet « Versions » fige le budget avec sa date.'
 				],
 				link: { href: '/budget/detail', label: 'Saisir le budget', write: true }
 			},
@@ -505,7 +505,7 @@ export const manual: ManualChapter[] = [
 					'Chaque matériel a un numéro d’identification, donné à la création ; le nom est facultatif (utile pour un bateau).',
 					'« Étiquette QR » : à imprimer et à coller. Le scanner ouvre la fiche pour l’équipe ; toute autre personne arrive sur une page restreinte (nom, numéro, catégorie) où elle signale un problème (goupille à changer, voile déchirée…).',
 					'« Signalements » : la pastille du menu les compte. Planifiez une maintenance (le signalement est alors clos), notez « C’est traité » ou « Écarter ».',
-					'« Catégories et flottes » : ranger le matériel.'
+					'« Catégories et flottes » : ranger le matériel. Le tableau compte les fiches ; renseignez le « Type d’élément » (coque, voile, remorque…) pour voir, sous chaque nombre, combien il y a de chaque. Le matériel d’une catégorie hors de toute flotte apparaît sur la ligne « Autres, sans flotte ».'
 				],
 				link: { href: '/inventaire', label: 'Inventaire' }
 			},
@@ -535,7 +535,8 @@ export const manual: ManualChapter[] = [
 				title: 'Qui fait quoi',
 				points: [
 					'La direction (ou un administrateur) ajoute les personnes, prévoit l’année et corrige tout.',
-					'Chaque salarié saisit ses heures, jour par jour.',
+					'Chaque salarié saisit ses heures dans l’application « Mes heures » : à l’ouverture, la journée du jour avec le prévu, puis les vues semaine, mois et année, ce qui reste à faire et l’écart au prévu.',
+					'L’application « Équipe » est celle de la direction : le planning de l’année et un bandeau rouge pour les personnes en retard de saisie.',
 					'Les membres du bureau consultent tout et peuvent déclarer des heures supplémentaires.',
 					'Les droits se règlent dans « Temps de travail » > « Qui voit quoi » (administrateurs).'
 				]
@@ -555,7 +556,8 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Saisir ses heures',
 				steps: [
-					'« Temps de travail » > « Mes heures » : le calendrier de la semaine s’ouvre. La fiche d’une personne s’ouvre sur l’année ; « Semaine », « Mois » et « Année » changent de vue.',
+					'Application « Mes heures » : la page « Aujourd’hui » montre le prévu du jour ; tapez les heures faites (ou choisissez une absence) puis « Enregistrer ma journée ». Les onglets « Semaine », « Mois » et « Année » ouvrent le calendrier.',
+					'« Rappel du soir » : un rappel en fin de journée est prévu pour qui n’a pas saisi ; il ne part ni les jours de congé ni les jours sans travail prévu, et chacun peut le désactiver.',
 					'Tapez directement dans la case du jour : des heures (7, 7h30 ou 7,5), ou une lettre : C congé, M maladie, F férié ou repos, A autre absence. En semaine et sur téléphone, la liste à côté de la case propose les absences.',
 					'« Enregistrer », en bas de l’écran. Tant que ce n’est pas fait, rien n’est compté.'
 				]

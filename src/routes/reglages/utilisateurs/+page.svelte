@@ -4,7 +4,7 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { platformApps } from '#lib/domain/apps';
+	import { accessApps } from '#lib/domain/apps';
 	import { levels, parseAccess } from '#lib/domain/permissions';
 
 	let { data } = $props();
@@ -26,7 +26,7 @@
 				<span class="text-muted block text-sm break-all">{user.email}</span>
 			</td>
 			<td>
-				{#each platformApps.flatMap((app) => {
+				{#each accessApps.flatMap((app) => {
 					const level = parseAccess(user.access)[app.id];
 					return level ? [{ app, level }] : [];
 				}) as { app, level } (app.id)}

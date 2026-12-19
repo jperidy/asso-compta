@@ -54,3 +54,12 @@ interchangeables entre eux.
 - **Données de production** : les serveurs ne sont pas tous à jour (voir la mémoire de déploiement) ; la migration du lot 2
   doit se tester sur une copie de la vraie base avant publication.
 - **Le salarié et `/`** : aujourd'hui redirigé vers `/temps` ; avec l'accueil pour tous, il arrive sur l'accueil.
+
+## Équipe et Mes heures (2026-12-19)
+
+Le temps de travail est séparé en deux applications qui partagent un seul niveau d'accès (`equipe`, voir `levelFrom` dans `apps.ts`) :
+
+- **Équipe** (direction, bureau) : planning annuel, bandeau des personnes en retard de saisie, contrats. Une personne en saisie limitée ne la voit pas.
+- **Mes heures** (toute personne dont le compte est lié à une fiche) : la journée du jour avec le prévu, la semaine, le mois et l'année (même calendrier que la fiche), ce qui reste à faire, l'écart au prévu, et le réglage du rappel du soir.
+
+Le rappel du soir (champ `Employee.reminder`, règle `needsReminder`, service `employeesToRemind`) n'est pas encore envoyé : il manque le canal (notification push navigateur ou e-mail déclenché par une tâche planifiée).

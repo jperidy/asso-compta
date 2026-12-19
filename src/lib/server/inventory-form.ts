@@ -25,6 +25,7 @@ export function readEquipment(data: FormData): EquipmentInput {
 			classement: classKey,
 			quantity: optionalCount,
 			state: z.enum(['IN_SERVICE', 'OUT_OF_SERVICE', 'DISPOSED']).default('IN_SERVICE'),
+			kind: label,
 			serialNumber: label,
 			location: label,
 			acquisitionDate: day,
