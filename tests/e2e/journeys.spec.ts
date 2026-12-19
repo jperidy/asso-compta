@@ -1743,6 +1743,9 @@ test('explains to an account with no time record where its hours are', async () 
 	await expect(page.getByRole('heading', { name: 'Mes heures' })).toBeVisible();
 	await expect(page.getByText('Aucune fiche de temps n’est liée')).toBeVisible();
 	await accessible();
+	await page.goto('/reglages/rappels');
+	await expect(page.getByText('curl -fsS')).toBeVisible();
+	await accessible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

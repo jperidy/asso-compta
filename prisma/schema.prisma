@@ -1098,6 +1098,7 @@ model Employee {
   /// Evening reminder to enter the day's hours; never sent on a day off or on leave
   reminder  Boolean               @default(true)
   contracts WorkContract[]
+  pushes    PushSubscription[]
   days      WorkDay[]
   overtime  OvertimeDeclaration[]
 }
@@ -1147,6 +1148,28 @@ model OvertimeDeclaration {
   reason       String   @default("")
   declaredBy   String   @default("")
   createdAt    DateTime @default(now())
+
+  @@index([employeeId])
+}
+
+/// The keys that identify this server to the push services of the browsers, and the secret of the scheduled call
+model PushConfig {
+  id         Int    @id @default(1)
+  publicKey  String
+  /// Sealed with the passphrase of the installation
+  privateKey String
+  cronToken  String
+  /// Last day the evening reminders were sent, so a second call the same day sends nothing
+  lastRunDay String @default("")
+}
+
+/// A browser or phone that agreed to receive the evening reminder of an employee
+model PushSubscription {
+  id         Int      @id @default(autoincrement())
+  employeeId Int
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  endpoint   String   @unique
+  createdAt  DateTime @default(now())
 
   @@index([employeeId])
 }

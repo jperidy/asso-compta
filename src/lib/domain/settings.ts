@@ -43,6 +43,11 @@ export const settingsGroups = [
 		title: 'Application',
 		pages: [
 			{ href: '/reglages/modules', label: 'Modules', about: 'Parties affichées' },
+			{
+				href: '/reglages/rappels',
+				label: 'Rappels du soir',
+				about: 'Notifications du temps de travail'
+			},
 			{ href: '/reglages/caisse', label: 'Caisse', about: 'Mots qui signalent des espèces' }
 		]
 	}

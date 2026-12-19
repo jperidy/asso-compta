@@ -557,7 +557,8 @@ export const manual: ManualChapter[] = [
 				title: 'Saisir ses heures',
 				steps: [
 					'Application « Mes heures » : la page « Aujourd’hui » montre le prévu du jour ; tapez les heures faites (ou choisissez une absence) puis « Enregistrer ma journée ». Les onglets « Semaine », « Mois » et « Année » ouvrent le calendrier.',
-					'« Rappel du soir » : un rappel en fin de journée est prévu pour qui n’a pas saisi ; il ne part ni les jours de congé ni les jours sans travail prévu, et chacun peut le désactiver.',
+					'« Régler le rappel » : une notification du navigateur arrive en fin de journée si la journée n’est pas saisie. Elle ne part ni les jours de congé ou d’absence, ni les jours sans travail prévu, et chacun peut la désactiver. Cliquez « Activer les notifications » sur chaque appareil voulu (le navigateur demande son accord) ; « Envoyer un test » vérifie que tout fonctionne. Sur iPhone, ajoutez d’abord l’application à l’écran d’accueil.',
+					'Administrateurs : « Réglages » > « Rappels du soir » donne la commande à planifier chaque soir sur l’hébergement (Tâches Cron d’o2switch).',
 					'Tapez directement dans la case du jour : des heures (7, 7h30 ou 7,5), ou une lettre : C congé, M maladie, F férié ou repos, A autre absence. En semaine et sur téléphone, la liste à côté de la case propose les absences.',
 					'« Enregistrer », en bas de l’écran. Tant que ce n’est pas fait, rien n’est compté.'
 				]

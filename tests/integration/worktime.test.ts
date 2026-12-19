@@ -1,4 +1,15 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPublicKey, verify } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+	isReminderToken,
+	pushPublicKey,
+	reminderToken,
+	sendEveningReminders,
+	sendPush,
+	subscribe,
+	subscriptionCount,
+	vapidHeader
+} from '#lib/server/services/push';
 import { requiredAccess } from '#lib/server/access';
 import { levelForPath } from '#lib/domain/permissions';
 import { createBackup, readBackup, restoreBackup } from '#lib/server/backup';
@@ -255,5 +266,70 @@ describe('evening reminder', () => {
 		await setReminder(employeeId, true);
 		await saveDays(employeeId, [{ date: planned.date, workedMinutes: null, absence: 'LEAVE' }]);
 		expect(await employeesToRemind(planned.date)).toEqual([]);
+	});
+});
+
+describe('push reminders', () => {
+	const endpoint = 'https://push.example.org/send/abc';
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('signs the request with the key it hands to the browsers', async () => {
+		const header = await vapidHeader(endpoint, 'https://compta.example.org', 1_800_000_000_000);
+		const [, token, key] = /^vapid t=(.+), k=(.+)$/.exec(header)!;
+		expect(key).toBe(await pushPublicKey());
+		const [head, claims, signature] = token!.split('.');
+		expect(JSON.parse(Buffer.from(claims!, 'base64url').toString())).toMatchObject({
+			aud: 'https://push.example.org',
+			sub: 'https://compta.example.org'
+		});
+		const raw = Buffer.from(key!, 'base64url');
+		const publicKey = createPublicKey({
+			key: {
+				kty: 'EC',
+				crv: 'P-256',
+				x: raw.subarray(1, 33).toString('base64url'),
+				y: raw.subarray(33).toString('base64url')
+			},
+			format: 'jwk'
+		});
+		expect(
+			verify(
+				'sha256',
+				Buffer.from(`${head}.${claims}`),
+				{ key: publicKey, dsaEncoding: 'ieee-p1363' },
+				Buffer.from(signature!, 'base64url')
+			)
+		).toBe(true);
+	});
+
+	it('sends once a day to the devices of the people with hours to enter', async () => {
+		const planned = (await yearOf(employeeId, 2027))!.days.find(
+			(d) => d.plannedMinutes > 0 && d.workedMinutes === null && !d.absence
+		)!;
+		await subscribe(employeeId, endpoint);
+		const calls: string[] = [];
+		vi.stubGlobal('fetch', async (url: URL) => {
+			calls.push(String(url));
+			return new Response(null, { status: 201 });
+		});
+		expect(await sendEveningReminders(planned.date, 'https://compta.example.org')).toEqual({
+			sent: 1,
+			failed: 0,
+			already: false
+		});
+		expect(calls).toEqual([endpoint]);
+		expect((await sendEveningReminders(planned.date, 'https://compta.example.org')).already).toBe(
+			true
+		);
+		expect(calls).toHaveLength(1);
+	});
+
+	it('forgets a device the push service says is gone, and refuses a wrong token', async () => {
+		vi.stubGlobal('fetch', async () => new Response(null, { status: 410 }));
+		expect(await sendPush(endpoint, 'https://compta.example.org')).toBe(410);
+		expect(await subscriptionCount(employeeId)).toBe(0);
+		expect(await isReminderToken(await reminderToken())).toBe(true);
+		expect(await isReminderToken('autre')).toBe(false);
+		await expect(subscribe(employeeId, 'http://push.example.org/x')).rejects.toThrow();
 	});
 });

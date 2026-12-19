@@ -71,6 +71,8 @@ export function requiredAccess(path: string, method: string): Access {
 	if (open.includes(path) || path.startsWith('/mot-de-passe/')) return 'public';
 	// The page behind the QR code of an item: anyone who holds the label may report a problem
 	if (/^\/m\/[\w-]{8}$/.test(path)) return 'public';
+	// A scheduled task of the host, which has no session: it presents its own secret
+	if (path === '/rappels/soir') return 'public';
 	if (path.startsWith('/reglages') || path === '/bienvenue') return 'admin';
 	// Who may change what is decided per employee, by the working time service
 	if (/^\/(temps|mes-heures)(\/|$)/.test(path)) return 'read';
