@@ -505,6 +505,7 @@ export const manual: ManualChapter[] = [
 					'Chaque matériel a un numéro d’identification, donné à la création ; le nom est facultatif (utile pour un bateau).',
 					'« Étiquette QR » : à imprimer et à coller. Le scanner ouvre la fiche pour l’équipe ; toute autre personne arrive sur une page restreinte (nom, numéro, catégorie) où elle signale un problème (goupille à changer, voile déchirée…).',
 					'« Signalements » : la pastille du menu les compte. Planifiez une maintenance (le signalement est alors clos), notez « C’est traité » ou « Écarter ».',
+					'« Valeurs » > « Export pour le cabinet » : le classeur Excel de l’inventaire pour le bilan, avec ce qui a été ajouté (vert) et sorti ou mis au rebut (rouge). « Rapprocher avec le cabinet » y ajoute les numéros de leur registre : chargez leur fichier, indiquez les colonnes par leur lettre, vérifiez les correspondances proposées.',
 					'« Catégories et flottes » : ranger le matériel. Le tableau compte les fiches ; renseignez le « Type d’élément » (coque, voile, remorque…) pour voir, sous chaque nombre, combien il y a de chaque. Le matériel d’une catégorie hors de toute flotte apparaît sur la ligne « Autres, sans flotte ». Pour ranger du matériel existant dans une flotte (ou une catégorie), ouvrez-la puis « Associer du matériel existant » (la page s’ouvre d’elle-même à la création d’une flotte) : cochez les fiches, leurs éléments les suivent.'
 				],
 				link: { href: '/inventaire', label: 'Inventaire' }

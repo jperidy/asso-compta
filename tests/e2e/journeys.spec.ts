@@ -911,6 +911,39 @@ test('offers to put existing equipment in a fleet', async () => {
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Flotte école');
 });
 
+test('hands the inventory to the accountant, matched with their register', async () => {
+	await page.goto('/inventaire/valeurs');
+	await accessible();
+	const download = page.waitForEvent('download');
+	await page.getByRole('link', { name: 'Export pour le cabinet' }).click();
+	expect((await download).suggestedFilename()).toMatch(
+		/^inventaire-des-immobilisations-\d{4}\.xlsx$/
+	);
+
+	await page.getByRole('link', { name: 'Rapprocher avec le cabinet' }).click();
+	await accessible();
+	await field(/^Fichier du cabinet/).setInputFiles({
+		name: 'cabinet.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(
+			[
+				'Numéro;Compte;Libellé;Date;Valeur',
+				'445001;21500000;Une ancienne coque;01/05/1989;914,00'
+			].join('\r\n')
+		)
+	});
+	await field(/^Référence du cabinet/).fill('A');
+	await field(/^Compte/).fill('B');
+	await field(/^Libellé/).fill('C');
+	await field(/^Date d’acquisition/).fill('D');
+	await field(/^Valeur d’origine/).fill('E');
+	await button('Lire le fichier').click();
+	await expect(page.getByRole('heading', { name: 'Vérifiez les correspondances' })).toBeVisible();
+	await accessible();
+	await button('Enregistrer le rapprochement').click();
+	await expect(page.getByRole('status')).toContainText('1 ligne(s) du cabinet enregistrée(s)');
+});
+
 test('plans a maintenance, is reminded of it, then notes it done', async () => {
 	await page.goto('/inventaire');
 	await page.getByRole('link', { name: 'Flotte école' }).click();

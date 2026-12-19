@@ -92,6 +92,7 @@ même une page pour ajouter ou modifier.
   la facture » > fournisseur, mot ou montant, toutes années confondues > Rattacher. La recherche porte sur
   les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (fiche ou Valeurs) crée
   une valeur déjà remplie.
+- **Inventaire pour le cabinet** (Inventaire > Valeurs et amortissements > « Export pour le cabinet ») : un classeur Excel par exercice, générique : onglet « Inventaire » (chaque valeur avec son mouvement : inchangé, ajouté, sorti avec date et motif, sorti en partie, sorti avant l’exercice, colorées), « Entrées », « Sorties », « À vérifier » et « Légende ». Pour que le cabinet retrouve ses lignes, « Rapprocher avec le cabinet » charge son registre (xlsx ou CSV, colonnes indiquées par leur lettre : référence, compte, libellé, date, valeur) et propose pour chaque ligne la valeur de même date et montant ; on corrige puis on enregistre. L’export reprend alors les références du cabinet et liste de part et d’autre ce qui ne correspond pas.
 - **Reprendre un inventaire** : Inventaire > Importer (administrateur) > modèles CSV « matériel » et
   « valeurs » (catégories et flottes créées au besoin ; « Fait partie de » compose les objets ;
   « Dépense » rattache une dépense déjà saisie).

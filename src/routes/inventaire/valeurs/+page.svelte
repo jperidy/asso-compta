@@ -19,9 +19,17 @@
 	title="Valeurs et amortissements"
 	description="Calcul indicatif, sans écriture comptable : les comptes de l’expert-comptable font foi."
 >
+	<Button href="/inventaire/valeurs/cabinet?annee={data.year}" download>
+		Export pour le cabinet
+	</Button>
 	<Button href="/inventaire/valeurs/export?annee={data.year}" variant="secondary" download>
 		Exporter (CSV)
 	</Button>
+	{#if write}
+		<Button href="/inventaire/valeurs/rapprochement" variant="secondary">
+			Rapprocher avec le cabinet
+		</Button>
+	{/if}
 	{#if write}
 		<Button href="/inventaire/factures" variant="secondary">Partir d’une facture</Button>
 		<Button href="/inventaire/valeurs/nouvelle">Ajouter une valeur</Button>

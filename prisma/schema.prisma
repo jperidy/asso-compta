@@ -938,6 +938,7 @@ model AssetLine {
   investmentItem   InvestmentItem?  @relation(fields: [investmentItemId], references: [id], onDelete: SetNull)
   notes            String           @default("")
   shares           AssetShare[]
+  externals        ExternalAsset[]
 }
 
 model AssetShare {
@@ -1172,4 +1173,19 @@ model PushSubscription {
   createdAt  DateTime @default(now())
 
   @@index([employeeId])
+}
+
+/// A fixed asset as another party keeps it (the accountant's register), and the value of the inventory it matches
+model ExternalAsset {
+  id          Int        @id @default(autoincrement())
+  /// The party's own number for the asset
+  reference   String     @unique
+  accountCode String     @default("")
+  label       String
+  date        String     @default("")
+  amountCents Int
+  assetLineId Int?
+  assetLine   AssetLine? @relation(fields: [assetLineId], references: [id], onDelete: SetNull)
+
+  @@index([assetLineId])
 }
