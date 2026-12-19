@@ -10,7 +10,7 @@ export async function employeeView(user: Reader | null, id: string, url: URL) {
 	const { access, employee } = await employeeFor(user, id, 'read');
 	const now = today();
 	const asked = url.searchParams.get('vue');
-	const view = asked === 'mois' || asked === 'semaine' ? asked : 'annee';
+	const view = asked === 'semaine' ? asked : 'mois';
 
 	const day = url.searchParams.get('du') ?? '';
 	const from = weekStart(isIsoDate(day) ? day : now);
@@ -33,7 +33,7 @@ export async function employeeView(user: Reader | null, id: string, url: URL) {
 			: [];
 	return {
 		access,
-		view: view as 'annee' | 'mois' | 'semaine',
+		view: view as 'mois' | 'semaine',
 		year,
 		month,
 		from,

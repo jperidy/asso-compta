@@ -30,6 +30,11 @@
 			Planifier une maintenance
 		</Button>
 	{/if}
+	{#if write && !data.key.startsWith('n') && data.key !== 'sans'}
+		<Button href="/inventaire/groupe/{data.key}/associer" variant="secondary">
+			Associer du matériel existant
+		</Button>
+	{/if}
 	{#if write}<Button href="/inventaire/nouveau?classement={data.key}">
 			Ajouter du matériel
 		</Button>{/if}

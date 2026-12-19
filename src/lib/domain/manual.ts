@@ -505,7 +505,7 @@ export const manual: ManualChapter[] = [
 					'Chaque matériel a un numéro d’identification, donné à la création ; le nom est facultatif (utile pour un bateau).',
 					'« Étiquette QR » : à imprimer et à coller. Le scanner ouvre la fiche pour l’équipe ; toute autre personne arrive sur une page restreinte (nom, numéro, catégorie) où elle signale un problème (goupille à changer, voile déchirée…).',
 					'« Signalements » : la pastille du menu les compte. Planifiez une maintenance (le signalement est alors clos), notez « C’est traité » ou « Écarter ».',
-					'« Catégories et flottes » : ranger le matériel. Le tableau compte les fiches ; renseignez le « Type d’élément » (coque, voile, remorque…) pour voir, sous chaque nombre, combien il y a de chaque. Le matériel d’une catégorie hors de toute flotte apparaît sur la ligne « Autres, sans flotte ».'
+					'« Catégories et flottes » : ranger le matériel. Le tableau compte les fiches ; renseignez le « Type d’élément » (coque, voile, remorque…) pour voir, sous chaque nombre, combien il y a de chaque. Le matériel d’une catégorie hors de toute flotte apparaît sur la ligne « Autres, sans flotte ». Pour ranger du matériel existant dans une flotte (ou une catégorie), ouvrez-la puis « Associer du matériel existant » (la page s’ouvre d’elle-même à la création d’une flotte) : cochez les fiches, leurs éléments les suivent.'
 				],
 				link: { href: '/inventaire', label: 'Inventaire' }
 			},
@@ -535,7 +535,7 @@ export const manual: ManualChapter[] = [
 				title: 'Qui fait quoi',
 				points: [
 					'La direction (ou un administrateur) ajoute les personnes, prévoit l’année et corrige tout.',
-					'Chaque salarié saisit ses heures dans l’application « Mes heures » : à l’ouverture, la journée du jour avec le prévu, puis les vues semaine, mois et année, ce qui reste à faire et l’écart au prévu.',
+					'Chaque salarié saisit ses heures dans l’application « Mes heures » : à l’ouverture, la journée du jour avec le prévu, puis les vues semaine et mois, ce qui reste à faire et l’écart au prévu.',
 					'L’application « Équipe » est celle de la direction : le planning de l’année et un bandeau rouge pour les personnes en retard de saisie.',
 					'Les membres du bureau consultent tout et peuvent déclarer des heures supplémentaires.',
 					'Les droits se règlent dans « Temps de travail » > « Qui voit quoi » (administrateurs).'
@@ -556,7 +556,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Saisir ses heures',
 				steps: [
-					'Application « Mes heures » : la page « Aujourd’hui » montre le prévu du jour ; tapez les heures faites (ou choisissez une absence) puis « Enregistrer ma journée ». Les onglets « Semaine », « Mois » et « Année » ouvrent le calendrier.',
+					'Application « Mes heures » : la page « Aujourd’hui » montre le prévu du jour ; tapez les heures faites (ou choisissez une absence) puis « Enregistrer ma journée ». Les onglets « Semaine » et « Mois » ouvrent le calendrier ; en vue mois, le sélecteur du haut change de mois (le détail de l’année se lit dans les chiffres sous le calendrier).',
 					'« Régler le rappel » : une notification du navigateur arrive en fin de journée si la journée n’est pas saisie. Elle ne part ni les jours de congé ou d’absence, ni les jours sans travail prévu, et chacun peut la désactiver. Cliquez « Activer les notifications » sur chaque appareil voulu (le navigateur demande son accord) ; « Envoyer un test » vérifie que tout fonctionne. Sur iPhone, ajoutez d’abord l’application à l’écran d’accueil.',
 					'Administrateurs : « Réglages » > « Rappels du soir » donne la commande à planifier chaque soir sur l’hébergement (Tâches Cron d’o2switch).',
 					'Tapez directement dans la case du jour : des heures (7, 7h30 ou 7,5), ou une lettre : C congé, M maladie, F férié ou repos, A autre absence. En semaine et sur téléphone, la liste à côté de la case propose les absences.',

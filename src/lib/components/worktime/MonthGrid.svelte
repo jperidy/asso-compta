@@ -26,21 +26,36 @@
 </script>
 
 <!-- On a phone, a small calendar leads to the line of a day -->
+<p class="text-muted text-sm md:hidden">
+	Heures de chaque jour (le petit chiffre est le jour du mois). Touchez un jour pour le saisir.
+</p>
 <nav
 	aria-label="Jours du mois"
 	class="border-line grid grid-cols-7 gap-1 rounded-2xl border bg-white p-2 md:hidden"
 >
+	{#each days as day (day)}
+		<span class="text-muted text-center text-xs font-semibold" aria-hidden="true">{day}</span>
+	{/each}
 	{#each weeks as row (row.start)}
 		{#each row.week as date, column (column)}
 			{#if date}
 				<a
 					href="#day-{date}"
-					class="flex h-10 items-center justify-center rounded-md border text-sm {cellStyle(
+					class="relative flex h-12 items-center justify-center rounded-md border text-sm font-bold {cellStyle(
 						cell(date)
 					)} {date === today ? 'outline-ink outline-3' : ''}"
 				>
-					{Number(formatDate(date).slice(0, 2))}<span class="sr-only">
-						{stateNames[cell(date).state]}
+					<span
+						class="absolute top-0.5 left-1 text-[0.65rem] leading-none font-normal opacity-80"
+						aria-hidden="true"
+					>
+						{Number(formatDate(date).slice(0, 2))}
+					</span>
+					<span aria-hidden="true">{cell(date).value}</span>
+					<span class="sr-only">
+						{formatDate(date)}, {stateNames[cell(date).state]}{cell(date).value
+							? `, ${cell(date).value}`
+							: ''}
 					</span>
 				</a>
 			{:else}

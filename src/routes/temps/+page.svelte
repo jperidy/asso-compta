@@ -79,15 +79,23 @@
 		/>
 	</div>
 
-	<Card title="Par personne">
+	<Card
+		title="Par personne"
+		description="Ouvrez le calendrier d’une personne pour voir ses journées, ses alertes et saisir ses heures."
+	>
 		<ul class="divide-line divide-y">
 			{#each data.rows as row (row.id)}
 				<li class="flex flex-col gap-1 py-3">
 					<p class="flex flex-wrap items-baseline justify-between gap-2">
 						<a href="/temps/{row.id}?annee={data.year}" class="font-semibold">{row.name}</a>
-						{#if row.errors}
-							<span class="text-sm text-red-800">{row.errors} dépassement(s)</span>
-						{/if}
+						<span class="flex items-baseline gap-3">
+							{#if row.errors}
+								<span class="text-sm text-red-800">{row.errors} dépassement(s)</span>
+							{/if}
+							<a href="/temps/{row.id}?annee={data.year}" class="text-sm font-medium">
+								Voir le détail →<span class="sr-only"> de {row.name}</span>
+							</a>
+						</span>
 					</p>
 					<Quota done={row.doneMinutes} expected={row.expectedMinutes} quota={row.annualMinutes} />
 				</li>

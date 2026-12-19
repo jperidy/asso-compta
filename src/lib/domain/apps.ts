@@ -157,8 +157,7 @@ export const platformApps: PlatformApp[] = [
 		tabs: [
 			{ href: '/mes-heures', label: 'Aujourd’hui' },
 			{ href: '/mes-heures/calendrier?vue=semaine', label: 'Semaine' },
-			{ href: '/mes-heures/calendrier?vue=mois', label: 'Mois' },
-			{ href: '/mes-heures/calendrier?vue=annee', label: 'Année' }
+			{ href: '/mes-heures/calendrier?vue=mois', label: 'Mois' }
 		]
 	},
 	{

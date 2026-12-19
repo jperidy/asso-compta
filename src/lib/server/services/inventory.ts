@@ -243,6 +243,24 @@ async function attachPart(tx: Tx, id: number, parentId: number) {
 	await tx.equipment.update({ where: { id }, data: { parentId, categoryId, fleetId } });
 }
 
+/** Puts existing objects in a category or a fleet; their parts follow */
+export const classifyEquipment = (ids: number[], target: Classification) =>
+	db().$transaction(async (tx) => {
+		if (!ids.length) throw new BusinessError('Cochez au moins une fiche.');
+		const classification = await classify(tx, target);
+		const found = await tx.equipment.findMany({ where: { id: { in: ids } } });
+		if (found.length !== new Set(ids).size) throw new BusinessError('Une fiche n’existe plus.');
+		const part = found.find((item) => item.parentId);
+		if (part) {
+			throw new BusinessError(
+				`« ${part.name} » fait partie d’un objet : il suit le classement de celui-ci.`
+			);
+		}
+		await tx.equipment.updateMany({ where: { id: { in: ids } }, data: classification });
+		await tx.equipment.updateMany({ where: { parentId: { in: ids } }, data: classification });
+		return found.length;
+	});
+
 /** Moves a record under another object, or back on its own */
 export const setParent = (id: number, parentId: number | null) =>
 	db().$transaction(async (tx) => {
@@ -660,11 +678,11 @@ export const saveFleet = (name: string, categoryId: number, id?: number) =>
 			throw new BusinessError(`La flotte « ${name} » existe déjà dans cette catégorie.`);
 		}
 		if (!id) {
-			await tx.fleet.create({ data: { name, categoryId } });
-			return;
+			return tx.fleet.create({ data: { name, categoryId } });
 		}
-		await tx.fleet.update({ where: { id }, data: { name, categoryId } });
+		const fleet = await tx.fleet.update({ where: { id }, data: { name, categoryId } });
 		await tx.equipment.updateMany({ where: { fleetId: id }, data: { categoryId } });
+		return fleet;
 	});
 
 /** The records stay in the category, without a fleet */

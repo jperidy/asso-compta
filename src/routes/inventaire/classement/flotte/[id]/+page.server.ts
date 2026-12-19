@@ -22,7 +22,16 @@ export const load = async ({ params, url }) => {
 export const actions = {
 	save: action(async (data, { params, cookies }) => {
 		const input = parse({ name: required.max(190), categoryId: id }, data);
-		await saveFleet(input.name, input.categoryId, existing(params.id));
+		const current = existing(params.id);
+		const fleet = await saveFleet(input.name, input.categoryId, current);
+		// A new fleet is empty: offer at once to put existing equipment in it
+		if (!current) {
+			redirectWith(
+				cookies,
+				`/inventaire/groupe/f${fleet.id}/associer`,
+				'Flotte créée : rangez-y le matériel existant.'
+			);
+		}
 		redirectWith(cookies, list, 'Flotte enregistrée.');
 	}),
 	delete: action(async (_, { params, cookies }) => {

@@ -325,3 +325,42 @@ describe('inventory', () => {
 		expect(await count()).toEqual(before);
 	});
 });
+
+describe('putting existing equipment in a fleet', () => {
+	let database: Awaited<ReturnType<typeof freshDatabase>>;
+	beforeAll(async () => {
+		database = await freshDatabase();
+	});
+	afterAll(() => database.dispose());
+
+	it('moves objects and their parts into the fleet, and refuses a part on its own', async () => {
+		await inventory.saveCategory('Voiliers collectifs');
+		const voiliers = await db().equipmentCategory.findFirstOrThrow({
+			where: { name: 'Voiliers collectifs' }
+		});
+		await inventory.saveFleet('Caravelles', voiliers.id);
+		const caravelles = await db().fleet.findFirstOrThrow({ where: { name: 'Caravelles' } });
+		const echo = (await inventory.createEquipment(equipment('Echo 90'))).ids[0]!;
+		const sail = (await inventory.createEquipment(equipment('Voile'), { parentId: echo })).ids[0]!;
+		const other = (await inventory.createEquipment(equipment('Autre'))).ids[0]!;
+
+		expect(
+			await inventory.classifyEquipment([echo], { categoryId: null, fleetId: caravelles.id })
+		).toBe(1);
+		for (const id of [echo, sail]) {
+			const row = await db().equipment.findUniqueOrThrow({ where: { id } });
+			expect([row.categoryId, row.fleetId]).toEqual([voiliers.id, caravelles.id]);
+		}
+		expect((await db().equipment.findUniqueOrThrow({ where: { id: other } })).fleetId).toBeNull();
+
+		await expect(
+			inventory.classifyEquipment([sail], { categoryId: null, fleetId: caravelles.id })
+		).rejects.toThrow('fait partie');
+		await expect(
+			inventory.classifyEquipment([], { categoryId: null, fleetId: caravelles.id })
+		).rejects.toThrow('au moins');
+		await expect(
+			inventory.classifyEquipment([echo], { categoryId: null, fleetId: 999 })
+		).rejects.toThrow('flotte');
+	});
+});

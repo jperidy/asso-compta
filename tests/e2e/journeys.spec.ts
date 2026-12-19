@@ -701,6 +701,10 @@ test('keeps an inventory of equipment', async () => {
 	await field(/^Nom/).fill('Flotte école');
 	await accessible();
 	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('Flotte créée');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Associer du matériel');
+	await page.getByRole('link', { name: 'Annuler' }).click();
+	await page.goto('/inventaire/classement');
 	await expect(page.getByRole('link', { name: 'Flotte école', exact: true })).toBeVisible();
 	await accessible();
 	await page.goto('/inventaire');
@@ -892,6 +896,19 @@ test('labels equipment with a QR code, takes a public report and handles it', as
 	await button('Planifier').click();
 	await page.goto('/inventaire/signalements');
 	await expect(page.getByText('Aucun signalement en attente')).toBeVisible();
+});
+
+test('offers to put existing equipment in a fleet', async () => {
+	await page.goto('/inventaire');
+	await page.getByRole('link', { name: 'Flotte école' }).click();
+	await page.getByRole('link', { name: 'Associer du matériel existant' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Associer du matériel');
+	await expect(page.getByText('Matériel à ranger dans Dériveurs · Flotte école')).toBeVisible();
+	await accessible();
+	await button('Associer').click();
+	await expect(page.getByRole('alert')).toContainText('au moins une fiche');
+	await page.getByRole('link', { name: 'Annuler' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Flotte école');
 });
 
 test('plans a maintenance, is reminded of it, then notes it done', async () => {
@@ -1701,7 +1718,7 @@ test('plans, records and checks the working time once the module is enabled', as
 	await page.getByRole('button', { name: 'Annuler' }).click();
 	await expect(landing).toHaveText(before);
 
-	await page.goto(`${sheet}?annee=2027`);
+	await page.goto(`${sheet}?vue=mois&mois=2027-03`);
 	await page.getByRole('textbox', { name: /^02\/03\/2027/ }).fill('C');
 	await button('Enregistrer').last().click();
 	await expect(page.getByRole('status')).toContainText('1 journée(s) enregistrée(s)');

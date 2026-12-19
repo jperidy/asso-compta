@@ -13,6 +13,7 @@ const formPages = [
 	/^\/inventaire\/maintenances\/nouvelle$/,
 	/^\/inventaire\/\d+\/journal\/\d+\/faite$/,
 	/^\/inventaire\/(nouveau|etiquettes|factures|valeurs\/(nouvelle|\d+))$/,
+	/^\/inventaire\/groupe\/\w+\/associer$/,
 	/^\/inventaire\/\d+\/(modifier|photo|documents|rattacher|elements|journal\/\w+)$/,
 	/^\/inventaire\/classement\/(categorie|flotte)\/\w+$/,
 	/^\/depenses\/\d+\/(modifier|ventilation|paiement|abandon|banque|justificatifs)$/,

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { afterNavigate, beforeNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
@@ -21,11 +21,10 @@
 	import type { Snippet } from 'svelte';
 	import MonthGrid from './MonthGrid.svelte';
 	import WeekGrid from './WeekGrid.svelte';
-	import YearGrid from './YearGrid.svelte';
 	import DayCell from './DayCell.svelte';
 	import { stateStyles, type CellView } from './cells';
 
-	export type View = 'annee' | 'mois' | 'semaine';
+	export type View = 'mois' | 'semaine';
 
 	interface EnteredDay extends Day {
 		enteredBy: string;
@@ -201,16 +200,13 @@
 	});
 
 	const link = (next: View, at: string) =>
-		`${base}?vue=${next}&${next === 'annee' ? `annee=${at}` : next === 'mois' ? `mois=${at}` : `du=${at}`}`;
+		`${base}?vue=${next}&${next === 'mois' ? `mois=${at}` : `du=${at}`}`;
 	const current = $derived(today.startsWith(`${year}-`));
 	const shownMonth = $derived(view === 'mois' ? month : current ? today.slice(0, 7) : `${year}-01`);
-	const shownWeek = $derived(
-		view === 'semaine' ? from : weekStart(view === 'annee' && current ? today : `${shownMonth}-01`)
-	);
+	const shownWeek = $derived(view === 'semaine' ? from : weekStart(`${shownMonth}-01`));
 	const tabs = $derived([
 		['semaine', 'Semaine', link('semaine', shownWeek)],
-		['mois', 'Mois', link('mois', shownMonth)],
-		['annee', 'Année', link('annee', String(year))]
+		['mois', 'Mois', link('mois', shownMonth)]
 	] as const);
 
 	const monthName = new Intl.DateTimeFormat('fr-FR', {
@@ -218,31 +214,31 @@
 		year: 'numeric',
 		timeZone: 'UTC'
 	});
+	const monthOnly = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' });
+	const monthOptions = $derived(
+		Array.from({ length: 12 }, (_, index) => {
+			const key = `${year}-${String(index + 1).padStart(2, '0')}`;
+			return { key, title: `${monthOnly.format(new Date(`${key}-01`))} ${year}` };
+		})
+	);
 	const nextMonth = (step: number) =>
 		new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + step, 1))
 			.toISOString()
 			.slice(0, 7);
 	const period = $derived(
-		view === 'annee'
+		view === 'mois'
 			? {
-					title: String(year),
-					previous: link('annee', String(year - 1)),
-					next: link('annee', String(year + 1)),
-					now: link('annee', today.slice(0, 4))
+					title: monthName.format(new Date(`${month}-01`)),
+					previous: link('mois', nextMonth(-1)),
+					next: link('mois', nextMonth(1)),
+					now: link('mois', today.slice(0, 7))
 				}
-			: view === 'mois'
-				? {
-						title: monthName.format(new Date(`${month}-01`)),
-						previous: link('mois', nextMonth(-1)),
-						next: link('mois', nextMonth(1)),
-						now: link('mois', today.slice(0, 7))
-					}
-				: {
-						title: `Semaine ${weekNumber(from)}, du ${formatDate(from).slice(0, 5)} au ${formatDate(addDays(from, 6)).slice(0, 5)}`,
-						previous: link('semaine', addDays(from, -7)),
-						next: link('semaine', addDays(from, 7)),
-						now: link('semaine', weekStart(today))
-					}
+			: {
+					title: `Semaine ${weekNumber(from)}, du ${formatDate(from).slice(0, 5)} au ${formatDate(addDays(from, 6)).slice(0, 5)}`,
+					previous: link('semaine', addDays(from, -7)),
+					next: link('semaine', addDays(from, 7)),
+					now: link('semaine', weekStart(today))
+				}
 	);
 	const week = $derived(Array.from({ length: 7 }, (_, index) => addDays(from, index)));
 	const editable = $derived(canEnter || (director && others.length > 0));
@@ -266,9 +262,24 @@
 	</nav>
 	<nav aria-label="Période" class="flex flex-wrap items-center justify-between gap-2">
 		<Button href={period.previous} variant="secondary" aria-label="Période précédente">←</Button>
-		<strong class="inline-block min-w-0 flex-1 text-center first-letter:uppercase md:min-w-48">
-			{period.title}
-		</strong>
+		{#if view === 'mois'}
+			<label class="min-w-0 flex-1 md:min-w-48">
+				<span class="sr-only">Mois affiché</span>
+				<select
+					class="border-line h-11 w-full rounded-lg border bg-white px-2 text-center font-bold capitalize"
+					value={month}
+					onchange={(event) => goto(link('mois', event.currentTarget.value))}
+				>
+					{#each monthOptions as option (option.key)}
+						<option value={option.key}>{option.title}</option>
+					{/each}
+				</select>
+			</label>
+		{:else}
+			<strong class="inline-block min-w-0 flex-1 text-center first-letter:uppercase md:min-w-48">
+				{period.title}
+			</strong>
+		{/if}
 		<Button href={period.next} variant="secondary" aria-label="Période suivante">→</Button>
 		<Button href={period.now} variant="secondary">Aujourd’hui</Button>
 	</nav>
@@ -306,16 +317,7 @@
 	<Form>
 		<!-- Pressing Enter in a field saves, rather than cancels -->
 		<button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Enregistrer</button>
-		{#if view === 'annee'}
-			<YearGrid
-				{year}
-				{today}
-				cell={own}
-				summary={totals}
-				onchange={change}
-				monthHref={(key) => link('mois', key)}
-			/>
-		{:else if view === 'mois'}
+		{#if view === 'mois'}
 			<MonthGrid {month} {today} cell={own} summary={totals} onchange={change} />
 		{:else}
 			<WeekGrid
