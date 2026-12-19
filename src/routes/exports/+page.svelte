@@ -16,7 +16,8 @@
 		['journal', 'Journal (CSV)'],
 		['grand-livre', 'Grand livre (CSV)'],
 		['balance', 'Balance (CSV)'],
-		['resultat', 'Résultat provisoire (CSV)']
+		['resultat', 'Résultat provisoire (CSV)'],
+		['inventaire', 'Inventaire des immobilisations (Excel)']
 	];
 </script>
 

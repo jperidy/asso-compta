@@ -10,6 +10,7 @@ import {
 } from '#lib/server/exports/accounting';
 import { db } from '#lib/server/db';
 import { recordExport } from '#lib/server/services/export-log';
+import { inventoryWorkbook } from '#lib/server/services/register';
 import { getOrganization } from '#lib/server/services/directory';
 
 const csv = {
@@ -34,6 +35,15 @@ export const GET = async ({ url }) => {
 		const archive = await accountantArchive(year.id);
 		await recordExport(year.id, format);
 		return download(new Uint8Array(archive.content), archive.fileName, 'application/zip');
+	}
+	if (format === 'inventaire') {
+		const { content, label } = await inventoryWorkbook(Number(year.startDate.slice(0, 4)));
+		await recordExport(year.id, format);
+		return download(
+			new Uint8Array(content),
+			`inventaire-des-immobilisations-${label}.xlsx`,
+			'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+		);
 	}
 	const rows = await ledgerRows(year.id);
 	if (format === 'fec' || Object.hasOwn(csv, format)) await recordExport(year.id, format);
