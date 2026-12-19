@@ -456,7 +456,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Envoyer au cabinet comptable',
 				steps: [
-					'« Comptabilité » > choisissez l’exercice > « Télécharger l’archive complète ».',
+					'« Comptabilité » > choisissez l’exercice > « Télécharger l’archive complète » : écritures, inventaire des immobilisations (Excel), opérations bancaires et justificatifs.',
 					'La page rappelle combien d’écritures ont été saisies depuis le dernier envoi.',
 					'Le cabinet peut aussi recevoir un accès avec le modèle « Cabinet comptable » (lecture seule).'
 				],

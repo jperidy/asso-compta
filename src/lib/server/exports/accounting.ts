@@ -1,3 +1,4 @@
+import { inventoryWorkbook } from '#lib/server/services/register';
 import { zipSync, strToU8 } from 'fflate';
 import { journals, type Journal } from '#lib/domain/accounting';
 import { toCsv } from '#lib/domain/csv';
@@ -167,6 +168,7 @@ export async function accountantArchive(fiscalYearId: number) {
 	const year = await db().fiscalYear.findUniqueOrThrow({ where: { id: fiscalYearId } });
 	const organization = await getOrganization();
 	const rows = await ledgerRows(fiscalYearId);
+	const inventory = await inventoryWorkbook(Number(year.startDate.slice(0, 4)));
 	const content = zipSync({
 		[fecFileName(organization.siret, year.endDate)]: strToU8(toFec(rows)),
 		'journal.csv': strToU8(journalCsv(rows)),
@@ -175,6 +177,7 @@ export async function accountantArchive(fiscalYearId: number) {
 		'compte-de-resultat-provisoire.csv': strToU8(incomeStatementCsv(rows)),
 		'operations-bancaires.csv': strToU8(await bankCsv({ year: Number(year.endDate.slice(0, 4)) })),
 		'livre-de-caisse.csv': strToU8(await cashCsv(year.startDate, year.endDate)),
+		[`inventaire-des-immobilisations-${inventory.label}.xlsx`]: inventory.content,
 		'LISEZMOI.txt': strToU8(
 			[
 				`${organization.name} - exercice ${year.label} (${year.startDate} au ${year.endDate})`,
@@ -182,6 +185,7 @@ export async function accountantArchive(fiscalYearId: number) {
 				`Journaux : ${Object.entries(journals)
 					.map(([code, label]) => `${code} = ${label}`)
 					.join(', ')}.`,
+				'Inventaire des immobilisations : classeur Excel avec les valeurs, les entrées et les sorties de l’exercice.',
 				'Les justificatifs sont préfixés par le numéro de pièce.',
 				'Les écritures ne couvrent que ce qui a été saisi : comparez avec les opérations bancaires.'
 			].join('\r\n')

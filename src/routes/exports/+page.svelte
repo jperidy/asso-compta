@@ -48,7 +48,10 @@
 	</Card>
 
 	<Card title="Envoyer au cabinet comptable">
-		<p>L’archive contient tous les fichiers et les justificatifs, numérotés comme les écritures.</p>
+		<p>
+			L’archive contient tous les fichiers, l’inventaire des immobilisations (Excel) et les
+			justificatifs, numérotés comme les écritures.
+		</p>
 		{#if data.freshness}
 			<p role="status">
 				Dernier export le {formatDate(data.freshness.at.toISOString().slice(0, 10))}

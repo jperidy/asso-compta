@@ -120,7 +120,7 @@ même une page pour ajouter ou modifier.
   (produits constatés d’avance, bons cadeaux), enregistrer ; l’écriture est extournée le lendemain.
 - **Modules** : Réglages > Modules : désactiver Banque, Budget, Inventaire, Ventes d’un outil externe ou Régularisations ;
   menus et pages disparaissent, les données restent.
-- **Cabinet comptable** : Comptabilité > exercice > Télécharger l’archive complète (écritures, opérations
+- **Cabinet comptable** : Comptabilité > exercice > Télécharger l’archive complète (écritures, inventaire des immobilisations en Excel, opérations
   bancaires classées et justificatifs).
 
 - **Apprendre à s’en servir** : Aide > le manuel, chapitre par chapitre (précédent, suivant), puis les

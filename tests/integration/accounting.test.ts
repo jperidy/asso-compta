@@ -355,6 +355,9 @@ describe('operations, exports and import', () => {
 		const files = unzipSync(archive.content);
 		expect(Object.keys(files)).toContain('000000000FEC20271231.txt');
 		expect(Object.keys(files).some((name) => name.startsWith('justificatifs/'))).toBe(true);
+		expect(
+			Object.keys(files).some((name) => /^inventaire-des-immobilisations-.*\.xlsx$/.test(name))
+		).toBe(true);
 		expect(strFromU8(files['balance.csv']!)).toContain('6061');
 		const total = (key: 'debitCents' | 'creditCents') =>
 			archive.rows.reduce((sum, row) => sum + row[key], 0);
