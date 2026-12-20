@@ -38,7 +38,8 @@ export const manual: ManualChapter[] = [
 					'Trésorerie, Budget, Comptabilité : l’argent, de la banque aux comptes.',
 					'Matériel, Équipe, Mes heures, Partenaires : l’inventaire, le planning de l’équipe, ma saisie du temps, les contacts et conventions.',
 					'Administration : les réglages, réservés aux administrateurs.',
-					'Une application absente est désactivée, ou vos accès ne l’ouvrent pas. Chaque application s’ouvre sur l’exercice en cours.'
+					'Une application absente est désactivée, ou vos accès ne l’ouvrent pas. Chaque application s’ouvre sur l’exercice en cours.',
+					'Dans un tableau, un clic n’importe où sur la ligne ouvre la fiche, comme le nom en début de ligne. Après avoir validé ou annulé, vous revenez à la page d’où vous veniez, au même endroit.'
 				],
 				link: { href: '/', label: 'Ouvrir l’accueil' }
 			},
@@ -424,7 +425,7 @@ export const manual: ManualChapter[] = [
 					'Une dépense mal classée se corrige sur la dépense.',
 					'Des factures ou des opérations non saisies faussent le réalisé : traitez-les d’abord.',
 					'Le reste prévu s’estime d’après les années passées, sinon d’après le budget.',
-					'Une estimation fausse (remboursement exceptionnel de l’an passé, par exemple) se corrige : sur « Budget », touchez le montant de la colonne « Reste prévu ».'
+					'Une estimation fausse (remboursement exceptionnel de l’an passé, par exemple) se corrige : sur « Budget » ou « Reste prévu », touchez le montant du poste. La page montre comment le reste proposé est calculé : les opérations des années passées reprises, ou le budget, ou les écritures déjà passées. Indiquez le montant à retenir et, si vous voulez, le motif (« assurance payée en juin pour toute l’année »), puis « Valider » : vous revenez au même endroit de la liste. « Reprendre le calcul proposé » annule la correction.'
 				]
 			}
 		]

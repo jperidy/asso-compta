@@ -35,7 +35,6 @@
 		columns={['Texte', 'Nature', 'Poste de budget']}
 		rows={data.rules}
 		empty="Aucune règle ne correspond."
-		href={(rule) => `/banque/regles/edition?regle=${rule.id}`}
 	>
 		{#snippet cells(rule)}
 			<td>

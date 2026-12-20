@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { goBackTo } from '../back';
 	import { origin } from '../origin';
 	import { originParam } from '#lib/domain/navigation';
 	import type { Snippet } from 'svelte';
@@ -27,8 +28,10 @@
 		// Not disabled: the button would lose the keyboard focus
 		submitter?.setAttribute('data-busy', '');
 		submitter?.setAttribute('aria-disabled', 'true');
-		return async ({ update }) => {
+		return async ({ result, update }) => {
 			try {
+				// A task ends on the page it started from, at the same scroll position
+				if (result.type === 'redirect' && goBackTo(result.location)) return;
 				await update({ reset: false });
 			} finally {
 				busy = false;

@@ -51,6 +51,7 @@ const long = {
 	ExternalAsset: { label: 'VarChar(500)' },
 	PushConfig: { privateKey: 'VarChar(1000)' },
 	PushSubscription: { endpoint: 'VarChar(500)' },
+	LandingAdjustment: { note: 'VarChar(1000)' },
 	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' }
 };
 

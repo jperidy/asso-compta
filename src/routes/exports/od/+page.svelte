@@ -26,7 +26,6 @@
 		columns={['Libellé', 'Date', 'Pièce', 'Montant', 'État']}
 		rows={data.entries}
 		empty="Aucune écriture saisie à la main."
-		href={(entry) => `/exports/od/${entry.id}`}
 	>
 		{#snippet cells(entry)}
 			<td><a href="/exports/od/{entry.id}">{entry.label}</a></td>

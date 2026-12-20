@@ -3,10 +3,11 @@ import { today } from '#lib/domain/dates';
 import {
 	byPrefix,
 	correctedRemaining,
+	explainRemainder,
 	isProductRole,
 	landingRoles,
-	remainingCents,
 	roleOfAccount,
+	type Explanation,
 	type Flow,
 	type LandingRole
 } from '#lib/domain/landing';
@@ -27,10 +28,13 @@ export interface LandingRow {
 	/** The remainder the application proposes, whether or not it was corrected */
 	proposedCents: number;
 	corrected: boolean;
+	/** What the owner wrote when correcting the proposal */
+	note: string;
+	explanation: Explanation<Booked>;
 	forecastCents: number;
 }
 
-interface Booked {
+export interface Booked {
 	date: string;
 	accountCode: string;
 	label: string;
@@ -71,7 +75,7 @@ export async function landingReport(requested?: number) {
 				accountCode: true,
 				debitCents: true,
 				creditCents: true,
-				entry: { select: { date: true } }
+				entry: { select: { date: true, label: true } }
 			}
 		}),
 		db().pastAmount.findMany(),
@@ -81,7 +85,7 @@ export async function landingReport(requested?: number) {
 	const booked: Booked[] = journal.map((line) => ({
 		date: line.entry.date,
 		accountCode: line.accountCode,
-		label: '',
+		label: line.entry.label,
 		amountCents: line.creditCents - line.debitCents
 	}));
 	const now = today();
@@ -204,13 +208,14 @@ export async function landingReport(requested?: number) {
 				isNonCash(role) && !known(year - 1)
 					? (before?.actualCents ?? before?.amountCents ?? 0)
 					: sum(previous.get(key) ?? []);
-			const proposed = finished
-				? aheadCents
-				: remainingCents(
-						{ actualCents, aheadCents, budgetCents, typedCents: typed },
-						{ flows: replay.get(key) ?? [], years: replayed },
-						cutoff
-					);
+			const pending = { actualCents, aheadCents, budgetCents, typedCents: typed };
+			const explanation = explainRemainder(
+				pending,
+				{ flows: replay.get(key) ?? [], years: replayed },
+				cutoff,
+				flows.filter((flow) => flow.date > cutoff)
+			);
+			const proposed = finished ? aheadCents : explanation.proposedCents;
 			const correction = finished
 				? undefined
 				: adjustments.find((a) => a.year === year && a.key === key);
@@ -225,6 +230,8 @@ export async function landingReport(requested?: number) {
 				remainingCents: remaining,
 				proposedCents: proposed,
 				corrected: Boolean(correction),
+				note: correction?.note ?? '',
+				explanation,
 				forecastCents: actualCents + remaining
 			};
 		})
@@ -318,7 +325,7 @@ export async function landingReport(requested?: number) {
 }
 
 /** Replaces the proposed remainder of a line of the year in progress; null goes back to it */
-export async function saveRemaining(year: number, key: string, cents: number | null) {
+export async function saveRemaining(year: number, key: string, cents: number | null, note = '') {
 	const report = await landingReport(year);
 	const row = report.rows.find((r) => r.key === key);
 	if (!report.current || !row) {
@@ -328,7 +335,7 @@ export async function saveRemaining(year: number, key: string, cents: number | n
 		await db().landingAdjustment.deleteMany({ where: { year, key } });
 		return;
 	}
-	const data = { remainingCents: cents, actualCents: row.actualCents };
+	const data = { remainingCents: cents, actualCents: row.actualCents, note: note.trim() };
 	await db().landingAdjustment.upsert({
 		where: { year_key: { year, key } },
 		create: { year, key, ...data },

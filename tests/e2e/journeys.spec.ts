@@ -55,7 +55,15 @@ test.beforeAll(async ({ browser }) => {
 	page = await (await browser.newContext()).newPage();
 	// A value typed before hydration would be wiped by it
 	const goto = page.goto.bind(page);
-	page.goto = (url, options) => goto(url, { waitUntil: 'networkidle', ...options });
+	page.goto = async (url, options) => {
+		try {
+			return await goto(url, { waitUntil: 'networkidle', ...options });
+		} catch (error) {
+			// A task just validated may still be going back in the history: that traversal gives way
+			if (!String(error).includes('ERR_ABORTED')) throw error;
+			return goto(url, { waitUntil: 'networkidle', ...options });
+		}
+	};
 	// The tests must not depend on the public geocoding service
 	await page.route('https://data.geopf.fr/**', (route) =>
 		route.fulfill({
@@ -200,7 +208,12 @@ test('keeps a catalogue of products', async () => {
 	await accessible();
 	await button('Ajouter au catalogue').click();
 	await expect(page.getByRole('status')).toContainText('Produit ajouté');
-	await page.getByRole('link', { name: 'Initiation voile' }).click();
+	// The whole row opens the record, not only the name
+	await page
+		.getByRole('row', { name: /Initiation voile/ })
+		.getByRole('cell')
+		.last()
+		.click();
 	await field(/^Prix unitaire/).fill('24');
 	await button('Enregistrer').click();
 	await expect(page.getByRole('table')).toContainText('24,00');
@@ -653,15 +666,78 @@ test('takes over a past year, groups sales and compares the treasury years', asy
 	const correct = page.getByRole('link', { name: /corriger le reste prévu/ }).first();
 	const line = (await correct.getAttribute('href'))!;
 	await correct.click();
+	await expect(
+		page.getByRole('heading', { name: 'Comment le reste proposé est calculé' })
+	).toBeVisible();
 	await field('Reste prévu retenu (€)').fill('123,45');
+	await field('Motif de la correction (facultatif)').fill('Assurance payée en juin');
 	await accessible();
-	await button('Enregistrer').click();
+	await button('Valider').click();
 	await expect(page.getByRole('status')).toContainText('Reste prévu corrigé');
 	await expect(page.getByText('corrigé', { exact: true })).toBeVisible();
 	await page.goto(line);
+	await expect(field('Motif de la correction (facultatif)')).toHaveValue('Assurance payée en juin');
 	await button('Reprendre le calcul proposé').click();
 	await expect(page.getByRole('status')).toContainText('Calcul proposé rétabli');
 	await expect(page.getByText('corrigé', { exact: true })).toHaveCount(0);
+
+	// The remaining forecast: an amount opens its calculation; validating comes back to the same line
+	await page.setViewportSize({ width: 1000, height: 300 });
+	await page.goto('/budget/reste-prevu');
+	await accessible();
+	const amounts = page.getByRole('link', { name: /reste prévu retenu :/ });
+	// Clicked from the page itself: the test must not scroll to reach a link under the sticky header
+	const open = async () => {
+		await amounts.last().scrollIntoViewIfNeeded();
+		const scrolled = await page.evaluate(() => scrollY);
+		await amounts.last().evaluate((link) => (link as HTMLElement).click());
+		return scrolled;
+	};
+	const sameSpot = async (scrolled: number) =>
+		expect
+			.poll(async () => Math.abs((await page.evaluate(() => scrollY)) - scrolled))
+			.toBeLessThan(3);
+	const scrolled = await open();
+	expect(scrolled).toBeGreaterThan(0);
+	await expect(
+		page.getByRole('heading', { name: 'Comment le reste proposé est calculé' })
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: /Reste prévu 20\d\d/ }).first()).toBeVisible();
+	await field('Reste prévu retenu (€)').fill('99');
+	await button('Valider').click();
+	await expect(page.getByRole('status')).toContainText('Reste prévu corrigé');
+	await expect(page).toHaveURL(/\/budget\/reste-prevu/);
+	await expect(amounts.last()).toContainText('99,00');
+	await sameSpot(scrolled);
+	// Cancelling goes back to the same place too
+	const again = await open();
+	await page.getByRole('link', { name: 'Annuler' }).click();
+	await expect(page).toHaveURL(/\/budget\/reste-prevu/);
+	await sameSpot(again);
+	await open();
+	await button('Reprendre le calcul proposé').click();
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	// Without JavaScript the address carries the line, so the page still opens on it
+	const plain = await (
+		await page
+			.context()
+			.browser()!
+			.newContext({
+				javaScriptEnabled: false,
+				storageState: await page.context().storageState(),
+				baseURL: new URL(page.url()).origin,
+				viewport: { width: 1000, height: 300 }
+			})
+	).newPage();
+	await plain.goto('/budget/reste-prevu');
+	await plain
+		.getByRole('link', { name: /reste prévu retenu :/ })
+		.last()
+		.click();
+	await plain.getByRole('button', { name: 'Valider' }).click();
+	await expect(plain).toHaveURL(/\/budget\/reste-prevu.*#poste-\d+/);
+	await plain.context().close();
 	await page.goto('/budget?annee=2027');
 
 	await page.getByRole('link', { name: 'Trésorerie', exact: true }).first().click();
@@ -894,6 +970,7 @@ test('labels equipment with a QR code, takes a public report and handles it', as
 	await expect(field(/^Ce qu’il faudra faire/)).toHaveValue('Goupille de safran à changer');
 	await field(/^Date prévue/).fill('2099-01-01');
 	await button('Planifier').click();
+	await expect(page).toHaveURL(/\/inventaire\/signalements/);
 	await page.goto('/inventaire/signalements');
 	await expect(page.getByText('Aucun signalement en attente')).toBeVisible();
 });

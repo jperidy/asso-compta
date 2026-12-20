@@ -39,11 +39,16 @@ and on MariaDB with `TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app` (`do
 - Journal entries are never updated or deleted: reverse and post again.
 - Issued sales documents are immutable; cancel an invoice with a credit note.
 - Forms must work without JavaScript; JavaScript only improves them.
-- The working-time calendar (`/temps/[id]`) and the remaining forecast (`/budget/reste-prevu`) are the
-  exceptions to the next rule, asked by the owner: values are typed in place, one save for the page.
+- The working-time calendar (`/temps/[id]`) is the exception to the next rule, asked by the owner:
+  values are typed in place, one save for the page.
 - A page that displays a record only displays it. Creating, editing, deleting, adding a journal line
   or a file each happen on their own page, reached by a button; never an edit form under the record.
   Saving or cancelling returns to the page the user came from, and the back link points there.
+  When that page is the one just left, `components/back.ts` goes back in the history, so that the
+  browser restores the scroll position; otherwise the address given in `origine` may end with a
+  `#id` so that the page opens on the right row, even without JavaScript.
+- In a table, a click anywhere on a row follows the link of its first cell (`components/rows.ts`, wired in
+  the root layout); the link stays the way in for keyboards. Put the record's name link first.
 - Think the journey through before the screen: one page, one purpose; no two fields that sound alike;
   no raw long list (chart accounts…) without the usual choices first and a search.
 - Tailwind classes only, no hand-written CSS; shared ones live in `components/ui/styles.ts`.

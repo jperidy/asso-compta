@@ -3,6 +3,8 @@
 	import '../app.css';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { goBackTo, trackPages } from '#lib/components/back';
+	import { rowLink } from '#lib/components/rows';
 	import QueueBanner from '#lib/components/QueueBanner.svelte';
 	import Toasts from '#lib/components/ui/Toasts.svelte';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
@@ -34,6 +36,7 @@
 		if (appMenu) appMenu.open = false;
 		if (userMenu) userMenu.open = false;
 	};
+	trackPages();
 	afterNavigate(() => {
 		closeMenus();
 		void refreshCounters();
@@ -66,6 +69,28 @@
 <svelte:document
 	onvisibilitychange={refreshCounters}
 	onkeydown={(event) => event.key === 'Escape' && closeMenus()}
+	onclickcapture={(event) => {
+		const plain =
+			event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+		// A click on a row of a table follows the link of its first cell
+		const row = plain ? rowLink(event.target) : null;
+		if (row) {
+			event.stopPropagation();
+			row.click();
+			return;
+		}
+		// A link to the page just left, inside the content, is a way back: same place on the page
+		const link = (event.target as Element).closest?.('main a[href]');
+		if (
+			link instanceof HTMLAnchorElement &&
+			plain &&
+			!link.target &&
+			!link.download &&
+			goBackTo(link.href)
+		) {
+			event.preventDefault();
+		}
+	}}
 	onclick={(event) => {
 		const target = event.target as Node;
 		if (appMenu?.open && !appMenu.contains(target)) appMenu.open = false;
@@ -233,6 +258,8 @@
 		tabindex="-1"
 		class={[
 			'mx-auto flex w-full min-w-0 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8',
+			// Rows that open a record on click show it
+			'[&_tbody_tr:has(>:first-child_a[href])]:cursor-pointer [&_tbody_tr:has(>:first-child_a[href]):hover]:bg-surface',
 			bare ? 'max-w-xl' : 'max-w-6xl'
 		]}
 	>

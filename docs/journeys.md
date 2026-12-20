@@ -44,7 +44,9 @@ même une page pour ajouter ou modifier.
 - **Où finira l’année** : Budget (d’après la comptabilité) > atterrissage, « Pour 100 € gagnés »
   (5 dernières années, budget et atterrissage), cascades du résultat et de l’EBE, produits et charges
   par poste : réalisé, reste prévu, atterrissage, écart au budget > Imprimer.
-  Un reste prévu faux se corrige en touchant son montant (ou revient au calcul proposé).
+  Un reste prévu faux se corrige en touchant son montant : la page montre le calcul proposé (opérations des
+  années passées, budget ou écritures déjà passées), le montant retenu et un motif libre ; Valider ou Annuler
+  ramène à la liste, à la même position (ou revient au calcul proposé).
 - **Aura-t-on assez d’argent** : Budget > Trésorerie (d’après la banque) > solde estimé au 31/12 >
   courbes par année (cocher les années à comparer, l’année en cours plus épaisse, prévision en
   pointillé), activité, subventions, comptes. « Reste de l’année estimé d’après » : 3 dernières
@@ -323,7 +325,7 @@ Ventes, Adhésions, Trésorerie, Budget, Comptabilité, Matériel, Équipe, Part
 préremplissent le tableau et se combinent. Saisie limitée : l'accueil encaisse en caisse, propose des dépenses et des
 adhésions ; un salarié saisit ses heures et complète les fiches d'inventaire. Une application sans accès disparaît de
 l'accueil et de la barre du haut, et ses pages sont refusées ; en lecture seule, les actions sont refusées. L'accueil,
-l'aide et le profil restent ouverts à tous. Le prévisionnel (Budget > Reste prévu) se saisit en place, par le niveau
+l'aide et le profil restent ouverts à tous. Le prévisionnel (Budget > Reste prévu) se corrige poste par poste, par le niveau
 Complet. La recherche (loupe en haut) ne cherche que dans les applications ouvertes.
 
 ## Réglages et sauvegardes

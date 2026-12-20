@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { extendHistory } from '#lib/domain/bank';
 import { forecastCurve, monthPosition, smoothPath, yearCurve } from '#lib/domain/chart';
-import { byPrefix, correctedRemaining, remainingCents, roleOfAccount } from '#lib/domain/landing';
+import { expectedRemainder, remainderShares } from '#lib/domain/budget';
+import {
+	byPrefix,
+	correctedRemaining,
+	explainRemainder,
+	remainingCents,
+	roleOfAccount
+} from '#lib/domain/landing';
 import { readPastAccounts } from '#lib/domain/past-accounts';
 
 const noHistory = { flows: [], years: [] };
@@ -57,6 +64,75 @@ describe('what is left to book', () => {
 	it('does not count twice what is already booked ahead', () => {
 		expect(remainingCents({ ...pending, aheadCents: -9000 }, history, '2026-12-10')).toBe(-9000);
 		expect(remainingCents({ ...pending, aheadCents: -2000 }, history, '2026-12-10')).toBe(-7000);
+	});
+});
+
+describe('how the proposal is explained', () => {
+	const flows = [
+		{ date: '2024-12-31', amountCents: -3000, label: 'Régularisation' },
+		{ date: '2025-06-15', amountCents: -12000, label: 'Assurance' },
+		{ date: '2025-12-10', amountCents: -1000, label: 'Abonnement' },
+		{ date: '2025-03-01', amountCents: -5000, label: 'Avant la date' },
+		{ date: '2024-07-01', amountCents: -2000, label: 'Assurance' }
+	];
+	const history = { flows, years: [2025, 2024] };
+	const cutoff = '2026-05-10';
+
+	it('lists the operations of past years booked after the same date, with their weight', () => {
+		const shares = remainderShares(flows, cutoff, history.years, 'previous');
+		expect(shares.map((s) => [s.year, s.flow.label])).toEqual([
+			[2025, 'Assurance'],
+			[2025, 'Abonnement'],
+			[2024, 'Régularisation'],
+			[2024, 'Assurance']
+		]);
+		// Weights 5 and 3 out of 8
+		expect(Math.round(shares[0]!.cents)).toBe(-7500);
+		expect(Math.round(shares[3]!.cents)).toBe(-750);
+	});
+
+	it.each(['previous', 'smoothed'] as const)('adds up to the expected remainder (%s)', (mode) => {
+		const total = remainderShares(flows, cutoff, history.years, mode).reduce(
+			(sum, share) => sum + share.cents,
+			0
+		);
+		expect(Math.round(total)).toBe(expectedRemainder(flows, cutoff, history.years, mode));
+	});
+
+	it('gives the figure of remainingCents, whatever the rule', () => {
+		const cases = [
+			{ ...pending, aheadCents: 0 },
+			{ ...pending, aheadCents: -9000 },
+			{ ...pending, aheadCents: -100 },
+			{ ...pending, actualCents: 0, typedCents: -22500 }
+		];
+		for (const entry of cases) {
+			for (const used of [history, noHistory]) {
+				expect(explainRemainder(entry, used, cutoff, []).proposedCents).toBe(
+					remainingCents(entry, used, cutoff)
+				);
+			}
+		}
+	});
+
+	it('names the rule that applied', () => {
+		expect(explainRemainder(pending, history, cutoff, []).basis).toBe('history');
+		expect(explainRemainder(pending, noHistory, cutoff, []).basis).toBe('budget');
+		expect(explainRemainder({ ...pending, budgetCents: null }, noHistory, cutoff, []).basis).toBe(
+			'none'
+		);
+		expect(explainRemainder({ ...pending, typedCents: -90000 }, history, cutoff, []).basis).toBe(
+			'typed'
+		);
+		expect(explainRemainder(pending, noHistory, cutoff, []).shares).toEqual([]);
+	});
+
+	it('keeps the entries dated ahead only when they exceed the estimate', () => {
+		const ahead = [{ date: '2026-12-31', amountCents: -90000 }];
+		const kept = explainRemainder({ ...pending, aheadCents: -90000 }, noHistory, cutoff, ahead);
+		expect(kept).toMatchObject({ aheadKept: true, proposedCents: -90000 });
+		const covered = explainRemainder({ ...pending, aheadCents: -100 }, noHistory, cutoff, ahead);
+		expect(covered).toMatchObject({ aheadKept: false, proposedCents: -60000 });
 	});
 });
 

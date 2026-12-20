@@ -16,8 +16,9 @@ dit **comment** on construit, dans quel ordre, et ce qui reste risqué.
 - **Trésorerie** remplace Banque et accueille les espèces (écarts, sorties à affecter, chèques) : même gestes que le
   rapprochement bancaire. L'accueil n'y a pas accès.
 - **Exercice** : chaque application repart de l'exercice en cours ; il reste choisi d'un onglet à l'autre.
-- **Reste prévu** (Budget) : exception à la règle « voir et modifier séparément », comme le calendrier de temps : les
-  postes se saisissent sur place, le réalisé à côté du champ. À consigner dans `CLAUDE.md` au lot 6.
+- **Reste prévu** (Budget) : prévu d'abord en saisie sur place (exception à la règle « voir et modifier séparément »),
+  remplacé le 20/12/2026 par un montant-bouton qui ouvre le calcul du reste proposé (`/budget/reste`), où se corrige
+  le poste avec un motif. Seul le calendrier de temps reste une exception.
 - **Vente au comptoir** : client facultatif.
 - **Les URL ne changent pas** : la navigation change, pas les adresses. Seules des pages nouvelles apparaissent.
 

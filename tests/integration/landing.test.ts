@@ -128,6 +128,26 @@ describe('where the year should end', () => {
 		expect(await row('Paie')).toMatchObject({ remainingCents: -6000, forecastCents: -210000 });
 		await saveRemaining(2026, key, null);
 		expect(await row('Paie')).toMatchObject({ corrected: false, remainingCents: -70000 });
+	});
+
+	it('explains the proposal with the operations of the past year', async () => {
+		const { explanation } = await row('Paie');
+		expect(explanation.basis).toBe('history');
+		expect(explanation.proposedCents).toBe(-70000);
+		expect(explanation.shares.map((s) => [s.year, s.flow.date, s.flow.amountCents])).toEqual([
+			[2025, '2025-12-31', -70000]
+		]);
+		expect(explanation.shares[0]!.flow.label).toBeTruthy();
+	});
+
+	it('keeps the reason given for a correction until it is dropped', async () => {
+		const key = (await row('Paie')).key;
+		await saveRemaining(2026, key, -20000, '  Assurance payée en juin  ');
+		expect(await row('Paie')).toMatchObject({ note: 'Assurance payée en juin', corrected: true });
+		await saveRemaining(2026, key, -30000);
+		expect(await row('Paie')).toMatchObject({ note: '', remainingCents: -30000 });
+		await saveRemaining(2026, key, null);
+		expect(await row('Paie')).toMatchObject({ note: '', corrected: false });
 		await expect(saveRemaining(2025, key, 0)).rejects.toThrow('année en cours');
 		await expect(saveRemaining(2026, 'line:999', 0)).rejects.toThrow('année en cours');
 	});

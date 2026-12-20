@@ -1,0 +1,1 @@
+ALTER TABLE "LandingAdjustment" ADD COLUMN "note" TEXT NOT NULL DEFAULT '';

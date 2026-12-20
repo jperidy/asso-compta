@@ -24,13 +24,7 @@
 	]);
 </script>
 
-<DataTable
-	caption="Matériel"
-	{columns}
-	rows={items}
-	{empty}
-	href={(item) => `/inventaire/${item.id}`}
->
+<DataTable caption="Matériel" {columns} rows={items} {empty}>
 	{#snippet cells(item)}
 		<td>
 			<span class="flex items-center gap-3">

@@ -1,0 +1,1 @@
+ALTER TABLE `LandingAdjustment` ADD COLUMN `note` VARCHAR(1000) NOT NULL DEFAULT '';

@@ -22,6 +22,9 @@ async function queueState(url: URL) {
 }
 
 export const load = async ({ locals, cookies, url }) => {
+	// Read on every navigation, going back in the history included: the confirmation of the task just
+	// finished is in a cookie that only this load takes
+	void url.pathname;
 	// What the other applications have to do is none of the business of someone who only has the team one
 	const office =
 		locals.user && Object.keys(parseAccess(locals.user.access)).some((id) => id !== 'equipe');

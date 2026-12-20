@@ -77,7 +77,6 @@
 			]}
 			rows={data.rows}
 			empty="Aucune catégorie : classez le matériel pour le voir ici."
-			href={(row) => `/inventaire/groupe/${row.key}`}
 		>
 			{#snippet cells(row)}
 				<td>

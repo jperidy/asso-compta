@@ -1078,6 +1078,8 @@ model LandingAdjustment {
   key            String
   remainingCents Int
   actualCents    Int
+  /// Why the proposed figure was changed, in the owner's words
+  note           String @default("")
 
   @@id([year, key])
 }

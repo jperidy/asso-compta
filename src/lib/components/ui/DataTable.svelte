@@ -1,5 +1,4 @@
 <script lang="ts" generics="Row">
-	import { goto } from '$app/navigation';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -7,14 +6,8 @@
 		columns: string[];
 		rows: Row[];
 		empty?: string;
+		/** A row whose first cell holds a link opens it on click (see `components/rows.ts`) */
 		cells: Snippet<[Row]>;
-		/** Opens a row on click; its first cell must also hold a link, for the keyboard */
-		href?: (row: Row) => string;
-	}
-
-	function open(event: MouseEvent, row: Row) {
-		if ((event.target as HTMLElement).closest('a, button, input, label')) return;
-		if (href) goto(href(row));
 	}
 
 	// On a phone each row becomes a card: every value then says which column it came from.
@@ -34,14 +27,7 @@
 		}
 	};
 
-	let {
-		caption,
-		columns,
-		rows,
-		empty = 'Aucun élément pour le moment.',
-		cells,
-		href
-	}: Props = $props();
+	let { caption, columns, rows, empty = 'Aucun élément pour le moment.', cells }: Props = $props();
 </script>
 
 {#if rows.length === 0}
@@ -67,10 +53,8 @@
 							'max-sm:block max-sm:py-3',
 							// Stacked: the column name floats left of the value
 							'max-sm:[&>td]:flow-root max-sm:[&>td]:px-0 max-sm:[&>td]:py-1 max-sm:[&>td]:text-left max-sm:[&>td:empty]:hidden',
-							'max-sm:[&>td[data-label]]:pl-32 max-sm:[&>td[data-label]]:before:float-left max-sm:[&>td[data-label]]:before:-ml-32 max-sm:[&>td[data-label]]:before:w-28 max-sm:[&>td[data-label]]:before:text-sm max-sm:[&>td[data-label]]:before:text-muted max-sm:[&>td[data-label]]:before:content-[attr(data-label)]',
-							href && 'cursor-pointer'
+							'max-sm:[&>td[data-label]]:pl-32 max-sm:[&>td[data-label]]:before:float-left max-sm:[&>td[data-label]]:before:-ml-32 max-sm:[&>td[data-label]]:before:w-28 max-sm:[&>td[data-label]]:before:text-sm max-sm:[&>td[data-label]]:before:text-muted max-sm:[&>td[data-label]]:before:content-[attr(data-label)]'
 						]}
-						onclick={(event) => open(event, row)}
 					>
 						{@render cells(row)}
 					</tr>

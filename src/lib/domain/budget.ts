@@ -71,6 +71,52 @@ export function expectedRemainder(
 	return weights ? Math.round(total / weights) : 0;
 }
 
+export interface Share<T> {
+	flow: T;
+	/** The past year the operation was booked in */
+	year: number;
+	/** The part of its amount that counts in the expected remainder, weights included */
+	cents: number;
+}
+
+/**
+ * The operations behind `expectedRemainder`, with what each adds to it. The shares add up to the
+ * remainder, up to the rounding of the total.
+ */
+export function remainderShares<T extends { date: string; amountCents: number }>(
+	flows: T[],
+	cutoff: string,
+	years: number[],
+	estimate: Estimate = 'smoothed'
+): Share<T>[] {
+	const year = cutoff.slice(0, 4);
+	const window =
+		estimate === 'previous'
+			? 0
+			: Math.min(
+					smoothingDays,
+					day(cutoff) - day(`${year}-01-01`),
+					day(`${year}-12-31`) - day(cutoff)
+				);
+	const weights = years.reduce((sum, _, index) => sum + (yearWeights[index] ?? 1), 0);
+	const shares: Share<T>[] = [];
+	for (const [index, past] of years.entries()) {
+		const reference = day(sameDayLastYear(`${past + 1}${cutoff.slice(4)}`));
+		const weight = yearWeights[index] ?? 1;
+		for (const flow of flows) {
+			if (!flow.date.startsWith(`${past}-`)) continue;
+			const after = Math.min(2 * window + 1, Math.max(0, day(flow.date) - reference + window));
+			if (!after) continue;
+			shares.push({
+				flow,
+				year: past,
+				cents: (flow.amountCents * after * weight) / ((2 * window + 1) * weights)
+			});
+		}
+	}
+	return shares;
+}
+
 export interface Amounts {
 	/** What the rest of the year should still bring */
 	remainderCents: number;
