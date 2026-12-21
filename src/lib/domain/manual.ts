@@ -39,7 +39,8 @@ export const manual: ManualChapter[] = [
 					'Matériel, Équipe, Mes heures, Partenaires : l’inventaire, le planning de l’équipe, ma saisie du temps, les contacts et conventions.',
 					'Administration : les réglages, réservés aux administrateurs.',
 					'Une application absente est désactivée, ou vos accès ne l’ouvrent pas. Chaque application s’ouvre sur l’exercice en cours.',
-					'Dans un tableau, un clic n’importe où sur la ligne ouvre la fiche, comme le nom en début de ligne. Après avoir validé ou annulé, vous revenez à la page d’où vous veniez, au même endroit.'
+					'Dans un tableau, un clic n’importe où sur la ligne ouvre la fiche, comme le nom en début de ligne. Après avoir validé ou annulé, vous revenez à la page d’où vous veniez, au même endroit.',
+					'Si vous avez saisi quelque chose sans l’enregistrer, l’application vous le rappelle avant de quitter la page : « Rester sur la page » ou « Quitter sans enregistrer ». Le navigateur pose la même question si vous rechargez la page ou fermez l’onglet.'
 				],
 				link: { href: '/', label: 'Ouvrir l’accueil' }
 			},

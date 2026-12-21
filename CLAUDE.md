@@ -49,6 +49,8 @@ and on MariaDB with `TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app` (`do
   `#id` so that the page opens on the right row, even without JavaScript.
 - In a table, a click anywhere on a row follows the link of its first cell (`components/rows.ts`, wired in
   the root layout); the link stays the way in for keyboards. Put the record's name link first.
+- A form that someone has changed and leaves unsaved asks first (`components/unsaved.ts`, wired in `ui/Form.svelte`):
+  use `Form` for every form that saves, never a bare `<form method="POST">` around fields.
 - Think the journey through before the screen: one page, one purpose; no two fields that sound alike;
   no raw long list (chart accounts…) without the usual choices first and a search.
 - Tailwind classes only, no hand-written CSS; shared ones live in `components/ui/styles.ts`.

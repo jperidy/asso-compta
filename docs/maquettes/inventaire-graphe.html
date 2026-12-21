@@ -1,0 +1,1169 @@
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Maquette - Inventaire en graphe</title>
+		<style>
+			:root {
+				--primary: #4338ca;
+				--primary-soft: #eef2ff;
+				--ink: #0f172a;
+				--muted: #475569;
+				--line: #cbd5e1;
+				--surface: #f6f7fb;
+				--ok: #166534;
+				--warn: #b45309;
+				--bad: #b91c1c;
+				--l0: #0f172a;
+				--l1: #4338ca;
+				--l2: #0e7490;
+				--l3: #a16207;
+				--l4: #64748b;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				font:
+					15px/1.45 system-ui,
+					sans-serif;
+				color: var(--ink);
+				background: var(--surface);
+			}
+			.mock {
+				background: #0f172a;
+				color: #e2e8f0;
+				padding: 0.4rem 1rem;
+				font-size: 13px;
+				display: flex;
+				gap: 1rem;
+				align-items: center;
+				flex-wrap: wrap;
+			}
+			.mock a {
+				color: #c7d2fe;
+			}
+			main {
+				max-width: 1400px;
+				margin: 0 auto;
+				padding: 1rem;
+			}
+			.crumb {
+				color: var(--muted);
+				font-size: 13px;
+				margin: 0 0 0.25rem;
+			}
+			h1 {
+				margin: 0;
+				font-size: 1.5rem;
+			}
+			.head {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.75rem 1rem;
+				align-items: center;
+				justify-content: space-between;
+				margin-bottom: 0.75rem;
+			}
+			.tabs {
+				display: flex;
+				gap: 0.25rem;
+				border-bottom: 1px solid var(--line);
+				margin-bottom: 0.75rem;
+				flex-wrap: wrap;
+			}
+			.tabs a {
+				padding: 0.5rem 0.9rem;
+				text-decoration: none;
+				color: var(--muted);
+				border-bottom: 3px solid transparent;
+			}
+			.tabs a[aria-current='page'] {
+				color: var(--primary);
+				border-color: var(--primary);
+				font-weight: 600;
+			}
+			.bar {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem 1.25rem;
+				align-items: center;
+				margin-bottom: 0.75rem;
+			}
+			.seg {
+				display: inline-flex;
+				border: 1px solid var(--line);
+				border-radius: 8px;
+				overflow: hidden;
+				background: #fff;
+			}
+			.seg button {
+				border: 0;
+				background: #fff;
+				padding: 0.45rem 0.9rem;
+				font: inherit;
+				cursor: pointer;
+				color: var(--ink);
+			}
+			.seg button[aria-pressed='true'] {
+				background: var(--primary);
+				color: #fff;
+			}
+			.seg.edit button[aria-pressed='true'] {
+				background: var(--warn);
+			}
+			button:focus-visible,
+			select:focus-visible,
+			input:focus-visible {
+				outline: 3px solid #f59e0b;
+				outline-offset: 2px;
+			}
+			.btn {
+				border: 1px solid var(--line);
+				background: #fff;
+				border-radius: 8px;
+				padding: 0.45rem 0.9rem;
+				font: inherit;
+				cursor: pointer;
+				color: var(--ink);
+			}
+			.btn.primary {
+				background: var(--primary);
+				border-color: var(--primary);
+				color: #fff;
+			}
+			.btn:disabled {
+				opacity: 0.5;
+				cursor: not-allowed;
+			}
+			label.f {
+				display: inline-flex;
+				gap: 0.4rem;
+				align-items: center;
+			}
+			select {
+				font: inherit;
+				padding: 0.35rem 0.5rem;
+				border: 1px solid var(--line);
+				border-radius: 6px;
+				background: #fff;
+			}
+			.banner {
+				border: 1px solid #f59e0b;
+				background: #fffbeb;
+				color: #78350f;
+				border-radius: 8px;
+				padding: 0.6rem 0.9rem;
+				margin-bottom: 0.75rem;
+			}
+			.layout {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) 320px;
+				gap: 1rem;
+				align-items: start;
+			}
+			@media (max-width: 1000px) {
+				.layout {
+					grid-template-columns: 1fr;
+				}
+			}
+			.layout > * {
+				min-width: 0;
+			}
+			.card {
+				background: #fff;
+				border: 1px solid var(--line);
+				border-radius: 10px;
+			}
+			.viewport {
+				overflow: auto;
+				max-height: 72vh;
+				padding: 0 0.5rem 1rem;
+			}
+			.canvas {
+				position: relative;
+			}
+			.canvas svg {
+				position: absolute;
+				inset: 0;
+				pointer-events: none;
+			}
+			.canvas path {
+				fill: none;
+				stroke: #94a3b8;
+				stroke-width: 1.5;
+			}
+			.col {
+				position: absolute;
+				top: 0;
+				font-size: 12px;
+				font-weight: 700;
+				text-transform: uppercase;
+				letter-spacing: 0.04em;
+				color: var(--muted);
+				padding-top: 0.55rem;
+			}
+			.node {
+				position: absolute;
+				width: 200px;
+				height: 48px;
+				display: flex;
+				background: #fff;
+				border: 1px solid var(--line);
+				border-left: 6px solid var(--c);
+				border-radius: 8px;
+				box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+				transition:
+					opacity 0.15s,
+					box-shadow 0.15s;
+			}
+			.node .sel {
+				flex: 1;
+				min-width: 0;
+				text-align: left;
+				border: 0;
+				background: none;
+				font: inherit;
+				padding: 0.2rem 0.5rem;
+				cursor: pointer;
+				color: var(--ink);
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				border-radius: 6px;
+			}
+			.node .n {
+				font-weight: 600;
+				font-size: 13.5px;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				line-height: 1.2;
+			}
+			.node .s {
+				font-size: 11.5px;
+				color: var(--muted);
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				line-height: 1.25;
+			}
+			.node .tg {
+				width: 28px;
+				border: 0;
+				border-left: 1px solid var(--line);
+				background: #f8fafc;
+				cursor: pointer;
+				font-size: 15px;
+				color: var(--muted);
+				border-radius: 0 7px 7px 0;
+			}
+			.node.selected {
+				box-shadow:
+					0 0 0 3px #a5b4fc,
+					0 1px 2px rgba(15, 23, 42, 0.1);
+			}
+			.node.moved {
+				border-style: dashed;
+				border-left-style: solid;
+				background: #fffbeb;
+			}
+			.edit .node.drag .sel {
+				cursor: grab;
+				touch-action: none;
+			}
+			.dot {
+				display: inline-block;
+				width: 8px;
+				height: 8px;
+				border-radius: 50%;
+				margin-right: 4px;
+			}
+			.b-ok {
+				color: var(--ok);
+			}
+			.b-due {
+				color: var(--warn);
+			}
+			.b-late,
+			.b-repair {
+				color: var(--bad);
+			}
+			.dot.b-ok {
+				background: var(--ok);
+			}
+			.dot.b-due {
+				background: var(--warn);
+			}
+			.dot.b-late,
+			.dot.b-repair {
+				background: var(--bad);
+			}
+			.canvas.dragging .node {
+				opacity: 0.35;
+			}
+			.canvas.dragging .node.target {
+				opacity: 1;
+				outline: 2px dashed var(--l2);
+				outline-offset: 2px;
+				background: #ecfeff;
+			}
+			.canvas.dragging .node.target.over {
+				outline: 3px solid var(--l2);
+				background: #cffafe;
+			}
+			.canvas.dragging .node.src {
+				opacity: 0.6;
+			}
+			.ghost {
+				position: fixed;
+				z-index: 50;
+				pointer-events: none;
+				background: #fff;
+				border: 2px solid var(--warn);
+				border-radius: 8px;
+				padding: 0.4rem 0.7rem;
+				font-weight: 600;
+				box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+				transform: translate(8px, 8px);
+			}
+			aside .card {
+				padding: 0.9rem;
+				margin-bottom: 1rem;
+			}
+			aside h2 {
+				font-size: 1rem;
+				margin: 0 0 0.5rem;
+			}
+			.kind {
+				font-size: 12px;
+				font-weight: 700;
+				text-transform: uppercase;
+				letter-spacing: 0.04em;
+				color: var(--muted);
+			}
+			.muted {
+				color: var(--muted);
+			}
+			dl {
+				display: grid;
+				grid-template-columns: auto 1fr;
+				gap: 0.2rem 0.75rem;
+				margin: 0.5rem 0;
+			}
+			dt {
+				color: var(--muted);
+			}
+			dd {
+				margin: 0;
+				text-align: right;
+			}
+			ul.chg {
+				list-style: none;
+				margin: 0.5rem 0;
+				padding: 0;
+			}
+			ul.chg li {
+				border: 1px solid #fcd34d;
+				background: #fffbeb;
+				border-radius: 8px;
+				padding: 0.45rem 0.6rem;
+				margin-bottom: 0.4rem;
+				font-size: 13.5px;
+			}
+			ul.chg li small {
+				display: block;
+				color: var(--muted);
+			}
+			ul.chg button {
+				float: right;
+				border: 0;
+				background: none;
+				color: var(--primary);
+				cursor: pointer;
+				font: inherit;
+				font-size: 13px;
+				text-decoration: underline;
+			}
+			.legend {
+				display: flex;
+				gap: 1rem;
+				flex-wrap: wrap;
+				font-size: 13px;
+				color: var(--muted);
+				padding: 0.5rem 0.9rem;
+				border-top: 1px solid var(--line);
+			}
+			.note {
+				background: #fff;
+				border: 1px solid var(--line);
+				border-left: 4px solid var(--primary);
+				border-radius: 8px;
+				padding: 0.7rem 1rem;
+				margin-top: 1rem;
+				font-size: 14px;
+			}
+			.toast {
+				position: fixed;
+				bottom: 1rem;
+				left: 50%;
+				transform: translateX(-50%);
+				background: #0f172a;
+				color: #fff;
+				padding: 0.6rem 1rem;
+				border-radius: 8px;
+				z-index: 60;
+			}
+			.sr {
+				position: absolute;
+				left: -9999px;
+			}
+			/* Téléphone : l'arbre devient un plan indenté */
+			.outline {
+				padding: 0.5rem;
+			}
+			.orow {
+				display: flex;
+				background: #fff;
+				border: 1px solid var(--line);
+				border-left: 6px solid var(--c);
+				border-radius: 8px;
+				margin: 0 0 0.4rem;
+				min-height: 52px;
+			}
+			.orow.selected {
+				box-shadow: 0 0 0 3px #a5b4fc;
+			}
+			.orow.moved {
+				background: #fffbeb;
+				border-style: dashed;
+				border-left-style: solid;
+			}
+			.outline > div {
+				min-width: 0;
+			}
+			.orow .sel {
+				flex: 1;
+				min-width: 0;
+				text-align: left;
+				border: 0;
+				background: none;
+				font: inherit;
+				padding: 0.4rem 0.6rem;
+				color: var(--ink);
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				cursor: pointer;
+			}
+			.orow .tg {
+				width: 48px;
+				border: 0;
+				border-left: 1px solid var(--line);
+				background: #f8fafc;
+				font-size: 18px;
+				cursor: pointer;
+				color: var(--muted);
+				border-radius: 0 7px 7px 0;
+			}
+			.orow .n {
+				font-weight: 600;
+			}
+			.orow .s {
+				font-size: 12.5px;
+				color: var(--muted);
+			}
+			.inline {
+				border: 1px solid #a5b4fc;
+				background: var(--primary-soft);
+				border-radius: 8px;
+				padding: 0.7rem;
+				margin: -0.2rem 0 0.6rem;
+			}
+			.acts {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem;
+				margin: 0.6rem 0;
+			}
+			.acts .btn {
+				min-height: 44px;
+				display: inline-flex;
+				align-items: center;
+				text-decoration: none;
+			}
+			.sticky {
+				display: none;
+			}
+			@media (max-width: 760px) {
+				main {
+					padding: 0.6rem;
+				}
+				.viewport {
+					max-height: none;
+					padding: 0;
+				}
+				.sticky.on {
+					display: flex;
+					position: sticky;
+					bottom: 0;
+					gap: 0.5rem;
+					align-items: center;
+					justify-content: space-between;
+					background: #fffbeb;
+					border-top: 2px solid #f59e0b;
+					padding: 0.6rem 0.8rem;
+					margin: 0 -0.6rem;
+					z-index: 20;
+				}
+				.legend {
+					font-size: 12px;
+				}
+				.btn,
+				.seg button,
+				select {
+					min-height: 44px;
+				}
+				.tabs a {
+					padding: 0.6rem 0.7rem;
+				}
+			}
+			dialog {
+				border: 1px solid var(--line);
+				border-radius: 16px;
+				padding: 1.25rem;
+				width: min(32rem, calc(100vw - 2rem));
+			}
+			dialog::backdrop {
+				background: rgba(15, 23, 42, 0.5);
+			}
+			dialog .row {
+				display: flex;
+				gap: 0.5rem;
+				justify-content: flex-end;
+				flex-wrap: wrap;
+				margin-top: 1rem;
+			}
+			.btn.danger {
+				color: var(--bad);
+				border-color: #fca5a5;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.node {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="mock">
+			<b>Maquette</b> noms et chiffres fictifs, rien n'est enregistré.
+			<span
+				>Raccourcis : <a href="?">consulter</a> · <a href="?mode=edit">réorganiser</a> ·
+				<a href="?vocab=foot">football</a> · <a href="?vocab=tt&amp;mode=edit">tennis de table</a> ·
+				<a href="?mode=edit&amp;w=390">téléphone : voir en largeur étroite</a></span
+			>
+		</div>
+		<main id="app">
+			<p class="crumb">Matériel › Inventaire</p>
+			<div class="head">
+				<h1>Inventaire</h1>
+				<a class="btn primary" href="#" data-go="/inventaire/nouveau">Ajouter un équipement</a>
+			</div>
+			<nav class="tabs" aria-label="Onglets du matériel">
+				<a href="#" data-go="la page demandée">Liste</a>
+				<a href="#" data-go="la page demandée">Classement</a>
+				<a href="#" aria-current="page">Graphe</a>
+				<a href="#" data-go="la page demandée">Maintenances</a>
+				<a href="#" data-go="la page demandée">Signalements</a>
+			</nav>
+
+			<div class="bar">
+				<div class="seg" id="modes" role="group" aria-label="Mode">
+					<button data-m="view" aria-pressed="true">Consulter</button>
+					<button data-m="edit" aria-pressed="false">Réorganiser</button>
+				</div>
+				<span class="muted">Afficher jusqu'aux :</span>
+				<div class="seg" id="depths" role="group" aria-label="Profondeur"></div>
+				<label class="f"
+					><input type="checkbox" id="onlyAlert" /> Seulement ce qui demande une action</label
+				>
+				<label class="f"
+					>Exemple (mêmes mots partout)
+					<select id="vocab">
+						<option value="voile">Club de voile</option>
+						<option value="foot">Club de football</option>
+						<option value="tt">Club de tennis de table</option>
+					</select></label
+				>
+			</div>
+			<div id="banner"></div>
+
+			<div class="layout">
+				<section class="card" aria-label="Graphe de l'inventaire">
+					<div class="viewport" id="viewport"><div class="canvas" id="canvas"></div></div>
+					<div class="legend">
+						<span><i class="dot b-ok"></i>en service</span
+						><span><i class="dot b-due"></i>à contrôler bientôt</span
+						><span><i class="dot b-late"></i>en retard / en réparation</span
+						><span>Chevron <b>›</b> : déplier</span>
+						<span id="legendEdit"></span>
+					</div>
+				</section>
+				<aside id="side" aria-live="polite"></aside>
+			</div>
+
+			<div class="sticky" id="sticky"></div>
+			<div class="note">
+				<b>Deux temps.</b> <b>Étape 1 : Consulter</b> : le graphe se parcourt et ne modifie rien ;
+				depuis un élément on ouvre sa fiche ou son formulaire de modification.
+				<b>Étape 2 : Réorganiser</b> : écran distinct. On glisse un élément sur son nouveau parent
+				(ou, sans souris et sur téléphone, « Déplacer vers… ») ; ce qui bouge est
+				<b>coloré en jaune</b> tant que ce n'est pas enregistré, rien n'est écrit avant « Appliquer
+				», et <b>quitter la page, changer de site ou recharger demande confirmation</b> (essayez :
+				déplacez un élément, puis cliquez sur un onglet). <b>Téléphone</b> : l'arbre devient un plan
+				indenté, sans glisser.
+			</div>
+			<dialog id="leaveDlg" aria-labelledby="ld-t">
+				<h2 id="ld-t" style="margin: 0 0 0.5rem; font-size: 1.25rem">
+					Modifications non enregistrées
+				</h2>
+				<p style="margin: 0">
+					Ce que vous avez saisi sur cette page n'est pas enregistré. Si vous la quittez, c'est
+					perdu.
+				</p>
+				<div class="row">
+					<button class="btn danger" id="ldGo">Quitter sans enregistrer</button
+					><button class="btn primary" id="ldStay" autofocus>Rester sur la page</button>
+				</div>
+			</dialog>
+		</main>
+
+		<script>
+			/* ---------- Données fictives ---------- */
+			const L = (name, state = 'ok', info = '') => ({ name, state, info });
+			const G = (name, kids) => ({ name, kids });
+			const DATA = {
+				voile: () =>
+					G('Mon établissement', [
+						G('Bateaux', [
+							G('Optimist', [
+								G('Optimist 01', [L('Coque'), L('Voile'), L('Gouvernail')]),
+								G('Optimist 02', [
+									L('Coque'),
+									L('Voile', 'due', 'contrôle 03/2027'),
+									L('Gouvernail')
+								]),
+								G('Optimist 03', [L('Coque', 'late', 'révision 11/2026'), L('Voile')])
+							]),
+							G('Catamarans', [
+								G('Hobie 16 n°1', [
+									L('Coque bâbord'),
+									L('Coque tribord'),
+									L('Grand-voile'),
+									L('Trampoline', 'due', 'usure')
+								]),
+								G('Dart 18 n°2', [
+									L('Coque bâbord'),
+									L('Coque tribord'),
+									L('Grand-voile', 'repair', 'déchirure')
+								])
+							]),
+							G('Kayaks', [G('Kayak 01', [L('Kayak'), L('Pagaie')]), L('Kayak 02'), L('Kayak 03')])
+						]),
+						G('Moteurs et remorques', [
+							G('Bateaux de sécurité', [
+								G('Semi-rigide', [
+									L('Coque'),
+									L('Moteur 40 cv', 'due', 'révision 02/2027'),
+									L('Réservoir')
+								])
+							]),
+							G('Remorques', [
+								G('Remorque Optimist', [
+									L('Châssis', 'late', 'contrôle 09/2026'),
+									L('Roue de secours')
+								])
+							])
+						]),
+						G('Sécurité', [
+							G('Gilets', [
+								L('Gilets enfants ×12', 'due', 'inspection 04/2027'),
+								L('Gilets adultes ×8')
+							]),
+							G('Extincteurs', [L('Extincteur CO₂ ×2', 'late', 'échu 10/2026')])
+						])
+					]),
+				foot: () =>
+					G('Mon établissement', [
+						G('Terrains et installations', [
+							G('Terrains', [
+								G('Terrain synthétique A', [
+									L('But gauche'),
+									L('But droit'),
+									L('Filets', 'due', 'usure')
+								]),
+								G('Terrain B', [L('But gauche'), L('But droit')])
+							]),
+							G('Éclairage', [
+								G('Mâts terrain A', [L('Projecteurs ×8', 'late', 'contrôle 10/2026')])
+							])
+						]),
+						G('Entraînement', [
+							G('Ballons', [
+								G('Sac U13', [L('Ballons ×10'), L('Pompe')]),
+								L('Ballons de match ×6')
+							]),
+							G('Chasubles et plots', [
+								L('Chasubles ×20'),
+								L('Plots ×40'),
+								L('Échelles de rythme ×4')
+							])
+						]),
+						G('Tenues', [
+							G('Maillots', [
+								G('Jeu seniors', [L('Maillots ×16'), L('Shorts ×16'), L('Chaussettes ×16')]),
+								G('Jeu U13', [L('Maillots ×14')])
+							])
+						]),
+						G('Véhicules', [
+							G('Minibus', [
+								G('Minibus 9 places', [
+									L('Véhicule', 'due', 'contrôle technique 05/2027'),
+									L('Galerie de toit')
+								])
+							])
+						])
+					]),
+				tt: () =>
+					G('Mon établissement', [
+						G('Tables', [
+							G('Compétition', [
+								G('Table n°1', [L('Plateau'), L('Pieds'), L('Filet')]),
+								G('Table n°2', [L('Plateau', 'repair', 'bord écaillé'), L('Pieds'), L('Filet')])
+							]),
+							G('Entraînement', [
+								G('Table n°3', [L('Plateau'), L('Pieds'), L('Filet', 'due', 'usure')])
+							])
+						]),
+						G('Entraînement', [
+							G('Robots', [G('Robot n°1', [L('Robot'), L('Panier'), L('Télécommande')])]),
+							G('Paniers de balles', [L('Balles ×200'), L('Balles ×200')])
+						]),
+						G('Arbitrage', [
+							G('Marqueurs', [G('Marqueur n°1', [L('Tableau'), L('Support')]), L('Marqueur n°2')]),
+							G('Barrières', [L('Barrières ×10', 'due', 'peinture')])
+						])
+					])
+			};
+			/* Les mêmes mots pour toutes les associations */
+			const LV = ['Établissement', 'Famille', 'Parc', 'Ensemble', 'Équipement'];
+			const PL = ['', 'Familles', 'Parcs', 'Ensembles', 'Équipements'];
+			const STATE = {
+				ok: 'En service',
+				due: 'À contrôler',
+				late: 'En retard',
+				repair: 'En réparation'
+			};
+			/* Un parent valide : un équipement va sous un parc ou sous un ensemble, le reste un niveau au-dessus */
+			const parentTypes = (t) => (t === 4 ? [2, 3] : t >= 2 ? [t - 1] : []);
+
+			/* ---------- État ---------- */
+			const W = 200,
+				H = 48,
+				GAPY = 10,
+				COLW = 250,
+				TOP = 34;
+			const q = new URLSearchParams(location.search);
+			let vocab = DATA[q.get('vocab')] ? q.get('vocab') : 'voile';
+			let mode = q.get('mode') === 'edit' ? 'edit' : 'view';
+			let root,
+				byId,
+				open,
+				selected = null,
+				filter = false,
+				pos = {};
+			const $ = (s) => document.querySelector(s);
+			const narrow = matchMedia('(max-width: 760px)');
+			const forced = q.get('w');
+			if (forced)
+				((document.documentElement.style.maxWidth = forced + 'px'),
+					(document.documentElement.style.margin = '0 auto'));
+			const isNarrow = () => narrow.matches || !!forced;
+
+			function init() {
+				root = DATA[vocab]();
+				byId = {};
+				let n = 0;
+				const walk = (node, depth, parent) => {
+					node.id = ++n;
+					node.t = node.kids ? depth : 4;
+					node.parent = parent;
+					node.orig = parent;
+					node.kids = node.kids || [];
+					byId[node.id] = node;
+					node.kids.forEach((k) => walk(k, depth + 1, node));
+				};
+				walk(root, 0, null);
+				setDepth(3);
+				selected = null;
+			}
+			const all = () => Object.values(byId);
+			function setDepth(d) {
+				open = new Set(
+					all()
+						.filter((n) => n.t < d && n.kids.length)
+						.map((n) => n.id)
+				);
+			}
+			const leaves = (n) => (n.t === 4 ? [n] : n.kids.flatMap(leaves));
+			const alertOf = (n) => (n.t === 4 ? n.state !== 'ok' : n.kids.some(alertOf));
+			const shown = (n) => (open.has(n.id) ? n.kids.filter((k) => !filter || alertOf(k)) : []);
+			const catOf = (n) => {
+				while (n.t > 1) n = n.parent;
+				return n;
+			};
+			const pathOf = (n) => {
+				const p = [];
+				while (n && n.t > 0) {
+					p.unshift(n.name);
+					n = n.parent;
+				}
+				return p.join(' › ');
+			};
+			const moved = () => all().filter((n) => n.parent !== n.orig);
+
+			/* ---------- Sortie de page ---------- */
+			let after = null;
+			function leaveTo(go) {
+				if (!moved().length) return go();
+				after = go;
+				$('#leaveDlg').showModal();
+			}
+			$('#ldStay').onclick = () => $('#leaveDlg').close();
+			$('#ldGo').onclick = () => {
+				$('#leaveDlg').close();
+				all().forEach((n) => (n.orig = n.parent));
+				const g = after;
+				after = null;
+				render();
+				g && g();
+			};
+			addEventListener('beforeunload', (e) => {
+				if (moved().length) e.preventDefault();
+			});
+
+			/* ---------- Dessin ---------- */
+			function layout() {
+				let y = TOP;
+				pos = {};
+				const walk = (n) => {
+					const kids = shown(n);
+					if (!kids.length) {
+						pos[n.id] = { x: n.t * COLW, y };
+						y += H + GAPY;
+						return;
+					}
+					kids.forEach(walk);
+					pos[n.id] = {
+						x: n.t * COLW,
+						y: (pos[kids[0].id].y + pos[kids[kids.length - 1].id].y) / 2
+					};
+				};
+				walk(root);
+				return y;
+			}
+			const sub = (n) => {
+				const mv = n.parent !== n.orig ? `<b class="b-due">déplacé</b> · ` : '';
+				if (n.t === 4)
+					return `${mv}<i class="dot b-${n.state}"></i>${STATE[n.state]}${n.info ? ' · ' + n.info : ''}`;
+				const ls = leaves(n),
+					late = ls.filter((l) => l.state === 'late' || l.state === 'repair').length,
+					due = ls.filter((l) => l.state === 'due').length;
+				let s = `${mv}${ls.length} équipement${ls.length > 1 ? 's' : ''}`;
+				if (late) s += ` · <span class="b-late">${late} en retard</span>`;
+				else if (due) s += ` · <span class="b-due">${due} à voir</span>`;
+				return s;
+			};
+			function render() {
+				const wide = !isNarrow();
+				$('#viewport').classList.toggle('edit', mode === 'edit');
+				if (wide) renderGraph();
+				else renderOutline();
+				$('#depths').innerHTML = [1, 2, 3, 4]
+					.map((d) => `<button data-d="${d + 1}" aria-pressed="false">${PL[d]}</button>`)
+					.join('');
+				document
+					.querySelectorAll('#modes button')
+					.forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === mode));
+				$('#modes').classList.toggle('edit', mode === 'edit');
+				$('#legendEdit').innerHTML =
+					mode === 'edit'
+						? wide
+							? `· <b>Glisser</b> un parc, un ensemble ou un équipement sur son nouveau parent`
+							: `· Touchez un élément, puis « Déplacer vers… »`
+						: '';
+				$('#banner').innerHTML =
+					mode === 'edit'
+						? `<div class="banner"><b>Mode réorganisation.</b> Ce qui bouge devient <b>jaune</b> et reste à enregistrer : rien n'est écrit avant « Appliquer ». Un équipement se range sous un parc ou un ensemble, un ensemble sous un parc, un parc sous une famille.</div>`
+						: '';
+				const c = moved().length;
+				$('#sticky').className = 'sticky' + (mode === 'edit' && c ? ' on' : '');
+				$('#sticky').innerHTML = c
+					? `<span><b>${c}</b> modification${c > 1 ? 's' : ''} non enregistrée${c > 1 ? 's' : ''}</span><button class="btn primary" id="apply2">Appliquer</button>`
+					: '';
+				side();
+			}
+			function renderGraph() {
+				const h = layout();
+				const cv = $('#canvas');
+				cv.className = 'canvas' + (mode === 'edit' ? ' edit' : '');
+				cv.style.width = 4 * COLW + W + 'px';
+				cv.style.height = h + 'px';
+				let html = '',
+					paths = '';
+				for (const d of [0, 1, 2, 3, 4])
+					html += `<div class="col" style="left:${d * COLW}px">${d === 0 ? LV[0] : PL[d]}</div>`;
+				const draw = (n) => {
+					const p = pos[n.id];
+					shown(n).forEach((k) => {
+						const c = pos[k.id],
+							x1 = p.x + W,
+							y1 = p.y + H / 2,
+							x2 = c.x,
+							y2 = c.y + H / 2,
+							mx = (x1 + x2) / 2;
+						paths += `<path d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
+						draw(k);
+					});
+					const dragable = mode === 'edit' && n.t >= 2;
+					html += `<div class="node${dragable ? ' drag' : ''}${n === selected ? ' selected' : ''}${n.parent !== n.orig ? ' moved' : ''}" data-id="${n.id}" style="--c:var(--l${n.t});left:${p.x}px;top:${p.y}px">
+						<button class="sel" aria-label="${LV[n.t]} ${n.name}"><span class="n">${n.name}</span><span class="s">${sub(n)}</span></button>
+						${n.kids.length ? `<button class="tg" aria-expanded="${open.has(n.id)}" aria-label="${open.has(n.id) ? 'Replier' : 'Déplier'} ${n.name}">${open.has(n.id) ? '⌄' : '›'}</button>` : ''}</div>`;
+				};
+				draw(root);
+				cv.innerHTML = `<svg width="${4 * COLW + W}" height="${h}" aria-hidden="true">${paths}</svg>${html}`;
+			}
+			function renderOutline() {
+				const cv = $('#canvas');
+				cv.className = 'outline';
+				cv.style.width = cv.style.height = '';
+				let html = '';
+				const walk = (n, lvl) => {
+					html += `<div style="margin-left:${lvl * 14}px"><div class="orow${n === selected ? ' selected' : ''}${n.parent !== n.orig ? ' moved' : ''}" data-id="${n.id}" style="--c:var(--l${n.t})">
+						<button class="sel" aria-label="${LV[n.t]} ${n.name}"><span class="kind" style="font-size:11px">${LV[n.t]}</span><span class="n">${n.name}</span><span class="s">${sub(n)}</span></button>
+						${n.kids.length ? `<button class="tg" aria-expanded="${open.has(n.id)}" aria-label="${open.has(n.id) ? 'Replier' : 'Déplier'} ${n.name}">${open.has(n.id) ? '⌄' : '›'}</button>` : ''}</div>`;
+					if (n === selected) html += `<div class="inline">${detail(n)}</div>`;
+					html += '</div>';
+					shown(n).forEach((k) => walk(k, lvl + 1));
+				};
+				walk(root, 0);
+				cv.innerHTML = html;
+			}
+
+			/* ---------- Panneau ---------- */
+			function detail(s) {
+				const ls = leaves(s),
+					val = ls.length * 412,
+					net = Math.round(val * 0.46);
+				let h = `<span class="kind">${LV[s.t]}</span><h2 style="margin:.1rem 0">${s.name}</h2><p class="muted" style="margin:0">${pathOf(s.parent) || 'Racine'}</p>
+				<dl><dt>Équipements</dt><dd>${ls.length}</dd><dt>Valeur d'achat</dt><dd>${val.toLocaleString('fr-FR')} €</dd><dt>Valeur nette (indicatif)</dt><dd>${net.toLocaleString('fr-FR')} €</dd><dt>À faire</dt><dd>${ls.filter((l) => l.state !== 'ok').length}</dd></dl>`;
+				if (s.t >= 1) {
+					const base =
+						s.t === 4 || s.t === 3
+							? `/inventaire/${s.id}`
+							: s.t === 2
+								? `/inventaire/classement/flotte/${s.id}`
+								: `/inventaire/classement/categorie/${s.id}`;
+					h += `<div class="acts"><a class="btn" href="#" data-go="${base}">Ouvrir la fiche</a><a class="btn" href="#" data-go="${s.t >= 3 ? base + '/modifier' : base + ' (renommer)'}">Modifier</a>${s.t === 2 || s.t === 3 ? `<a class="btn" href="#" data-go="/inventaire/nouveau?parent=${s.id}">Ajouter un équipement ici</a>` : ''}</div>`;
+				}
+				if (mode === 'edit' && s.t >= 2) {
+					const types = parentTypes(s.t);
+					const targets = all().filter((n) => types.includes(n.t) && n !== s.parent);
+					h += `<label for="mv" style="font-weight:600">Déplacer vers…</label><div style="display:flex;gap:.4rem;margin-top:.3rem"><select id="mv" style="flex:1;min-width:0">${targets.map((t) => `<option value="${t.id}">${pathOf(t)}</option>`).join('')}</select><button class="btn" id="mvgo">Déplacer</button></div>`;
+				}
+				return h;
+			}
+			function side() {
+				const s = selected,
+					ch = moved();
+				let h = '';
+				if (!isNarrow()) {
+					h += '<div class="card">';
+					h += s
+						? detail(s)
+						: `<h2>Aucun élément choisi</h2><p class="muted" style="margin:0">Cliquez sur un élément du graphe pour voir ses chiffres, ouvrir sa fiche ou la modifier${mode === 'edit' ? ', ou le déplacer sans souris' : ''}.</p>`;
+					h += '</div>';
+				}
+				if (mode === 'edit') {
+					h += `<div class="card"><h2>Modifications en attente (${ch.length})</h2>`;
+					if (!ch.length)
+						h += `<p class="muted" style="margin:0">Aucune. Déposez un élément sur son nouveau parent.</p>`;
+					else {
+						h +=
+							'<ul class="chg">' +
+							ch
+								.map((n) => {
+									const cat = catOf(n.orig) !== catOf(n.parent),
+										cnt = leaves(n).length;
+									return `<li><button data-undo="${n.id}">Annuler</button><b>${n.name}</b><small>${n.orig.name} → ${n.parent.name}</small>${cat ? `<small class="b-due">⚠ change de famille : ${catOf(n.orig).name} → ${catOf(n.parent).name} (${cnt} équipement${cnt > 1 ? 's' : ''})</small>` : ''}</li>`;
+								})
+								.join('') +
+							'</ul>';
+						h += `<p class="muted" style="font-size:13px;margin:.25rem 0">Valeurs d'achat, amortissements indicatifs, photos et étiquettes QR ne changent pas. Le déplacement est inscrit au journal.</p>`;
+					}
+					h += `<div style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn primary" id="apply" ${ch.length ? '' : 'disabled'}>Appliquer</button><button class="btn" id="cancel" ${ch.length ? '' : 'disabled'}>Tout annuler</button></div></div>`;
+				}
+				$('#side').innerHTML = h;
+			}
+
+			/* ---------- Actions ---------- */
+			function toast(t) {
+				const e = document.createElement('div');
+				e.className = 'toast';
+				e.setAttribute('role', 'status');
+				e.textContent = t;
+				document.body.append(e);
+				setTimeout(() => e.remove(), 3200);
+			}
+			function move(n, to) {
+				n.parent.kids = n.parent.kids.filter((k) => k !== n);
+				to.kids.push(n);
+				n.parent = to;
+				open.add(to.id);
+				selected = n;
+				render();
+			}
+			const applyAll = () => {
+				const c = moved().length;
+				all().forEach((n) => (n.orig = n.parent));
+				render();
+				toast(
+					`${c} modification${c > 1 ? 's' : ''} appliquée${c > 1 ? 's' : ''} (maquette : rien n'est enregistré)`
+				);
+			};
+			document.addEventListener('click', (e) => {
+				if (justDragged) {
+					justDragged = false;
+					return;
+				}
+				const t = e.target;
+				const go = t.closest('[data-go]');
+				if (go) {
+					e.preventDefault();
+					return leaveTo(() => toast(`Dans l'appli : ouvre ${go.dataset.go}`));
+				}
+				const node = t.closest('.node, .orow');
+				if (t.closest('.tg')) {
+					const id = +node.dataset.id;
+					open.has(id) ? open.delete(id) : open.add(id);
+					return render();
+				}
+				if (t.closest('.sel')) {
+					const n = byId[+node.dataset.id];
+					selected = selected === n && isNarrow() ? null : n;
+					return render();
+				}
+				if (t.dataset.m) {
+					mode = t.dataset.m;
+					return render();
+				}
+				if (t.dataset.d) {
+					setDepth(+t.dataset.d);
+					return render();
+				}
+				if (t.dataset.undo) {
+					const n = byId[+t.dataset.undo];
+					return move(n, n.orig);
+				}
+				if (t.id === 'mvgo') return move(selected, byId[+$('#mv').value]);
+				if (t.id === 'cancel') return moved().forEach((n) => move(n, n.orig));
+				if (t.id === 'apply' || t.id === 'apply2') applyAll();
+			});
+			$('#onlyAlert').addEventListener('change', (e) => {
+				filter = e.target.checked;
+				render();
+			});
+			$('#vocab').addEventListener('change', (e) => {
+				const next = e.target.value;
+				const swap = () => {
+					vocab = next;
+					init();
+					render();
+				};
+				if (moved().length) {
+					e.target.value = vocab;
+					return leaveTo(() => {
+						vocab = next;
+						$('#vocab').value = next;
+						init();
+						render();
+					});
+				}
+				swap();
+			});
+			narrow.addEventListener('change', render);
+
+			/* ---------- Glisser-déposer (souris, tactile, stylet) ---------- */
+			let drag = null,
+				justDragged = false;
+			document.addEventListener('pointerdown', (e) => {
+				if (mode !== 'edit' || e.button) return;
+				const el = e.target.closest('.node.drag .sel');
+				if (!el) return;
+				drag = { n: byId[+el.closest('.node').dataset.id], x: e.clientX, y: e.clientY, on: false };
+			});
+			document.addEventListener('pointermove', (e) => {
+				if (!drag) return;
+				if (!drag.on) {
+					if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+					drag.on = true;
+					const cv = $('#canvas');
+					cv.classList.add('dragging');
+					cv.querySelectorAll('.node').forEach((el) => {
+						const n = byId[+el.dataset.id];
+						el.classList.toggle(
+							'target',
+							parentTypes(drag.n.t).includes(n.t) && n !== drag.n.parent
+						);
+						el.classList.toggle('src', n === drag.n);
+					});
+					drag.g = document.createElement('div');
+					drag.g.className = 'ghost';
+					drag.g.textContent = `${LV[drag.n.t]} · ${drag.n.name}`;
+					document.body.append(drag.g);
+				}
+				drag.g.style.left = e.clientX + 'px';
+				drag.g.style.top = e.clientY + 'px';
+				const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.node.target');
+				document.querySelectorAll('.node.over').forEach((x) => x.classList.remove('over'));
+				over?.classList.add('over');
+				const vp = $('#viewport').getBoundingClientRect();
+				if (e.clientY > vp.bottom - 40) $('#viewport').scrollBy(0, 14);
+				if (e.clientY < vp.top + 40) $('#viewport').scrollBy(0, -14);
+			});
+			document.addEventListener('pointerup', (e) => {
+				if (!drag) return;
+				const d = drag;
+				drag = null;
+				if (!d.on) return;
+				justDragged = true;
+				setTimeout(() => (justDragged = false), 0);
+				d.g.remove();
+				const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.node.target');
+				$('#canvas').classList.remove('dragging');
+				if (over) move(d.n, byId[+over.dataset.id]);
+				else {
+					render();
+					toast(`Déposez sur un parent du niveau juste au-dessus`);
+				}
+			});
+
+			$('#vocab').value = vocab;
+			init();
+			render();
+		</script>
+	</body>
+</html>

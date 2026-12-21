@@ -3,18 +3,19 @@
 Rien n'est développé. Ouvrir [index.html](index.html) dans un navigateur (aucun serveur nécessaire). La barre noire du
 haut permet de **voir comme** une autre personne et de passer d'une maquette à l'autre. Noms et chiffres fictifs.
 
-| Fichier                                          | Ce qu'il montre                                                         |
-| ------------------------------------------------ | ----------------------------------------------------------------------- |
-| [index.html](index.html)                         | L'accueil (pour tous) : raccourcis, applications, « à faire pour vous » |
-| [application.html](application.html)             | Le cadre d'une application : sélecteur, onglets, actions, fil d'Ariane  |
-| [acces.html](acces.html)                         | Donner des accès à une personne : modèles de départ, tableau, aperçu    |
-| [mobile.html](mobile.html)                       | Les mêmes écrans sur téléphone                                          |
-| `application.html?app=banque&tab=3&as=directeur` | Trésorerie, onglet Espèces et chèques (écarts, sorties, chèques)        |
-| `application.html?app=caisse&as=accueil`         | Caisse enregistreuse ; `&tab=3` : comptage des espèces                  |
-| `application.html?app=depenses&search=voile`     | Recherche ; `&year=2025` : exercice clôturé                             |
-| `application.html?app=caisse&tab=1&as=accueil`   | Caisse : journée (`&tab=2` : produits)                                  |
-| `application.html?app=budget&as=chef`            | Budget : synthèse ; `&tab=2&edit=1` : mise à jour du reste prévu        |
-| `application.html?app=materiel&as=salarie`       | Matériel en saisie limitée ; `&fiche=1` : compléter une fiche           |
+| Fichier                                          | Ce qu'il montre                                                                                                                  |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| [index.html](index.html)                         | L'accueil (pour tous) : raccourcis, applications, « à faire pour vous »                                                          |
+| [application.html](application.html)             | Le cadre d'une application : sélecteur, onglets, actions, fil d'Ariane                                                           |
+| [acces.html](acces.html)                         | Donner des accès à une personne : modèles de départ, tableau, aperçu                                                             |
+| [mobile.html](mobile.html)                       | Les mêmes écrans sur téléphone                                                                                                   |
+| `application.html?app=banque&tab=3&as=directeur` | Trésorerie, onglet Espèces et chèques (écarts, sorties, chèques)                                                                 |
+| `application.html?app=caisse&as=accueil`         | Caisse enregistreuse ; `&tab=3` : comptage des espèces                                                                           |
+| `application.html?app=depenses&search=voile`     | Recherche ; `&year=2025` : exercice clôturé                                                                                      |
+| `application.html?app=caisse&tab=1&as=accueil`   | Caisse : journée (`&tab=2` : produits)                                                                                           |
+| `application.html?app=budget&as=chef`            | Budget : synthèse ; `&tab=2&edit=1` : mise à jour du reste prévu                                                                 |
+| `application.html?app=materiel&as=salarie`       | Matériel en saisie limitée ; `&fiche=1` : compléter une fiche                                                                    |
+| [inventaire-graphe.html](inventaire-graphe.html) | Inventaire en graphe ; `?mode=edit` : glisser-déposer ; `?vocab=foot` ou `tt` : autre association ; `?w=390` : largeur téléphone |
 
 ## Décisions prises (2026-12-15)
 
@@ -32,6 +33,18 @@ haut permet de **voir comme** une autre personne et de passer d'une maquette à 
   le directeur justifie les écarts et affecte les sorties d'espèces dans _Trésorerie > Espèces et chèques_, avec le
   reste des mouvements sans pièce (même geste que le rapprochement bancaire, voir principe 2 de
   [parcours-cibles.md](../parcours-cibles.md)).
+
+## Inventaire en graphe (2026-12-21)
+
+- **Mêmes mots pour toutes les associations** : Établissement > Famille > Parc > Ensemble > Équipement (voile, football,
+  tennis de table…). « Catégorie » et « Flotte » sont abandonnés à l'affichage ; « Famille » évite la confusion avec les
+  catégories d'âge d'un club de sport.
+- Un équipement peut se ranger **directement sous un parc**, sans ensemble.
+- Étape 1 : consulter (arbre, fiches, modification d'une fiche) ; étape 2 : réorganiser, sur un écran à part.
+- Un déplacement n'a pas de confirmation propre : ce qui bouge est coloré tant qu'il n'est pas appliqué.
+- Téléphone : l'arbre devient un plan indenté ; on déplace par « Déplacer vers… », sans glisser.
+- Quitter la page avec des modifications non enregistrées demande confirmation (réalisé dans l'appli pour tous les
+  formulaires, voir `docs/journeys.md`).
 
 ## Principes
 

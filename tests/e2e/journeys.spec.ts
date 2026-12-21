@@ -53,6 +53,10 @@ async function choose(name: string | RegExp, option: string) {
 
 test.beforeAll(async ({ browser }) => {
 	page = await (await browser.newContext()).newPage();
+	// The browser's own question about unsaved input must not stop a journey from moving on
+	page.on('dialog', (dialog) =>
+		dialog.type() === 'beforeunload' ? dialog.accept() : dialog.dismiss()
+	);
 	// A value typed before hydration would be wiped by it
 	const goto = page.goto.bind(page);
 	page.goto = async (url, options) => {
@@ -378,6 +382,26 @@ test('edits the profile', async () => {
 	await field(/^Confirmez/).fill(password);
 	await button('Changer le mot de passe').click();
 	await expect(page.getByRole('status')).toContainText('Mot de passe modifié');
+});
+
+test('warns before leaving a form with unsaved input', async () => {
+	await page.goto('/profil');
+	await field(/^Nom et prénom/).fill('Alex Dupont');
+	await page.getByRole('link', { name: 'À faire' }).click();
+	const warning = page.getByRole('dialog', { name: 'Modifications non enregistrées' });
+	await expect(warning).toBeVisible();
+	await accessible();
+	await warning.getByRole('button', { name: 'Rester sur la page' }).click();
+	await expect(page).toHaveURL(/\/profil/);
+	await expect(field(/^Nom et prénom/)).toHaveValue('Alex Dupont');
+	await page.getByRole('link', { name: 'À faire' }).click();
+	await warning.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
+	await expect(page).toHaveURL(/\/$/);
+	// Nothing typed, nothing asked
+	await page.goto('/profil');
+	await page.getByRole('link', { name: 'À faire' }).click();
+	await expect(page).toHaveURL(/\/$/);
+	await expect(warning).toBeHidden();
 });
 
 test('takes over expenses from a CSV export', async () => {

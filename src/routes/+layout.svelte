@@ -6,6 +6,7 @@
 	import { goBackTo, trackPages } from '#lib/components/back';
 	import { rowLink } from '#lib/components/rows';
 	import QueueBanner from '#lib/components/QueueBanner.svelte';
+	import UnsavedGuard from '#lib/components/UnsavedGuard.svelte';
 	import Toasts from '#lib/components/ui/Toasts.svelte';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import { appOf, currentTab } from '#lib/domain/apps';
@@ -65,6 +66,7 @@
 </script>
 
 <Toasts />
+<UnsavedGuard />
 
 <svelte:document
 	onvisibilitychange={refreshCounters}

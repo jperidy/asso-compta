@@ -227,6 +227,10 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Acompte sur un devis** (devis émis > Acomptes) : l’argent reçu avant la facture est gardé en avance client (4191). Quand le devis devient facture, l’acompte est imputé sur la facture (OD : 4191 / 411) et devient l’un de ses règlements ; le reste à payer se règle ensuite normalement. Le rapprochement bancaire d’un acompte n’est pas encore proposé.
 
+## Saisie non enregistrée
+
+Tout formulaire du composant `Form` compare son contenu à celui de l'ouverture (`components/unsaved.ts`). Si la personne a saisi quelque chose et le quitte sans enregistrer, une boîte de dialogue demande « Rester sur la page » ou « Quitter sans enregistrer » (lien interne, retour arrière), et le navigateur pose sa propre question en cas de rechargement, de fermeture de l'onglet ou de changement de site. Retaper l'ancienne valeur annule l'alerte ; un refus du serveur garde la saisie, donc l'alerte. Un champ rempli par le code sans événement de saisie (ligne ajoutée par un bouton) ne déclenche l'alerte qu'à la saisie suivante. Les formulaires de recherche et de filtre (GET) n'ont rien à perdre et ne la déclenchent pas.
+
 ## Brouillons de dépenses
 
 Une pièce reçue sans toutes les informations se garde de côté : sur « Nouvelle dépense », le bouton « Garder en brouillon » enregistre l'objet, le fournisseur saisi, le montant et les fichiers, sans rien comptabiliser. La liste « Dépenses à compléter » (bouton « À compléter » sur les dépenses) propose « Compléter », qui rouvre le formulaire prérempli ; à l'enregistrement, les fichiers suivent la dépense et le brouillon disparaît. Un brouillon se supprime depuis le formulaire repris.

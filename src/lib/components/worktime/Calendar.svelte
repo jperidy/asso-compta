@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
@@ -87,11 +87,9 @@
 
 	/** What has been typed and not saved yet, by field */
 	let edits = $state<Record<string, string>>({});
-	let submitting = false;
 	/** After « Annuler », what a refused save had sent back is dropped too */
 	let dropped = $state(false);
 	const refused = (key: string) => (dropped ? undefined : sent?.[`cell-${key}`]);
-	let leaving = $state(false);
 
 	const days = $derived(
 		new Map(
@@ -183,20 +181,10 @@
 
 	const change = (key: string, value: string) => {
 		edits[key] = value;
-		submitting = false;
-		leaving = false;
 	};
 
 	afterNavigate(() => {
 		edits = {};
-		submitting = false;
-		leaving = false;
-	});
-	beforeNavigate((navigation) => {
-		// A first click elsewhere only warns: nothing typed is lost by surprise
-		if (!changed || submitting || leaving || navigation.willUnload) return;
-		navigation.cancel();
-		leaving = true;
 	});
 
 	const link = (next: View, at: string) =>
@@ -310,7 +298,6 @@
 
 <div
 	onsubmit={() => {
-		submitting = true;
 		dropped = false;
 	}}
 >
@@ -379,11 +366,7 @@
 						</p>
 					{/if}
 					<p class="text-muted text-sm empty:hidden">
-						{#if leaving}
-							<strong class="text-red-800">
-								Saisie non enregistrée : enregistrez, ou cliquez de nouveau pour l’abandonner.
-							</strong>
-						{:else if changed}
+						{#if changed}
 							{changed} case(s) modifiée(s), non enregistrée(s).
 						{/if}
 					</p>

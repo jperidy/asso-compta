@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { goBackTo } from '../back';
 	import { origin } from '../origin';
+	import { markSaved, track } from '../unsaved';
 	import { originParam } from '#lib/domain/navigation';
 	import type { Snippet } from 'svelte';
 
@@ -22,7 +23,8 @@
 	enctype={upload ? 'multipart/form-data' : undefined}
 	class={classes}
 	aria-busy={busy}
-	use:enhance={({ cancel, submitter }) => {
+	use:track
+	use:enhance={({ cancel, submitter, formElement }) => {
 		if (busy) return cancel();
 		busy = true;
 		// Not disabled: the button would lose the keyboard focus
@@ -30,6 +32,8 @@
 		submitter?.setAttribute('aria-disabled', 'true');
 		return async ({ result, update }) => {
 			try {
+				// A refusal keeps what was typed, which stays unsaved
+				if (result.type !== 'failure' && result.type !== 'error') markSaved(formElement);
 				// A task ends on the page it started from, at the same scroll position
 				if (result.type === 'redirect' && goBackTo(result.location)) return;
 				await update({ reset: false });
