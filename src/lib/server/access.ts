@@ -14,6 +14,7 @@ const formPages = [
 	/^\/inventaire\/\d+\/journal\/\d+\/faite$/,
 	/^\/inventaire\/(nouveau|etiquettes|factures|valeurs\/(nouvelle|\d+))$/,
 	/^\/inventaire\/groupe\/\w+\/associer$/,
+	/^\/inventaire\/graphe\/reorganiser$/,
 	/^\/inventaire\/valeurs\/rapprochement$/,
 	/^\/inventaire\/\d+\/(modifier|photo|documents|rattacher|elements|journal\/\w+)$/,
 	/^\/inventaire\/classement\/(categorie|flotte)\/\w+$/,

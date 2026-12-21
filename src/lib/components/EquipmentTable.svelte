@@ -15,7 +15,7 @@
 	const tones = { IN_SERVICE: 'good', OUT_OF_SERVICE: 'warning', DISPOSED: 'neutral' } as const;
 	const columns = $derived([
 		'Matériel',
-		...(classed ? ['Catégorie'] : []),
+		...(classed ? ['Famille'] : []),
 		'État',
 		'Acquis le',
 		'Valeur d’achat',

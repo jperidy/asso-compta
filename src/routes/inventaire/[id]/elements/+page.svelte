@@ -18,7 +18,7 @@
 			equipment={data.free}
 			selected={[]}
 			legend="Fiches à rattacher à {item.name}"
-			hint="Elles prennent la catégorie et la flotte de cet objet."
+			hint="Elles prennent la famille et le parc de cet objet."
 		/>
 		<div class={actions}>
 			<Button>Rattacher</Button>

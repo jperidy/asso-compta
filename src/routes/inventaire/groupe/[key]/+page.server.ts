@@ -8,7 +8,7 @@ async function named(key: string) {
 	for (const category of await classification()) {
 		if (key === `n${category.id}`) {
 			return {
-				name: `${category.name} : autres, sans flotte`,
+				name: `${category.name} : autres, sans parc`,
 				category: { id: category.id, name: category.name }
 			};
 		}
@@ -16,7 +16,7 @@ async function named(key: string) {
 		const fleet = category.fleets.find((each) => key === `f${each.id}`);
 		if (fleet) return { name: fleet.name, category: { id: category.id, name: category.name } };
 	}
-	error(404, 'Catégorie ou flotte introuvable.');
+	error(404, 'Famille ou parc introuvable.');
 }
 
 export const load = async ({ params }) => {

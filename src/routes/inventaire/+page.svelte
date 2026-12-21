@@ -64,11 +64,11 @@
 		/>
 	</div>
 
-	<Card title="Par catégorie et flotte">
+	<Card title="Par famille et parc">
 		<DataTable
-			caption="Matériel par catégorie et flotte"
+			caption="Matériel par famille et parc"
 			columns={[
-				'Catégorie ou flotte',
+				'Famille ou parc',
 				'Fiches',
 				'Valeur d’achat',
 				'Valeur actuelle',
@@ -76,14 +76,14 @@
 				'À faire'
 			]}
 			rows={data.rows}
-			empty="Aucune catégorie : classez le matériel pour le voir ici."
+			empty="Aucune famille : classez le matériel pour le voir ici."
 		>
 			{#snippet cells(row)}
 				<td>
 					<a href="/inventaire/groupe/{row.key}" class={row.fleet ? 'sm:pl-6' : 'font-semibold'}>
 						{row.name}
 					</a>
-					{#if row.fleet}<span class="sr-only"> (flotte)</span>{/if}
+					{#if row.fleet}<span class="sr-only"> (parc)</span>{/if}
 				</td>
 				<td class="text-right">
 					{row.objects}
@@ -166,7 +166,7 @@
 
 <Card title="Gérer l’inventaire">
 	<div class={actions}>
-		<Button href="/inventaire/classement" variant="secondary">Catégories et flottes</Button>
+		<Button href="/inventaire/classement" variant="secondary">Familles et parcs</Button>
 		<Button href="/inventaire/valeurs" variant="secondary">Valeurs et amortissements</Button>
 		{#if isAdmin(data.user)}
 			<Button href="/inventaire/import" variant="secondary">Importer</Button>

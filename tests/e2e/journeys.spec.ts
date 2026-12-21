@@ -794,14 +794,14 @@ test('takes over a past year, groups sales and compares the treasury years', asy
 test('keeps an inventory of equipment', async () => {
 	test.setTimeout(90_000);
 	await page.goto('/inventaire/classement');
-	await page.getByRole('link', { name: 'Nouvelle catégorie' }).click();
+	await page.getByRole('link', { name: 'Nouvelle famille' }).click();
 	await field(/^Nom/).fill('Dériveurs');
 	await button('Enregistrer').click();
-	await page.getByRole('link', { name: 'Nouvelle flotte dans Dériveurs' }).click();
+	await page.getByRole('link', { name: 'Nouveau parc dans Dériveurs' }).click();
 	await field(/^Nom/).fill('Flotte école');
 	await accessible();
 	await button('Enregistrer').click();
-	await expect(page.getByRole('status')).toContainText('Flotte créée');
+	await expect(page.getByRole('status')).toContainText('Parc créé');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Associer du matériel');
 	await page.getByRole('link', { name: 'Annuler' }).click();
 	await page.goto('/inventaire/classement');
@@ -811,7 +811,7 @@ test('keeps an inventory of equipment', async () => {
 	await accessible();
 	await page.getByRole('link', { name: 'Ajouter du matériel' }).click();
 	await field(/^Nom \(facultatif\)/).fill('Coque d’école');
-	await field(/^Catégorie ou flotte/).selectOption({ label: 'Dériveurs · Flotte école' });
+	await field(/^Famille ou parc/).selectOption({ label: 'Dériveurs · Flotte école' });
 	await field(/^Date d’acquisition/).fill('2026-04-01');
 	await field(/^Nombre d’articles/).fill('2');
 	await expect(page.getByRole('radio', { name: /^Une fiche pour chacun/ })).toBeChecked();
@@ -936,7 +936,7 @@ test('keeps an inventory of equipment', async () => {
 		name: 'materiel.csv',
 		mimeType: 'text/csv',
 		buffer: Buffer.from(
-			'Référence;Désignation;Catégorie;Flotte;Fait partie de;Quantité;État;Numéro de série;Emplacement;Date d’acquisition;Échéance;Observations\n' +
+			'Référence;Désignation;Famille;Parc;Fait partie de;Quantité;État;Numéro de série;Emplacement;Date d’acquisition;Échéance;Observations\n' +
 				'EQ-1;Radeau;Sécurité;;;1;En service;;;;01/01/2026;'
 		)
 	});
@@ -1897,6 +1897,70 @@ test('explains to an account with no time record where its hours are', async () 
 	await page.goto('/reglages/rappels');
 	await expect(page.getByText('curl -fsS')).toBeVisible();
 	await accessible();
+});
+
+test('shows the inventory as a graph and rearranges it', async () => {
+	test.setTimeout(90_000);
+	await page.goto('/inventaire/classement');
+	await page.getByRole('link', { name: 'Nouveau parc dans Dériveurs' }).click();
+	await field(/^Nom/).fill('Parc course');
+	await button('Enregistrer').click();
+	await page.goto('/inventaire/nouveau');
+	await field(/^Nom \(facultatif\)/).fill('Zodiac de course');
+	await field(/^Famille ou parc/).selectOption({ label: 'Dériveurs · Flotte école' });
+	await field(/^Date d’acquisition/).fill('2026-05-01');
+	await button('Créer', { exact: true }).click();
+	await expect(page.getByRole('status').first()).toContainText('Fiche créée');
+
+	await page.goto('/inventaire/graphe');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inventaire en graphe');
+	await expect(page.getByRole('button', { name: 'Parc Flotte école' })).toBeVisible();
+	await accessible();
+	await page.getByRole('button', { name: 'Équipement Zodiac de course' }).click();
+	await expect(page.getByRole('link', { name: 'Ouvrir la fiche' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /Déplacer/ })).toHaveCount(0);
+
+	await page.getByRole('link', { name: 'Réorganiser' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Réorganiser l’inventaire');
+	await page.getByRole('button', { name: 'Équipement Zodiac de course' }).click();
+	await accessible();
+
+	// Dragging onto a park
+	const zodiac = page.getByRole('button', { name: 'Équipement Zodiac de course' });
+	await zodiac.scrollIntoViewIfNeeded();
+	const from = await zodiac.boundingBox();
+	const to = await page.getByRole('button', { name: 'Parc Parc course' }).boundingBox();
+	await page.mouse.move(from!.x + 20, from!.y + 15);
+	await page.mouse.down();
+	await page.mouse.move(from!.x + 40, from!.y + 30, { steps: 3 });
+	await page.mouse.move(to!.x + 30, to!.y + 15, { steps: 8 });
+	await page.mouse.up();
+	await expect(page.getByRole('heading', { name: 'Modifications en attente (1)' })).toBeVisible();
+	await expect(page.getByText('Flotte école → Parc course')).toBeVisible();
+	await accessible();
+
+	// Moving is undone, then done again through the list, which needs no mouse
+	await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Modifications en attente (0)' })).toBeVisible();
+	await page.getByRole('button', { name: 'Équipement Zodiac de course' }).click();
+	await field('Déplacer vers…').selectOption({ label: 'Dériveurs › Parc course' });
+	await button('Déplacer', { exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Modifications en attente (1)' })).toBeVisible();
+
+	// Leaving with something unapplied asks first
+	await page.getByRole('link', { name: '← Graphe' }).click();
+	const warning = page.getByRole('dialog', { name: 'Modifications non enregistrées' });
+	await expect(warning).toBeVisible();
+	await warning.getByRole('button', { name: 'Rester sur la page' }).click();
+	await expect(page.getByRole('heading', { name: 'Modifications en attente (1)' })).toBeVisible();
+
+	await button('Appliquer').click();
+	await expect(page.getByRole('status')).toContainText('Déplacement enregistré');
+	await expect(page).toHaveURL(/\/inventaire\/graphe$/);
+	await page.goto('/inventaire/graphe');
+	await page.getByRole('button', { name: 'Équipements', exact: true }).click();
+	await page.getByRole('button', { name: 'Équipement Zodiac de course' }).click();
+	await expect(page.getByText('Dériveurs › Parc course')).toBeVisible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { tick } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
-	import { discardUnsaved, hasUnsaved } from './unsaved';
+	import { discardUnsaved, hasUnsaved, resyncUnsaved } from './unsaved';
 
 	let dialog = $state<HTMLDialogElement>();
 	let target = $state<{ url: URL; delta?: number } | null>(null);
@@ -10,13 +11,25 @@
 	// Leaving the site, reloading or closing the tab is the browser's own question (see below)
 	beforeNavigate((navigation) => {
 		if (navigation.willUnload || navigation.type === 'leave' || !hasUnsaved()) return;
-		navigation.cancel();
 		if (!navigation.to) return;
+		// Same page, other anchor: nothing is lost
+		const here = navigation.from?.url;
+		if (
+			here &&
+			navigation.to.url.pathname + navigation.to.url.search === here.pathname + here.search
+		)
+			return;
+		navigation.cancel();
 		target = {
 			url: navigation.to.url,
 			delta: navigation.type === 'popstate' ? navigation.delta : undefined
 		};
 		dialog?.showModal();
+	});
+
+	afterNavigate(async () => {
+		await tick();
+		resyncUnsaved();
 	});
 
 	const leave = () => {

@@ -94,17 +94,17 @@ export const help: { section: string; items: { question: string; steps: string[]
 				]
 			},
 			{
-				question: 'Un bateau a plusieurs éléments, ou fait partie d’une flotte',
+				question: 'Un bateau a plusieurs éléments, ou fait partie d’un parc',
 				steps: [
-					'« Catégories et flottes » : créez la catégorie, puis la flotte.',
-					'Sur la fiche, « Modifier la fiche » : choisissez la catégorie ou la flotte.',
+					'« Familles et parcs » : créez la famille, puis le parc.',
+					'Sur la fiche, « Modifier la fiche » : choisissez la famille ou le parc.',
 					'Cadre « Éléments » : créez ou rattachez voiles, gréement, moteur. « Détacher ou déplacer » se trouve sur l’élément.'
 				]
 			},
 			{
 				question: 'Je veux prévoir un entretien ou un contrôle',
 				steps: [
-					'Menu « Inventaire » (ou la page d’une flotte, ou une fiche) : « Planifier une maintenance ».',
+					'Menu « Inventaire » (ou la page d’un parc, ou une fiche) : « Planifier une maintenance ».',
 					'Indiquez quoi, la date, et cochez le matériel concerné.',
 					'Elle est rappelée 30 jours avant (cloche en haut de l’écran et accueil). Une fois faite : « Fait ».'
 				]

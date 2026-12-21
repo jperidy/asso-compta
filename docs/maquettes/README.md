@@ -34,7 +34,9 @@ haut permet de **voir comme** une autre personne et de passer d'une maquette à 
   reste des mouvements sans pièce (même geste que le rapprochement bancaire, voir principe 2 de
   [parcours-cibles.md](../parcours-cibles.md)).
 
-## Inventaire en graphe (2026-12-21)
+## Inventaire en graphe (2026-12-21, réalisé en v0.1.28)
+
+Réalisé dans l'application : Matériel > Graphe (`/inventaire/graphe`) et `/inventaire/graphe/reorganiser`.
 
 - **Mêmes mots pour toutes les associations** : Établissement > Famille > Parc > Ensemble > Équipement (voile, football,
   tennis de table…). « Catégorie » et « Flotte » sont abandonnés à l'affichage ; « Famille » évite la confusion avec les

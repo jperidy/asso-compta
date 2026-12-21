@@ -11,8 +11,8 @@
 </script>
 
 <PageHeader
-	back={['/inventaire/classement', 'Catégories et flottes']}
-	title={data.fleet ? 'Modifier la flotte' : 'Nouvelle flotte'}
+	back={['/inventaire/classement', 'Familles et parcs']}
+	title={data.fleet ? 'Modifier le parc' : 'Nouveau parc'}
 />
 
 <Card>
@@ -20,13 +20,13 @@
 		<Field
 			label="Nom"
 			name="name"
-			placeholder="Ex. Flotte de l’école de voile"
+			placeholder="Ex. Parc de l’école de voile"
 			value={data.fleet?.name ?? ''}
 			required
 			maxlength={190}
 		/>
 		<Field
-			label="Catégorie"
+			label="Famille"
 			name="categoryId"
 			options={data.categories}
 			value={String(data.categoryId)}
@@ -43,8 +43,8 @@
 	<Card title="Supprimer">
 		<Confirm
 			action="?/delete"
-			label="Supprimer la flotte"
-			explanation="Ses fiches restent dans la catégorie, sans flotte."
+			label="Supprimer le parc"
+			explanation="Ses fiches restent dans la famille, sans parc."
 		/>
 	</Card>
 {/if}

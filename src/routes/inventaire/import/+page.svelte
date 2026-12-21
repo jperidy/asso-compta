@@ -21,8 +21,8 @@
 	<ul class="list-disc pl-5">
 		<li>
 			<a href={download(data.templates.equipment)} download="materiel.csv">Modèle « matériel »</a> : une
-			ligne par fiche. États : En service, Hors service, Sorti du parc. Les catégories et flottes absentes
-			sont créées ; « Fait partie de » reprend la référence de l’objet, dont l’élément suit le classement.
+			ligne par fiche. États : En service, Hors service, Sorti du parc. Les familles et parcs absents
+			sont créés ; « Fait partie de » reprend la référence de l’objet, dont l’élément suit le classement.
 		</li>
 		<li>
 			<a href={download(data.templates.values)} download="valeurs.csv">Modèle « valeurs »</a> : une ligne

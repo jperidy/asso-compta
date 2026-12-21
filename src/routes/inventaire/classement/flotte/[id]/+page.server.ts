@@ -11,7 +11,7 @@ export const load = async ({ params, url }) => {
 	const fleet = categories
 		.flatMap((category) => category.fleets)
 		.find((each) => each.id === existing(params.id));
-	if (!fleet && params.id !== 'nouvelle') error(404, 'Flotte introuvable.');
+	if (!fleet && params.id !== 'nouvelle') error(404, 'Parc introuvable.');
 	return {
 		fleet: fleet ?? null,
 		categoryId: fleet?.categoryId ?? (Number(url.searchParams.get('categorie')) || ''),
@@ -29,13 +29,13 @@ export const actions = {
 			redirectWith(
 				cookies,
 				`/inventaire/groupe/f${fleet.id}/associer`,
-				'Flotte créée : rangez-y le matériel existant.'
+				'Parc créé : rangez-y le matériel existant.'
 			);
 		}
-		redirectWith(cookies, list, 'Flotte enregistrée.');
+		redirectWith(cookies, list, 'Parc enregistré.');
 	}),
 	delete: action(async (_, { params, cookies }) => {
 		await deleteFleet(Number(params.id));
-		redirectWith(cookies, list, 'Flotte supprimée.');
+		redirectWith(cookies, list, 'Parc supprimé.');
 	})
 };

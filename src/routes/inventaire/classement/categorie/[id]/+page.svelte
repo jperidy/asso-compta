@@ -11,8 +11,8 @@
 </script>
 
 <PageHeader
-	back={['/inventaire/classement', 'Catégories et flottes']}
-	title={data.category ? 'Renommer la catégorie' : 'Nouvelle catégorie'}
+	back={['/inventaire/classement', 'Familles et parcs']}
+	title={data.category ? 'Renommer la famille' : 'Nouvelle famille'}
 />
 
 <Card>
@@ -36,8 +36,8 @@
 	<Card title="Supprimer">
 		<Confirm
 			action="?/delete"
-			label="Supprimer la catégorie"
-			explanation="Possible quand elle n’a plus ni fiche ni flotte."
+			label="Supprimer la famille"
+			explanation="Possible quand elle n’a plus ni fiche ni parc."
 		/>
 	</Card>
 {/if}

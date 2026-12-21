@@ -11,11 +11,11 @@
 
 <PageHeader
 	back={['/inventaire', 'Inventaire']}
-	title="Catégories et flottes"
-	description="Une catégorie classe le matériel ; une flotte y réunit des objets semblables."
+	title="Familles et parcs"
+	description="Une famille classe le matériel ; un parc y réunit du matériel semblable."
 >
 	{#if write}
-		<Button href="/inventaire/classement/categorie/nouvelle">Nouvelle catégorie</Button>
+		<Button href="/inventaire/classement/categorie/nouvelle">Nouvelle famille</Button>
 	{/if}
 </PageHeader>
 
@@ -32,7 +32,7 @@
 						{#if write}
 							<a
 								href="/inventaire/classement/flotte/{fleet.id}"
-								aria-label="Modifier la flotte {fleet.name}"
+								aria-label="Modifier le parc {fleet.name}"
 							>
 								Modifier
 							</a>
@@ -46,14 +46,14 @@
 				<Button
 					href="/inventaire/classement/flotte/nouvelle?categorie={category.id}"
 					variant="secondary"
-					aria-label="Nouvelle flotte dans {category.name}"
+					aria-label="Nouveau parc dans {category.name}"
 				>
-					Nouvelle flotte
+					Nouveau parc
 				</Button>
 				<Button
 					href="/inventaire/classement/categorie/{category.id}"
 					variant="secondary"
-					aria-label="Renommer la catégorie {category.name}"
+					aria-label="Renommer la famille {category.name}"
 				>
 					Renommer
 				</Button>
@@ -61,5 +61,5 @@
 		{/if}
 	</Card>
 {:else}
-	<Card><p>Aucune catégorie pour le moment.</p></Card>
+	<Card><p>Aucune famille pour le moment.</p></Card>
 {/each}

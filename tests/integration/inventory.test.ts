@@ -361,6 +361,120 @@ describe('putting existing equipment in a fleet', () => {
 		).rejects.toThrow('au moins');
 		await expect(
 			inventory.classifyEquipment([echo], { categoryId: null, fleetId: 999 })
-		).rejects.toThrow('flotte');
+		).rejects.toThrow('parc');
+	});
+});
+
+describe('rearranging the inventory from the graph', () => {
+	let database: Awaited<ReturnType<typeof freshDatabase>>;
+	beforeAll(async () => {
+		database = await freshDatabase();
+	});
+	afterAll(() => database.dispose());
+
+	const classes = async () => {
+		await inventory.saveCategory('Bateaux');
+		await inventory.saveCategory('Sécurité');
+		let all = await inventory.classification();
+		const boats = all.find((each) => each.name === 'Bateaux')!;
+		await inventory.saveFleet('Optimist', boats.id);
+		await inventory.saveFleet('Kayaks', boats.id);
+		all = await inventory.classification();
+		const fleets = all.find((each) => each.name === 'Bateaux')!.fleets;
+		return {
+			boats,
+			safety: all.find((each) => each.name === 'Sécurité')!,
+			optimist: fleets.find((each) => each.name === 'Optimist')!,
+			kayaks: fleets.find((each) => each.name === 'Kayaks')!
+		};
+	};
+	const boatsAndOptimist = async () => {
+		const boats = (await inventory.classification()).find((each) => each.name === 'Bateaux')!;
+		return { boats, optimist: boats.fleets.find((each) => each.name === 'Optimist')! };
+	};
+	const make = async (name: string, where: { categoryId: number | null; fleetId: number | null }) =>
+		(await inventory.createEquipment({ ...equipment(name), ...where })).ids[0]!;
+	const find = (id: number) => db().equipment.findUniqueOrThrow({ where: { id } });
+
+	it('moves records, a part and a fleet in one go', async () => {
+		const { boats, safety, optimist, kayaks } = await classes();
+		const hull = await make('Coque', { categoryId: boats.id, fleetId: optimist.id });
+		const kayak = await make('Kayak', { categoryId: boats.id, fleetId: kayaks.id });
+		const sail = (await inventory.createEquipment(equipment('Voile'), { parentId: hull })).ids[0]!;
+
+		const count = await inventory.moveInGraph([
+			{ key: `e${kayak}`, to: `e${hull}` },
+			{ key: `e${sail}`, to: `f${kayaks.id}` },
+			{ key: `f${kayaks.id}`, to: `c${safety.id}` }
+		]);
+		expect(count).toBe(3);
+		expect(await find(kayak)).toMatchObject({ parentId: hull, fleetId: optimist.id });
+		expect(await find(sail)).toMatchObject({
+			parentId: null,
+			fleetId: kayaks.id,
+			categoryId: safety.id
+		});
+		const fleet = await db().fleet.findUniqueOrThrow({ where: { id: kayaks.id } });
+		expect(fleet.categoryId).toBe(safety.id);
+	});
+
+	it('takes the parts of a record along, and can leave a record unclassified', async () => {
+		const { boats, optimist } = await boatsAndOptimist();
+		const safety = (await inventory.classification()).find((each) => each.name === 'Sécurité')!;
+		const hull = await make('Coque 2', { categoryId: boats.id, fleetId: optimist.id });
+		const part = (await inventory.createEquipment(equipment('Pièce'), { parentId: hull })).ids[0]!;
+		await inventory.moveInGraph([{ key: `e${hull}`, to: `c${safety.id}` }]);
+		expect(await find(part)).toMatchObject({
+			categoryId: safety.id,
+			fleetId: null,
+			parentId: hull
+		});
+		await inventory.moveInGraph([{ key: `e${hull}`, to: 'sans' }]);
+		expect(await find(part)).toMatchObject({ categoryId: null, fleetId: null });
+	});
+
+	it('orders the steps which depend on each other', async () => {
+		const { boats, optimist } = await boatsAndOptimist();
+		const set = await make('Ensemble', { categoryId: boats.id, fleetId: optimist.id });
+		const part = (await inventory.createEquipment(equipment('Élément'), { parentId: set })).ids[0]!;
+		const other = await make('Autre', { categoryId: boats.id, fleetId: optimist.id });
+		// The set can only go under another record once its part has left: listed the other way round
+		await inventory.moveInGraph([
+			{ key: `e${set}`, to: `e${other}` },
+			{ key: `e${part}`, to: `f${optimist.id}` }
+		]);
+		expect(await find(set)).toMatchObject({ parentId: other });
+		expect(await find(part)).toMatchObject({ parentId: null });
+	});
+
+	it('refuses everything when one step cannot be done', async () => {
+		const { boats, optimist } = await boatsAndOptimist();
+		const a = await make('A', { categoryId: boats.id, fleetId: optimist.id });
+		const b = await make('B', { categoryId: boats.id, fleetId: optimist.id });
+		const c = (await inventory.createEquipment(equipment('C'), { parentId: b })).ids[0]!;
+		await expect(
+			inventory.moveInGraph([
+				{ key: `e${a}`, to: 'sans' },
+				{ key: `e${a}`, to: `e${c}` }
+			])
+		).rejects.toThrow('fait déjà partie');
+		expect(await find(a)).toMatchObject({ fleetId: optimist.id });
+		await expect(inventory.moveInGraph([])).rejects.toThrow('Aucun');
+		await expect(inventory.moveInGraph([{ key: 'f999', to: 'c999' }])).rejects.toThrow();
+	});
+
+	it('refuses a fleet whose name already exists in the target family', async () => {
+		await inventory.saveCategory('Locaux');
+		const locaux = (await inventory.classification()).find(
+			(category) => category.name === 'Locaux'
+		)!;
+		const boats = (await inventory.classification()).find(
+			(category) => category.name === 'Bateaux'
+		)!;
+		await inventory.saveFleet('Optimist', locaux.id);
+		const fleet = boats.fleets.find((each) => each.name === 'Optimist')!;
+		await expect(
+			inventory.moveInGraph([{ key: `f${fleet.id}`, to: `c${locaux.id}` }])
+		).rejects.toThrow('existe déjà');
 	});
 });

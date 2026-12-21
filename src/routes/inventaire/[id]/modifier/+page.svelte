@@ -16,7 +16,7 @@
 <Card>
 	{#if item.parent}
 		<p>
-			Élément de « {item.parent.name} » : sa catégorie et sa flotte sont celles de cet objet.
+			Élément de « {item.parent.name} » : sa famille et son parc sont ceux de cet objet.
 		</p>
 	{/if}
 	<Form action="?/save">

@@ -151,8 +151,8 @@ export function acquisitionYears(dates: string[]) {
 export const equipmentColumns = [
 	'Référence',
 	'Désignation',
-	'Catégorie',
-	'Flotte',
+	'Famille',
+	'Parc',
 	'Fait partie de',
 	'Quantité',
 	'État',
@@ -224,14 +224,14 @@ export function readEquipmentCsv(content: string) {
 		if (!row.Référence || !row.Désignation) {
 			throw new Error(`${where} : la référence et la désignation sont obligatoires.`);
 		}
-		if (row.Flotte && !row.Catégorie && !row['Fait partie de']) {
-			throw new Error(`${where} : une flotte demande une catégorie.`);
+		if (row.Parc && !row.Famille && !row['Fait partie de']) {
+			throw new Error(`${where} : un parc demande une famille.`);
 		}
 		return {
 			reference: fit(row.Référence, where),
 			name: fit(row.Désignation, where, 450),
-			category: fit(row.Catégorie, where),
-			fleet: fit(row.Flotte, where),
+			category: fit(row.Famille, where),
+			fleet: fit(row.Parc, where),
 			parent: fit(row['Fait partie de'], where),
 			quantity: readCount(row.Quantité, 1, where, 1),
 			state: readState(row.État, where),

@@ -18,7 +18,7 @@
 	<FilterForm>
 		<SearchField label="Rechercher" placeholder="Nom, numéro de série…" value={data.search} />
 		<FilterSelect
-			label="Catégorie ou flotte"
+			label="Famille ou parc"
 			name="classement"
 			value={data.choice}
 			options={[['', 'Toutes'], ...data.classes]}

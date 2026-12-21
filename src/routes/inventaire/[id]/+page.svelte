@@ -50,7 +50,7 @@
 	const facts = $derived(
 		[
 			['Numéro d’identification', item.reference],
-			['Catégorie', item.category?.name ?? ''],
+			['Famille', item.category?.name ?? ''],
 			['Type d’élément', item.kind],
 			['Articles dans le lot', item.quantity > 1 ? String(item.quantity) : ''],
 			['Numéro de série', item.serialNumber],
@@ -156,7 +156,7 @@
 			{/if}
 			{#if item.fleet}
 				<p>
-					Flotte <a href="/inventaire/groupe/{classKey(item)}">{item.fleet.name}</a>
+					Parc <a href="/inventaire/groupe/{classKey(item)}">{item.fleet.name}</a>
 				</p>
 			{/if}
 			<dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">

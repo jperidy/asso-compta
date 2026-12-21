@@ -52,7 +52,7 @@ export async function overview(items: Item[], operations: Operation[], today: st
 	const rows = (await classification()).flatMap((category) => {
 		const fleets = category.fleets.map((fleet) => row(`f${fleet.id}`, fleet.name, true));
 		const others = fleets.length
-			? [row(`n${category.id}`, 'Autres, sans flotte', true)].filter((each) => each.objects)
+			? [row(`n${category.id}`, 'Autres, sans parc', true)].filter((each) => each.objects)
 			: [];
 		return [row(`c${category.id}`, category.name, false), ...fleets, ...others];
 	});

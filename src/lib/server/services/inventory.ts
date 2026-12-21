@@ -13,6 +13,7 @@ import {
 	type Invoice
 } from '#lib/domain/inventory';
 import type { readEquipmentCsv, readValueCsv } from '#lib/domain/inventory';
+import type { Move } from '#lib/domain/inventory-graph';
 import { addDays, fiscalYearBounds, today } from '#lib/domain/dates';
 import { randomBytes } from 'node:crypto';
 import { db, type Tx } from '../db';
@@ -207,11 +208,11 @@ type Classification = Pick<EquipmentInput, 'categoryId' | 'fleetId'>;
 async function classify(tx: Tx, { categoryId, fleetId }: Classification) {
 	if (fleetId) {
 		const fleet = await tx.fleet.findUnique({ where: { id: fleetId } });
-		if (!fleet) throw new BusinessError('Cette flotte n’existe plus.');
+		if (!fleet) throw new BusinessError('Ce parc n’existe plus.');
 		return { categoryId: fleet.categoryId, fleetId };
 	}
 	if (categoryId && !(await tx.equipmentCategory.count({ where: { id: categoryId } }))) {
-		throw new BusinessError('Cette catégorie n’existe plus.');
+		throw new BusinessError('Cette famille n’existe plus.');
 	}
 	return { categoryId, fleetId: null };
 }
@@ -259,6 +260,66 @@ export const classifyEquipment = (ids: number[], target: Classification) =>
 		await tx.equipment.updateMany({ where: { id: { in: ids } }, data: classification });
 		await tx.equipment.updateMany({ where: { parentId: { in: ids } }, data: classification });
 		return found.length;
+	});
+
+/** One step of a rearrangement: a fleet into a category, a record into a fleet, a category or another record */
+async function moveOne(tx: Tx, { key, to }: Move) {
+	const id = Number(key.slice(1));
+	if (key.startsWith('f')) {
+		if (!to.startsWith('c')) throw new BusinessError('Un parc se range dans une famille.');
+		const fleet = await tx.fleet.findUnique({ where: { id } });
+		if (!fleet) throw new BusinessError('Ce parc n’existe plus.');
+		const categoryId = Number(to.slice(1));
+		await classify(tx, { categoryId, fleetId: null });
+		const others = await tx.fleet.findMany({ where: { categoryId, id: { not: id } } });
+		if (others.some((other) => sameName(other.name, fleet.name))) {
+			throw new BusinessError(`Un parc « ${fleet.name} » existe déjà dans cette famille.`);
+		}
+		await tx.fleet.update({ where: { id }, data: { categoryId } });
+		await tx.equipment.updateMany({ where: { fleetId: id }, data: { categoryId } });
+		return;
+	}
+	if (to.startsWith('e')) return attachPart(tx, id, Number(to.slice(1)));
+	const classification = await classify(
+		tx,
+		to === 'sans'
+			? { categoryId: null, fleetId: null }
+			: to.startsWith('f')
+				? { categoryId: null, fleetId: Number(to.slice(1)) }
+				: { categoryId: Number(to.slice(1)), fleetId: null }
+	);
+	if (!(await tx.equipment.count({ where: { id } }))) {
+		throw new BusinessError('Cette fiche n’existe plus.');
+	}
+	await tx.equipment.update({ where: { id }, data: { parentId: null, ...classification } });
+	await tx.equipment.updateMany({ where: { parentId: id }, data: classification });
+}
+
+/**
+ * Applies a rearrangement of the graph all at once. A step may depend on another (an ensemble must
+ * give up its parts before it joins another record), so a refused step is tried again after the
+ * others; if none can go ahead, nothing is saved.
+ */
+export const moveInGraph = (moves: Move[]) =>
+	db().$transaction(async (tx) => {
+		if (!moves.length) throw new BusinessError('Aucun déplacement à appliquer.');
+		let pending = moves;
+		while (pending.length) {
+			const refused: Move[] = [];
+			let failure: BusinessError | undefined;
+			for (const move of pending) {
+				try {
+					await moveOne(tx, move);
+				} catch (error) {
+					if (!(error instanceof BusinessError)) throw error;
+					failure ??= error;
+					refused.push(move);
+				}
+			}
+			if (refused.length === pending.length) throw failure;
+			pending = refused;
+		}
+		return moves.length;
 	});
 
 /** Moves a record under another object, or back on its own */
@@ -651,7 +712,7 @@ export const saveCategory = (name: string, id?: number) =>
 	db().$transaction(async (tx) => {
 		const others = await tx.equipmentCategory.findMany({ where: { id: { not: id ?? 0 } } });
 		if (others.some((other) => sameName(other.name, name))) {
-			throw new BusinessError(`La catégorie « ${name} » existe déjà.`);
+			throw new BusinessError(`La famille « ${name} » existe déjà.`);
 		}
 		if (id) await tx.equipmentCategory.update({ where: { id }, data: { name } });
 		else await tx.equipmentCategory.create({ data: { name } });
@@ -663,9 +724,7 @@ export const deleteCategory = (id: number) =>
 			(await tx.equipment.count({ where: { categoryId: id } })) +
 			(await tx.fleet.count({ where: { categoryId: id } }));
 		if (used) {
-			throw new BusinessError(
-				'Cette catégorie a des fiches ou des flottes : déplacez-les d’abord.'
-			);
+			throw new BusinessError('Cette famille a des fiches ou des parcs : déplacez-les d’abord.');
 		}
 		await tx.equipmentCategory.delete({ where: { id } });
 	});
@@ -675,7 +734,7 @@ export const saveFleet = (name: string, categoryId: number, id?: number) =>
 		await classify(tx, { categoryId, fleetId: null });
 		const others = await tx.fleet.findMany({ where: { categoryId, id: { not: id ?? 0 } } });
 		if (others.some((other) => sameName(other.name, name))) {
-			throw new BusinessError(`La flotte « ${name} » existe déjà dans cette catégorie.`);
+			throw new BusinessError(`Le parc « ${name} » existe déjà dans cette famille.`);
 		}
 		if (!id) {
 			return tx.fleet.create({ data: { name, categoryId } });

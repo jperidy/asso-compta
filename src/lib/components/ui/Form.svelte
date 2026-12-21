@@ -2,7 +2,8 @@
 	import { enhance } from '$app/forms';
 	import { goBackTo } from '../back';
 	import { origin } from '../origin';
-	import { markSaved, track } from '../unsaved';
+	import { tick } from 'svelte';
+	import { discardUnsaved, markSaved, track } from '../unsaved';
 	import { originParam } from '#lib/domain/navigation';
 	import type { Snippet } from 'svelte';
 
@@ -34,9 +35,16 @@
 			try {
 				// A refusal keeps what was typed, which stays unsaved
 				if (result.type !== 'failure' && result.type !== 'error') markSaved(formElement);
+				// Leaving the page after this task: another form of the page must not hold it back
+				if (result.type === 'redirect') discardUnsaved();
 				// A task ends on the page it started from, at the same scroll position
 				if (result.type === 'redirect' && goBackTo(result.location)) return;
 				await update({ reset: false });
+				// What the server sent back is now the reference
+				if (result.type === 'success') {
+					await tick();
+					markSaved(formElement);
+				}
 			} finally {
 				busy = false;
 				submitter?.removeAttribute('data-busy');

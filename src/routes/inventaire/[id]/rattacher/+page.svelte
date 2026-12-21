@@ -21,8 +21,8 @@
 
 <Card>
 	<p>
-		{item.name} garde son journal, ses documents et ses valeurs. Rattaché à un objet, il en prend la catégorie
-		et la flotte.
+		{item.name} garde son journal, ses documents et ses valeurs. Rattaché à un objet, il en prend la famille
+		et le parc.
 	</p>
 	<Form>
 		<Field label="Objet" name="parentId" {options} value={String(item.parentId ?? '')} />

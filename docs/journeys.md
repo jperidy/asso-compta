@@ -65,17 +65,17 @@ même une page pour ajouter ou modifier.
   reportés sont listés sur la page Inventaire.
 - **Consulter l’inventaire** : la page Inventaire répond à « que faut-il faire, qu’avons-nous, où
   est-il ? » : recherche d’un matériel, opérations à faire dans les 30 jours, valeurs d’achat et
-  actuelle, puis le tableau par catégorie et flotte (nombre, valeurs, années d’acquisition, à faire).
-  Une ligne ouvre la page de la catégorie ou de la flotte (ses matériels en colonnes) ; « Voir tout
+  actuelle, puis le tableau par famille et parc (nombre, valeurs, années d’acquisition, à faire).
+  Une ligne ouvre la page de la famille ou du parc (ses matériels en colonnes) ; « Voir tout
   le matériel » donne la liste filtrable.
-- **Prévoir un entretien** : « Planifier une maintenance » (Inventaire, flotte ou fiche) > quoi, quand,
+- **Prévoir un entretien** : « Planifier une maintenance » (Inventaire, parc ou fiche) > quoi, quand,
   sur quels matériels. Elle apparaît 30 jours avant sur la page Inventaire, le accueil, le
   menu et la cloche en haut de l’écran. « Fait » : date, coût, facture ; proposé aussi pour les autres
   matériels prévus le même jour. Le planning montre en retard, 30 jours et plus tard. Pas de répétition
   automatique : on planifie la suivante.
 - **Signaler un problème** : le QR code collé sur le matériel (Inventaire > fiche > Étiquette QR, ou
-  Étiquettes QR d'une catégorie ou flotte) ouvre `/m/<code>`. L'équipe connectée arrive sur la fiche ;
-  toute autre personne voit le nom, le numéro et la catégorie, et un formulaire de signalement (nom
+  Étiquettes QR d'une famille ou d'un parc) ouvre `/m/<code>`. L'équipe connectée arrive sur la fiche ;
+  toute autre personne voit le nom, le numéro et la famille, et un formulaire de signalement (nom
   facultatif). Les signalements ouverts comptent dans la pastille du menu et s'ouvrent dans
   Inventaire > Signalements : planifier une maintenance (clôt le signalement), « C'est traité » ou
   « Écarter ».
@@ -84,19 +84,30 @@ même une page pour ajouter ou modifier.
   Ajouter au journal (réparation, entretien, contrôle, avec sa facture), Ajouter une valeur, Gérer les
   documents ; on revient ensuite sur la fiche. L’échéance portée par la
   fiche (péremption) est signalée 30 jours avant, comme une maintenance.
-- **Catégories et flottes** : Inventaire > Catégories et flottes > Nouvelle catégorie, puis Nouvelle
-  flotte. Une fiche choisit « Catégorie ou flotte ». Le matériel commun d’une flotte (voiles de
-  rechange, dérives) est une fiche de la flotte, en quantité.
+- **Familles et parcs** : Inventaire > Familles et parcs > Nouvelle famille, puis Nouveau parc. Une
+  fiche choisit « Famille ou parc ». Le matériel commun d’un parc (voiles de rechange, dérives) est une
+  fiche du parc, en quantité. Mêmes mots pour toutes les associations (voile, football, tennis de
+  table…) : Établissement, Famille, Parc, Ensemble (un matériel qui a des éléments), Équipement.
+- **Graphe de l’inventaire** : Matériel > Graphe (`/inventaire/graphe`) montre l’établissement, ses
+  familles, leurs parcs, les ensembles et les équipements en arbre (sur téléphone : un plan indenté). Un
+  clic sur un élément donne ses chiffres et mène à sa fiche, à sa modification ou à la création d’un
+  équipement. « Seulement ce qui demande une action » ne garde que les branches en retard, à contrôler ou
+  hors service. « Réorganiser » (`/inventaire/graphe/reorganiser`, accès complet) : on glisse un parc sur
+  une autre famille, un équipement sur un parc, une famille ou un autre équipement (qui devient un
+  ensemble), ou on le choisit dans « Déplacer vers… » (seule façon sur téléphone). Ce qui bouge est
+  jaune, rien n’est écrit avant « Appliquer », qui enregistre tout en une fois ou rien ; quitter la page
+  avant demande confirmation. Les éléments d’un ensemble suivent son classement ; valeurs, photos et
+  étiquettes QR ne changent pas. Un ensemble ne se range pas sous un autre : un seul niveau d’éléments.
 - **Composer un objet** : sur la fiche (bateau, zodiac), cadre « Éléments » : Créer un élément, ou
   Rattacher des fiches existantes. Sur un élément, « Détacher ou déplacer ». Un seul niveau ; l’élément
-  suit la catégorie et la flotte de l’objet, et garde son journal et ses valeurs.
+  suit la famille et le parc de l’objet, et garde son journal et ses valeurs.
 - **Retrouver une facture ancienne** : sur une valeur ou une ligne du journal, « Enregistrer et chercher
   la facture » > fournisseur, mot ou montant, toutes années confondues > Rattacher. La recherche porte sur
   les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (fiche ou Valeurs) crée
   une valeur déjà remplie.
 - **Inventaire pour le cabinet** (Inventaire > Valeurs et amortissements > « Export pour le cabinet ») : un classeur Excel par exercice, générique : onglet « Inventaire » (chaque valeur avec son mouvement : inchangé, ajouté, sorti avec date et motif, sorti en partie, sorti avant l’exercice, colorées), « Entrées », « Sorties », « À vérifier » et « Légende ». Pour que le cabinet retrouve ses lignes, « Rapprocher avec le cabinet » charge son registre (xlsx ou CSV, colonnes indiquées par leur lettre : référence, compte, libellé, date, valeur) et propose pour chaque ligne la valeur de même date et montant ; on corrige puis on enregistre. L’export reprend alors les références du cabinet et liste de part et d’autre ce qui ne correspond pas.
 - **Reprendre un inventaire** : Inventaire > Importer (administrateur) > modèles CSV « matériel » et
-  « valeurs » (catégories et flottes créées au besoin ; « Fait partie de » compose les objets ;
+  « valeurs » (familles et parcs créés au besoin ; « Fait partie de » compose les objets ;
   « Dépense » rattache une dépense déjà saisie).
 - **Amortissements** : Inventaire > Valeurs et amortissements > choisir l’exercice > comparer avec le
   montant saisi au budget > exporter en CSV pour le cabinet.

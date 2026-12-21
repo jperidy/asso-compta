@@ -42,18 +42,18 @@
 		label="Type d’élément (facultatif)"
 		name="kind"
 		placeholder="Ex. coque, voile, remorque"
-		hint="Ce que représente cette fiche dans sa flotte : le tableau de l’inventaire compte alors les coques, les voiles… séparément."
+		hint="Ce que représente cette fiche dans son parc : le tableau de l’inventaire compte alors les coques, les voiles… séparément."
 		value={item?.kind}
 		maxlength={100}
 	/>
 	{#if !object}
 		<Field
-			label="Catégorie ou flotte"
+			label="Famille ou parc"
 			name="classement"
 			options={classes}
 			value={item ? classKey(item) : classement}
 		>
-			<a href="/inventaire/classement" class="text-sm">Gérer les catégories et flottes</a>
+			<a href="/inventaire/classement" class="text-sm">Gérer les familles et parcs</a>
 		</Field>
 	{/if}
 	<Field

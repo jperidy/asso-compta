@@ -13,12 +13,14 @@ interface Mark {
 }
 
 const dirty = new Set<HTMLFormElement>();
+const tracked = new Set<HTMLFormElement>();
 const marks = new WeakMap<HTMLFormElement, Mark>();
 
 export const hasUnsaved = () => dirty.size > 0;
 
 /** Svelte action: a form that someone has changed is unsaved until it is sent */
 export function track(form: HTMLFormElement) {
+	tracked.add(form);
 	let initial = signature(new FormData(form));
 	const update = () => {
 		if (signature(new FormData(form)) === initial) dirty.delete(form);
@@ -37,6 +39,7 @@ export function track(form: HTMLFormElement) {
 			form.removeEventListener('input', update);
 			form.removeEventListener('change', update);
 			dirty.delete(form);
+			tracked.delete(form);
 		}
 	};
 }
@@ -47,4 +50,9 @@ export const markSaved = (form: HTMLFormElement) => marks.get(form)?.saved();
 /** Someone chose to leave without saving */
 export function discardUnsaved() {
 	for (const form of [...dirty]) markSaved(form);
+}
+
+/** The page shows other values without having been remounted (another month, a cancelled entry): they are the reference */
+export function resyncUnsaved() {
+	for (const form of tracked) markSaved(form);
 }

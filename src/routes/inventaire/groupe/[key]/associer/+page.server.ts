@@ -16,7 +16,7 @@ async function target(key: string) {
 			};
 		}
 	}
-	error(404, 'Catégorie ou flotte introuvable.');
+	error(404, 'Famille ou parc introuvable.');
 }
 
 export const load = async ({ params }) => {

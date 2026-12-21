@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { afterNavigate, goto } from '$app/navigation';
+	import { tick } from 'svelte';
+	import { resyncUnsaved } from '../unsaved';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
@@ -378,6 +380,7 @@
 						onclick={() => {
 							edits = {};
 							dropped = true;
+							void tick().then(resyncUnsaved);
 						}}
 					>
 						Annuler
