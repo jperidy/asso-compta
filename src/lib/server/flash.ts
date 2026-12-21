@@ -11,6 +11,11 @@ export function redirectWith(cookies: Cookies, path: string, done: string): neve
 export function takeFlash(cookies: Cookies) {
 	const done = cookies.get(name);
 	if (!done) return undefined;
-	cookies.delete(name, { path: '/' });
+	try {
+		cookies.delete(name, { path: '/' });
+	} catch {
+		// The response is already out (another part of the request redirected): this load is not
+		// used, and the cookie stays for the page that is, within its minute
+	}
 	return { done };
 }
