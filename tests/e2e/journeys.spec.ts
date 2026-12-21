@@ -1914,7 +1914,12 @@ test('shows the inventory as a graph and rearranges it', async () => {
 
 	await page.goto('/inventaire/graphe');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inventaire en graphe');
+	// Closed on opening: only the families show, until the depth buttons or a family are used
+	await expect(page.getByRole('button', { name: /^Famille Dériveurs/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Parc Flotte école' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Parcs', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Parc Flotte école' })).toBeVisible();
+	await page.getByRole('button', { name: 'Équipements', exact: true }).click();
 	await accessible();
 	await page.getByRole('button', { name: 'Équipement Zodiac de course' }).click();
 	await expect(page.getByRole('link', { name: 'Ouvrir la fiche' })).toBeVisible();
@@ -1922,6 +1927,7 @@ test('shows the inventory as a graph and rearranges it', async () => {
 
 	await page.getByRole('link', { name: 'Réorganiser' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Réorganiser l’inventaire');
+	await page.getByRole('button', { name: 'Équipements', exact: true }).click();
 	await page.getByRole('button', { name: 'Équipement Zodiac de course' }).click();
 	await accessible();
 
@@ -1961,6 +1967,69 @@ test('shows the inventory as a graph and rearranges it', async () => {
 	await page.getByRole('button', { name: 'Équipements', exact: true }).click();
 	await page.getByRole('button', { name: 'Équipement Zodiac de course' }).click();
 	await expect(page.getByText('Dériveurs › Parc course')).toBeVisible();
+});
+
+test('adds to the inventory from the graph, which pans, fills the screen and filters', async () => {
+	test.setTimeout(90_000);
+	await page.goto('/inventaire/graphe');
+	await page.getByRole('button', { name: /^Établissement/ }).click();
+	await page.getByRole('link', { name: 'Ajouter une famille' }).click();
+	await field(/^Nom/).fill('Famille du graphe');
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('Famille enregistrée');
+	await expect(page).toHaveURL(/\/inventaire\/graphe$/);
+
+	// Back on the graph as it was left, the new family in it
+	await page.getByRole('button', { name: 'Famille Famille du graphe' }).click();
+	await page.getByRole('link', { name: 'Ajouter un parc' }).click();
+	await field(/^Nom/).fill('Parc du graphe');
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('Parc créé');
+	await expect(page).toHaveURL(/\/inventaire\/graphe$/);
+	const park = page.getByRole('button', { name: 'Parc Parc du graphe' });
+	await expect(park).toBeVisible();
+	await park.click();
+	await page.getByRole('link', { name: 'Ajouter un équipement ici' }).click();
+	await field(/^Nom \(facultatif\)/).fill('Annexe du graphe');
+	await field(/^Date d’acquisition/).fill('2026-05-02');
+	await button('Créer', { exact: true }).click();
+	await expect(page.getByRole('status')).toContainText('Fiche créée');
+	await expect(page).toHaveURL(/\/inventaire\/graphe$/);
+	await expect(page.getByRole('button', { name: 'Équipement Annexe du graphe' })).toBeVisible();
+
+	// Dragging the background moves the graph
+	await page.setViewportSize({ width: 800, height: 600 });
+	await page.goto('/inventaire/graphe');
+	await page.getByRole('button', { name: 'Équipements', exact: true }).click();
+	const zone = page.getByRole('region', { name: 'Zone du graphe, défilable' });
+	await accessible();
+	const box = (await zone.boundingBox())!;
+	const before = await zone.evaluate((element) => element.scrollLeft);
+	// The strip of column titles holds nothing to click: the scrollbar and the cards are avoided
+	await page.mouse.move(box.x + box.width - 100, box.y + 10);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width - 400, box.y + 10, { steps: 6 });
+	await page.mouse.up();
+	expect(await zone.evaluate((element) => element.scrollLeft)).toBeGreaterThan(before);
+	// The graph came back as it was left (the park chosen), and dragging did not choose anything else
+	await expect(page.getByRole('button', { name: 'Parc Parc du graphe' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+
+	// Full screen, then back
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.getByRole('button', { name: 'Plein écran' }).click();
+	await expect(page.getByRole('button', { name: 'Quitter le plein écran' })).toBeVisible();
+	await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+	await page.getByRole('button', { name: 'Quitter le plein écran' }).click();
+	await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+
+	// What left the park is shown only when asked
+	const left = field('Afficher aussi le matériel sorti du parc');
+	await left.check();
+	await left.uncheck();
+	await expect(page.getByRole('button', { name: 'Équipement Annexe du graphe' })).toBeVisible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

@@ -5,6 +5,13 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 
 	let { data } = $props();
+	let graph: ReturnType<typeof InventoryGraph> | undefined;
+
+	// Coming back from adding a family, a park or a record: the graph is as it was left
+	export const snapshot = {
+		capture: () => graph?.capture(),
+		restore: (state: Parameters<NonNullable<typeof graph>['restore']>[0]) => graph?.restore(state)
+	};
 </script>
 
 <PageHeader
@@ -17,4 +24,4 @@
 	{/if}
 </PageHeader>
 
-<InventoryGraph nodes={data.nodes} />
+<InventoryGraph bind:this={graph} nodes={data.nodes} />

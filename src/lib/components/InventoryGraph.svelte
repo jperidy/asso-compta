@@ -1,15 +1,18 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import { page } from '$app/state';
 	import { access } from '#lib/components/access.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import { actions, fullControl } from '#lib/components/ui/styles';
 	import { formatDate } from '#lib/domain/dates';
+	import { withOrigin } from '#lib/domain/navigation';
 	import {
 		childrenOf,
 		columnOf,
 		familyOf,
+		inPark,
 		layoutTree,
 		levelNames,
 		levelPlurals,
@@ -39,18 +42,16 @@
 	const column = 224;
 	const top = 36;
 
-	const saved = $derived(toTree(nodes));
+	let showLeft = $state(false);
+	const shown = $derived(showLeft ? nodes : inPark(nodes));
+	const saved = $derived(toTree(shown));
 	let rearranged = $state.raw<Tree | null>(null);
 	const tree = $derived(rearranged ?? saved);
 	const moves = $derived(movesBetween(saved, tree));
 
 	let openKeys = $state.raw<Set<string> | null>(null);
-	const open = $derived(
-		openKeys ??
-			new Set(
-				[...tree.values()].filter((node) => node.kind !== 'equipment').map((node) => node.key)
-			)
-	);
+	// Closed on opening: the families, to be opened one by one or all at once with the buttons above
+	const open = $derived(openKeys ?? new Set(['root']));
 	let onlyAction = $state(false);
 	let selectedKey = $state<string | null>(null);
 	const selected = $derived(selectedKey ? tree.get(selectedKey) : undefined);
@@ -63,7 +64,13 @@
 
 	let ready = $state(false);
 	let narrow = $state(false);
+	let stage = $state<HTMLElement>();
+	let full = $state(false);
+	let canFull = $state(false);
+	const toggleFull = () =>
+		document.fullscreenElement ? document.exitFullscreen() : stage?.requestFullscreen();
 	onMount(() => {
+		canFull = document.fullscreenEnabled;
 		const query = matchMedia('(max-width: 47.99rem)');
 		const sync = () => (narrow = query.matches);
 		sync();
@@ -83,6 +90,7 @@
 		'border-l-slate-500'
 	];
 
+	/** Opens everything above the given column: 1 shows the families, 4 the equipment */
 	function showDepth(depth: number) {
 		openKeys = new Set(
 			[...tree.values()]
@@ -90,11 +98,18 @@
 				.map((node) => node.key)
 		);
 	}
+	/** What left the park shows where it was: the places that were empty without it open */
+	function openWhatLeft() {
+		if (!showLeft) return;
+		const parents = nodes.filter((node) => node.state === 'DISPOSED').map((node) => node.parentKey);
+		openKeys = new Set([...open, ...parents.filter((key): key is string => key !== null)]);
+	}
 	function toggle(key: string) {
 		openKeys = new Set(open.has(key) ? [...open].filter((each) => each !== key) : [...open, key]);
 	}
 
 	function status(node: GraphNode) {
+		if (node.state === 'DISPOSED') return { label: 'Sorti du parc', tone: 'bg-slate-500' };
 		if (node.state === 'OUT_OF_SERVICE') return { label: 'Hors service', tone: 'bg-red-700' };
 		if (node.attention === 'late') return { label: 'En retard', tone: 'bg-red-700' };
 		if (node.attention === 'soon') return { label: 'À contrôler', tone: 'bg-amber-700' };
@@ -125,6 +140,7 @@
 		document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop]')?.dataset.drop ?? null;
 
 	function pointerMove(event: PointerEvent) {
+		if (panMove(event)) return;
 		if (!drag) return;
 		if (!drag.started) {
 			if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
@@ -139,6 +155,7 @@
 		if (box && event.clientY < box.top + 40) viewport?.scrollBy(0, -14);
 	}
 	function pointerUp() {
+		if (panEnd()) return;
 		if (!drag) return;
 		const done = drag;
 		drag = null;
@@ -148,41 +165,141 @@
 		if (over) move(done.key, over);
 		over = null;
 	}
+	/* Panning: grab the background (or a card, when cards do not move) and drag; the mouse only,
+	   a finger already scrolls */
+	let pan = $state<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(
+		null
+	);
+	let justPanned = false;
+	function panStart(event: PointerEvent) {
+		if (narrow || !viewport || event.button !== 0 || event.pointerType === 'touch') return;
+		const target = event.target as Element;
+		if (target.closest('[data-grab], a, input, select, textarea, [aria-expanded]')) return;
+		pan = {
+			x: event.clientX,
+			y: event.clientY,
+			left: viewport.scrollLeft,
+			top: viewport.scrollTop,
+			moved: false
+		};
+	}
+	function panMove(event: PointerEvent) {
+		if (!pan || !viewport) return false;
+		const dx = event.clientX - pan.x;
+		const dy = event.clientY - pan.y;
+		if (!pan.moved && Math.hypot(dx, dy) < 5) return true;
+		pan.moved = true;
+		viewport.scrollLeft = pan.left - dx;
+		viewport.scrollTop = pan.top - dy;
+		return true;
+	}
+	function panEnd() {
+		if (!pan) return false;
+		if (pan.moved) {
+			justPanned = true;
+			setTimeout(() => (justPanned = false), 0);
+		}
+		pan = null;
+		return true;
+	}
+
+	/** What a person had arranged on the page, to give back when they return from adding something */
+	export function capture() {
+		return {
+			open: [...open],
+			selected: selectedKey,
+			onlyAction,
+			showLeft,
+			left: viewport?.scrollLeft ?? 0,
+			top: viewport?.scrollTop ?? 0
+		};
+	}
+	export async function restore(state: ReturnType<typeof capture> | undefined) {
+		if (!state) return;
+		showLeft = state.showLeft;
+		onlyAction = state.onlyAction;
+		// The element chosen stays open: what was just added under it must show
+		openKeys = new Set([...state.open, ...(state.selected ? [state.selected] : [])]);
+		selectedKey = state.selected;
+		await tick();
+		viewport?.scrollTo(state.left, state.top);
+	}
+
 	function select(key: string) {
-		if (justDragged) return;
+		if (justDragged || justPanned) return;
 		selectedKey = selectedKey === key && narrow ? null : key;
 		target = '';
 	}
 
+	/** Adding happens on its own page, which brings back here: the graph is given back as it was */
+	const here = (href: string) => withOrigin(href, page.url.pathname);
 	const detailLinks = (node: GraphNode) => {
+		const adds = access.write && !editable;
+		if (node.kind === 'root') {
+			return {
+				open: null,
+				edit: null,
+				adds: adds
+					? [
+							{
+								href: here('/inventaire/classement/categorie/nouvelle'),
+								label: 'Ajouter une famille'
+							}
+						]
+					: []
+			};
+		}
 		if (node.kind === 'equipment') {
+			const part = tree.get(node.parentKey ?? '')?.kind === 'equipment';
 			return {
 				open: `/inventaire/${node.id}`,
 				edit: `/inventaire/${node.id}/modifier`,
-				add:
-					tree.get(node.parentKey ?? '')?.kind === 'equipment'
-						? null
-						: `/inventaire/nouveau?dans=${node.id}`
+				adds:
+					adds && !part
+						? [
+								{
+									href: here(`/inventaire/nouveau?dans=${node.id}`),
+									label: hasKids(node.key)
+										? 'Ajouter un équipement à cet ensemble'
+										: 'En faire un ensemble : ajouter un équipement dedans'
+								}
+							]
+						: []
 			};
 		}
 		if (node.kind === 'fleet') {
 			return {
 				open: `/inventaire/groupe/f${node.id}`,
-				edit: `/inventaire/classement/flotte/${node.id}`,
-				add: `/inventaire/nouveau?classement=f${node.id}`
+				edit: here(`/inventaire/classement/flotte/${node.id}`),
+				adds: adds
+					? [
+							{
+								href: here(`/inventaire/nouveau?classement=f${node.id}`),
+								label: 'Ajouter un équipement ici'
+							}
+						]
+					: []
 			};
 		}
 		if (node.kind === 'category') {
 			return {
 				open: `/inventaire/groupe/c${node.id}`,
-				edit: `/inventaire/classement/categorie/${node.id}`,
-				add: `/inventaire/nouveau?classement=c${node.id}`
+				edit: here(`/inventaire/classement/categorie/${node.id}`),
+				adds: adds
+					? [
+							{
+								href: here(`/inventaire/classement/flotte/nouvelle?categorie=${node.id}`),
+								label: 'Ajouter un parc'
+							},
+							{
+								href: here(`/inventaire/nouveau?classement=c${node.id}`),
+								label: 'Ajouter un équipement ici'
+							}
+						]
+					: []
 			};
 		}
-		if (node.kind === 'unclassified') {
-			return { open: '/inventaire/groupe/sans', edit: null, add: null };
-		}
-		return null;
+		return { open: '/inventaire/groupe/sans', edit: null, adds: [] };
 	};
 
 	const movedFamily = (key: string) => {
@@ -207,8 +324,10 @@
 	onpointercancel={() => {
 		drag = null;
 		over = null;
+		pan = null;
 	}}
 />
+<svelte:document onfullscreenchange={() => (full = document.fullscreenElement === stage)} />
 
 {#snippet sub(node: GraphNode)}
 	{#if wasMoved(node.key)}<b class="text-amber-900">déplacé</b> ·{/if}
@@ -249,17 +368,15 @@
 				<dd class="text-right">{figures.late + figures.soon + figures.out}</dd>
 			</dl>
 		{/if}
-		{#if links}
-			<div class="flex flex-wrap gap-2">
-				<Button href={links.open} variant="secondary">Ouvrir la fiche</Button>
-				{#if access.write && links.edit}
-					<Button href={links.edit} variant="secondary">Modifier</Button>
-				{/if}
-				{#if access.write && links.add}
-					<Button href={links.add} variant="secondary">Ajouter un équipement ici</Button>
-				{/if}
-			</div>
-		{/if}
+		<div class="flex flex-wrap gap-2 empty:hidden">
+			{#if links.open}<Button href={links.open} variant="secondary">Ouvrir la fiche</Button>{/if}
+			{#if access.write && links.edit}
+				<Button href={links.edit} variant="secondary">Modifier</Button>
+			{/if}
+			{#each links.adds as add (add.href)}
+				<Button href={add.href} variant="secondary">{add.label}</Button>
+			{/each}
+		</div>
 		{#if editable && movable(node)}
 			{@const choices = targetsFor(tree, node.key)
 				.map((each) => ({ key: each.key, path: pathOf(tree, each.key) }))
@@ -311,6 +428,7 @@
 				? 'cursor-grab touch-none'
 				: ''}"
 			aria-pressed={selectedKey === node.key}
+			data-grab={editable && movable(node) ? '' : undefined}
 			onclick={() => select(node.key)}
 			onpointerdown={(event) => {
 				if (editable && movable(node) && event.button === 0) {
@@ -386,21 +504,6 @@
 	</li>
 {/snippet}
 
-<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-	<span class="text-muted">Afficher jusqu’aux :</span>
-	<div class="flex flex-wrap gap-1" role="group" aria-label="Profondeur">
-		{#each [1, 2, 3, 4] as depth (depth)}
-			<Button type="button" variant="secondary" onclick={() => showDepth(depth + 1)}>
-				{levelPlurals[depth]}
-			</Button>
-		{/each}
-	</div>
-	<label class="flex items-center gap-2">
-		<input type="checkbox" bind:checked={onlyAction} />
-		Seulement ce qui demande une action
-	</label>
-</div>
-
 {#if editable}
 	<p class="rounded-lg border border-amber-500 bg-amber-50 p-3 text-amber-950">
 		<strong>Réorganisation.</strong>
@@ -412,173 +515,227 @@
 	</p>
 {/if}
 
-{#if !ready}
-	<Card><p class="text-muted">Chargement du graphe…</p></Card>
-	<noscript>
-		<Card>
-			<p>
-				Le graphe demande JavaScript. Les mêmes informations se lisent dans la
-				<a href="/inventaire">liste de l’inventaire</a> et dans le
-				<a href="/inventaire/classement">classement</a>.
-			</p>
-		</Card>
-	</noscript>
-{:else}
-	<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-		<section class="min-w-0" aria-label="Graphe de l’inventaire">
-			<div
-				bind:this={viewport}
-				class="border-line max-h-[72vh] overflow-auto rounded-2xl border bg-white {narrow
-					? 'max-h-none p-2'
-					: 'px-2 pb-4'}"
-			>
-				{#if narrow}
-					<ul class="m-0 list-none p-0">
-						{@render row(tree.get('root')!, 0)}
-					</ul>
-				{:else}
-					<div
-						class="relative"
-						style="width:{(used.length - 1) * column + width}px;height:{top +
-							layout.rows * (height + gap)}px"
-					>
-						<svg
-							class="pointer-events-none absolute inset-0"
-							width={(used.length - 1) * column + width}
-							height={top + layout.rows * (height + gap)}
-							aria-hidden="true"
-						>
-							{#each [...layout.positions] as [key, place] (key)}
-								{@const parent = tree.get(key)?.parentKey}
-								{@const from = parent ? layout.positions.get(parent) : undefined}
-								{#if from}
-									{@const x1 = slot(from.column) * column + width}
-									{@const y1 = top + from.row * (height + gap) + height / 2}
-									{@const x2 = slot(place.column) * column}
-									{@const y2 = top + place.row * (height + gap) + height / 2}
-									<path
-										d="M{x1} {y1} C{(x1 + x2) / 2} {y1} {(x1 + x2) / 2} {y2} {x2} {y2}"
-										class="fill-none stroke-slate-400"
-										stroke-width="1.5"
-									/>
-								{/if}
-							{/each}
-						</svg>
-						{#each used as index (index)}
-							<p
-								class="text-muted absolute pt-2 text-xs font-bold tracking-wide uppercase"
-								style="left:{slot(index) * column}px"
-							>
-								{index === 0 ? levelNames[0] : levelPlurals[index]}
-							</p>
-						{/each}
-						{#each [...layout.positions] as [key, place] (key)}
-							{@render card(
-								tree.get(key)!,
-								`left:${slot(place.column) * column}px;top:${top + place.row * (height + gap)}px;width:${width}px;height:${height}px`
-							)}
-						{/each}
-					</div>
-				{/if}
-			</div>
-			<p class="text-muted mt-2 flex flex-wrap gap-x-4 text-sm">
-				<span><i class="mr-1 inline-block size-2 rounded-full bg-green-700"></i>en service</span>
-				<span>
-					<i class="mr-1 inline-block size-2 rounded-full bg-amber-700"></i>à contrôler bientôt
-				</span>
-				<span>
-					<i class="mr-1 inline-block size-2 rounded-full bg-red-700"></i>en retard ou hors service
-				</span>
-			</p>
-		</section>
-
-		<aside class="flex min-w-0 flex-col gap-4" aria-live="polite">
-			{#if !narrow}
-				<Card>
-					{#if selected}
-						{@render detail(selected)}
-					{:else}
-						<h2>Aucun élément choisi</h2>
-						<p class="text-muted">
-							Cliquez sur un élément pour voir ses chiffres, ouvrir sa fiche{access.write
-								? ' ou la modifier'
-								: ''}{editable ? ', ou le déplacer sans souris' : ''}.
-						</p>
-					{/if}
-				</Card>
-			{/if}
-			{#if editable}
-				<section id="pending">
-					<Card title="Modifications en attente ({moves.length})">
-						{#if moves.length}
-							<ul class="m-0 flex list-none flex-col gap-2 p-0">
-								{#each moves as move (move.key)}
-									{@const family = movedFamily(move.key)}
-									<li class="rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm">
-										<button
-											type="button"
-											class="float-right cursor-pointer text-indigo-800 underline"
-											onclick={() => undo(move.key)}
-										>
-											Annuler
-										</button>
-										<strong>{tree.get(move.key)?.name}</strong>
-										<span class="text-muted block">
-											{saved.get(saved.get(move.key)!.parentKey!)?.name} → {tree.get(move.to)?.name}
-										</span>
-										{#if family}
-											<span class="block text-amber-950">
-												⚠ change de famille : {family[0]} → {family[1]} ({records(move.key)} équipement{records(
-													move.key
-												) > 1
-													? 's'
-													: ''})
-											</span>
-										{/if}
-									</li>
-								{/each}
-							</ul>
-							<p class="text-muted text-sm">
-								Les valeurs d’achat, les amortissements indicatifs, les photos et les étiquettes QR
-								ne changent pas.
-							</p>
-						{:else}
-							<p class="text-muted">Aucune. Déposez un élément sur sa nouvelle place.</p>
-						{/if}
-						<Form>
-							<input bind:this={hidden} type="hidden" name="moves" value={lines} />
-							<div class={actions}>
-								<Button disabled={!moves.length}>Appliquer</Button>
-								<Button
-									type="button"
-									variant="secondary"
-									disabled={!moves.length}
-									onclick={() => (rearranged = null)}
-								>
-									Tout annuler
-								</Button>
-							</div>
-						</Form>
-					</Card>
-				</section>
-			{/if}
-		</aside>
+<div bind:this={stage} class="flex flex-col gap-6 {full ? 'bg-surface h-screen gap-4 p-4' : ''}">
+	<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+		<span class="text-muted">Afficher jusqu’aux :</span>
+		<div class="flex flex-wrap gap-1" role="group" aria-label="Profondeur">
+			{#each [1, 2, 3, 4] as depth (depth)}
+				<Button type="button" variant="secondary" onclick={() => showDepth(depth)}>
+					{levelPlurals[depth]}
+				</Button>
+			{/each}
+		</div>
+		<label class="flex items-center gap-2">
+			<input type="checkbox" bind:checked={onlyAction} />
+			Seulement ce qui demande une action
+		</label>
+		{#if !editable}
+			<label class="flex items-center gap-2">
+				<input type="checkbox" bind:checked={showLeft} onchange={openWhatLeft} />
+				Afficher aussi le matériel sorti du parc
+			</label>
+		{/if}
+		{#if canFull}
+			<Button type="button" variant="secondary" aria-pressed={full} onclick={toggleFull}>
+				{full ? 'Quitter le plein écran' : 'Plein écran'}
+			</Button>
+		{/if}
 	</div>
 
-	{#if editable && narrow && moves.length}
+	{#if !ready}
+		<Card><p class="text-muted">Chargement du graphe…</p></Card>
+		<noscript>
+			<Card>
+				<p>
+					Le graphe demande JavaScript. Les mêmes informations se lisent dans la
+					<a href="/inventaire">liste de l’inventaire</a> et dans le
+					<a href="/inventaire/classement">classement</a>.
+				</p>
+			</Card>
+		</noscript>
+	{:else}
 		<div
-			class="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t-2 border-amber-500 bg-amber-50 px-4 py-3"
+			class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] {full
+				? 'min-h-0 flex-1 grid-rows-[minmax(0,1fr)]'
+				: 'items-start'}"
 		>
-			<span>
-				<strong>{moves.length}</strong> modification{moves.length > 1 ? 's' : ''} non enregistrée{moves.length >
-				1
-					? 's'
-					: ''}
-			</span>
-			<Button href="#pending">Voir et appliquer</Button>
+			<section
+				class="min-w-0 {full ? 'flex min-h-0 flex-col' : ''}"
+				aria-label="Graphe de l’inventaire"
+			>
+				<!-- Focusable so that the keyboard can scroll it -->
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<div
+					bind:this={viewport}
+					role="region"
+					tabindex="0"
+					aria-label="Zone du graphe, défilable"
+					onpointerdown={panStart}
+					class="border-line overflow-auto rounded-2xl border bg-white {full
+						? 'min-h-0 flex-1'
+						: 'max-h-[72vh]'} {narrow ? 'max-h-none p-2' : 'px-2 pb-4'} {!narrow &&
+						(pan?.moved ? 'cursor-grabbing select-none' : 'cursor-grab')}"
+				>
+					{#if narrow}
+						<ul class="m-0 list-none p-0">
+							{@render row(tree.get('root')!, 0)}
+						</ul>
+					{:else}
+						<div
+							class="relative"
+							style="width:{(used.length - 1) * column + width}px;height:{top +
+								layout.rows * (height + gap)}px"
+						>
+							<svg
+								class="pointer-events-none absolute inset-0"
+								width={(used.length - 1) * column + width}
+								height={top + layout.rows * (height + gap)}
+								aria-hidden="true"
+							>
+								{#each [...layout.positions] as [key, place] (key)}
+									{@const parent = tree.get(key)?.parentKey}
+									{@const from = parent ? layout.positions.get(parent) : undefined}
+									{#if from}
+										{@const x1 = slot(from.column) * column + width}
+										{@const y1 = top + from.row * (height + gap) + height / 2}
+										{@const x2 = slot(place.column) * column}
+										{@const y2 = top + place.row * (height + gap) + height / 2}
+										<path
+											d="M{x1} {y1} C{(x1 + x2) / 2} {y1} {(x1 + x2) / 2} {y2} {x2} {y2}"
+											class="fill-none stroke-slate-400"
+											stroke-width="1.5"
+										/>
+									{/if}
+								{/each}
+							</svg>
+							{#each used as index (index)}
+								<p
+									class="text-muted absolute pt-2 text-xs font-bold tracking-wide uppercase"
+									style="left:{slot(index) * column}px"
+								>
+									{index === 0 ? levelNames[0] : levelPlurals[index]}
+								</p>
+							{/each}
+							{#each [...layout.positions] as [key, place] (key)}
+								{@render card(
+									tree.get(key)!,
+									`left:${slot(place.column) * column}px;top:${top + place.row * (height + gap)}px;width:${width}px;height:${height}px`
+								)}
+							{/each}
+						</div>
+					{/if}
+				</div>
+				<p class="text-muted mt-2 flex flex-wrap gap-x-4 text-sm">
+					<span><i class="mr-1 inline-block size-2 rounded-full bg-green-700"></i>en service</span>
+					<span>
+						<i class="mr-1 inline-block size-2 rounded-full bg-amber-700"></i>à contrôler bientôt
+					</span>
+					<span>
+						<i class="mr-1 inline-block size-2 rounded-full bg-red-700"></i>en retard ou hors
+						service
+					</span>
+				</p>
+			</section>
+
+			<aside class="flex min-w-0 flex-col gap-4 {full ? 'overflow-auto' : ''}" aria-live="polite">
+				{#if !narrow}
+					<Card>
+						{#if selected}
+							{@render detail(selected)}
+						{:else}
+							<h2>Aucun élément choisi</h2>
+							<p class="text-muted">
+								Cliquez sur un élément pour voir ses chiffres, ouvrir sa fiche{access.write
+									? ' ou la modifier'
+									: ''}{editable ? ', ou le déplacer sans souris' : ''}.
+							</p>
+							{#if access.write && !editable}
+								<div>
+									<Button
+										href={here('/inventaire/classement/categorie/nouvelle')}
+										variant="secondary"
+									>
+										Ajouter une famille
+									</Button>
+								</div>
+							{/if}
+						{/if}
+					</Card>
+				{/if}
+				{#if editable}
+					<section id="pending">
+						<Card title="Modifications en attente ({moves.length})">
+							{#if moves.length}
+								<ul class="m-0 flex list-none flex-col gap-2 p-0">
+									{#each moves as move (move.key)}
+										{@const family = movedFamily(move.key)}
+										<li class="rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm">
+											<button
+												type="button"
+												class="float-right cursor-pointer text-indigo-800 underline"
+												onclick={() => undo(move.key)}
+											>
+												Annuler
+											</button>
+											<strong>{tree.get(move.key)?.name}</strong>
+											<span class="text-muted block">
+												{saved.get(saved.get(move.key)!.parentKey!)?.name} → {tree.get(move.to)
+													?.name}
+											</span>
+											{#if family}
+												<span class="block text-amber-950">
+													⚠ change de famille : {family[0]} → {family[1]} ({records(move.key)} équipement{records(
+														move.key
+													) > 1
+														? 's'
+														: ''})
+												</span>
+											{/if}
+										</li>
+									{/each}
+								</ul>
+								<p class="text-muted text-sm">
+									Les valeurs d’achat, les amortissements indicatifs, les photos et les étiquettes
+									QR ne changent pas.
+								</p>
+							{:else}
+								<p class="text-muted">Aucune. Déposez un élément sur sa nouvelle place.</p>
+							{/if}
+							<Form>
+								<input bind:this={hidden} type="hidden" name="moves" value={lines} />
+								<div class={actions}>
+									<Button disabled={!moves.length}>Appliquer</Button>
+									<Button
+										type="button"
+										variant="secondary"
+										disabled={!moves.length}
+										onclick={() => (rearranged = null)}
+									>
+										Tout annuler
+									</Button>
+								</div>
+							</Form>
+						</Card>
+					</section>
+				{/if}
+			</aside>
 		</div>
+
+		{#if editable && narrow && moves.length}
+			<div
+				class="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t-2 border-amber-500 bg-amber-50 px-4 py-3"
+			>
+				<span>
+					<strong>{moves.length}</strong> modification{moves.length > 1 ? 's' : ''} non enregistrée{moves.length >
+					1
+						? 's'
+						: ''}
+				</span>
+				<Button href="#pending">Voir et appliquer</Button>
+			</div>
+		{/if}
 	{/if}
-{/if}
+</div>
 
 {#if drag?.started}
 	<div

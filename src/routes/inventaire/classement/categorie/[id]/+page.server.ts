@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { redirectWith } from '#lib/server/flash';
-import { action, parse, required } from '#lib/server/forms';
+import { action, cameFrom, parse, required } from '#lib/server/forms';
 import { classification, deleteCategory, saveCategory } from '#lib/server/services/inventory';
 
 const list = '/inventaire/classement';
@@ -16,7 +16,7 @@ export const actions = {
 	save: action(async (data, { params, cookies }) => {
 		const { name } = parse({ name: required.max(190) }, data);
 		await saveCategory(name, existing(params.id));
-		redirectWith(cookies, list, 'Famille enregistrée.');
+		redirectWith(cookies, cameFrom(data, list), 'Famille enregistrée.');
 	}),
 	delete: action(async (_, { params, cookies }) => {
 		await deleteCategory(Number(params.id));

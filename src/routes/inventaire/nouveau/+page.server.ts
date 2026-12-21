@@ -1,4 +1,4 @@
-import { action, optionalCount, parse, text } from '#lib/server/forms';
+import { action, cameFrom, optionalCount, parse, text } from '#lib/server/forms';
 import { redirectWith } from '#lib/server/flash';
 import { readEquipment, readInitialValue } from '#lib/server/inventory-form';
 import {
@@ -42,7 +42,7 @@ export const actions = {
 		const list = parentId ? `/inventaire/${parentId}` : '/inventaire/materiel';
 		redirectWith(
 			cookies,
-			ids.length > 1 || parentId ? list : `/inventaire/${ids[0]}`,
+			cameFrom(data, ids.length > 1 || parentId ? list : `/inventaire/${ids[0]}`),
 			ids.length > 1 ? `${ids.length} fiches créées.` : 'Fiche créée.'
 		);
 	})

@@ -92,7 +92,11 @@ même une page pour ajouter ou modifier.
   familles, leurs parcs, les ensembles et les équipements en arbre (sur téléphone : un plan indenté). Un
   clic sur un élément donne ses chiffres et mène à sa fiche, à sa modification ou à la création d’un
   équipement. « Seulement ce qui demande une action » ne garde que les branches en retard, à contrôler ou
-  hors service. « Réorganiser » (`/inventaire/graphe/reorganiser`, accès complet) : on glisse un parc sur
+  hors service. Les familles sont repliées à l’ouverture (boutons « Afficher jusqu’aux… » pour tout
+  déplier) ; le fond du graphe se fait glisser à la souris, « Plein écran » l’agrandit, et le matériel sorti
+  du parc n’apparaît que si on le demande. Le panneau d’un élément propose d’ajouter une famille, un parc
+  ou un équipement (dans un parc, une famille ou un ensemble) : la page d’ajout ramène au graphe tel qu’il
+  était (éléments ouverts, choisi, position). « Réorganiser » (`/inventaire/graphe/reorganiser`, accès complet) : on glisse un parc sur
   une autre famille, un équipement sur un parc, une famille ou un autre équipement (qui devient un
   ensemble), ou on le choisit dans « Déplacer vers… » (seule façon sur téléphone). Ce qui bouge est
   jaune, rien n’est écrit avant « Appliquer », qui enregistre tout en une fois ou rien ; quitter la page

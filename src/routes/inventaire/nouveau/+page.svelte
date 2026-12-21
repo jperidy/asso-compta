@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { actions } from '#lib/components/ui/styles';
 	import { page } from '$app/state';
+	import { origin } from '#lib/components/origin';
+	import { originLabel } from '#lib/domain/navigation';
 	import AssetFields from '#lib/components/AssetFields.svelte';
 	import EquipmentFields from '#lib/components/EquipmentFields.svelte';
 	import InvoiceLink from '#lib/components/InvoiceLink.svelte';
@@ -16,11 +18,13 @@
 </script>
 
 <PageHeader
-	back={data.object
-		? [`/inventaire/${data.object.id}`, data.object.name]
-		: invoice
-			? [`/depenses/${invoice.purchaseId}`, 'La dépense']
-			: ['/inventaire', 'Inventaire']}
+	back={origin()
+		? [origin()!, originLabel(origin()!)]
+		: data.object
+			? [`/inventaire/${data.object.id}`, data.object.name]
+			: invoice
+				? [`/depenses/${invoice.purchaseId}`, 'La dépense']
+				: ['/inventaire', 'Inventaire']}
 	title={data.object ? `Ajouter un élément à ${data.object.name}` : 'Ajouter du matériel'}
 />
 

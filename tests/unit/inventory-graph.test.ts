@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	buildGraph,
 	columnOf,
+	inPark,
 	layoutTree,
 	movesBetween,
 	moveNode,
@@ -78,6 +79,38 @@ describe('buildGraph', () => {
 		expect(columnOf(tree, tree.get('e1')!)).toBe(3);
 		expect(columnOf(tree, tree.get('e2')!)).toBe(4);
 		expect(columnOf(tree, tree.get('e4')!)).toBe(4);
+	});
+});
+
+describe('inPark', () => {
+	const all = buildGraph(source, { keepLeft: true });
+
+	it('keeps what left the park only when asked, then takes it away again', () => {
+		expect(all.some((node) => node.key === 'e6')).toBe(true);
+		expect(inPark(all).map((node) => node.key)).toEqual(buildGraph(source).map((node) => node.key));
+	});
+
+	it('hands the parts of a set which left to what the set was under', () => {
+		const leaving = buildGraph(
+			{
+				...source,
+				items: [
+					item(1, 'Optimist 01', { state: 'DISPOSED' }),
+					item(2, 'Voile', { parentId: 1 }),
+					item(7, 'Sans classement', { categoryId: null, fleetId: null, state: 'DISPOSED' })
+				]
+			},
+			{ keepLeft: true }
+		);
+		const shown = toTree(inPark(leaving));
+		expect(shown.has('e1')).toBe(false);
+		expect(shown.get('e2')?.parentKey).toBe('f1');
+		expect(shown.has('sans')).toBe(false);
+	});
+
+	it('changes nothing when nothing left', () => {
+		const here = buildGraph({ ...source, items: source.items.slice(0, 5) });
+		expect(inPark(here)).toBe(here);
 	});
 });
 

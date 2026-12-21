@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { redirectWith } from '#lib/server/flash';
-import { action, id, parse, required } from '#lib/server/forms';
+import { action, cameFrom, id, parse, required } from '#lib/server/forms';
 import { classification, deleteFleet, saveFleet } from '#lib/server/services/inventory';
 
 const list = '/inventaire/classement';
@@ -24,15 +24,16 @@ export const actions = {
 		const input = parse({ name: required.max(190), categoryId: id }, data);
 		const current = existing(params.id);
 		const fleet = await saveFleet(input.name, input.categoryId, current);
-		// A new fleet is empty: offer at once to put existing equipment in it
-		if (!current) {
+		const back = cameFrom(data, list);
+		// A new fleet is empty: offer at once to put existing equipment in it, unless the task began elsewhere
+		if (!current && back === list) {
 			redirectWith(
 				cookies,
 				`/inventaire/groupe/f${fleet.id}/associer`,
 				'Parc créé : rangez-y le matériel existant.'
 			);
 		}
-		redirectWith(cookies, list, 'Parc enregistré.');
+		redirectWith(cookies, back, current ? 'Parc enregistré.' : 'Parc créé.');
 	}),
 	delete: action(async (_, { params, cookies }) => {
 		await deleteFleet(Number(params.id));

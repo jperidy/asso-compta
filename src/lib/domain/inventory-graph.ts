@@ -43,8 +43,14 @@ export interface GraphSource {
 
 const blank = { state: null, attention: null, dueDate: '', valueCents: 0, netCents: 0 } as const;
 
-/** Every node of the inventory; records which left the park are not in the graph */
-export function buildGraph({ rootName, categories, items }: GraphSource): GraphNode[] {
+/**
+ * Every node of the inventory. Records which left the park are left out, unless asked for: the page
+ * then shows or hides them without asking the server again (see `inPark`).
+ */
+export function buildGraph(
+	{ rootName, categories, items }: GraphSource,
+	{ keepLeft = false } = {}
+): GraphNode[] {
 	const nodes: GraphNode[] = [
 		{ ...blank, key: 'root', kind: 'root', id: null, name: rootName, parentKey: null }
 	];
@@ -68,7 +74,7 @@ export function buildGraph({ rootName, categories, items }: GraphSource): GraphN
 			});
 		}
 	}
-	const present = items.filter((item) => item.state !== 'DISPOSED');
+	const present = keepLeft ? items : items.filter((item) => item.state !== 'DISPOSED');
 	const ids = new Set(present.map((item) => item.id));
 	const placed = (item: GraphSource['items'][number]) =>
 		item.fleetId ? `f${item.fleetId}` : item.categoryId ? `c${item.categoryId}` : 'sans';
@@ -97,6 +103,29 @@ export function buildGraph({ rootName, categories, items }: GraphSource): GraphN
 		});
 	}
 	return nodes;
+}
+
+/**
+ * The nodes without what left the park. The parts of a set which left take its place, and
+ * « Non classé » goes when nothing is left in it.
+ */
+export function inPark(nodes: GraphNode[]): GraphNode[] {
+	const left = new Map(nodes.filter((node) => node.state === 'DISPOSED').map((n) => [n.key, n]));
+	if (!left.size) return nodes;
+	const above = (key: string | null) => {
+		let found = key;
+		while (found && left.has(found)) found = left.get(found)!.parentKey;
+		return found;
+	};
+	const kept = nodes
+		.filter((node) => !left.has(node.key))
+		.map((node) =>
+			node.parentKey && left.has(node.parentKey)
+				? { ...node, parentKey: above(node.parentKey) }
+				: node
+		);
+	const parents = new Set(kept.map((node) => node.parentKey));
+	return kept.filter((node) => node.kind !== 'unclassified' || parents.has(node.key));
 }
 
 export const toTree = (nodes: GraphNode[]): Tree => new Map(nodes.map((node) => [node.key, node]));
