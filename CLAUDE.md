@@ -79,3 +79,7 @@ Config lives in `vite.config.ts` (no `svelte.config.js`), `$lib` is replaced by 
    a tag raises the version (`npm version X.Y.Z --no-git-tag-version`, which also updates the lock file),
    once and not per commit; later changes before that tag leave it alone. Never tag or push without the
    owner's approval.
+6. Before any push, read the result of the latest CI run on the branch (GitHub Actions, `gh run list` /
+   `gh run view --log-failed`, or the log the owner pastes). A red run is investigated and fixed first,
+   and a failure that only shows on CI (timing, slower runner) is not dismissed because it passes locally.
+   After the push, watch the new run until it is green before tagging.
