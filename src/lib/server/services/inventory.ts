@@ -695,6 +695,14 @@ export const classification = () =>
 		orderBy: { name: 'asc' }
 	});
 
+/** The records filed directly in a family, by name: what a family without fleets holds */
+export const looseEquipment = (categoryIds: number[]) =>
+	db().equipment.findMany({
+		where: { categoryId: { in: categoryIds }, fleetId: null, parentId: null },
+		select: { id: true, name: true, categoryId: true, _count: { select: { parts: true } } },
+		orderBy: { name: 'asc' }
+	});
+
 export async function classChoices() {
 	const options: [string, string][] = [['', 'Non classé']];
 	for (const category of await classification()) {

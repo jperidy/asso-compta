@@ -418,6 +418,17 @@ describe('rearranging the inventory from the graph', () => {
 		expect(fleet.categoryId).toBe(safety.id);
 	});
 
+	it('lists the records filed directly in a family, not those of a fleet nor the parts', async () => {
+		const { boats, optimist } = await boatsAndOptimist();
+		const safety = (await inventory.classification()).find((each) => each.name === 'Sécurité')!;
+		const loose = await make('Gilet seul', { categoryId: safety.id, fleetId: null });
+		await inventory.createEquipment(equipment('Sifflet'), { parentId: loose });
+		await make('Coque 3', { categoryId: boats.id, fleetId: optimist.id });
+		const found = await inventory.looseEquipment([boats.id, safety.id]);
+		expect(found.map((item) => item.name)).toEqual(['Gilet seul']);
+		expect(found[0]).toMatchObject({ categoryId: safety.id, _count: { parts: 1 } });
+	});
+
 	it('takes the parts of a record along, and can leave a record unclassified', async () => {
 		const { boats, optimist } = await boatsAndOptimist();
 		const safety = (await inventory.classification()).find((each) => each.name === 'Sécurité')!;

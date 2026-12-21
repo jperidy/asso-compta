@@ -88,6 +88,7 @@ même une page pour ajouter ou modifier.
   fiche choisit « Famille ou parc ». Le matériel commun d’un parc (voiles de rechange, dérives) est une
   fiche du parc, en quantité. Mêmes mots pour toutes les associations (voile, football, tennis de
   table…) : Établissement, Famille, Parc, Ensemble (un matériel qui a des éléments), Équipement.
+  Une famille sans parc liste directement les fiches qui y sont rangées.
 - **Graphe de l’inventaire** : Matériel > Graphe (`/inventaire/graphe`) montre l’établissement, ses
   familles, leurs parcs, les ensembles et les équipements en arbre (sur téléphone : un plan indenté). Un
   clic sur un élément donne ses chiffres et mène à sa fiche, à sa modification ou à la création d’un

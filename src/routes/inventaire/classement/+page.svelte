@@ -40,6 +40,17 @@
 					</li>
 				{/each}
 			</ul>
+		{:else if category.loose.length}
+			<ul class="divide-line divide-y">
+				{#each category.loose as item (item.id)}
+					<li class="py-2">
+						<a href="/inventaire/{item.id}">{item.name}</a>
+						{#if item._count.parts}
+							<span class="text-muted text-sm">({item._count.parts} élément(s))</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
 		{/if}
 		{#if write}
 			<div class={actions}>
