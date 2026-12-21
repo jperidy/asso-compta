@@ -14,6 +14,7 @@
 		familyOf,
 		inPark,
 		layoutTree,
+		contentOf,
 		levelNames,
 		levelPlurals,
 		moveLine,
@@ -32,9 +33,24 @@
 		nodes: GraphNode[];
 		/** The page where nodes can be rearranged: nothing is saved before « Appliquer » */
 		editable?: boolean;
+		/** Whether this person may rearrange: a button then switches the graph to that mode, full screen included */
+		canEdit?: boolean;
 	}
 
-	let { nodes, editable = false }: Props = $props();
+	let { nodes, editable: startsEditable = false, canEdit = false }: Props = $props();
+	// The page says which mode it opens in; the button then switches it
+	// svelte-ignore state_referenced_locally
+	let editing = $state(startsEditable);
+	/** Leaving the mode drops what was not applied, after asking */
+	function leaveOrEnter() {
+		if (editing && moves.length) {
+			const plural = moves.length > 1 ? 's' : '';
+			if (!confirm(`Abandonner ${moves.length} modification${plural} non enregistrée${plural} ?`))
+				return;
+			rearranged = null;
+		}
+		editing = !editing;
+	}
 
 	const width = 192;
 	const height = 52;
@@ -46,6 +62,17 @@
 	const shown = $derived(showLeft ? nodes : inPark(nodes));
 	const saved = $derived(toTree(shown));
 	let rearranged = $state.raw<Tree | null>(null);
+	// Moves applied: the inventory has another shape, so the saved one is shown again and the page leaves
+	// the rearranging mode it was opened in. A mere reload of the same data changes nothing.
+	const shape = $derived(nodes.map((node) => `${node.key}>${node.parentKey}`).join(','));
+	// svelte-ignore state_referenced_locally
+	let lastShape = shape;
+	$effect.pre(() => {
+		if (shape === lastShape) return;
+		lastShape = shape;
+		rearranged = null;
+		editing = startsEditable;
+	});
 	const tree = $derived(rearranged ?? saved);
 	const moves = $derived(movesBetween(saved, tree));
 
@@ -234,7 +261,7 @@
 	/** Adding happens on its own page, which brings back here: the graph is given back as it was */
 	const here = (href: string) => withOrigin(href, page.url.pathname);
 	const detailLinks = (node: GraphNode) => {
-		const adds = access.write && !editable;
+		const adds = access.write && !editing;
 		if (node.kind === 'root') {
 			return {
 				open: null,
@@ -337,7 +364,8 @@
 		></span>{state.label}{node.dueDate ? ` · ${formatDate(node.dueDate)}` : ''}
 	{:else}
 		{@const figures = stats(tree, node.key)}
-		{figures.records} équipement{figures.records > 1 ? 's' : ''}
+		{@const inside = contentOf(tree, node.key)}
+		{node.kind === 'equipment' ? 'ensemble de ' : ''}{inside} équipement{inside > 1 ? 's' : ''}
 		{#if figures.late}· <span class="text-red-800">{figures.late} en retard</span>
 		{:else if figures.soon}· <span class="text-amber-900">{figures.soon} à voir</span>{/if}
 	{/if}
@@ -358,8 +386,10 @@
 		</div>
 		{#if node.kind !== 'root'}
 			<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
-				<dt class="text-muted">Équipements</dt>
-				<dd class="text-right">{figures.records}</dd>
+				<dt class="text-muted">
+					{node.kind === 'equipment' ? 'Équipements dans l’ensemble' : 'Équipements'}
+				</dt>
+				<dd class="text-right">{contentOf(tree, node.key)}</dd>
 				<dt class="text-muted">Valeur d’achat</dt>
 				<dd class="text-right">{(figures.valueCents / 100).toLocaleString('fr-FR')} €</dd>
 				<dt class="text-muted">Valeur actuelle (indicative)</dt>
@@ -377,7 +407,7 @@
 				<Button href={add.href} variant="secondary">{add.label}</Button>
 			{/each}
 		</div>
-		{#if editable && movable(node)}
+		{#if editing && movable(node)}
 			{@const choices = targetsFor(tree, node.key)
 				.map((each) => ({ key: each.key, path: pathOf(tree, each.key) }))
 				.sort((a, b) => a.path.localeCompare(b.path, 'fr'))}
@@ -423,15 +453,15 @@
 	>
 		<button
 			type="button"
-			class="flex min-w-0 flex-1 cursor-pointer flex-col justify-center rounded-md px-2 text-left {editable &&
+			class="flex min-w-0 flex-1 cursor-pointer flex-col justify-center rounded-md px-2 text-left {editing &&
 			movable(node)
 				? 'cursor-grab touch-none'
 				: ''}"
 			aria-pressed={selectedKey === node.key}
-			data-grab={editable && movable(node) ? '' : undefined}
+			data-grab={editing && movable(node) ? '' : undefined}
 			onclick={() => select(node.key)}
 			onpointerdown={(event) => {
-				if (editable && movable(node) && event.button === 0) {
+				if (editing && movable(node) && event.button === 0) {
 					drag = { key: node.key, x: event.clientX, y: event.clientY, started: false };
 				}
 			}}
@@ -504,7 +534,7 @@
 	</li>
 {/snippet}
 
-{#if editable}
+{#if editing}
 	<p class="rounded-lg border border-amber-500 bg-amber-50 p-3 text-amber-950">
 		<strong>Réorganisation.</strong>
 		Ce qui bouge devient <strong>jaune</strong> et reste à enregistrer : rien n’est écrit avant «
@@ -529,11 +559,16 @@
 			<input type="checkbox" bind:checked={onlyAction} />
 			Seulement ce qui demande une action
 		</label>
-		{#if !editable}
+		{#if !editing}
 			<label class="flex items-center gap-2">
 				<input type="checkbox" bind:checked={showLeft} onchange={openWhatLeft} />
 				Afficher aussi le matériel sorti du parc
 			</label>
+		{/if}
+		{#if canEdit && !startsEditable}
+			<Button type="button" variant="secondary" aria-pressed={editing} onclick={leaveOrEnter}>
+				{editing ? 'Quitter la réorganisation' : 'Réorganiser'}
+			</Button>
 		{/if}
 		{#if canFull}
 			<Button type="button" variant="secondary" aria-pressed={full} onclick={toggleFull}>
@@ -555,9 +590,9 @@
 		</noscript>
 	{:else}
 		<div
-			class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] {full
-				? 'min-h-0 flex-1 grid-rows-[minmax(0,1fr)]'
-				: 'items-start'}"
+			class="grid gap-4 {full
+				? 'min-h-0 flex-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_14rem]'
+				: 'items-start lg:grid-cols-[minmax(0,1fr)_20rem]'}"
 		>
 			<section
 				class="min-w-0 {full ? 'flex min-h-0 flex-col' : ''}"
@@ -647,9 +682,9 @@
 							<p class="text-muted">
 								Cliquez sur un élément pour voir ses chiffres, ouvrir sa fiche{access.write
 									? ' ou la modifier'
-									: ''}{editable ? ', ou le déplacer sans souris' : ''}.
+									: ''}{editing ? ', ou le déplacer sans souris' : ''}.
 							</p>
-							{#if access.write && !editable}
+							{#if access.write && !editing}
 								<div>
 									<Button
 										href={here('/inventaire/classement/categorie/nouvelle')}
@@ -662,7 +697,7 @@
 						{/if}
 					</Card>
 				{/if}
-				{#if editable}
+				{#if editing}
 					<section id="pending">
 						<Card title="Modifications en attente ({moves.length})">
 							{#if moves.length}
@@ -701,7 +736,7 @@
 							{:else}
 								<p class="text-muted">Aucune. Déposez un élément sur sa nouvelle place.</p>
 							{/if}
-							<Form>
+							<Form action="/inventaire/graphe/reorganiser">
 								<input bind:this={hidden} type="hidden" name="moves" value={lines} />
 								<div class={actions}>
 									<Button disabled={!moves.length}>Appliquer</Button>
@@ -721,7 +756,7 @@
 			</aside>
 		</div>
 
-		{#if editable && narrow && moves.length}
+		{#if editing && narrow && moves.length}
 			<div
 				class="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t-2 border-amber-500 bg-amber-50 px-4 py-3"
 			>

@@ -77,14 +77,31 @@ describe('equipment reports and public code', () => {
 		await expect(inventory.reportProblem(ids[1]!, 'Encore un', '')).rejects.toThrow(/déjà/);
 	});
 
-	it('writes the same journal line on several records, but not a cost', async () => {
+	it('writes the same journal line on several records, and splits a cost among them', async () => {
 		const created = await inventory.addEvents(ids, entry);
 		expect(created).toHaveLength(2);
-		await expect(inventory.addEvents(ids, { ...entry, costCents: 500 })).rejects.toThrow(
-			/un seul matériel/
-		);
+		const some = await db().equipmentEvent.findMany({ where: { id: { in: created } } });
+		expect(some.every((line) => line.shareGroup === null)).toBe(true);
 		await expect(inventory.addEvents([], entry)).rejects.toThrow(/Cochez/);
 		const [one] = await inventory.addEvents([ids[0]!], { ...entry, costCents: 500 });
 		expect(one).toBeGreaterThan(0);
+
+		const shared = await inventory.addEvents(ids, { ...entry, costCents: 1001 });
+		const first = await inventory.eventSplit(ids[0]!, shared[0]!);
+		expect(first!.totalCents).toBe(1001);
+		expect(first!.parts.map((part) => part.cents)).toEqual([501, 500]);
+
+		const amounts = new Map(first!.parts.map((part) => [part.eventId, 0]));
+		amounts.set(shared[0]!, 301);
+		amounts.set(shared[1]!, 700);
+		await inventory.splitEvents(ids[0]!, shared[0]!, amounts);
+		expect((await inventory.eventSplit(ids[1]!, shared[1]!))!.parts.map((p) => p.cents)).toEqual([
+			301, 700
+		]);
+		amounts.set(shared[1]!, 600);
+		await expect(inventory.splitEvents(ids[0]!, shared[0]!, amounts)).rejects.toThrow(/de moins/);
+		amounts.set(shared[1]!, 800);
+		await expect(inventory.splitEvents(ids[0]!, shared[0]!, amounts)).rejects.toThrow(/de trop/);
+		expect(await inventory.eventSplit(ids[0]!, one!)).toBeNull();
 	});
 });

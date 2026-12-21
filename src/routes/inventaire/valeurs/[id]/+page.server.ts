@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { withOrigin } from '#lib/domain/navigation';
 import { redirectWith } from '#lib/server/flash';
 import { action, optionalId, parse } from '#lib/server/forms';
 import { readLine } from '#lib/server/inventory-form';
@@ -50,11 +51,15 @@ export const actions = {
 			const search = new URLSearchParams({ pour: `valeur-${lineId}`, retour: String(back ?? '') });
 			redirectWith(cookies, `/inventaire/factures?${search}`, 'Valeur enregistrée.');
 		}
-		redirectWith(
-			cookies,
-			back ? `/inventaire/${back}` : '/inventaire/valeurs',
-			'Valeur enregistrée.'
-		);
+		const done = back ? `/inventaire/${back}` : '/inventaire/valeurs';
+		if (isNew(params.id) && ids.length > 1) {
+			redirectWith(
+				cookies,
+				withOrigin(`/inventaire/valeurs/${lineId}/repartition`, done),
+				'Valeur enregistrée, partagée à parts égales : ajustez la répartition si besoin.'
+			);
+		}
+		redirectWith(cookies, done, 'Valeur enregistrée.');
 	}),
 	delete: action(async (data, { params, cookies }) => {
 		const back = origin(data);

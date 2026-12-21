@@ -14,6 +14,7 @@
 
 	let { data } = $props();
 	const item = $derived(data.item);
+	const base = $derived(`/inventaire/${item.id}`);
 	const event = $derived(data.event);
 	const planned = $derived(!!event?.planned);
 	const back = $derived(origin() ?? `/inventaire/${item.id}`);
@@ -70,7 +71,7 @@
 					equipment={data.equipment}
 					selected={[item.id]}
 					legend="Matériel concerné"
-					hint="Cette ligne concerne {item.name}. Vous pouvez ajouter d’autres matériels ; le coût et la facture ne se notent que pour un seul matériel."
+					hint="Cette ligne concerne {item.name}. Vous pouvez ajouter d’autres matériels : le coût est alors partagé à parts égales entre eux, puis vous l’ajustez fiche par fiche (le total reste le même)."
 				/>
 			{/if}
 			{#if !planned}<InvoiceLink invoice={data.invoice} />{/if}
@@ -92,6 +93,12 @@
 			<Button href={back} variant="secondary">Annuler</Button>
 		</div>
 	</Form>
+	{#if event?.shareGroup}
+		<p>
+			Ce coût est réparti entre plusieurs fiches.
+			<a href="{base}/journal/{event.id}/repartition">Modifier la répartition</a>
+		</p>
+	{/if}
 	{#if event}
 		<Confirm
 			action="?/delete"

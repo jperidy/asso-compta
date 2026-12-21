@@ -8,6 +8,8 @@ import {
 	moveNode,
 	needsAction,
 	readMoves,
+	childrenOf,
+	contentOf,
 	stats,
 	targetsFor,
 	toTree,
@@ -118,6 +120,15 @@ describe('stats and attention', () => {
 	it('counts every record of a branch, the set included', () => {
 		expect(stats(tree, 'f1')).toMatchObject({ records: 3, valueCents: 30_000, late: 1 });
 		expect(stats(tree, 'root').records).toBe(6);
+	});
+
+	it('does not count an ensemble among what it holds', () => {
+		const ensemble = [...tree.values()].find(
+			(node) =>
+				childrenOf(tree, node.key).some((c) => c.kind === 'equipment') && node.kind === 'equipment'
+		)!;
+		expect(contentOf(tree, ensemble.key)).toBe(stats(tree, ensemble.key).records - 1);
+		expect(contentOf(tree, 'f1')).toBe(3);
 	});
 
 	it('tells which branches ask for something', () => {

@@ -946,6 +946,8 @@ model AssetShare {
   assetLine   AssetLine @relation(fields: [assetLineId], references: [id], onDelete: Cascade)
   equipmentId Int
   equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  // What this item takes of the value; empty until the split is adjusted (equal parts)
+  amountCents Int?
 
   @@id([assetLineId, equipmentId])
   @@index([equipmentId])
@@ -967,8 +969,11 @@ model EquipmentEvent {
   transactionId Int?
   transaction   BankTransaction?   @relation(fields: [transactionId], references: [id])
   notes         String             @default("")
+  // Lines made together from one cost split among several items
+  shareGroup    String?
 
   @@index([equipmentId])
+  @@index([shareGroup])
 }
 
 /// A problem noticed on an item, by a member through the QR code or by staff; it waits until someone deals with it

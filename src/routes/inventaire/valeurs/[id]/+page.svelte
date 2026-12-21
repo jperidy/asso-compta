@@ -81,6 +81,12 @@
 			</Button>
 		</div>
 	</Form>
+	{#if line && line.shares.length > 1}
+		<p>
+			Cette valeur couvre {line.shares.length} fiches.
+			<a href="/inventaire/valeurs/{line.id}/repartition">Modifier la répartition</a>
+		</p>
+	{/if}
 	{#if line}
 		<Confirm
 			action="?/delete"

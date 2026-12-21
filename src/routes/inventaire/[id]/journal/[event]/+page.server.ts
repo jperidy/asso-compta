@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import { today } from '#lib/domain/dates';
+import { withOrigin } from '#lib/domain/navigation';
 import { redirectWith } from '#lib/server/flash';
 import {
 	action,
@@ -75,9 +76,20 @@ export const actions = {
 					'Journal mis à jour.'
 				);
 			}
+			const done = cameFrom(data, `/inventaire/${params.id}`);
+			if (count > 1 && entry.costCents) {
+				redirectWith(
+					cookies,
+					withOrigin(
+						`/inventaire/${data.getAll('equipment')[0]}/journal/${created[0]}/repartition`,
+						done
+					),
+					`Journal mis à jour sur ${count} matériels, coût partagé à parts égales : ajustez la répartition si besoin.`
+				);
+			}
 			redirectWith(
 				cookies,
-				cameFrom(data, `/inventaire/${params.id}`),
+				done,
 				count > 1 ? `Journal mis à jour sur ${count} matériels.` : 'Journal mis à jour.'
 			);
 		}

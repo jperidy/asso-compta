@@ -6,7 +6,9 @@ import {
 	missingDetails,
 	operationStatus,
 	type Operation,
+	shareGap,
 	shareOf,
+	splitCents,
 	depreciation,
 	findInvoices,
 	type EquipmentState,
@@ -15,6 +17,7 @@ import {
 import type { readEquipmentCsv, readValueCsv } from '#lib/domain/inventory';
 import type { Move } from '#lib/domain/inventory-graph';
 import { addDays, fiscalYearBounds, today } from '#lib/domain/dates';
+import { formatEuros as formatCents } from '#lib/domain/money';
 import { randomBytes } from 'node:crypto';
 import { db, type Tx } from '../db';
 import { currentActor } from '../actor';
@@ -75,6 +78,12 @@ const classed = {
 	parent: { select: { id: true, name: true } }
 } as const;
 
+const shareWeights = (shares: { equipmentId: number; amountCents: number | null }[]) =>
+	[
+		shares.map((share) => share.equipmentId),
+		new Map(shares.map((share) => [share.equipmentId, share.amountCents]))
+	] as const;
+
 /** Each record with its own share of the values, and what it totals with its parts */
 export async function listEquipment(now = today()) {
 	const [month, year] = [await startMonth(), await fiscalStart(now)];
@@ -96,9 +105,9 @@ export async function listEquipment(now = today()) {
 		let valueCents = 0;
 		let netCents = 0;
 		for (const { assetLine } of shares) {
-			const ids = assetLine.shares.map((share) => share.equipmentId);
-			valueCents += shareOf(assetLine.amountCents, ids, item.id);
-			netCents += shareOf(depreciation(assetLine, year, month).netCents, ids, item.id);
+			const [ids, chosen] = shareWeights(assetLine.shares);
+			valueCents += shareOf(assetLine.amountCents, ids, item.id, chosen);
+			netCents += shareOf(depreciation(assetLine, year, month).netCents, ids, item.id, chosen);
 		}
 		return {
 			...item,
@@ -147,13 +156,13 @@ export async function getEquipment(id: number, now = today()) {
 	const [month, year] = [await startMonth(), await fiscalStart(now)];
 	const { shares, ...equipment } = item;
 	const lines = shares.map(({ assetLine }) => {
-		const ids = assetLine.shares.map((share) => share.equipmentId);
+		const [ids, chosen] = shareWeights(assetLine.shares);
 		const state = depreciation(assetLine, year, month);
 		return {
 			...assetLine,
 			sharedBy: ids.length,
-			shareCents: shareOf(assetLine.amountCents, ids, id),
-			netCents: shareOf(state.netCents, ids, id)
+			shareCents: shareOf(assetLine.amountCents, ids, id, chosen),
+			netCents: shareOf(state.netCents, ids, id, chosen)
 		};
 	});
 	const all = equipment.parts.length ? await listEquipment(now) : [];
@@ -366,6 +375,75 @@ export const createEquipment = (
 		return { ids, lineId };
 	});
 
+/**
+ * A record that stands for a lot becomes one record per article. The first keeps the journal, the documents
+ * and the reference; the others copy where it is filed and join each value it shared, which is then split
+ * among them all.
+ */
+export const splitEquipment = (id: number) =>
+	db().$transaction(async (tx) => {
+		const item = await tx.equipment.findUnique({
+			where: { id },
+			include: { shares: true, _count: { select: { parts: true } } }
+		});
+		if (!item) throw new BusinessError('Cette fiche n’existe plus.');
+		const count = item.quantity;
+		if (count < 2) throw new BusinessError('Cette fiche ne compte qu’un article.');
+		if (count > 100)
+			throw new BusinessError('Séparez d’abord ce lot : 100 fiches au plus à la fois.');
+		if (item._count.parts) {
+			throw new BusinessError('Cette fiche a des éléments : détachez-les d’abord.');
+		}
+		const {
+			kind,
+			categoryId,
+			fleetId,
+			parentId,
+			state,
+			location,
+			acquisitionDate,
+			dueDate,
+			notes
+		} = item;
+		const fields = {
+			kind,
+			categoryId,
+			fleetId,
+			parentId,
+			state,
+			location,
+			acquisitionDate,
+			dueDate,
+			notes
+		};
+		const base = item.name === item.reference ? '' : item.name;
+		const name = (number: number) => (base ? `${base} n° ${number}/${count}` : '');
+		const references = await nextReferences(tx, count - 1);
+		const ids = [id];
+		for (const [index, reference] of references.entries()) {
+			const created = await tx.equipment.create({
+				data: {
+					...fields,
+					quantity: 1,
+					serialNumber: '',
+					name: name(index + 2) || reference,
+					reference
+				}
+			});
+			ids.push(created.id);
+		}
+		await tx.equipment.update({
+			where: { id },
+			data: { quantity: 1, name: name(1) || item.name }
+		});
+		for (const { assetLineId } of item.shares) {
+			await tx.assetShare.createMany({
+				data: ids.slice(1).map((equipmentId) => ({ assetLineId, equipmentId }))
+			});
+		}
+		return ids;
+	});
+
 export const updateEquipment = (id: number, input: EquipmentInput) =>
 	db().$transaction(async (tx) => {
 		const { parent } = await tx.equipment.findUniqueOrThrow({
@@ -412,29 +490,84 @@ export const saveEvent = (equipmentId: number, input: EventInput, id?: number) =
 		return saved.id;
 	});
 
-/** The same line in the journal of each record, one cost or invoice being that of a single record */
+/**
+ * The same line in the journal of each record. A cost is split among them in equal parts, to adjust
+ * afterwards (`eventSplit`); an invoice is linked to each line.
+ */
 export const addEvents = (equipmentIds: number[], input: EventInput) =>
 	db().$transaction(async (tx) => {
 		const ids = [...new Set(equipmentIds)];
 		if (!ids.length) throw new BusinessError('Cochez au moins un matériel.');
-		const hasCost = input.costCents || input.purchaseId || input.transactionId;
-		if (ids.length > 1 && hasCost) {
-			throw new BusinessError(
-				'Un coût ou une facture se note pour un seul matériel : ajoutez la ligne à chacun.'
-			);
-		}
 		if ((await tx.equipment.count({ where: { id: { in: ids } } })) !== ids.length) {
 			throw new BusinessError('Un des matériels choisis n’existe plus.');
 		}
 		await checkLink(tx, input, null);
+		const shareGroup = ids.length > 1 && input.costCents ? randomBytes(12).toString('hex') : null;
+		const costs = input.costCents ? splitCents(input.costCents, ids.length) : [];
 		const created: number[] = [];
-		for (const equipmentId of ids) {
-			created.push((await tx.equipmentEvent.create({ data: { ...input, equipmentId } })).id);
+		for (const [index, equipmentId] of ids.entries()) {
+			const data = {
+				...input,
+				equipmentId,
+				shareGroup,
+				costCents: costs[index] ?? input.costCents
+			};
+			created.push((await tx.equipmentEvent.create({ data })).id);
 			if (input.kind === 'DISPOSAL') {
 				await tx.equipment.update({ where: { id: equipmentId }, data: { state: 'DISPOSED' } });
 			}
 		}
 		return created;
+	});
+
+/** The lines made together from one cost, with the item each belongs to */
+export async function eventSplit(equipmentId: number, eventId: number) {
+	const event = await db().equipmentEvent.findFirst({ where: { id: eventId, equipmentId } });
+	if (!event?.shareGroup) return null;
+	const lines = await db().equipmentEvent.findMany({
+		where: { shareGroup: event.shareGroup },
+		include: { equipment: true },
+		orderBy: { equipmentId: 'asc' }
+	});
+	return {
+		event,
+		totalCents: lines.reduce((sum, line) => sum + (line.costCents ?? 0), 0),
+		parts: lines.map((line) => ({
+			eventId: line.id,
+			equipmentId: line.equipmentId,
+			name: line.equipment.name,
+			reference: line.equipment.reference,
+			cents: line.costCents ?? 0
+		}))
+	};
+}
+
+/** Adjusts what each line of a split cost takes: the total stays what it was */
+export const splitEvents = (equipmentId: number, eventId: number, amounts: Map<number, number>) =>
+	db().$transaction(async (tx) => {
+		const event = await tx.equipmentEvent.findFirst({ where: { id: eventId, equipmentId } });
+		if (!event?.shareGroup) throw new BusinessError('Cette ligne du journal n’existe plus.');
+		const lines = await tx.equipmentEvent.findMany({ where: { shareGroup: event.shareGroup } });
+		if (lines.some((line) => !amounts.has(line.id))) {
+			throw new BusinessError('Indiquez un montant pour chaque fiche.');
+		}
+		const chosen = lines.map((line) => amounts.get(line.id)!);
+		if (chosen.some((cents) => cents < 0)) {
+			throw new BusinessError('Un montant ne peut pas être négatif.');
+		}
+		const total = lines.reduce((sum, line) => sum + (line.costCents ?? 0), 0);
+		const gap = shareGap(total, chosen);
+		if (gap) {
+			throw new BusinessError(
+				`Les montants font ${gap > 0 ? `${formatCents(gap)} de trop` : `${formatCents(-gap)} de moins`} que le coût (${formatCents(total)}).`
+			);
+		}
+		for (const line of lines) {
+			await tx.equipmentEvent.update({
+				where: { id: line.id },
+				data: { costCents: amounts.get(line.id)! }
+			});
+		}
 	});
 
 export async function removeEvent(equipmentId: number, id: number) {
@@ -477,12 +610,78 @@ export const saveLine = (input: LineInput, equipmentIds: number[], id?: number) 
 		if (!id) return (await createLine(tx, input, ids)).id;
 		const current = await tx.assetLine.findUniqueOrThrow({ where: { id } });
 		await checkLink(tx, input, current);
+		const before = await tx.assetShare.findMany({ where: { assetLineId: id } });
+		// An adjusted split stays while the value and the items it covers are the same
+		const keep =
+			input.amountCents === current.amountCents &&
+			before.length === ids.length &&
+			before.every((share) => ids.includes(share.equipmentId));
 		await tx.assetShare.deleteMany({ where: { assetLineId: id } });
 		await tx.assetLine.update({
 			where: { id },
-			data: { ...input, shares: { create: ids.map((equipmentId) => ({ equipmentId })) } }
+			data: {
+				...input,
+				shares: {
+					create: ids.map((equipmentId) => ({
+						equipmentId,
+						amountCents: keep
+							? (before.find((share) => share.equipmentId === equipmentId)?.amountCents ?? null)
+							: null
+					}))
+				}
+			}
 		});
 		return id;
+	});
+
+/** The items a value covers and what each takes of it (equal parts until adjusted), for the split page */
+export async function lineSplit(id: number) {
+	const line = await db().assetLine.findUnique({
+		where: { id },
+		include: { shares: { include: { equipment: true }, orderBy: { equipmentId: 'asc' } } }
+	});
+	if (!line) return null;
+	const [ids, chosen] = shareWeights(line.shares);
+	return {
+		line,
+		parts: line.shares.map((share) => ({
+			equipmentId: share.equipmentId,
+			name: share.equipment.name,
+			reference: share.equipment.reference,
+			cents: shareOf(line.amountCents, ids, share.equipmentId, chosen)
+		}))
+	};
+}
+
+/** Adjusts what each item takes of a value: the amounts must add up to the whole value */
+export const splitLine = (id: number, amounts: Map<number, number> | null) =>
+	db().$transaction(async (tx) => {
+		const line = await tx.assetLine.findUnique({ where: { id }, include: { shares: true } });
+		if (!line) throw new BusinessError('Cette valeur n’existe plus.');
+		const ids = line.shares.map((share) => share.equipmentId);
+		if (!amounts) {
+			await tx.assetShare.updateMany({ where: { assetLineId: id }, data: { amountCents: null } });
+			return;
+		}
+		if (ids.some((each) => !amounts.has(each))) {
+			throw new BusinessError('Indiquez un montant pour chaque fiche.');
+		}
+		const chosen = ids.map((each) => amounts.get(each)!);
+		if (chosen.some((cents) => cents < 0)) {
+			throw new BusinessError('Un montant ne peut pas être négatif.');
+		}
+		const gap = shareGap(line.amountCents, chosen);
+		if (gap) {
+			throw new BusinessError(
+				`Les montants font ${gap > 0 ? `${formatCents(gap)} de trop` : `${formatCents(-gap)} de moins`} que la valeur (${formatCents(line.amountCents)}).`
+			);
+		}
+		for (const equipmentId of ids) {
+			await tx.assetShare.update({
+				where: { assetLineId_equipmentId: { assetLineId: id, equipmentId } },
+				data: { amountCents: amounts.get(equipmentId)! }
+			});
+		}
 	});
 
 export async function deleteLine(id: number) {

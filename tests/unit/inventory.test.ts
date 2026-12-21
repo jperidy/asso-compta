@@ -12,7 +12,9 @@ import {
 	operationStatus,
 	readEquipmentCsv,
 	readValueCsv,
+	shareGap,
 	shareOf,
+	splitByWeights,
 	splitCents,
 	valueColumns
 } from '#lib/domain/inventory';
@@ -53,6 +55,21 @@ describe('shares and due dates', () => {
 		expect(splitCents(1000, 3)).toEqual([334, 333, 333]);
 		expect(shareOf(1000, [9, 2, 5], 2)).toBe(334);
 		expect(shareOf(1000, [9, 2, 5], 9)).toBe(333);
+		const chosen = new Map([
+			[2, 700],
+			[5, 200],
+			[9, 100]
+		]);
+		expect([2, 5, 9].map((id) => shareOf(1000, [9, 2, 5], id, chosen))).toEqual([700, 200, 100]);
+		// The net value follows the same proportions, and still adds up
+		expect([2, 5, 9].map((id) => shareOf(333, [9, 2, 5], id, chosen))).toEqual([234, 66, 33]);
+		// One amount missing: back to equal parts
+		expect(shareOf(1000, [9, 2], 2, new Map([[2, 900]]))).toBe(500);
+		expect(splitByWeights(100, [1, 1, 1])).toEqual([34, 33, 33]);
+		expect(splitByWeights(100, [0, 0])).toEqual([50, 50]);
+		expect(splitByWeights(-100, [1, 3])).toEqual([-25, -75]);
+		expect(shareGap(1000, [700, 200, 100])).toBe(0);
+		expect(shareGap(1000, [700, 200])).toBe(-100);
 		expect(shareOf(1000, [9], 4)).toBe(0);
 	});
 

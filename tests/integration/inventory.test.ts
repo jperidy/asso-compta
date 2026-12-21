@@ -429,6 +429,112 @@ describe('rearranging the inventory from the graph', () => {
 		expect(found[0]).toMatchObject({ categoryId: safety.id, _count: { parts: 1 } });
 	});
 
+	it('splits a lot into one record per article, sharing its value among them', async () => {
+		const { boats, optimist } = await boatsAndOptimist();
+		const { ids } = await inventory.createEquipment(
+			{
+				...equipment('Dérives'),
+				quantity: 3,
+				serialNumber: 'S1',
+				categoryId: boats.id,
+				fleetId: optimist.id,
+				location: 'Hangar'
+			},
+			{ value: value(10_000) }
+		);
+		const [first] = ids as [number];
+		await inventory.saveEvent(first, {
+			kind: 'CHECK',
+			date: '2026-02-01',
+			label: 'Vue',
+			costCents: null,
+			purchaseId: null,
+			transactionId: null,
+			notes: ''
+		});
+		const created = await inventory.splitEquipment(first);
+		expect(created).toHaveLength(3);
+		expect(created[0]).toBe(first);
+		const items = await db().equipment.findMany({
+			where: { id: { in: created } },
+			orderBy: { id: 'asc' },
+			include: { shares: true, events: true }
+		});
+		expect(items.map((item) => item.name)).toEqual([
+			'Dérives n° 1/3',
+			'Dérives n° 2/3',
+			'Dérives n° 3/3'
+		]);
+		expect(items.map((item) => item.quantity)).toEqual([1, 1, 1]);
+		expect(items.map((item) => item.serialNumber)).toEqual(['S1', '', '']);
+		expect(items.every((item) => item.fleetId === optimist.id && item.location === 'Hangar')).toBe(
+			true
+		);
+		expect(items.map((item) => item.events.length)).toEqual([1, 0, 0]);
+		const line = await db().assetLine.findFirstOrThrow({
+			where: { shares: { some: { equipmentId: first } } },
+			include: { shares: true }
+		});
+		expect(line.shares.map((share) => share.equipmentId).sort()).toEqual([...created].sort());
+		await expect(inventory.splitEquipment(first)).rejects.toThrow('ne compte qu’un article');
+	});
+
+	it('does not split a lot which has parts', async () => {
+		const lot = await make('Lot avec éléments', { categoryId: null, fleetId: null });
+		await db().equipment.update({ where: { id: lot }, data: { quantity: 2 } });
+		await inventory.createEquipment(equipment('Élément'), { parentId: lot });
+		await expect(inventory.splitEquipment(lot)).rejects.toThrow('détachez-les');
+	});
+
+	it('adjusts what each record takes of a shared value, which stays the total', async () => {
+		const { ids } = await inventory.createEquipment(
+			{ ...equipment('Voiles'), quantity: 1 },
+			{ count: 3, value: value(1000) }
+		);
+		const line = await db().assetLine.findFirstOrThrow({
+			where: { shares: { some: { equipmentId: ids[0]! } } }
+		});
+		const cents = async () => (await inventory.lineSplit(line.id))!.parts.map((part) => part.cents);
+		expect(await cents()).toEqual([334, 333, 333]);
+		await inventory.splitLine(
+			line.id,
+			new Map([
+				[ids[0]!, 500],
+				[ids[1]!, 300],
+				[ids[2]!, 200]
+			])
+		);
+		expect(await cents()).toEqual([500, 300, 200]);
+		const own = (await inventory.getEquipment(ids[1]!))!.lines[0]!;
+		expect(own.shareCents).toBe(300);
+		await expect(
+			inventory.splitLine(
+				line.id,
+				new Map([
+					[ids[0]!, 500],
+					[ids[1]!, 300],
+					[ids[2]!, 100]
+				])
+			)
+		).rejects.toThrow(/de moins/);
+		// Saving the value again with the same fiches and amount keeps the split
+		const input = { ...value(1000), label: 'Voiles' };
+		await inventory.saveLine(input, ids, line.id);
+		expect(await cents()).toEqual([500, 300, 200]);
+		await inventory.saveLine({ ...input, amountCents: 900 }, ids, line.id);
+		expect(await cents()).toEqual([300, 300, 300]);
+		await inventory.splitLine(
+			line.id,
+			new Map([
+				[ids[0]!, 600],
+				[ids[1]!, 200],
+				[ids[2]!, 100]
+			])
+		);
+		await inventory.splitLine(line.id, null);
+		expect(await cents()).toEqual([300, 300, 300]);
+	});
+
 	it('takes the parts of a record along, and can leave a record unclassified', async () => {
 		const { boats, optimist } = await boatsAndOptimist();
 		const safety = (await inventory.classification()).find((each) => each.name === 'Sécurité')!;

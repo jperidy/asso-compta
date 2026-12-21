@@ -169,10 +169,15 @@
 			</dl>
 			{#if item.notes}<p class="whitespace-pre-line">{item.notes}</p>{/if}
 			{#if write && !item.parts.length}
-				<div>
+				<div class={actions}>
 					<Button href="{base}/rattacher" variant="secondary">
 						{item.parent ? 'Détacher ou déplacer' : 'Rattacher à un objet'}
 					</Button>
+					{#if item.quantity > 1}
+						<Button href="{base}/separer" variant="secondary">
+							Séparer en {item.quantity} fiches
+						</Button>
+					{/if}
 				</div>
 			{/if}
 		</div>
@@ -231,6 +236,11 @@
 								</a>
 							{/if}
 							{#if event.costCents}<Money cents={event.costCents} />{/if}
+							{#if event.shareGroup && write}
+								<a href="{base}/journal/{event.id}/repartition?origine={base}">
+									Répartir le coût<span class="sr-only"> : {event.label}</span>
+								</a>
+							{/if}
 							{#if event.purchase}
 								<a href="/depenses/{event.purchase.id}">Dépense {event.purchase.number}</a>
 							{/if}
@@ -252,7 +262,10 @@
 	{/if}
 </Card>
 
-<Card title="Valeurs" description="Coque, voiles, moteur… : chaque achat qui compose ce matériel.">
+<Card
+	title="Valeur d’achat"
+	description="Ce que ce matériel a coûté, facture par facture (coque, voiles, moteur…), et son amortissement. Une réparation ou un entretien est une charge : il se note au journal, pas ici."
+>
 	<DataTable
 		caption="Valeurs de la fiche"
 		columns={['Libellé', 'Date', 'Part de la fiche', 'Reste à amortir', 'Facture']}
@@ -267,6 +280,14 @@
 				{#if line.sharedBy > 1}
 					<span class="text-muted block text-sm">
 						Partagée entre {line.sharedBy} fiches (<Money cents={line.amountCents} /> en tout)
+						{#if write}
+							·
+							<a
+								href="/inventaire/valeurs/{line.id}/repartition?origine={`/inventaire/${item.id}`}"
+							>
+								Répartir<span class="sr-only"> : {line.label}</span>
+							</a>
+						{/if}
 					</span>
 				{/if}
 			</td>
@@ -288,7 +309,7 @@
 	{#if write}
 		<div class={actions}>
 			<Button href="/inventaire/valeurs/nouvelle?fiche={item.id}" variant="secondary">
-				Ajouter une valeur
+				Ajouter un achat
 			</Button>
 			<Button href="/inventaire/factures?pour=fiche-{item.id}" variant="secondary">
 				Partir d’une facture

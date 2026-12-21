@@ -83,12 +83,46 @@ export function splitCents(amountCents: number, parts: number) {
 	);
 }
 
-/** Share of one item in a value covering several, in the order of their identifiers */
-export function shareOf(amountCents: number, equipmentIds: number[], equipmentId: number) {
+/** Parts proportional to the weights, which add up to the whole: the first ones take the remaining cents */
+export function splitByWeights(amountCents: number, weights: number[]) {
+	const total = weights.reduce((sum, weight) => sum + weight, 0);
+	if (total <= 0) return splitCents(amountCents, weights.length);
+	const sign = Math.sign(amountCents) || 1;
+	const absolute = Math.abs(amountCents);
+	const parts = weights.map((weight) => Math.floor((absolute * weight) / total));
+	let left = absolute - parts.reduce((sum, part) => sum + part, 0);
+	for (let index = 0; left > 0; index = (index + 1) % parts.length) {
+		if (weights[index]! > 0) {
+			parts[index]! += 1;
+			left -= 1;
+		}
+	}
+	return parts.map((part) => sign * part);
+}
+
+/**
+ * Share of one item in an amount covering several, in the order of their identifiers: equal, or
+ * proportional to the amounts chosen for each (`chosen`, by identifier) when every item has one.
+ */
+export function shareOf(
+	amountCents: number,
+	equipmentIds: number[],
+	equipmentId: number,
+	chosen?: ReadonlyMap<number, number | null>
+) {
 	const sorted = [...equipmentIds].sort((a, b) => a - b);
 	const index = sorted.indexOf(equipmentId);
-	return index < 0 ? 0 : splitCents(amountCents, sorted.length)[index]!;
+	if (index < 0) return 0;
+	const weights = sorted.map((id) => chosen?.get(id));
+	if (weights.every((weight): weight is number => typeof weight === 'number')) {
+		return splitByWeights(amountCents, weights)[index]!;
+	}
+	return splitCents(amountCents, sorted.length)[index]!;
 }
+
+/** How far the amounts chosen for several items are from the whole: 0 when they add up */
+export const shareGap = (amountCents: number, chosen: number[]) =>
+	chosen.reduce((sum, cents) => sum + cents, 0) - amountCents;
 
 /** How far ahead an operation is announced */
 export const dueSoonDays = 30;

@@ -253,6 +253,12 @@ export function stats(tree: Tree, key: string) {
 	return result;
 }
 
+/** The equipment a node holds: an ensemble is not counted among its own parts, which are what is shown under it */
+export function contentOf(tree: Tree, key: string) {
+	const { records } = stats(tree, key);
+	return tree.get(key)?.kind === 'equipment' ? Math.max(records - 1, 0) : records;
+}
+
 export function needsAction(tree: Tree, key: string): boolean {
 	const node = tree.get(key);
 	if (!node) return false;

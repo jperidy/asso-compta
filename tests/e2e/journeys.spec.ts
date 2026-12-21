@@ -871,7 +871,7 @@ test('keeps an inventory of equipment', async () => {
 	await expect(page.getByRole('link', { name: /^coque\.png/ })).toHaveCount(0);
 	await accessible();
 
-	await page.getByRole('link', { name: 'Ajouter une valeur' }).click();
+	await page.getByRole('link', { name: 'Ajouter un achat' }).click();
 	await field(/^Libellé/).fill('Jeu de voiles');
 	await field(/^Montant/).fill('600');
 	await accessible();
@@ -944,6 +944,55 @@ test('keeps an inventory of equipment', async () => {
 	await expect(page.getByRole('status').first()).toContainText('1 fiche(s)');
 	await page.goto('/inventaire');
 	await expect(page.getByRole('link', { name: 'Radeau', exact: true })).toBeVisible();
+	await accessible();
+});
+
+test('splits a lot kept on one record into one record per article', async () => {
+	await page.goto('/inventaire/nouveau');
+	await field(/^Nom \(facultatif\)/).fill('Gilets du lot');
+	await field(/^Nombre d’articles/).fill('3');
+	await page.getByRole('radio', { name: /^Une seule fiche pour le lot/ }).check();
+	await field(/^Montant/).fill('300');
+	await field(/^Durée d’amortissement/).fill('5');
+	await button('Créer', { exact: true }).click();
+	await expect(page.getByRole('status').first()).toContainText('Fiche créée');
+	await expect(page.getByText('Articles dans le lot')).toBeVisible();
+	await page.getByRole('link', { name: 'Séparer en 3 fiches' }).click();
+	await accessible();
+	await button('Séparer en 3 fiches').click();
+	await expect(page.getByRole('status').first()).toContainText('3 fiches séparées');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gilets du lot n° 1/3');
+	await expect(page.getByText('Partagée entre 3 fiches')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Séparer en' })).toHaveCount(0);
+
+	// The value is shared in equal parts, which can be adjusted as long as the total stays
+	await page.getByRole('link', { name: /^Répartir/ }).click();
+	await accessible();
+	await field(/^Gilets du lot n° 1\/3/).fill('150');
+	await field(/^Gilets du lot n° 2\/3/).fill('100');
+	await field(/^Gilets du lot n° 3\/3/).fill('40');
+	await button('Enregistrer la répartition').click();
+	await expect(page.getByText(/10,00\s€ de moins/)).toBeVisible();
+	await field(/^Gilets du lot n° 3\/3/).fill('50');
+	await button('Enregistrer la répartition').click();
+	await expect(page.getByRole('status').first()).toContainText('Répartition enregistrée');
+	await expect(page.getByRole('cell', { name: '150,00 €' }).first()).toBeVisible();
+
+	// A cost noted for several records is split among them, then adjusted
+	await page.getByRole('link', { name: 'Ajouter au journal' }).click();
+	await field(/^Ce qui s’est passé/).fill('Révision des gilets');
+	await field(/^Coût/).fill('90');
+	await page.getByText('Ajouter d’autres matériels (facultatif)').click();
+	await page.getByRole('checkbox', { name: /Gilets du lot n° 2\/3/ }).check();
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Répartir le coût');
+	await field(/^Gilets du lot n° 1\/3/).fill('60');
+	await field(/^Gilets du lot n° 2\/3/).fill('30');
+	await button('Enregistrer la répartition').click();
+	await expect(page.getByRole('status').first()).toContainText('Répartition enregistrée');
+	await expect(page.getByText('60,00').first()).toBeVisible();
+	await page.goto('/inventaire/materiel');
+	await expect(page.getByRole('link', { name: 'Gilets du lot n° 3/3' })).toBeVisible();
 	await accessible();
 });
 
@@ -1925,13 +1974,14 @@ test('shows the inventory as a graph and rearranges it', async () => {
 	await expect(page.getByRole('link', { name: 'Ouvrir la fiche' })).toBeVisible();
 	await expect(page.getByRole('button', { name: /Déplacer/ })).toHaveCount(0);
 
-	await page.getByRole('link', { name: 'Réorganiser' }).click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Réorganiser l’inventaire');
+	await button('Réorganiser').click();
+	await expect(page.getByText('Réorganisation.')).toBeVisible();
 	await page.getByRole('button', { name: 'Équipements', exact: true }).click();
 	await page.getByRole('button', { name: 'Équipement Zodiac de course' }).click();
 	await accessible();
 
-	// Dragging onto a park
+	// Dragging onto a park (both cards must be in the window: the mouse does not leave it)
+	await page.setViewportSize({ width: 1280, height: 1000 });
 	const zodiac = page.getByRole('button', { name: 'Équipement Zodiac de course' });
 	await zodiac.scrollIntoViewIfNeeded();
 	const from = await zodiac.boundingBox();
@@ -1945,6 +1995,7 @@ test('shows the inventory as a graph and rearranges it', async () => {
 	await expect(page.getByText('Flotte école → Parc course')).toBeVisible();
 	await accessible();
 
+	await page.setViewportSize({ width: 1280, height: 720 });
 	// Moving is undone, then done again through the list, which needs no mouse
 	await page.getByRole('button', { name: 'Annuler', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Modifications en attente (0)' })).toBeVisible();
@@ -1954,7 +2005,7 @@ test('shows the inventory as a graph and rearranges it', async () => {
 	await expect(page.getByRole('heading', { name: 'Modifications en attente (1)' })).toBeVisible();
 
 	// Leaving with something unapplied asks first
-	await page.getByRole('link', { name: '← Graphe' }).click();
+	await page.getByRole('link', { name: '← Inventaire' }).click();
 	const warning = page.getByRole('dialog', { name: 'Modifications non enregistrées' });
 	await expect(warning).toBeVisible();
 	await warning.getByRole('button', { name: 'Rester sur la page' }).click();
@@ -2022,6 +2073,12 @@ test('adds to the inventory from the graph, which pans, fills the screen and fil
 	await page.getByRole('button', { name: 'Plein écran' }).click();
 	await expect(page.getByRole('button', { name: 'Quitter le plein écran' })).toBeVisible();
 	await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+	// Rearranging is offered in full screen too, without leaving it
+	await button('Réorganiser').click();
+	await expect(page.getByRole('heading', { name: 'Modifications en attente (0)' })).toBeVisible();
+	await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+	await button('Quitter la réorganisation').click();
+	await expect(page.getByRole('heading', { name: 'Modifications en attente (0)' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Quitter le plein écran' }).click();
 	await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 

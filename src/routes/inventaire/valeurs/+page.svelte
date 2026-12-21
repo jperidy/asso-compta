@@ -30,11 +30,13 @@
 			Rapprocher avec le cabinet
 		</Button>
 	{/if}
-	{#if write}
-		<Button href="/inventaire/factures" variant="secondary">Partir d’une facture</Button>
-		<Button href="/inventaire/valeurs/nouvelle">Ajouter une valeur</Button>
-	{/if}
 </PageHeader>
+
+<p class="text-muted">
+	Cette page sert au cabinet : amortissements, export, rapprochement. Une valeur se saisit sur la
+	fiche du matériel (« Ajouter un achat » ou « Partir d’une facture ») ; ici, cliquez une ligne pour
+	la corriger.
+</p>
 
 <FilterForm submit="Afficher">
 	<label class="flex flex-col gap-1">

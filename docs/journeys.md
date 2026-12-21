@@ -81,7 +81,7 @@ même une page pour ajouter ou modifier.
   « Écarter ».
 - **Fiche d’un matériel** : Inventaire > la fiche, en lecture : photo, journal, valeurs (coque, voiles,
   moteur), documents. Chaque changement a sa page, par un bouton : Modifier la fiche, Changer la photo,
-  Ajouter au journal (réparation, entretien, contrôle, avec sa facture), Ajouter une valeur, Gérer les
+  Ajouter au journal (réparation, entretien, contrôle, avec sa facture), Ajouter un achat, Gérer les
   documents ; on revient ensuite sur la fiche. L’échéance portée par la
   fiche (péremption) est signalée 30 jours avant, comme une maintenance.
 - **Familles et parcs** : Inventaire > Familles et parcs > Nouvelle famille, puis Nouveau parc. Une
@@ -89,6 +89,9 @@ même une page pour ajouter ou modifier.
   fiche du parc, en quantité. Mêmes mots pour toutes les associations (voile, football, tennis de
   table…) : Établissement, Famille, Parc, Ensemble (un matériel qui a des éléments), Équipement.
   Une famille sans parc liste directement les fiches qui y sont rangées.
+  Une valeur qui couvre plusieurs fiches se répartit à parts égales, puis se réajuste (« Répartir » sur la fiche ou « Modifier la répartition » sur la valeur, `/inventaire/valeurs/[id]/repartition`) : les montants font toujours le total de la valeur, l’amortissement suit. Un coût de journal noté pour plusieurs fiches est partagé de même (une ligne par fiche, même facture) puis réajusté (`/inventaire/[id]/journal/[ligne]/repartition`) ; une réparation reste une charge, hors de la valeur.
+  Une fiche qui compte plusieurs articles se sépare en une fiche par article (« Séparer en N fiches » sur
+  la fiche) : la première garde le journal et les documents, la valeur est partagée entre toutes.
 - **Graphe de l’inventaire** : Matériel > Graphe (`/inventaire/graphe`) montre l’établissement, ses
   familles, leurs parcs, les ensembles et les équipements en arbre (sur téléphone : un plan indenté). Un
   clic sur un élément donne ses chiffres et mène à sa fiche, à sa modification ou à la création d’un
@@ -97,7 +100,7 @@ même une page pour ajouter ou modifier.
   déplier) ; le fond du graphe se fait glisser à la souris, « Plein écran » l’agrandit, et le matériel sorti
   du parc n’apparaît que si on le demande. Le panneau d’un élément propose d’ajouter une famille, un parc
   ou un équipement (dans un parc, une famille ou un ensemble) : la page d’ajout ramène au graphe tel qu’il
-  était (éléments ouverts, choisi, position). « Réorganiser » (`/inventaire/graphe/reorganiser`, accès complet) : on glisse un parc sur
+  était (éléments ouverts, choisi, position). « Réorganiser » (bouton de la barre du graphe, accès complet, y compris en plein écran ; « Quitter la réorganisation » en sort, après confirmation s’il reste des déplacements ; la page `/inventaire/graphe/reorganiser` ouvre directement ce mode) : on glisse un parc sur
   une autre famille, un équipement sur un parc, une famille ou un autre équipement (qui devient un
   ensemble), ou on le choisit dans « Déplacer vers… » (seule façon sur téléphone). Ce qui bouge est
   jaune, rien n’est écrit avant « Appliquer », qui enregistre tout en une fois ou rien ; quitter la page
@@ -108,7 +111,7 @@ même une page pour ajouter ou modifier.
   suit la famille et le parc de l’objet, et garde son journal et ses valeurs.
 - **Retrouver une facture ancienne** : sur une valeur ou une ligne du journal, « Enregistrer et chercher
   la facture » > fournisseur, mot ou montant, toutes années confondues > Rattacher. La recherche porte sur
-  les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (fiche ou Valeurs) crée
+  les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (sur la fiche) crée
   une valeur déjà remplie.
 - **Inventaire pour le cabinet** (Inventaire > Valeurs et amortissements > « Export pour le cabinet ») : un classeur Excel par exercice, générique : onglet « Inventaire » (chaque valeur avec son mouvement : inchangé, ajouté, sorti avec date et motif, sorti en partie, sorti avant l’exercice, colorées), « Entrées », « Sorties », « À vérifier » et « Légende ». Pour que le cabinet retrouve ses lignes, « Rapprocher avec le cabinet » charge son registre (xlsx ou CSV, colonnes indiquées par leur lettre : référence, compte, libellé, date, valeur) et propose pour chaque ligne la valeur de même date et montant ; on corrige puis on enregistre. L’export reprend alors les références du cabinet et liste de part et d’autre ce qui ne correspond pas.
 - **Reprendre un inventaire** : Inventaire > Importer (administrateur) > modèles CSV « matériel » et
