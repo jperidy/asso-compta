@@ -51,7 +51,7 @@ interchangeables entre eux.
 - **Modules facultatifs** (`modules.ts`) : un onglet dont le module est désactivé disparaît ; une application sans onglet
   disparaît. Déjà géré par `openApps` en entrée.
 - **File « à traiter à la suite »** (`queues.ts`, bandeau `QueueBanner`) : à conserver dans le cadre d'application.
-- **Compteurs du menu** (`counters`) : ils alimentent maintenant les pastilles des tuiles et la cloche.
+- **Compteurs du menu** (`counters`) : ils alimentent maintenant les pastilles des tuiles et la cloche. Le compteur de la banque est la clé `/banque/operations?etat=a-traiter`, donc sur l'onglet « À traiter ».
 - **Données de production** : les serveurs ne sont pas tous à jour (voir la mémoire de déploiement) ; la migration du lot 2
   doit se tester sur une copie de la vraie base avant publication.
 - **Le salarié et `/`** : aujourd'hui redirigé vers `/temps` ; avec l'accueil pour tous, il arrive sur l'accueil.

@@ -438,7 +438,7 @@ d'avance dans la synthèse, les autres non.
 ## 9. Parcours Tableau de bord
 
 Le tableau de bord est la liste de ce qu'il reste à faire, par domaine. Il ne montre que les domaines auxquels
-la personne a accès. Chaque entrée du **menu** affiche aussi un **compteur** de ce qui l'attend (« Banque 12 »).
+la personne a accès. Chaque entrée du **menu** affiche aussi un **compteur** de ce qui l'attend (« À traiter 12 » pour la banque : le compteur est sur l'onglet où l'on agit).
 
 **Traiter une liste d'un trait** : ouvrir une liste (ou un élément) lance un _mode traitement_. On ouvre le
 premier élément, on fait l'action (rapprocher, ajouter une pièce, indiquer un paiement…), et l'application

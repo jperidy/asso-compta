@@ -69,6 +69,6 @@ describe('processing queues', () => {
 	it('are counted in the menu', async () => {
 		const counters = await menuCounters();
 		expect(counters['/depenses']).toBe(2);
-		expect(counters['/banque']).toBe(0);
+		expect(counters['/banque/operations?etat=a-traiter']).toBe(0);
 	});
 });

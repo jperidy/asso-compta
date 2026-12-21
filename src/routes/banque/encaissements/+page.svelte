@@ -41,6 +41,33 @@
 		n’ont pas de correspondance. {data.proposals.unlinkedPayments} paiements ne sont rapprochés d’aucune
 		opération.
 	</p>
+	{#if data.proposals.planned.length}
+		<DataTable
+			caption="Rapprochements proposés"
+			columns={['Opération bancaire', 'Montant', 'Paiements des ventes']}
+			rows={data.proposals.planned}
+		>
+			{#snippet cells(row)}
+				<td>
+					<a href="/banque/operations/{row.line.id}">{formatDate(row.line.date)}</a>
+					: {row.line.label}
+					{#if row.byAge}<span class="text-muted">
+							(plusieurs groupes possibles : les plus anciens)
+						</span>{/if}
+				</td>
+				<td class="text-right"><Money cents={row.line.amountCents} /></td>
+				<td>
+					{#each row.payments as payment (payment.id)}
+						<div>
+							{formatDate(payment.date)}
+							<Money cents={payment.amountCents} />
+							{payment.customer}{payment.invoiceRef ? ` (${payment.invoiceRef})` : ''}
+						</div>
+					{/each}
+				</td>
+			{/snippet}
+		</DataTable>
+	{/if}
 	<Form action="?/auto">
 		<div>
 			<Button disabled={!data.proposals.autoCount && !data.proposals.byAgeCount}>

@@ -21,7 +21,7 @@ export async function menuCounters() {
 		'/depenses': toPay,
 		'/ventes?type=factures': toCollect,
 		'/caisse': cash.pending.length + cash.counts.filter((count) => count.needsNote).length,
-		'/banque': bank,
+		'/banque/operations?etat=a-traiter': bank,
 		'/inventaire': groupOperations(equipment).length + reports
 	} as Record<string, number>;
 }

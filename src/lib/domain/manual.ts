@@ -312,7 +312,8 @@ export const manual: ManualChapter[] = [
 				points: [
 					'« Virements entre comptes » : un débit et un crédit identiques entre vos comptes.',
 					'Échéance d’emprunt : répartissez entre capital et intérêts.',
-					'« Encaissements » : relie aux crédits du relevé les paiements d’un outil externe.',
+					'« Encaissements » : relie aux crédits du relevé les paiements d’un outil externe. La page liste d’abord chaque rapprochement proposé (opération et paiements) : relisez-la avant « Rapprocher automatiquement ». L’onglet « À traiter » vous y renvoie quand il y en a.',
+					'La pastille de l’onglet « À traiter » compte les opérations qui attendent un traitement.',
 					'Chèques reçus : voir « La caisse et les chèques ».'
 				]
 			}

@@ -79,6 +79,17 @@
 	</Card>
 {/if}
 
+{#if data.paymentsToLink || data.paymentsToChoose}
+	<Card
+		title="Encaissements de ventes à rapprocher"
+		description="{data.paymentsToLink} opération(s) peuvent être rapprochées des paiements des ventes importées{data.paymentsToChoose
+			? `, ${data.paymentsToChoose} demandent un choix`
+			: ''}. Vérifiez la liste avant de valider."
+	>
+		<a href="/banque/encaissements">Voir les rapprochements proposés</a>
+	</Card>
+{/if}
+
 {#if data.toCheck.length}
 	<Card
 		title="Propositions de rapprochement à vérifier"

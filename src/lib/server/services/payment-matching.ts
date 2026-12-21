@@ -66,7 +66,23 @@ export async function proposals() {
 				customer: item.document?.contact.name ?? ''
 			};
 		});
+	const planned = (items: typeof matching.auto, byAge: boolean) =>
+		items.map((item) => ({
+			line: line.get(item.creditId)!,
+			payments: describe(item.paymentIds),
+			commissionCents: item.commissionCents,
+			byAge
+		}));
+	const single = new Set(matching.auto.map((item) => item.creditId));
 	return {
+		/** Everything the automatic matching would link, to be read before it is validated */
+		planned: [
+			...planned(matching.auto, false),
+			...planned(
+				byAge.auto.filter((item) => !single.has(item.creditId)),
+				true
+			)
+		].sort((a, b) => a.line.date.localeCompare(b.line.date)),
 		autoCount: matching.auto.length,
 		byAgeCount: byAge.auto.length - matching.auto.length,
 		ambiguous: matching.ambiguous.map((item) => ({

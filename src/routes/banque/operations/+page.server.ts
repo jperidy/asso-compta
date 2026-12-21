@@ -3,6 +3,7 @@ import { paginate } from '#lib/domain/pages';
 import { action } from '#lib/server/forms';
 import { rememberList } from '#lib/server/operations-list';
 import * as bank from '#lib/server/services/bank';
+import { proposals as paymentProposals } from '#lib/server/services/payment-matching';
 
 export const load = async ({ url, cookies }) => {
 	rememberList(cookies, url.search);
@@ -12,15 +13,17 @@ export const load = async ({ url, cookies }) => {
 	const search = url.searchParams.get('texte') ?? '';
 	const year = Number(url.searchParams.get('annee')) || undefined;
 	const threshold = Number(url.searchParams.get('seuil')) || undefined;
-	const [overview, lines, obvious, proposals, waiting, candidates, years] = await Promise.all([
-		bank.overview(),
-		bank.listTransactions({ accountId, state, search, year }),
-		bank.obvious(threshold),
-		bank.ruleProposals(),
-		bank.listTransactions({ state: 'a-traiter' }),
-		bank.candidates(),
-		bank.bankYears()
-	]);
+	const [overview, lines, obvious, proposals, waiting, candidates, years, payments] =
+		await Promise.all([
+			bank.overview(),
+			bank.listTransactions({ accountId, state, search, year }),
+			bank.obvious(threshold),
+			bank.ruleProposals(),
+			bank.listTransactions({ state: 'a-traiter' }),
+			bank.candidates(),
+			bank.bankYears(),
+			paymentProposals()
+		]);
 	const pages = paginate(lines, Number(url.searchParams.get('page')));
 	const line = new Map(waiting.map((l) => [l.id, l]));
 	const preview = (id: number, target: string) => {
@@ -50,6 +53,8 @@ export const load = async ({ url, cookies }) => {
 		obvious: obvious.map((m) => preview(m.lineId, names.get(m.key)!)),
 		hints,
 		toCheck,
+		paymentsToLink: payments.planned.length,
+		paymentsToChoose: payments.ambiguous.length,
 		ruled: proposals.map((p) => preview(p.id, `Règle « ${p.rule.pattern} »`)),
 		proposals: Object.fromEntries(proposals.map((p) => [p.id, p.rule.pattern]))
 	};
