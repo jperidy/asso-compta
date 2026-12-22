@@ -2115,6 +2115,65 @@ test('adds to the inventory from the graph, which pans, fills the screen and fil
 	await expect(page.getByRole('button', { name: 'Équipement Annexe du graphe' })).toBeVisible();
 });
 
+test('puts part of an expense on equipment and adjusts the spread', async () => {
+	test.setTimeout(90_000);
+	await page.goto('/depenses/nouvelle');
+	await page.getByText('Ajouter un nouveau fournisseur').click();
+	await field(/^Nom du nouveau fournisseur/).fill('Shipchandler');
+	await field(/^Objet de la dépense/).fill('Entretien de la flotte');
+	await field(/^Montant total/).fill('120');
+	await choose(/^Catégorie\s\(obligatoire\)/, 'Carburant');
+	await field('Non, elle reste à payer').check();
+	await button('Enregistrer la dépense').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	await expect(page.getByRole('heading', { name: 'Affectation au matériel' })).toBeVisible();
+	await accessible();
+
+	await page.getByRole('link', { name: 'Affecter à du matériel' }).click();
+	await expect(page.getByText('Reste à affecter : 120,00')).toBeVisible();
+	await accessible();
+	await field('Affecter à').selectOption({ index: 1 });
+	await field(/^Montant à affecter/).fill('50');
+	await button('Affecter').click();
+	await expect(page.getByRole('status')).toContainText('Dépense affectée');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coût affecté');
+	await expect(page.getByRole('table', { name: 'Répartition par fiche' })).toContainText('50,00');
+	await accessible();
+
+	// The rest goes to a family, spread over what it holds, then adjusted by hand
+	await page.goto('/inventaire/affectations/nouvelle');
+	await page.getByRole('link', { name: 'Entretien de la flotte' }).click();
+	await expect(page.getByText('Reste à affecter : 70,00')).toBeVisible();
+	const families = await page.locator('#target optgroup[label="Famille"] option').allTextContents();
+	expect(families.length).toBeGreaterThan(0);
+	await field('Affecter à').selectOption({ label: families[0]! });
+	await expect(field(/^Montant à affecter/)).toHaveValue('70,00');
+	await button('Affecter').click();
+	await expect(page.getByRole('status')).toContainText('Dépense affectée');
+	await page.getByRole('link', { name: 'Ajuster la répartition' }).click();
+	await accessible();
+	await button('Enregistrer la répartition').click();
+	await expect(page.getByRole('status')).toContainText('Répartition enregistrée');
+
+	await page.goto('/inventaire/affectations');
+	await expect(page.getByRole('table', { name: 'Coûts affectés' })).toContainText(
+		'Entretien de la flotte'
+	);
+	await accessible();
+	await page.goto('/inventaire/1');
+	await expect(page.getByRole('heading', { name: 'Coûts affectés' })).toBeVisible();
+	await accessible();
+
+	// Deleting an allocation gives its part back
+	await page.goto('/inventaire/affectations');
+	await page.getByRole('link', { name: 'Entretien de la flotte' }).first().click();
+	await page.getByRole('link', { name: 'Modifier', exact: true }).click();
+	await accessible();
+	await page.getByText('Supprimer l’affectation').first().click();
+	await button(/Confirmer : supprimer l’affectation/i).click();
+	await expect(page.getByRole('status')).toContainText('Affectation supprimée');
+});
+
 test('the data check finds nothing wrong after the journeys', async () => {
 	await page.goto('/reglages/controles');
 	await expect(page.getByRole('heading', { name: 'Tout est cohérent' })).toBeVisible();

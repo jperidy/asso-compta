@@ -27,6 +27,7 @@ export const actions = {
 				explanation: text,
 				keywords: text,
 				topic: z.enum(Object.keys(topics) as [string, ...string[]]),
+				onEquipment: checkbox,
 				active: checkbox
 			},
 			data

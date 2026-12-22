@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AllocatedCosts from '#lib/components/AllocatedCosts.svelte';
 	import EquipmentTable from '#lib/components/EquipmentTable.svelte';
 	import OperationList from '#lib/components/OperationList.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -107,6 +108,8 @@
 		{/if}
 	</Card>
 {/if}
+
+<AllocatedCosts costs={data.costs} target={/^[cf]\d+$/.test(data.key) ? data.key : undefined} />
 
 <Card title="Matériel">
 	<EquipmentTable items={data.items} empty="Aucun matériel ici pour le moment." />

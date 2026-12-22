@@ -5,6 +5,7 @@ import {
 	countOperations,
 	type Operation
 } from '#lib/domain/inventory';
+import { costsOfGroup } from './services/allocations';
 import {
 	classification,
 	listAssemblies,
@@ -118,6 +119,7 @@ export async function assemblyPage(id: number, now: string) {
 			.filter((each) => each.parentId === id)
 			.map((each) => ({ ...each, ...figures.get(each.id)! })),
 		operations: operations.filter((operation) => ids.has(operation.equipmentId)),
-		whole: summary(items, operations, now)
+		whole: summary(items, operations, now),
+		costs: await costsOfGroup([...ids])
 	};
 }

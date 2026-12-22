@@ -18,6 +18,7 @@ const formPages = [
 	/^\/inventaire\/valeurs\/rapprochement$/,
 	/^\/inventaire\/\d+\/(modifier|photo|documents|rattacher|journal\/\w+)$/,
 	/^\/inventaire\/ensembles\/(nouveau|\d+\/(modifier|membres))$/,
+	/^\/inventaire\/affectations\/(nouvelle|\d+\/(modifier|repartition))$/,
 	/^\/inventaire\/classement\/(categorie|flotte)\/\w+$/,
 	/^\/depenses\/\d+\/(modifier|ventilation|paiement|abandon|banque|justificatifs)$/,
 	/^\/depenses\/brouillons\/\d+\/refuser$/,

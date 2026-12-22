@@ -100,6 +100,16 @@ visible de son côté, avec ses valeurs, son journal et ses étiquettes. La migr
 accolés (« Coque + Voile… », tronqué à 80 caractères), l’objet et ses éléments y étant tous rangés ; la
 sauvegarde restaure les ensembles du plus haut au plus bas.
 
+Une **affectation de coût** (`CostAllocation`) met une part de dépense sur du matériel, pour le suivi seulement
+(aucune écriture). Elle s'appuie sur la dépense et la catégorie de ses lignes (`purchaseId` + `categoryId`,
+jamais sur un `PurchaseLine`, que `writeLines` recrée à chaque nouvelle ventilation), ou sur un débit bancaire
+sans dépense (`transactionId`). Le reste à affecter est la somme des lignes de la catégorie moins les
+affectations ; une nouvelle ventilation qui descendrait en dessous de ce qui est affecté est refusée.
+Seules les catégories `Category.onEquipment` sont concernées (carburant, petit équipement, entretien,
+réparation…) ; les immobilisations gardent le circuit `AssetLine` / `AssetShare`. La cible (`targetKind` :
+matériel, ensemble, parc, famille) est répartie une fois entre ses équipements d'alors dans
+`CostAllocationShare`, puis figée : si la cible change de contenu, les montants ne bougent pas ; on les répartit de nouveau en modifiant l'affectation. Pas de double compte, au niveau de la part et non de la dépense : seules les lignes des natures `onEquipment` s'affectent (une part immobilisée reste dans `AssetLine`) ; le reste affectable est ce que ces lignes valent moins les affectations, les coûts déjà notés au journal (`EquipmentEvent.costCents`) et, pour un débit sans dépense, les valeurs rattachées (`services/allocation-room.ts`). Rattacher ensuite un coût de journal au-delà de ce reste est refusé. Une dépense annulée n'est plus comptée.
+
 Une maintenance planifiée est une ligne de journal (`EquipmentEvent`) marquée `planned`, à une date à
 venir. « Fait » la transforme en ligne ordinaire à la date réelle. La même opération prévue le même
 jour sur plusieurs fiches s’affiche sur une ligne. Les opérations à faire réunissent ces maintenances

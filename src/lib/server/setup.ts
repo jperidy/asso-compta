@@ -4,6 +4,8 @@ import { hashPassword } from './auth';
 import { db } from './db';
 import { BusinessError } from './errors';
 
+const repairAccounts = ['6135', '6155', '6156'];
+
 export const isInstalled = async () => (await db().user.count()) > 0;
 
 export async function install(input: {
@@ -23,7 +25,11 @@ export async function install(input: {
 			keywords,
 			explanation,
 			kind,
-			isAsset
+			isAsset,
+			onEquipment:
+				kind === 'EXPENSE' &&
+				!isAsset &&
+				(topic === 'equipment' || repairAccounts.includes(accountCode))
 		});
 	await db().$transaction([
 		db().organization.create({

@@ -8,6 +8,7 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { carry, origin } from '#lib/components/origin';
+	import { formatEuros } from '#lib/domain/money';
 	import { formatDate } from '#lib/domain/dates';
 	import { originLabel } from '#lib/domain/navigation';
 	import { isEnabled } from '#lib/domain/modules';
@@ -147,6 +148,45 @@
 					Rattacher à une fiche existante
 				</Button>
 			</div>
+		{/if}
+	</Card>
+{/if}
+
+{#if data.costs && isEnabled('/inventaire', data.disabledModules) && (data.costs.natures.length || data.costs.allocations.length)}
+	<Card title="Affectation au matériel">
+		<ul class="divide-line divide-y">
+			{#each data.costs.natures as nature (nature.categoryId)}
+				<li class="flex flex-wrap items-baseline justify-between gap-2 py-2">
+					<span>
+						{nature.category} : <Money cents={nature.totalCents} />
+						<span class="text-muted block text-xs">
+							{nature.remainingCents === 0
+								? 'Entièrement affectée'
+								: `Reste à affecter : ${formatEuros(nature.remainingCents)}`}
+						</span>
+					</span>
+					{#if editable && nature.remainingCents !== 0}
+						<Button
+							href={carry(
+								`/inventaire/affectations/nouvelle?depense=${purchase.id}&categorie=${nature.categoryId}`
+							)}
+							variant="secondary"
+						>
+							Affecter à du matériel
+						</Button>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+		{#if data.costs.allocations.length}
+			<ul class="list-disc pl-5">
+				{#each data.costs.allocations as row (row.id)}
+					<li>
+						<a href={carry(`/inventaire/affectations/${row.id}`)}>{row.targetName}</a> :
+						<Money cents={row.amountCents} />
+					</li>
+				{/each}
+			</ul>
 		{/if}
 	</Card>
 {/if}

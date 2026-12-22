@@ -23,6 +23,7 @@ import { randomBytes } from 'node:crypto';
 import { db, type Tx } from '../db';
 import { currentActor } from '../actor';
 import { attach } from './attachments';
+import { room } from './allocation-room';
 import { BusinessError } from '../errors';
 
 export interface EquipmentInput {
@@ -184,11 +185,38 @@ export interface InvoiceLink {
 }
 
 /** Only a link being set is checked: one cancelled since must not block other corrections */
-async function checkLink(tx: Tx, link: InvoiceLink, current?: InvoiceLink | null) {
+async function checkLink(
+	tx: Tx,
+	link: InvoiceLink,
+	current?: InvoiceLink | null,
+	cents?: number | null
+) {
 	if (link.purchaseId && link.purchaseId !== current?.purchaseId) {
 		const purchase = await tx.purchase.findUnique({ where: { id: link.purchaseId } });
 		if (!purchase || purchase.cancelledAt) {
 			throw new BusinessError('Cette dépense est introuvable ou annulée.');
+		}
+	}
+	if (cents) {
+		for (const source of [
+			link.purchaseId && link.purchaseId !== current?.purchaseId
+				? { purchaseId: link.purchaseId, transactionId: null }
+				: null,
+			link.transactionId && link.transactionId !== current?.transactionId
+				? { purchaseId: null, transactionId: link.transactionId }
+				: null
+		]) {
+			if (!source) continue;
+			const shared = await tx.costAllocation.count({
+				where: source.purchaseId
+					? { purchaseId: source.purchaseId }
+					: { transactionId: source.transactionId }
+			});
+			if (shared && Math.abs(cents) > Math.abs((await room(tx, source)).remainingCents)) {
+				throw new BusinessError(
+					'Ce montant dépasse la part de la dépense qui n’est pas déjà affectée à du matériel (coûts affectés) : il serait compté deux fois.'
+				);
+			}
 		}
 	}
 	if (link.transactionId && link.transactionId !== current?.transactionId) {
@@ -622,7 +650,7 @@ export const saveEvent = (equipmentId: number, input: EventInput, id?: number) =
 	db().$transaction(async (tx) => {
 		const current = id ? await tx.equipmentEvent.findFirst({ where: { id, equipmentId } }) : null;
 		if (id && !current) throw new BusinessError('Cette ligne du journal n’existe plus.');
-		await checkLink(tx, input, current);
+		await checkLink(tx, input, current, input.costCents);
 		if (current?.planned && input.kind === 'DISPOSAL') {
 			throw new BusinessError('Une sortie du parc se note une fois faite.');
 		}
@@ -646,7 +674,7 @@ export const addEvents = (equipmentIds: number[], input: EventInput) =>
 		if ((await tx.equipment.count({ where: { id: { in: ids } } })) !== ids.length) {
 			throw new BusinessError('Un des matériels choisis n’existe plus.');
 		}
-		await checkLink(tx, input, null);
+		await checkLink(tx, input, null, input.costCents);
 		const shareGroup = ids.length > 1 && input.costCents ? randomBytes(12).toString('hex') : null;
 		const costs = input.costCents ? splitCents(input.costCents, ids.length) : [];
 		const created: number[] = [];
@@ -737,7 +765,7 @@ export async function removePhoto(equipmentId: number) {
 }
 
 async function createLine(tx: Tx, input: LineInput, equipmentIds: number[]) {
-	await checkLink(tx, input);
+	await checkLink(tx, input, null, input.transactionId ? input.amountCents : null);
 	return tx.assetLine.create({
 		data: {
 			...input,
@@ -754,7 +782,7 @@ export const saveLine = (input: LineInput, equipmentIds: number[], id?: number) 
 		}
 		if (!id) return (await createLine(tx, input, ids)).id;
 		const current = await tx.assetLine.findUniqueOrThrow({ where: { id } });
-		await checkLink(tx, input, current);
+		await checkLink(tx, input, current, input.transactionId ? input.amountCents : null);
 		const before = await tx.assetShare.findMany({ where: { assetLineId: id } });
 		// An adjusted split stays while the value and the items it covers are the same
 		const keep =
@@ -1314,7 +1342,7 @@ export async function completeMaintenance(
 			where: { id: eventId, equipmentId, planned: true }
 		});
 		if (!current) throw new BusinessError('Cette maintenance n’est plus à faire.');
-		await checkLink(tx, input);
+		await checkLink(tx, input, null, input.costCents);
 		await tx.equipmentEvent.update({
 			where: { id: eventId },
 			data: { ...input, planned: false }

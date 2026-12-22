@@ -115,6 +115,15 @@ même une page pour ajouter ou modifier.
   « Ajouter des équipements existants », « Créer un équipement », « Créer un sous-ensemble » ouvrent chacun
   leur page. « Dégrouper » ne supprime que le regroupement : les équipements restent à leur place.
   Équipements et sous-ensembles suivent la famille et le parc de l’ensemble.
+- **Affecter une dépense à du matériel** : depuis une dépense (carte « Affectation au matériel », bouton
+  « Affecter à du matériel » par nature), ou depuis une fiche, un ensemble, un parc ou une famille (« Affecter
+  une dépense »), vers `/inventaire/affectations/nouvelle` : dépense (ou débit bancaire sans dépense), montant
+  (par défaut le reste), cible, répartition égale ou selon la valeur. La page de l’affectation
+  (`/inventaire/affectations/[id]`, consultation seule) montre la part de chaque fiche ; « Ajuster la
+  répartition » et « Modifier » (qui supprime aussi) ont leur page. Une répartition est figée : si la cible change de
+  contenu, rien ne bouge, et « Modifier » la répartit de nouveau. Une dépense qui mêle immobilisation et charges se
+  ventile en lignes : la part immobilisée suit « Valeurs », la part de charges s’affecte ici ; ce que le journal a
+  déjà pris est déduit du reste. Liste : `/inventaire/affectations`.
 - **Retrouver une facture ancienne** : sur une valeur ou une ligne du journal, « Enregistrer et chercher
   la facture » > fournisseur, mot ou montant, toutes années confondues > Rattacher. La recherche porte sur
   les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (sur la fiche) crée

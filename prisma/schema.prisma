@@ -23,6 +23,13 @@ enum EquipmentEventKind {
   OTHER
 }
 
+enum AllocationTarget {
+  EQUIPMENT
+  ASSEMBLY
+  FLEET
+  CATEGORY
+}
+
 enum EquipmentReportState {
   OPEN
   HANDLED
@@ -241,12 +248,15 @@ model Category {
   keywords      String          @default("")
   topic         String          @default("")
   isAsset       Boolean         @default(false)
+  /// Expenses of this nature may be allocated to equipment (fuel, upkeep, repair, supplies…)
+  onEquipment   Boolean         @default(false)
   active        Boolean         @default(true)
   purchases     Purchase[]
   sales         SalesDocument[]
   contacts      Contact[]
   bankRules     BankRule[]
   purchaseLines PurchaseLine[]
+  allocations   CostAllocation[]
 }
 
 /// One value of the analysis axis, e.g. an activity; a line of a document may carry one
@@ -307,6 +317,7 @@ model Purchase {
   assetLines       AssetLine[]
   equipmentEvents  EquipmentEvent[]
   lines            PurchaseLine[]
+  allocations      CostAllocation[]
 }
 
 /// A share of an expense with its own category, axis value and period concerned; the shares add up to the amount
@@ -638,6 +649,7 @@ model BankTransaction {
   cashRefused     Boolean          @default(false)
   assetLines      AssetLine[]
   equipmentEvents EquipmentEvent[]
+  allocations     CostAllocation[]
 
   @@unique([accountId, fitid])
   @@index([date])
@@ -933,6 +945,7 @@ model Equipment {
   shares          AssetShare[]
   events          EquipmentEvent[]
   reports         EquipmentReport[]
+  costShares      CostAllocationShare[]
   attachments     Attachment[]
 
   @@index([assemblyId])
@@ -995,6 +1008,42 @@ model EquipmentEvent {
 
   @@index([equipmentId])
   @@index([shareGroup])
+}
+
+/// A part of an expense put on equipment, an ensemble, a park or a family, for management only: the
+/// accounting entries are not touched. It stands on the expense and the nature (category) of the lines
+/// it covers, which survive a new split of the expense, or on a bank debit without any expense.
+model CostAllocation {
+  id            Int                    @id @default(autoincrement())
+  purchaseId    Int?
+  purchase      Purchase?              @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  transactionId Int?
+  transaction   BankTransaction?       @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  categoryId    Int
+  category      Category               @relation(fields: [categoryId], references: [id])
+  // Same sign as the lines it comes from; never more of them than the lines hold
+  amountCents   Int
+  label         String                 @default("")
+  // What was chosen. When it is a group, the amount is spread among its records once and kept as it was
+  // (`shares`): records which come later or leave do not change it
+  targetKind    AllocationTarget
+  targetId      Int
+  createdAt     DateTime               @default(now())
+  shares        CostAllocationShare[]
+
+  @@index([purchaseId])
+  @@index([transactionId])
+}
+
+model CostAllocationShare {
+  allocationId Int
+  allocation   CostAllocation @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+  equipmentId  Int
+  equipment    Equipment      @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  amountCents  Int
+
+  @@id([allocationId, equipmentId])
+  @@index([equipmentId])
 }
 
 /// A problem noticed on an item, by a member through the QR code or by staff; it waits until someone deals with it

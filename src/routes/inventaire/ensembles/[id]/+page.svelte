@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AllocatedCosts from '#lib/components/AllocatedCosts.svelte';
 	import { classKey } from '#lib/domain/inventory';
 	import { maxAssemblyDepth } from '#lib/domain/inventory-graph';
 	import EquipmentTable from '#lib/components/EquipmentTable.svelte';
@@ -100,6 +101,8 @@
 		{/if}
 	</Card>
 {/if}
+
+<AllocatedCosts costs={data.costs} target={`a${assembly.id}`} />
 
 <Card title="Équipements">
 	<EquipmentTable

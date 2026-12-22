@@ -1,3 +1,4 @@
+import { assertSplitKeepsAllocations } from './allocations';
 import {
 	accounts,
 	auxiliaryCode,
@@ -348,6 +349,7 @@ export async function updatePurchase(id: number, requested: PurchaseInput) {
 		}
 		if (changed) await reverseSource(tx, source(id));
 		const lines = linesOf(input);
+		await assertSplitKeepsAllocations(tx, id, lines);
 		await tx.purchase.update({
 			where: { id },
 			data: {

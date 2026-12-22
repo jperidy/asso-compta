@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AllocatedCosts from '#lib/components/AllocatedCosts.svelte';
 	import { actions } from '#lib/components/ui/styles';
 	import { access } from '#lib/components/access.svelte';
 	import OperationList from '#lib/components/OperationList.svelte';
@@ -182,6 +183,8 @@
 		</div>
 	</div>
 </Card>
+
+<AllocatedCosts costs={data.costs} target={`e${item.id}`} />
 
 <Card title="Journal" description="Réparations, entretiens, contrôles, sortie du parc.">
 	{#if history.length}

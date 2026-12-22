@@ -13,6 +13,7 @@
 		explanation: string;
 		keywords: string;
 		topic: string;
+		onEquipment: boolean;
 		active: boolean;
 	}
 
@@ -101,6 +102,10 @@
 			value={category?.keywords}
 		/>
 	</div>
+	<label class={['flex gap-2', kind !== 'EXPENSE' && 'hidden']}>
+		<input type="checkbox" name="onEquipment" checked={category?.onEquipment ?? false} />
+		Peut être affectée à du matériel (carburant, entretien, réparation, fournitures…)
+	</label>
 	{#if category}
 		<label class="flex gap-2">
 			<input type="checkbox" name="active" checked={category.active} />

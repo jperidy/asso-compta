@@ -70,6 +70,7 @@ export interface CategoryInput {
 	explanation: string;
 	keywords: string;
 	topic: string;
+	onEquipment?: boolean;
 }
 
 async function ensureAccount(code: string, newLabel: string) {
@@ -98,6 +99,8 @@ export async function saveCategory(
 		...input,
 		active,
 		topic: input.kind === 'EXPENSE' ? input.topic : 'income',
+		onEquipment:
+			input.kind === 'EXPENSE' && !input.accountCode.startsWith('2') && Boolean(input.onEquipment),
 		isAsset: input.accountCode.startsWith('2')
 	};
 	if (id) await db().category.update({ where: { id }, data });

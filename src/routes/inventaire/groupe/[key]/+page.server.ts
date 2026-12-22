@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { today } from '#lib/domain/dates';
 import { assemblyFigures, inGroup, summary, unclassified } from '#lib/server/inventory-groups';
+import { costsOfGroup } from '#lib/server/services/allocations';
 import {
 	classification,
 	listAssemblies,
@@ -45,6 +46,7 @@ export const load = async ({ params }) => {
 			.filter(inGroup(params.key))
 			.map((assembly) => ({ ...assembly, ...figures.get(assembly.id)! })),
 		operations: operations.filter((operation) => ids.has(operation.equipmentId)),
-		whole: summary(items, operations, now)
+		whole: summary(items, operations, now),
+		costs: await costsOfGroup([...ids])
 	};
 };
