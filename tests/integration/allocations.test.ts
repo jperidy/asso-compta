@@ -371,6 +371,38 @@ describe('cost allocations', () => {
 		).rejects.toThrow();
 	});
 
+	it('reports the costs of a fiscal year up the tree, and what is left per account', async () => {
+		const report = await allocations.costReport(2026);
+		const allocated = report.accounts.reduce((sum, row) => sum + row.allocatedCents, 0);
+		expect(report.totalCents).toBe(allocated);
+		expect(report.totalCents).toBeGreaterThan(0);
+		const family = report.table.find((row) => row.label === 'Voiliers')!;
+		expect(family).toMatchObject({ depth: 0, cents: report.totalCents });
+		expect(report.table.find((row) => row.label === 'Flotte A')).toMatchObject({ depth: 1 });
+		const nested = report.table.find((row) => row.label === 'Bateau complet');
+		expect(nested).toBeDefined();
+		expect(report.accounts.find((row) => row.label === 'Entretien et réparation')).toMatchObject({
+			spentCents: 80_000,
+			allocatedCents: 80_000,
+			remainingCents: 0
+		});
+		expect(
+			report.accounts.find((row) => row.label === 'Débits bancaires sans dépense')
+		).toMatchObject({
+			spentCents: 9000,
+			allocatedCents: 9000,
+			remainingCents: 0
+		});
+		// What a journal took from an expense is not left to allocate again
+		expect(report.accounts.find((row) => row.label === 'Carburant')).toMatchObject({
+			spentCents: 4000,
+			allocatedCents: 3000,
+			journalCents: 1000,
+			remainingCents: 0
+		});
+		expect((await allocations.costReport(2025)).totalCents).toBe(0);
+	});
+
 	it('survives a backup and a restore', async () => {
 		const before = await db().costAllocationShare.count();
 		expect(before).toBeGreaterThan(0);

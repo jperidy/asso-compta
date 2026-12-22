@@ -2160,6 +2160,10 @@ test('puts part of an expense on equipment and adjusts the spread', async () => 
 		'Entretien de la flotte'
 	);
 	await accessible();
+	await page.goto('/inventaire/couts');
+	await expect(page.getByRole('heading', { name: 'Coûts du matériel par exercice' })).toBeVisible();
+	await expect(page.getByRole('table', { name: 'Contrôle par compte' })).toContainText('Carburant');
+	await accessible();
 	await page.goto('/inventaire/1');
 	await expect(page.getByRole('heading', { name: 'Coûts affectés' })).toBeVisible();
 	await accessible();

@@ -123,7 +123,8 @@ même une page pour ajouter ou modifier.
   répartition » et « Modifier » (qui supprime aussi) ont leur page. Une répartition est figée : si la cible change de
   contenu, rien ne bouge, et « Modifier » la répartit de nouveau. Une dépense qui mêle immobilisation et charges se
   ventile en lignes : la part immobilisée suit « Valeurs », la part de charges s’affecte ici ; ce que le journal a
-  déjà pris est déduit du reste. Liste : `/inventaire/affectations`.
+  déjà pris est déduit du reste. Liste : `/inventaire/affectations`. Rapport : `/inventaire/couts?annee=` (coût de l’exercice de chaque
+  élément de l’arbre, cumulé vers le haut, et contrôle par compte : dépensé, affecté, reste).
 - **Retrouver une facture ancienne** : sur une valeur ou une ligne du journal, « Enregistrer et chercher
   la facture » > fournisseur, mot ou montant, toutes années confondues > Rattacher. La recherche porte sur
   les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (sur la fiche) crée

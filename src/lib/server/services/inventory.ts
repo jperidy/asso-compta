@@ -63,7 +63,7 @@ export interface EventInput {
 	notes: string;
 }
 
-const startMonth = async () =>
+export const startMonth = async () =>
 	(await db().organization.findUnique({ where: { id: 1 } }))?.fiscalYearStartMonth ?? 1;
 
 /** Calendar year in which the fiscal year holding this date starts */

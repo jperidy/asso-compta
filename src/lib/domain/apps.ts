@@ -137,6 +137,7 @@ export const platformApps: PlatformApp[] = [
 			{ href: '/inventaire/signalements', label: 'Signalements' },
 			{ href: '/inventaire/valeurs', label: 'Valeurs' },
 			{ href: '/inventaire/affectations', label: 'Coûts affectés' },
+			{ href: '/inventaire/couts', label: 'Coûts par exercice' },
 			{ href: '/inventaire/classement', label: 'Classement' }
 		]
 	},

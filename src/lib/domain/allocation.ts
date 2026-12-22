@@ -73,3 +73,37 @@ export function readTarget(key: string) {
 	);
 	return found ? { kind: found, id: Number(key.slice(1)) } : null;
 }
+
+/** The first date of the work or the period an expense covers: it, rather than the invoice, dates the cost */
+export const costDate = (invoiceDate: string, serviceStarts: string[]) =>
+	serviceStarts.filter(Boolean).sort()[0] ?? invoiceDate;
+
+export interface CostRow {
+	key: string;
+	label: string;
+	depth: number;
+	href: string;
+	cents: number;
+}
+
+export interface CostNode {
+	key: string;
+	label: string;
+	href: string;
+	/** What is put on this very node: a record's own cost */
+	ownCents: number;
+	children: CostNode[];
+}
+
+/** The tree flattened for display, each node adding up everything below it; empty branches are left out */
+export function costRows(nodes: CostNode[], depth = 0): CostRow[] {
+	const rows: CostRow[] = [];
+	for (const node of nodes) {
+		const below = costRows(node.children, depth + 1);
+		const cents =
+			node.ownCents + below.filter((r) => r.depth === depth + 1).reduce((s, r) => s + r.cents, 0);
+		if (cents === 0 && below.length === 0) continue;
+		rows.push({ key: node.key, label: node.label, depth, href: node.href, cents }, ...below);
+	}
+	return rows;
+}

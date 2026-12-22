@@ -1,5 +1,8 @@
 import {
 	allocationProblem,
+	costDate,
+	costRows,
+	type CostNode,
 	spread,
 	spreadProblem,
 	type AllocationKind,
@@ -8,7 +11,8 @@ import {
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { room, capped } from './allocation-room';
-import { listEquipment } from './inventory';
+import { fiscalYearBounds } from '#lib/domain/dates';
+import { listEquipment, startMonth } from './inventory';
 
 export interface AllocationInput {
 	purchaseId: number | null;
@@ -461,3 +465,219 @@ export const allocationTargets = async () => {
 };
 
 export const sourceInfo = (source: Source) => db().$transaction((tx) => basis(tx, source));
+
+/** Costs allocated in a fiscal year, in the tree of the inventory, and what is left to allocate per account */
+export async function costReport(year: number) {
+	const month = await startMonth();
+	const yearOf = (date: string) => Number(fiscalYearBounds(date, month).startDate.slice(0, 4));
+	const [rows, items, assemblies, families, purchases, debits, events, values] = await Promise.all([
+		db().costAllocation.findMany({
+			where: live,
+			include: {
+				shares: true,
+				category: true,
+				purchase: { include: { lines: true } },
+				transaction: true
+			}
+		}),
+		db().equipment.findMany({
+			select: { id: true, name: true, categoryId: true, fleetId: true, assemblyId: true }
+		}),
+		db().assembly.findMany({
+			select: { id: true, name: true, parentId: true, categoryId: true, fleetId: true }
+		}),
+		db().equipmentCategory.findMany({
+			orderBy: { name: 'asc' },
+			include: { fleets: { orderBy: { name: 'asc' } } }
+		}),
+		db().purchase.findMany({
+			where: { cancelledAt: null },
+			include: { lines: { include: { category: true } }, category: true }
+		}),
+		db().bankTransaction.findMany({
+			where: { amountCents: { lt: 0 }, matches: { none: {} }, ignored: false, cashTransfer: false }
+		}),
+		db().equipmentEvent.findMany({
+			where: {
+				costCents: { not: null },
+				OR: [{ purchaseId: { not: null } }, { transactionId: { not: null } }]
+			}
+		}),
+		db().assetLine.findMany({ where: { transactionId: { not: null } } })
+	]);
+	// One expense nature is dated once, from the start of its service, so that what is spent
+	// and what is allocated on it always fall in the same fiscal year
+	const natureDate = (
+		purchase: { invoiceDate: string; lines: { categoryId: number; serviceStart: string }[] },
+		categoryId: number
+	) =>
+		costDate(
+			purchase.invoiceDate,
+			purchase.lines
+				.filter((line) => line.categoryId === categoryId)
+				.map((line) => line.serviceStart)
+		);
+	const dateOf = (row: (typeof rows)[number]) =>
+		row.purchase ? natureDate(row.purchase, row.categoryId) : (row.transaction?.date ?? '');
+	const unmatched = 0;
+	type Account = {
+		accountCode: string;
+		label: string;
+		spentCents: number;
+		allocatedCents: number;
+		journalCents: number;
+	};
+	const byAccount = new Map<string, Account>();
+	const account = (code: string, label: string) => {
+		let known = byAccount.get(code);
+		if (!known) {
+			known = { accountCode: code, label, spentCents: 0, allocatedCents: 0, journalCents: 0 };
+			byAccount.set(code, known);
+		}
+		return known;
+	};
+	const bankAccount = () => account(`${unmatched}`, 'Débits bancaires sans dépense');
+	// What each expense gave, by nature: lines of the natures marked for equipment, or the expense itself
+	const firstNature = new Map<number, string>();
+	for (const purchase of purchases) {
+		const natures = new Map<number, { code: string; label: string; cents: number }>();
+		if (purchase.lines.length === 0) {
+			if (purchase.category.onEquipment) {
+				natures.set(purchase.categoryId, {
+					code: purchase.category.accountCode,
+					label: purchase.category.label,
+					cents: purchase.amountCents
+				});
+			}
+		}
+		for (const line of purchase.lines) {
+			if (!line.category.onEquipment) continue;
+			const known = natures.get(line.categoryId);
+			if (known) known.cents += line.amountCents;
+			else
+				natures.set(line.categoryId, {
+					code: line.category.accountCode,
+					label: line.category.label,
+					cents: line.amountCents
+				});
+		}
+		for (const [categoryId, nature] of natures) {
+			if (yearOf(natureDate(purchase, categoryId)) !== year) continue;
+			account(nature.code, nature.label).spentCents += nature.cents;
+			if (!firstNature.has(purchase.id)) firstNature.set(purchase.id, nature.code);
+		}
+	}
+	const own = new Map<number, number>();
+	for (const row of rows) {
+		if (yearOf(dateOf(row)) !== year) continue;
+		const target = row.purchase
+			? account(row.category.accountCode, row.category.label)
+			: bankAccount();
+		target.allocatedCents += row.shares.reduce((sum, share) => sum + share.amountCents, 0);
+		for (const share of row.shares) {
+			own.set(share.equipmentId, (own.get(share.equipmentId) ?? 0) + share.amountCents);
+		}
+	}
+	for (const debit of debits) {
+		if (yearOf(debit.date) !== year) continue;
+		if (rows.some((row) => row.transactionId === debit.id))
+			bankAccount().spentCents += -debit.amountCents;
+	}
+	for (const event of events) {
+		if (yearOf(event.date) !== year) continue;
+		if (event.purchaseId) {
+			const code = firstNature.get(event.purchaseId);
+			if (code) byAccount.get(code)!.journalCents += event.costCents ?? 0;
+		} else if (rows.some((row) => row.transactionId === event.transactionId)) {
+			bankAccount().journalCents += event.costCents ?? 0;
+		}
+	}
+	for (const value of values) {
+		if (yearOf(value.date) !== year) continue;
+		if (rows.some((row) => row.transactionId === value.transactionId)) {
+			bankAccount().journalCents += value.amountCents;
+		}
+	}
+	const fleetFamily = new Map(
+		families.flatMap((f) => f.fleets.map((fleet) => [fleet.id, f.id] as const))
+	);
+	const familyOf = (place: { categoryId: number | null; fleetId: number | null }) =>
+		place.fleetId ? (fleetFamily.get(place.fleetId) ?? null) : place.categoryId;
+	const known = new Set(assemblies.map((a) => a.id));
+	const equipmentNode = (item: (typeof items)[number]): CostNode => ({
+		key: `e${item.id}`,
+		label: item.name,
+		href: `/inventaire/${item.id}`,
+		ownCents: own.get(item.id) ?? 0,
+		children: []
+	});
+	const assemblyNode = (assembly: (typeof assemblies)[number]): CostNode => ({
+		key: `a${assembly.id}`,
+		label: assembly.name,
+		href: `/inventaire/ensembles/${assembly.id}`,
+		ownCents: 0,
+		children: [
+			...assemblies.filter((a) => a.parentId === assembly.id).map(assemblyNode),
+			...items.filter((i) => i.assemblyId === assembly.id).map(equipmentNode)
+		]
+	});
+	const placed = (categoryId: number | null, fleetId: number | null): CostNode[] => [
+		...assemblies
+			.filter(
+				(a) =>
+					(!a.parentId || !known.has(a.parentId)) &&
+					familyOf(a) === categoryId &&
+					(a.fleetId ?? null) === fleetId
+			)
+			.map(assemblyNode),
+		...items
+			.filter(
+				(i) =>
+					(!i.assemblyId || !known.has(i.assemblyId)) &&
+					familyOf(i) === categoryId &&
+					(i.fleetId ?? null) === fleetId
+			)
+			.map(equipmentNode)
+	];
+	const tree: CostNode[] = [
+		...families.map((family) => ({
+			key: `c${family.id}`,
+			label: family.name,
+			href: `/inventaire/groupe/c${family.id}`,
+			ownCents: 0,
+			children: [
+				...family.fleets.map((fleet) => ({
+					key: `f${fleet.id}`,
+					label: fleet.name,
+					href: `/inventaire/groupe/f${fleet.id}`,
+					ownCents: 0,
+					children: placed(family.id, fleet.id)
+				})),
+				...placed(family.id, null)
+			]
+		})),
+		{
+			key: 'sans',
+			label: 'Non classé',
+			href: '/inventaire/groupe/sans',
+			ownCents: 0,
+			children: placed(null, null)
+		}
+	];
+	const table = costRows(tree);
+	const accounts = [...byAccount.values()]
+		.map((each) => ({
+			...each,
+			remainingCents: each.spentCents - each.allocatedCents - each.journalCents
+		}))
+		.sort((a, b) => a.accountCode.localeCompare(b.accountCode));
+	const years = new Set<number>([year]);
+	for (const row of rows) years.add(yearOf(dateOf(row)));
+	for (const purchase of purchases) years.add(yearOf(purchase.invoiceDate));
+	return {
+		table,
+		totalCents: table.filter((row) => row.depth === 0).reduce((sum, row) => sum + row.cents, 0),
+		accounts,
+		years: [...years].filter(Boolean).sort((a, b) => b - a)
+	};
+}

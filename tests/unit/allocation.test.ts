@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { allocationProblem, spread, spreadProblem } from '#lib/domain/allocation';
+import {
+	allocationProblem,
+	costDate,
+	costRows,
+	spread,
+	spreadProblem
+} from '#lib/domain/allocation';
 
 describe('allocation rules', () => {
 	it('accepts what is left, no more, in the same sense', () => {
@@ -52,5 +58,32 @@ describe('allocation rules', () => {
 			)
 		).toContain('dépassent');
 		expect(spreadProblem(100, new Map([[1, 10]]))).toContain('n’atteignent pas');
+	});
+
+	it('dates a cost from the start of its service, else its invoice', () => {
+		expect(costDate('2026-03-01', ['', '2026-06-01', '2026-05-01'])).toBe('2026-05-01');
+		expect(costDate('2026-03-01', ['', ''])).toBe('2026-03-01');
+	});
+
+	it('adds each node up, leaving out empty branches', () => {
+		const rows = costRows([
+			{
+				key: 'c1',
+				label: 'Famille',
+				href: '/c1',
+				ownCents: 0,
+				children: [
+					{ key: 'e1', label: 'A', href: '/e1', ownCents: 300, children: [] },
+					{ key: 'e2', label: 'B', href: '/e2', ownCents: 200, children: [] },
+					{ key: 'e3', label: 'Vide', href: '/e3', ownCents: 0, children: [] }
+				]
+			},
+			{ key: 'c2', label: 'Rien', href: '/c2', ownCents: 0, children: [] }
+		]);
+		expect(rows.map((r) => [r.label, r.depth, r.cents])).toEqual([
+			['Famille', 0, 500],
+			['A', 1, 300],
+			['B', 1, 200]
+		]);
 	});
 });
