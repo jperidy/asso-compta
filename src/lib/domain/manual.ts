@@ -132,6 +132,11 @@ export const manual: ManualChapter[] = [
 		about: 'Partir du dernier bilan et rapporter ce qui était tenu ailleurs.',
 		sections: [
 			{
+				title: 'Par où commencer',
+				text: 'Réglages > « Démarrer ou reprendre l’existant » liste, dans l’ordre, les imports à faire une fois (soldes d’ouverture, fichiers de l’ancien outil, années passées, matériel) et rappelle ceux qui se refont régulièrement (relevé bancaire, ventes).',
+				link: { href: '/reglages/demarrer', label: 'Démarrer ou reprendre l’existant' }
+			},
+			{
 				title: 'Les soldes d’ouverture',
 				text: 'À faire avant de saisir l’exercice en cours : sans eux, la banque, la caisse et les dettes partent de zéro.',
 				steps: [

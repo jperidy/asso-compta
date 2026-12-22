@@ -282,6 +282,10 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Acompte sur un devis** (devis émis > Acomptes) : l’argent reçu avant la facture est gardé en avance client (4191). Quand le devis devient facture, l’acompte est imputé sur la facture (OD : 4191 / 411) et devient l’un de ses règlements ; le reste à payer se règle ensuite normalement. Le rapprochement bancaire d’un acompte n’est pas encore proposé.
 
+## Démarrer ou reprendre l'existant
+
+Réglages > Démarrer ou reprendre l'existant (`/reglages/demarrer`) : les imports qu'on fait une fois, dans l'ordre (soldes d'ouverture, reprise des fichiers de l'ancien outil, années passées du budget, import du matériel, valeurs rapprochées du cabinet), chacun avec son état quand l'application peut le savoir (`domain/start.ts`). Dessous, les imports réguliers (relevé bancaire avec la date de la dernière opération connue, ventes d'un outil externe) restent dans leur flux et ne sont que rappelés.
+
 ## Confirmer une action destructive
 
 Une règle, pour savoir où l'on confirme :

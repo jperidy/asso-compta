@@ -24,6 +24,11 @@ export const settingsGroups = [
 		title: 'Démarrer et reprendre',
 		pages: [
 			{
+				href: '/reglages/demarrer',
+				label: 'Démarrer ou reprendre l’existant',
+				about: 'Les imports à faire une fois, dans l’ordre'
+			},
+			{
 				href: '/reglages/import',
 				label: 'Reprise des fichiers de l’ancien outil',
 				about: 'Fichiers d’un autre outil'

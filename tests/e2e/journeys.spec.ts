@@ -1363,6 +1363,7 @@ test('is accessible on the remaining pages', async () => {
 			'/reglages/axe',
 			'/caisse/controles',
 			'/reglages/ouverture',
+			'/reglages/demarrer',
 			'/emprunts',
 			'/exports/interets-courus',
 			'/exports/amortissements',
@@ -2478,6 +2479,22 @@ test('goes back to where it started from a cash movement, and opens the closing 
 	await expect(page.getByRole('heading', { name: 'Les étapes, dans l’ordre' })).toBeVisible();
 	await expect(page.getByRole('status').filter({ hasText: 'Prochaine étape' })).toBeVisible();
 	await expect(page.getByRole('listitem').filter({ hasText: 'Pour mémoire' })).toHaveCount(1);
+	await accessible();
+});
+
+test('lists the one-off imports apart from the regular ones', async () => {
+	await page.goto('/reglages');
+	await page.getByRole('link', { name: /^Démarrer ou reprendre l’existant/ }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+		'Démarrer ou reprendre l’existant'
+	);
+	await expect(page.getByRole('heading', { name: 'À faire une fois' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'À faire régulièrement' })).toBeVisible();
+	await expect(page.getByText('Soldes d’ouverture').first()).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Importer un relevé/ })).toHaveAttribute(
+		'href',
+		'/banque/importer'
+	);
 	await accessible();
 });
 
