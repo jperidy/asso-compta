@@ -17,7 +17,7 @@
 			equipment={data.free}
 			selected={[]}
 			legend="Matériel à ranger dans {data.name}"
-			hint="Chaque fiche quitte son classement actuel, indiqué entre parenthèses ; ses éléments la suivent."
+			hint="Chaque fiche quitte son classement actuel, indiqué entre parenthèses."
 		/>
 		<div class={actions}>
 			<Button>Associer</Button>

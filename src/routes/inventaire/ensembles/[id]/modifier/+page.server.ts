@@ -17,7 +17,7 @@ export const actions = {
 	save: action(async (data, { params, cookies }) => {
 		const id = Number(params.id);
 		const { name, notes } = parse({ name: text, notes: text }, data);
-		await updateAssembly(id, { name, notes }, readPlace(data));
+		await updateAssembly(id, { name, notes }, data.has('place') ? readPlace(data) : undefined);
 		redirectWith(cookies, cameFrom(data, `/inventaire/ensembles/${id}`), 'Ensemble enregistré.');
 	}),
 	dissolve: action(async (_, { params, cookies }) => {
@@ -25,11 +25,13 @@ export const actions = {
 		await dissolveAssembly(assembly.id);
 		redirectWith(
 			cookies,
-			assembly.fleetId
-				? `/inventaire/groupe/f${assembly.fleetId}`
-				: assembly.categoryId
-					? `/inventaire/groupe/c${assembly.categoryId}`
-					: '/inventaire',
+			assembly.parentId
+				? `/inventaire/ensembles/${assembly.parentId}`
+				: assembly.fleetId
+					? `/inventaire/groupe/f${assembly.fleetId}`
+					: assembly.categoryId
+						? `/inventaire/groupe/c${assembly.categoryId}`
+						: '/inventaire',
 			'Ensemble dégroupé : ses équipements restent à leur place.'
 		);
 	})

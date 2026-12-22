@@ -42,7 +42,7 @@ and on MariaDB with `TEST_DATABASE_URL=mysql://root:app@127.0.0.1:3307/app` (`do
 - The working-time calendar (`/temps/[id]`) is the exception to the next rule, asked by the owner:
   values are typed in place, one save for the page.
 - The inventory graph (`/inventaire/graphe`) is the other exception: dragging needs JavaScript. Without it, the
-  records are moved from the existing pages (« Associer du matériel », « Fait partie de… »).
+  records are moved from the existing pages (« Associer du matériel », « Mettre dans un ensemble »).
 - A page that displays a record only displays it. Creating, editing, deleting, adding a journal line
   or a file each happen on their own page, reached by a button; never an edit form under the record.
   Saving or cancelling returns to the page the user came from, and the back link points there.

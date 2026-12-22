@@ -498,6 +498,9 @@ export const addToAssembly = (id: number, ids: number[]) =>
 /** Puts a record in an ensemble, or takes it out (it stays where the ensemble was filed) */
 export const setAssembly = (id: number, assemblyId: number | null) =>
 	db().$transaction(async (tx) => {
+		if (!(await tx.equipment.count({ where: { id } }))) {
+			throw new BusinessError('Cette fiche n’existe plus.');
+		}
 		if (assemblyId) {
 			await tx.equipment.update({ where: { id }, data: { assemblyId: null } });
 			await fillAssembly(tx, assemblyId, [id]);
