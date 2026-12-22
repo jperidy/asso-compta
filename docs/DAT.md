@@ -90,6 +90,16 @@ plusieurs à plusieurs, le montant partagé à parts égales. Une valeur ou une 
 sa facture par `purchaseId`, ou par `transactionId` (un débit bancaire) pour les années sans achat
 saisi.
 
+Un **ensemble** (`Assembly`) est un simple regroupement nommé d’équipements : il ne porte ni valeur ni
+journal, ses chiffres (nombre, valeur d’achat, valeur actuelle, opérations) sont la somme de ce qu’il
+contient, à tous les niveaux. Il se range dans un parc, une famille ou un autre ensemble (`parentId`, trois
+niveaux au plus, cycles refusés) ; ses équipements (`Equipment.assemblyId`) et ses sous-ensembles suivent son
+classement (famille, parc), comme une fiche suit celui de son ensemble. Un équipement reste un équipement
+visible de son côté, avec ses valeurs, son journal et ses étiquettes. La migration `assemblies` a remplacé l’ancien
+`Equipment.parentId` : chaque objet qui avait des éléments est devenu un ensemble portant le nom de ses fiches
+accolés (« Coque + Voile… », tronqué à 80 caractères), l’objet et ses éléments y étant tous rangés ; la
+sauvegarde restaure les ensembles du plus haut au plus bas.
+
 Une maintenance planifiée est une ligne de journal (`EquipmentEvent`) marquée `planned`, à une date à
 venir. « Fait » la transforme en ligne ordinaire à la date réelle. La même opération prévue le même
 jour sur plusieurs fiches s’affiche sur une ligne. Les opérations à faire réunissent ces maintenances

@@ -3,6 +3,8 @@
 	import OperationList from '#lib/components/OperationList.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import DataTable from '#lib/components/ui/DataTable.svelte';
+	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import StatTile from '#lib/components/ui/StatTile.svelte';
 	import { access } from '#lib/components/access.svelte';
@@ -10,6 +12,7 @@
 
 	let { data } = $props();
 	const write = $derived(access.write);
+	const canAssemble = $derived(write && (data.key.startsWith('c') || data.key.startsWith('f')));
 </script>
 
 <PageHeader
@@ -63,6 +66,45 @@
 {#if data.operations.length}
 	<Card title="À faire dans les 30 jours">
 		<OperationList operations={data.operations} today={data.today} />
+	</Card>
+{/if}
+
+{#if data.assemblies.length || canAssemble}
+	<Card title="Ensembles" description="Des équipements regroupés ; leurs chiffres s’additionnent.">
+		{#if data.assemblies.length}
+			<DataTable
+				caption="Ensembles"
+				columns={['Ensemble', 'Équipements', 'Valeur d’achat', 'Valeur actuelle']}
+				rows={data.assemblies}
+			>
+				{#snippet cells(assembly)}
+					<td>
+						<a href="/inventaire/ensembles/{assembly.id}">{assembly.name}</a>
+						{#if assembly.chain.length > 1}
+							<span class="text-muted block text-sm">{assembly.path}</span>
+						{/if}
+					</td>
+					<td>{assembly.records}</td>
+					<td class="text-right whitespace-nowrap"><Money cents={assembly.valueCents} /></td>
+					<td class="text-right whitespace-nowrap"><Money cents={assembly.netCents} /></td>
+				{/snippet}
+			</DataTable>
+		{:else}
+			<p class="text-muted">Aucun ensemble dans ce groupe.</p>
+		{/if}
+		{#if canAssemble}
+			<div>
+				<Button
+					href={withOrigin(
+						`/inventaire/ensembles/nouveau?dans=${data.key}`,
+						`/inventaire/groupe/${data.key}`
+					)}
+					variant="secondary"
+				>
+					Créer un ensemble
+				</Button>
+			</div>
+		{/if}
 	</Card>
 {/if}
 

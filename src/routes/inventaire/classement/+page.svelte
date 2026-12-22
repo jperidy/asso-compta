@@ -40,14 +40,17 @@
 					</li>
 				{/each}
 			</ul>
-		{:else if category.loose.length}
+		{:else if category.loose.length || category.assemblies.length}
 			<ul class="divide-line divide-y">
+				{#each category.assemblies as assembly (assembly.id)}
+					<li class="py-2">
+						<a href="/inventaire/ensembles/{assembly.id}">{assembly.name}</a>
+						<span class="text-muted text-sm">(ensemble)</span>
+					</li>
+				{/each}
 				{#each category.loose as item (item.id)}
 					<li class="py-2">
 						<a href="/inventaire/{item.id}">{item.name}</a>
-						{#if item._count.parts}
-							<span class="text-muted text-sm">({item._count.parts} élément(s))</span>
-						{/if}
 					</li>
 				{/each}
 			</ul>

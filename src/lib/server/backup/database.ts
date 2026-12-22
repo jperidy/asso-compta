@@ -40,6 +40,7 @@ export const models = [
 	'investmentItem',
 	'equipmentCategory',
 	'fleet',
+	'assembly',
 	'equipment',
 	'funder',
 	'supplierAlias',
@@ -80,7 +81,7 @@ export const models = [
 const selfReferencing: Partial<Record<(typeof models)[number], string>> = {
 	salesDocument: 'sourceId',
 	journalEntry: 'reversesId',
-	equipment: 'parentId'
+	assembly: 'parentId'
 };
 
 interface Table {
@@ -167,9 +168,17 @@ export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 				if (account && model === 'employee')
 					for (const row of rows) row.userId = account(row.userId);
 				if (self) rows.sort((a, b) => Number(a.id) - Number(b.id));
-				// An object may have been created after the items attached to it
-				if (model === 'equipment')
-					rows.sort((a, b) => Number(a.parentId !== null) - Number(b.parentId !== null));
+				// An ensemble may have been put in one created after it: those above come first
+				if (model === 'assembly') {
+					const byId = new Map(rows.map((row) => [row.id, row]));
+					const depth = (row: Row) => {
+						let levels = 0;
+						for (let at = byId.get(row.parentId); at && levels < 20; at = byId.get(at.parentId))
+							levels++;
+						return levels;
+					};
+					rows.sort((a, b) => depth(a) - depth(b) || Number(a.id) - Number(b.id));
+				}
 				for (let start = 0; start < rows.length; start += 500) {
 					const data = rows.slice(start, start + 500);
 					if (self) for (const row of data) await table(tx, model).createMany({ data: [row] });

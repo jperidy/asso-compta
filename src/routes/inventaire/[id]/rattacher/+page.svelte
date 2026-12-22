@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { actions } from '#lib/components/ui/styles';
+	import { origin } from '#lib/components/origin';
+	import { originLabel } from '#lib/domain/navigation';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -8,27 +10,30 @@
 
 	let { data } = $props();
 	const item = $derived(data.item);
-	const options = $derived<[string | number, string][]>([
+	const back = $derived(origin() ?? `/inventaire/${item.id}`);
+	const options = $derived<[string, string][]>([
 		['', 'Aucun : ce matériel est seul'],
-		...data.objects.map((object): [number, string] => [
-			object.id,
-			`${object.name} (${object.reference}${object.group && ` · ${object.group}`})`
-		])
+		...data.assemblies
 	]);
 </script>
 
-<PageHeader back={[`/inventaire/${item.id}`, item.name]} title="Fait partie de…" />
+<PageHeader back={[back, origin() ? originLabel(back) : item.name]} title="Dans quel ensemble ?" />
 
 <Card>
 	<p>
-		{item.name} garde son journal, ses documents et ses valeurs. Rattaché à un objet, il en prend la famille
-		et le parc.
+		{item.name} reste un équipement à part entière, avec son journal, ses documents et ses valeurs. Dans
+		un ensemble, il prend la famille et le parc de celui-ci.
 	</p>
 	<Form>
-		<Field label="Objet" name="parentId" {options} value={String(item.parentId ?? '')} />
+		<Field label="Ensemble" name="assemblyId" {options} value={String(item.assemblyId ?? '')} />
 		<div class={actions}>
 			<Button>Enregistrer</Button>
-			<Button href="/inventaire/{item.id}" variant="secondary">Annuler</Button>
+			<Button href={back} variant="secondary">Annuler</Button>
 		</div>
 	</Form>
+	<div>
+		<Button href="/inventaire/ensembles/nouveau?equipement={item.id}" variant="secondary">
+			Créer un nouvel ensemble avec ce matériel
+		</Button>
+	</div>
 </Card>

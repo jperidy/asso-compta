@@ -3,6 +3,7 @@ import {
 	countKinds,
 	missingDetails,
 	acquisitionYears,
+	assemblyName,
 	countOperations,
 	depreciation,
 	dueStatus,
@@ -97,6 +98,18 @@ describe('inventory files', () => {
 		});
 	});
 
+	it('reads the ensemble a record belongs to, by its name', () => {
+		const rows = readEquipmentCsv(
+			csv(
+				equipmentColumns,
+				'A;Coque;Voile;Optimist;Optimist 01;;;;;;;',
+				'B;Voile;Voile;Optimist;Optimist 01;;;;;;;',
+				'C;Seul;Voile;;;;;;;;;'
+			)
+		);
+		expect(rows.map((row) => row.assembly)).toEqual(['Optimist 01', 'Optimist 01', '']);
+	});
+
 	it('reads values covering several items', () => {
 		const [row] = readValueCsv(
 			csv(valueColumns, 'V1;Deux coques;Voile;2024-05-03;1 200,50;5;2154;EQ-1, EQ-2;;')
@@ -107,8 +120,6 @@ describe('inventory files', () => {
 	it('refuses doubles, unknown states and wrong dates', () => {
 		const twice = csv(equipmentColumns, 'A;x;;;;;;;;;;', 'A;y;;;;;;;;;;');
 		expect(() => readEquipmentCsv(twice)).toThrow('deux fois');
-		const nested = csv(equipmentColumns, 'A;x;;;B;;;;;;;', 'B;y;;;C;;;;;;;');
-		expect(() => readEquipmentCsv(nested)).toThrow('est un élément');
 		const alone = csv(equipmentColumns, 'A;x;;Parc;;;;;;;;');
 		expect(() => readEquipmentCsv(alone)).toThrow('demande une famille');
 		expect(() => readEquipmentCsv(csv(equipmentColumns, 'A;x;;;;;perdu;;;;;'))).toThrow('inconnu');
@@ -211,5 +222,18 @@ describe('counting records by kind', () => {
 			{ kind: 'remorque', count: 1 },
 			{ kind: 'sans type', count: 1 }
 		]);
+	});
+});
+
+describe('ensemble names', () => {
+	it('joins the names of the records, to be changed afterwards', () => {
+		expect(assemblyName(['Coque', ' Voile ', '', 'Chariot'])).toBe('Coque + Voile + Chariot');
+		expect(assemblyName([])).toBe('');
+	});
+
+	it('cuts a long name', () => {
+		const name = assemblyName(['x'.repeat(60), 'y'.repeat(60)]);
+		expect(name).toHaveLength(80);
+		expect(name.endsWith('…')).toBe(true);
 	});
 });

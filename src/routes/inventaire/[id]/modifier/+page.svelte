@@ -14,14 +14,14 @@
 <PageHeader back={[`/inventaire/${item.id}`, item.name]} title="Modifier la fiche" />
 
 <Card>
-	{#if item.parent}
+	{#if item.assembly}
 		<p>
-			Élément de « {item.parent.name} » : sa famille et son parc sont ceux de cet objet.
+			Dans l’ensemble « {item.assembly.name} » : sa famille et son parc sont ceux de cet ensemble.
 		</p>
 	{/if}
 	<Form action="?/save">
 		{#key item.id}
-			<EquipmentFields {item} classes={data.classes} object={item.parent} />
+			<EquipmentFields {item} classes={data.classes} object={item.assembly} />
 		{/key}
 		<div class={actions}>
 			<Button>Enregistrer</Button>

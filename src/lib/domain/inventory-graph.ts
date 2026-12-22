@@ -1,13 +1,16 @@
 import type { EquipmentState } from './inventory';
 
 /**
- * The inventory as a tree: the establishment, its families (categories), their parks (fleets),
- * then the equipment. A record which has parts is an « ensemble »; its parts are equipment.
+ * The inventory as a tree: the establishment, its families (categories), their parks (fleets), then
+ * the equipment. An « ensemble » is a named grouping of equipment, which may hold other ensembles
+ * down to `maxAssemblyDepth` levels; it has no value of its own, what it holds adds up.
  */
-export type GraphKind = 'root' | 'category' | 'fleet' | 'unclassified' | 'equipment';
+export type GraphKind = 'root' | 'category' | 'fleet' | 'unclassified' | 'assembly' | 'equipment';
+
+export const maxAssemblyDepth = 3;
 
 export interface GraphNode {
-	/** `root`, `c3` a category, `f5` a fleet, `e12` a record, `sans` what is not classified */
+	/** `root`, `c3` a category, `f5` a fleet, `a7` an assembly, `e12` a record, `sans` what is not classified */
 	key: string;
 	kind: GraphKind;
 	id: number | null;
@@ -27,12 +30,19 @@ export type Tree = ReadonlyMap<string, GraphNode>;
 export interface GraphSource {
 	rootName: string;
 	categories: { id: number; name: string; fleets: { id: number; name: string }[] }[];
-	items: {
+	assemblies: {
 		id: number;
 		name: string;
 		categoryId: number | null;
 		fleetId: number | null;
 		parentId: number | null;
+	}[];
+	items: {
+		id: number;
+		name: string;
+		categoryId: number | null;
+		fleetId: number | null;
+		assemblyId: number | null;
 		state: EquipmentState;
 		attention: 'late' | 'soon' | null;
 		dueDate: string;
@@ -48,7 +58,7 @@ const blank = { state: null, attention: null, dueDate: '', valueCents: 0, netCen
  * then shows or hides them without asking the server again (see `inPark`).
  */
 export function buildGraph(
-	{ rootName, categories, items }: GraphSource,
+	{ rootName, categories, assemblies, items }: GraphSource,
 	{ keepLeft = false } = {}
 ): GraphNode[] {
 	const nodes: GraphNode[] = [
@@ -75,10 +85,15 @@ export function buildGraph(
 		}
 	}
 	const present = keepLeft ? items : items.filter((item) => item.state !== 'DISPOSED');
-	const ids = new Set(present.map((item) => item.id));
-	const placed = (item: GraphSource['items'][number]) =>
+	const assemblyIds = new Set(assemblies.map((assembly) => assembly.id));
+	const placed = (item: { fleetId: number | null; categoryId: number | null }) =>
 		item.fleetId ? `f${item.fleetId}` : item.categoryId ? `c${item.categoryId}` : 'sans';
-	if (present.some((item) => !item.parentId && placed(item) === 'sans')) {
+	const inside = (item: { assemblyId: number | null }) =>
+		item.assemblyId !== null && assemblyIds.has(item.assemblyId);
+	if (
+		present.some((item) => !inside(item) && placed(item) === 'sans') ||
+		assemblies.some((assembly) => !assembly.parentId && placed(assembly) === 'sans')
+	) {
 		nodes.push({
 			...blank,
 			key: 'sans',
@@ -88,13 +103,26 @@ export function buildGraph(
 			parentKey: 'root'
 		});
 	}
+	for (const assembly of assemblies) {
+		nodes.push({
+			...blank,
+			key: `a${assembly.id}`,
+			kind: 'assembly',
+			id: assembly.id,
+			name: assembly.name,
+			parentKey:
+				assembly.parentId && assemblyIds.has(assembly.parentId)
+					? `a${assembly.parentId}`
+					: placed(assembly)
+		});
+	}
 	for (const item of present) {
 		nodes.push({
 			key: `e${item.id}`,
 			kind: 'equipment',
 			id: item.id,
 			name: item.name,
-			parentKey: item.parentId && ids.has(item.parentId) ? `e${item.parentId}` : placed(item),
+			parentKey: inside(item) ? `a${item.assemblyId}` : placed(item),
 			state: item.state,
 			attention: item.attention,
 			dueDate: item.dueDate,
@@ -106,26 +134,28 @@ export function buildGraph(
 }
 
 /**
- * The nodes without what left the park. The parts of a set which left take its place, and
+ * The nodes without what left the park. An ensemble whose equipment all left goes with them, and
  * « Non classé » goes when nothing is left in it.
  */
 export function inPark(nodes: GraphNode[]): GraphNode[] {
-	const left = new Map(nodes.filter((node) => node.state === 'DISPOSED').map((n) => [n.key, n]));
-	if (!left.size) return nodes;
-	const above = (key: string | null) => {
-		let found = key;
-		while (found && left.has(found)) found = left.get(found)!.parentKey;
-		return found;
+	if (!nodes.some((node) => node.state === 'DISPOSED')) return nodes;
+	const kept = nodes.filter((node) => node.state !== 'DISPOSED');
+	const byKey = new Map(nodes.map((node) => [node.key, node]));
+	const had = new Set<string>();
+	const has = new Set<string>();
+	const climb = (into: Set<string>, from: string | null) => {
+		for (let key = from; key && !into.has(key);) {
+			into.add(key);
+			key = byKey.get(key)?.parentKey ?? null;
+		}
 	};
-	const kept = nodes
-		.filter((node) => !left.has(node.key))
-		.map((node) =>
-			node.parentKey && left.has(node.parentKey)
-				? { ...node, parentKey: above(node.parentKey) }
-				: node
-		);
-	const parents = new Set(kept.map((node) => node.parentKey));
-	return kept.filter((node) => node.kind !== 'unclassified' || parents.has(node.key));
+	for (const node of nodes) if (node.kind === 'equipment') climb(had, node.parentKey);
+	for (const node of kept) if (node.kind === 'equipment') climb(has, node.parentKey);
+	const live = kept.filter(
+		(node) => node.kind !== 'assembly' || has.has(node.key) || !had.has(node.key)
+	);
+	const parents = new Set(live.map((node) => node.parentKey));
+	return live.filter((node) => node.kind !== 'unclassified' || parents.has(node.key));
 }
 
 export const toTree = (nodes: GraphNode[]): Tree => new Map(nodes.map((node) => [node.key, node]));
@@ -135,7 +165,8 @@ const rank: Record<GraphKind, number> = {
 	category: 1,
 	unclassified: 2,
 	fleet: 3,
-	equipment: 4
+	assembly: 4,
+	equipment: 5
 };
 
 /** Children of every node, sorted; a tree is never changed, so it is worked out once per tree */
@@ -158,17 +189,52 @@ function indexOf(tree: Tree) {
 
 export const childrenOf = (tree: Tree, key: string) => indexOf(tree).get(key) ?? [];
 
-const hasChildren = (tree: Tree, key: string) => childrenOf(tree, key).length > 0;
+/** One name per column: the establishment, families, parks, three levels of ensembles, equipment */
+export const levelNames = [
+	'Établissement',
+	'Famille',
+	'Parc',
+	'Ensemble',
+	'Ensemble',
+	'Ensemble',
+	'Équipement'
+] as const;
+export const levelPlurals = [
+	'',
+	'Familles',
+	'Parcs',
+	'Ensembles',
+	'Ensembles',
+	'Ensembles',
+	'Équipements'
+] as const;
 
-export const levelNames = ['Établissement', 'Famille', 'Parc', 'Ensemble', 'Équipement'] as const;
-export const levelPlurals = ['', 'Familles', 'Parcs', 'Ensembles', 'Équipements'] as const;
+/** Column of the equipment, always the last */
+export const equipmentColumn = 2 + maxAssemblyDepth + 1;
 
-/** Column of a node: 0 the establishment, 1 families, 2 parks, 3 sets, 4 equipment */
+/** Ensembles above a node, itself included when it is one: 1 for an ensemble directly in a park */
+function assemblyLevel(tree: Tree, node: GraphNode) {
+	let level = 0;
+	for (let each: GraphNode | undefined = node; each; each = tree.get(each.parentKey ?? '')) {
+		if (each.kind === 'assembly') level += 1;
+	}
+	return level;
+}
+
+/** Levels of ensembles at or under a node, itself included when it is one */
+function assemblyHeight(tree: Tree, key: string): number {
+	const node = tree.get(key);
+	const below = Math.max(0, ...childrenOf(tree, key).map((kid) => assemblyHeight(tree, kid.key)));
+	return node?.kind === 'assembly' ? below + 1 : below;
+}
+
+/** Column of a node: 0 the establishment, 1 families, 2 parks, 3 to 5 ensembles, 6 equipment */
 export function columnOf(tree: Tree, node: GraphNode) {
 	if (node.kind === 'root') return 0;
 	if (node.kind === 'category' || node.kind === 'unclassified') return 1;
 	if (node.kind === 'fleet') return 2;
-	return hasChildren(tree, node.key) ? 3 : 4;
+	if (node.kind === 'assembly') return 2 + assemblyLevel(tree, node);
+	return equipmentColumn;
 }
 
 /** The family of a node, or null for the establishment itself */
@@ -198,16 +264,22 @@ export function whyNot(tree: Tree, key: string, to: string) {
 	if (node.kind === 'fleet') {
 		return target.kind === 'category' ? null : 'Un parc se range dans une famille.';
 	}
-	if (node.kind !== 'equipment') return 'Cet élément ne se déplace pas.';
+	if (node.kind !== 'equipment' && node.kind !== 'assembly')
+		return 'Cet élément ne se déplace pas.';
 	if (target.kind === 'category' || target.kind === 'fleet' || target.kind === 'unclassified') {
 		return null;
 	}
-	if (target.kind !== 'equipment') return 'Ce déplacement n’est pas possible.';
-	if (target.key === key) return 'Un équipement ne se range pas sous lui-même.';
-	const above = target.parentKey ? tree.get(target.parentKey) : undefined;
-	if (above?.kind === 'equipment') return 'Cet équipement fait déjà partie d’un ensemble.';
-	if (hasChildren(tree, key)) {
-		return 'Cet ensemble a des éléments : il ne se range pas sous un autre équipement.';
+	if (target.kind !== 'assembly') return 'Ce déplacement n’est pas possible.';
+	for (let above: GraphNode | undefined = target; above; above = tree.get(above.parentKey ?? '')) {
+		if (above.key === key) return 'Un ensemble ne se range pas dans lui-même.';
+	}
+	if (node.kind === 'assembly') {
+		const levels = assemblyLevel(tree, target) + assemblyHeight(tree, key);
+		if (levels > maxAssemblyDepth) {
+			return `Les ensembles se rangent sur ${maxAssemblyDepth} niveaux au plus.`;
+		}
+	} else if (assemblyLevel(tree, target) > maxAssemblyDepth) {
+		return `Les ensembles se rangent sur ${maxAssemblyDepth} niveaux au plus.`;
 	}
 	return null;
 }
@@ -253,11 +325,8 @@ export function stats(tree: Tree, key: string) {
 	return result;
 }
 
-/** The equipment a node holds: an ensemble is not counted among its own parts, which are what is shown under it */
-export function contentOf(tree: Tree, key: string) {
-	const { records } = stats(tree, key);
-	return tree.get(key)?.kind === 'equipment' ? Math.max(records - 1, 0) : records;
-}
+/** The equipment a node holds, at any depth */
+export const contentOf = (tree: Tree, key: string) => stats(tree, key).records;
 
 export function needsAction(tree: Tree, key: string): boolean {
 	const node = tree.get(key);
@@ -297,8 +366,8 @@ export function layoutTree(tree: Tree, open: ReadonlySet<string>, onlyAction = f
 /** Moves as sent by the page: `e12>f5`, one per line */
 export const moveLine = (move: Move) => `${move.key}>${move.to}`;
 
-const moveKey = /^[fe]\d+$/;
-const targetKey = /^(?:[cfe]\d+|sans)$/;
+const moveKey = /^[fae]\d+$/;
+const targetKey = /^(?:[cfa]\d+|sans)$/;
 
 export function readMoves(value: string): Move[] | null {
 	const moves: Move[] = [];

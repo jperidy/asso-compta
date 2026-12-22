@@ -17,11 +17,10 @@ export const load = async ({ url }) => {
 	const [{ equipment }, items] = await Promise.all([formChoices(), listEquipment()]);
 	const report = await getReport(Number(url.searchParams.get('signalement')));
 	const present = new Set(items.filter((item) => item.state !== 'DISPOSED').map((item) => item.id));
-	// The parts of a fleet are not ticked with it: the operation is usually on the object
 	const selected = record
 		? [record]
 		: group
-			? items.filter((item) => !item.parentId && inGroup(group)(item)).map((item) => item.id)
+			? items.filter((item) => inGroup(group)(item)).map((item) => item.id)
 			: [];
 	return {
 		equipment: equipment.filter((item) => present.has(item.id)),

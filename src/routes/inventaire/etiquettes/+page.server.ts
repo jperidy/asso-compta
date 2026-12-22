@@ -7,7 +7,7 @@ export const load = async ({ url }) => {
 	const items = (await listEquipment()).filter((item) => item.state !== 'DISPOSED');
 	const chosen = picked.length
 		? items.filter((item) => picked.includes(item.id))
-		: items.filter((item) => !item.parentId && (!group || inGroup(group)(item)));
+		: items.filter((item) => !group || inGroup(group)(item));
 	const codes = await publicCodes(chosen.map((item) => item.id));
 	return {
 		back:

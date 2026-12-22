@@ -25,10 +25,10 @@ export const load = async ({ params }) => {
 	return {
 		key: params.key,
 		name: group.name,
-		// Parts follow their object; what is already in the group has nothing to join
+		// What is in an ensemble follows it; what is already in the group has nothing to join
 		free: equipment.filter(
 			(item) =>
-				!item.parentId &&
+				!item.assemblyId &&
 				!(item.state === 'DISPOSED') &&
 				(group.to.fleetId
 					? item.fleetId !== group.to.fleetId

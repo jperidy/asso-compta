@@ -45,8 +45,6 @@
 	);
 	const spent = $derived(item.events.reduce((sum, event) => sum + (event.costCents ?? 0), 0));
 
-	const whole = $derived(item.parts.reduce((sum, part) => sum + part.valueCents, total));
-
 	const facts = $derived(
 		[
 			['Numéro d’identification', item.reference],
@@ -58,7 +56,6 @@
 			['Acquis le', item.acquisitionDate && formatDate(item.acquisitionDate)],
 			['Échéance de la fiche', item.dueDate && formatDate(item.dueDate)],
 			['Valeur d’achat', total ? formatEuros(total) : ''],
-			['Valeur avec les éléments', item.parts.length && whole ? formatEuros(whole) : ''],
 			['Reste à amortir', total ? formatEuros(net) : ''],
 			['Coût noté au journal', spent ? formatEuros(spent) : '']
 		].filter(([, value]) => value)
@@ -66,8 +63,8 @@
 </script>
 
 <PageHeader
-	back={item.parent
-		? [`/inventaire/${item.parent.id}`, item.parent.name]
+	back={item.assembly
+		? [`/inventaire/ensembles/${item.assembly.id}`, item.assembly.name]
 		: classKey(item)
 			? [`/inventaire/groupe/${classKey(item)}`, classLabel(item)]
 			: ['/inventaire', 'Inventaire']}
@@ -149,9 +146,11 @@
 					/>
 				{/if}
 			</p>
-			{#if item.parent}
+			{#if item.assembly}
 				<p>
-					Fait partie de <a href="/inventaire/{item.parent.id}">{item.parent.name}</a>
+					Dans l’ensemble <a href="/inventaire/ensembles/{item.assembly.id}">
+						{item.assembly.name}
+					</a>
 				</p>
 			{/if}
 			{#if item.fleet}
@@ -168,10 +167,10 @@
 				{/each}
 			</dl>
 			{#if item.notes}<p class="whitespace-pre-line">{item.notes}</p>{/if}
-			{#if write && !item.parts.length}
+			{#if write}
 				<div class={actions}>
 					<Button href="{base}/rattacher" variant="secondary">
-						{item.parent ? 'Détacher ou déplacer' : 'Rattacher à un objet'}
+						{item.assembly ? 'Changer d’ensemble ou le retirer' : 'Mettre dans un ensemble'}
 					</Button>
 					{#if item.quantity > 1}
 						<Button href="{base}/separer" variant="secondary">
@@ -183,41 +182,6 @@
 		</div>
 	</div>
 </Card>
-
-{#if !item.parent}
-	<Card title="Éléments" description="Ce qui compose cet objet : voiles, gréement, moteur…">
-		{#if item.parts.length}
-			<ul class="divide-line divide-y">
-				{#each item.parts as part (part.id)}
-					<li class="flex flex-wrap items-center justify-between gap-3 py-2">
-						<span>
-							<a href="/inventaire/{part.id}">{part.name}</a>
-							<span class="text-muted block text-sm">
-								{part.reference}{part.quantity > 1 ? ` · ${part.quantity} articles` : ''}
-							</span>
-						</span>
-						<span class="flex items-center gap-3">
-							{#if part.state !== 'IN_SERVICE'}
-								<Badge tone="warning" text={equipmentStates[part.state]} />
-							{/if}
-							{#if part.valueCents}<Money cents={part.valueCents} />{/if}
-						</span>
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p class="text-muted">Aucun élément rattaché.</p>
-		{/if}
-		{#if write}
-			<div class={actions}>
-				<Button href="/inventaire/nouveau?dans={item.id}" variant="secondary">
-					Créer un élément
-				</Button>
-				<Button href="{base}/elements" variant="secondary">Rattacher des fiches existantes</Button>
-			</div>
-		{/if}
-	</Card>
-{/if}
 
 <Card title="Journal" description="Réparations, entretiens, contrôles, sortie du parc.">
 	{#if history.length}

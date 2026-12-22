@@ -19,7 +19,7 @@ export const load = () => ({
 					'Voilier école',
 					'Dériveurs',
 					'Flotte école',
-					'',
+					'Voilier école complet',
 					1,
 					'En service',
 					'',
@@ -28,7 +28,20 @@ export const load = () => ({
 					'',
 					''
 				],
-				['EQ-002', 'Grand-voile', '', '', 'EQ-001', 1, 'En service', '', '', '', '', '']
+				[
+					'EQ-002',
+					'Grand-voile',
+					'Dériveurs',
+					'Flotte école',
+					'Voilier école complet',
+					1,
+					'En service',
+					'',
+					'',
+					'',
+					'',
+					''
+				]
 			]
 		),
 		values: toCsv(

@@ -11,9 +11,11 @@
 	import {
 		childrenOf,
 		columnOf,
+		equipmentColumn,
 		familyOf,
 		inPark,
 		layoutTree,
+		maxAssemblyDepth,
 		contentOf,
 		levelNames,
 		levelPlurals,
@@ -114,10 +116,12 @@
 		'border-l-indigo-700',
 		'border-l-cyan-700',
 		'border-l-amber-700',
+		'border-l-amber-600',
+		'border-l-amber-500',
 		'border-l-slate-500'
 	];
 
-	/** Opens everything above the given column: 1 shows the families, 4 the equipment */
+	/** Opens everything above the given column: 1 shows the families, 6 the equipment */
 	function showDepth(depth: number) {
 		openKeys = new Set(
 			[...tree.values()]
@@ -144,7 +148,8 @@
 	}
 
 	const wasMoved = (key: string) => saved.get(key)?.parentKey !== tree.get(key)?.parentKey;
-	const movable = (node: GraphNode) => node.kind === 'fleet' || node.kind === 'equipment';
+	const movable = (node: GraphNode) =>
+		node.kind === 'fleet' || node.kind === 'assembly' || node.kind === 'equipment';
 
 	function move(key: string, to: string) {
 		rearranged = moveNode(tree, key, to);
@@ -277,21 +282,38 @@
 			};
 		}
 		if (node.kind === 'equipment') {
-			const part = tree.get(node.parentKey ?? '')?.kind === 'equipment';
 			return {
 				open: `/inventaire/${node.id}`,
 				edit: `/inventaire/${node.id}/modifier`,
-				adds:
-					adds && !part
-						? [
-								{
-									href: here(`/inventaire/nouveau?dans=${node.id}`),
-									label: hasKids(node.key)
-										? 'Ajouter un équipement à cet ensemble'
-										: 'En faire un ensemble : ajouter un équipement dedans'
-								}
-							]
-						: []
+				adds: adds
+					? [{ href: here(`/inventaire/${node.id}/rattacher`), label: 'Mettre dans un ensemble' }]
+					: []
+			};
+		}
+		if (node.kind === 'assembly') {
+			return {
+				open: `/inventaire/ensembles/${node.id}`,
+				edit: here(`/inventaire/ensembles/${node.id}/modifier`),
+				adds: adds
+					? [
+							{
+								href: here(`/inventaire/nouveau?dans=${node.id}`),
+								label: 'Ajouter un équipement dans cet ensemble'
+							},
+							{
+								href: here(`/inventaire/ensembles/${node.id}/membres`),
+								label: 'Ajouter des équipements existants'
+							},
+							...(level(node) - 2 < maxAssemblyDepth
+								? [
+										{
+											href: here(`/inventaire/ensembles/nouveau?dans=a${node.id}`),
+											label: 'Créer un sous-ensemble'
+										}
+									]
+								: [])
+						]
+					: []
 			};
 		}
 		if (node.kind === 'fleet') {
@@ -303,6 +325,10 @@
 							{
 								href: here(`/inventaire/nouveau?classement=f${node.id}`),
 								label: 'Ajouter un équipement ici'
+							},
+							{
+								href: here(`/inventaire/ensembles/nouveau?dans=f${node.id}`),
+								label: 'Créer un ensemble ici'
 							}
 						]
 					: []
@@ -321,6 +347,10 @@
 							{
 								href: here(`/inventaire/nouveau?classement=c${node.id}`),
 								label: 'Ajouter un équipement ici'
+							},
+							{
+								href: here(`/inventaire/ensembles/nouveau?dans=c${node.id}`),
+								label: 'Créer un ensemble ici'
 							}
 						]
 					: []
@@ -358,14 +388,14 @@
 
 {#snippet sub(node: GraphNode)}
 	{#if wasMoved(node.key)}<b class="text-amber-900">déplacé</b> ·{/if}
-	{#if node.kind === 'equipment' && !hasKids(node.key)}
+	{#if node.kind === 'equipment'}
 		{@const state = status(node)}
 		<span aria-hidden="true" class="mr-1 inline-block size-2 rounded-full {state.tone}"
 		></span>{state.label}{node.dueDate ? ` · ${formatDate(node.dueDate)}` : ''}
 	{:else}
 		{@const figures = stats(tree, node.key)}
 		{@const inside = contentOf(tree, node.key)}
-		{node.kind === 'equipment' ? 'ensemble de ' : ''}{inside} équipement{inside > 1 ? 's' : ''}
+		{inside} équipement{inside > 1 ? 's' : ''}
 		{#if figures.late}· <span class="text-red-800">{figures.late} en retard</span>
 		{:else if figures.soon}· <span class="text-amber-900">{figures.soon} à voir</span>{/if}
 	{/if}
@@ -386,9 +416,7 @@
 		</div>
 		{#if node.kind !== 'root'}
 			<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
-				<dt class="text-muted">
-					{node.kind === 'equipment' ? 'Équipements dans l’ensemble' : 'Équipements'}
-				</dt>
+				<dt class="text-muted">Équipements</dt>
 				<dd class="text-right">{contentOf(tree, node.key)}</dd>
 				<dt class="text-muted">Valeur d’achat</dt>
 				<dd class="text-right">{(figures.valueCents / 100).toLocaleString('fr-FR')} €</dd>
@@ -487,7 +515,7 @@
 
 {#snippet row(node: GraphNode, depth: number)}
 	{@const kids = hasKids(node.key)}
-	<li style="margin-left:{depth * 14}px" class="min-w-0">
+	<li style="margin-left:{depth > 0 && depth <= 4 ? 14 : 0}px" class="min-w-0">
 		<div
 			class="mb-1.5 flex min-h-13 rounded-lg border border-l-[6px] border-slate-300 bg-white {bar[
 				level(node)
@@ -538,10 +566,10 @@
 	<p class="rounded-lg border border-amber-500 bg-amber-50 p-3 text-amber-950">
 		<strong>Réorganisation.</strong>
 		Ce qui bouge devient <strong>jaune</strong> et reste à enregistrer : rien n’est écrit avant «
-		Appliquer ». Un équipement se range sous un parc ou sous un autre équipement (qui devient un
-		ensemble), un parc sous une famille.
-		{#if narrow}Touchez un élément, puis « Déplacer vers… ».{:else}Glissez un parc ou un équipement
-			sur sa nouvelle place, ou choisissez-la dans le panneau de droite.{/if}
+		Appliquer ». Un équipement ou un ensemble se range dans un parc, une famille ou un ensemble
+		(trois niveaux au plus), un parc dans une famille.
+		{#if narrow}Touchez un élément, puis « Déplacer vers… ».{:else}Glissez un parc, un ensemble ou
+			un équipement sur sa nouvelle place, ou choisissez-la dans le panneau de droite.{/if}
 	</p>
 {/if}
 
@@ -549,7 +577,7 @@
 	<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 		<span class="text-muted">Afficher jusqu’aux :</span>
 		<div class="flex flex-wrap gap-1" role="group" aria-label="Profondeur">
-			{#each [1, 2, 3, 4] as depth (depth)}
+			{#each [1, 2, 3, equipmentColumn] as depth (depth)}
 				<Button type="button" variant="secondary" onclick={() => showDepth(depth)}>
 					{levelPlurals[depth]}
 				</Button>

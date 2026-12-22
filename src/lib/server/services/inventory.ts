@@ -1,4 +1,5 @@
 import {
+	assemblyName,
 	classLabel,
 	dueSoonDays,
 	countOperations,
@@ -15,7 +16,7 @@ import {
 	type Invoice
 } from '#lib/domain/inventory';
 import type { readEquipmentCsv, readValueCsv } from '#lib/domain/inventory';
-import type { Move } from '#lib/domain/inventory-graph';
+import { maxAssemblyDepth, type Move } from '#lib/domain/inventory-graph';
 import { addDays, fiscalYearBounds, today } from '#lib/domain/dates';
 import { formatEuros as formatCents } from '#lib/domain/money';
 import { randomBytes } from 'node:crypto';
@@ -75,7 +76,7 @@ const withValues = {
 const classed = {
 	category: true,
 	fleet: true,
-	parent: { select: { id: true, name: true } }
+	assembly: { select: { id: true, name: true } }
 } as const;
 
 const shareWeights = (shares: { equipmentId: number; amountCents: number | null }[]) =>
@@ -84,7 +85,7 @@ const shareWeights = (shares: { equipmentId: number; amountCents: number | null 
 		new Map(shares.map((share) => [share.equipmentId, share.amountCents]))
 	] as const;
 
-/** Each record with its own share of the values, and what it totals with its parts */
+/** Each record with its own share of the values */
 export async function listEquipment(now = today()) {
 	const [month, year] = [await startMonth(), await fiscalStart(now)];
 	const items = await db().equipment.findMany({
@@ -101,7 +102,7 @@ export async function listEquipment(now = today()) {
 		]
 	});
 	const due = await upcomingOperations(now);
-	const own = items.map(({ shares, attachments, ...item }) => {
+	return items.map(({ shares, attachments, ...item }) => {
 		let valueCents = 0;
 		let netCents = 0;
 		for (const { assetLine } of shares) {
@@ -121,15 +122,6 @@ export async function listEquipment(now = today()) {
 			due: item.state === 'DISPOSED' ? null : dueStatus(item.dueDate, now)
 		};
 	});
-	return own.map((item) => {
-		const whole = [item, ...own.filter((part) => part.parentId === item.id)];
-		return {
-			...item,
-			parts: whole.length - 1,
-			totalCents: whole.reduce((sum, each) => sum + each.valueCents, 0),
-			totalNetCents: whole.reduce((sum, each) => sum + each.netCents, 0)
-		};
-	});
 }
 
 export async function getEquipment(id: number, now = today()) {
@@ -137,7 +129,6 @@ export async function getEquipment(id: number, now = today()) {
 		where: { id },
 		include: {
 			...classed,
-			parts: { orderBy: [{ name: 'asc' }, { id: 'asc' }] },
 			shares: {
 				include: { assetLine: { include: { shares: true, purchase: true, transaction: true } } },
 				orderBy: { assetLineId: 'asc' }
@@ -165,11 +156,8 @@ export async function getEquipment(id: number, now = today()) {
 			netCents: shareOf(state.netCents, ids, id, chosen)
 		};
 	});
-	const all = equipment.parts.length ? await listEquipment(now) : [];
-	const parts = all.filter((part) => part.parentId === id);
 	return {
 		...equipment,
-		parts,
 		attachments: undefined,
 		photo,
 		documents,
@@ -226,53 +214,128 @@ async function classify(tx: Tx, { categoryId, fleetId }: Classification) {
 	return { categoryId, fleetId: null };
 }
 
-/** The object which takes parts; they follow its classification */
-async function asObject(tx: Tx, id: number) {
-	const object = await tx.equipment.findUnique({ where: { id } });
-	if (!object) throw new BusinessError('Cet objet n’existe plus.');
-	if (object.parentId) {
-		throw new BusinessError(
-			`« ${object.name} » fait déjà partie d’un objet : il ne peut pas porter d’éléments.`
-		);
-	}
-	return object;
-}
-
-async function attachPart(tx: Tx, id: number, parentId: number) {
-	const object = await asObject(tx, parentId);
-	const part = await tx.equipment.findUnique({
-		where: { id },
-		include: { _count: { select: { parts: true } } }
-	});
-	if (!part) throw new BusinessError('Cette fiche n’existe plus.');
-	if (id === parentId) throw new BusinessError('Un matériel ne fait pas partie de lui-même.');
-	if (part._count.parts) {
-		throw new BusinessError(`« ${part.name} » a lui-même des éléments : détachez-les d’abord.`);
-	}
-	const { categoryId, fleetId } = object;
-	await tx.equipment.update({ where: { id }, data: { parentId, categoryId, fleetId } });
-}
-
-/** Puts existing objects in a category or a fleet; their parts follow */
+/** Puts existing records in a category or a fleet */
 export const classifyEquipment = (ids: number[], target: Classification) =>
 	db().$transaction(async (tx) => {
 		if (!ids.length) throw new BusinessError('Cochez au moins une fiche.');
 		const classification = await classify(tx, target);
 		const found = await tx.equipment.findMany({ where: { id: { in: ids } } });
 		if (found.length !== new Set(ids).size) throw new BusinessError('Une fiche n’existe plus.');
-		const part = found.find((item) => item.parentId);
-		if (part) {
+		const inside = found.find((item) => item.assemblyId);
+		if (inside) {
 			throw new BusinessError(
-				`« ${part.name} » fait partie d’un objet : il suit le classement de celui-ci.`
+				`« ${inside.name} » fait partie d’un ensemble : il suit le classement de celui-ci.`
 			);
 		}
 		await tx.equipment.updateMany({ where: { id: { in: ids } }, data: classification });
-		await tx.equipment.updateMany({ where: { parentId: { in: ids } }, data: classification });
 		return found.length;
 	});
 
-/** One step of a rearrangement: a fleet into a category, a record into a fleet, a category or another record */
+/** The classification an ensemble or a record takes when put under a node of the graph */
+async function classOf(tx: Tx, to: string): Promise<Classification> {
+	if (to === 'sans') return classify(tx, { categoryId: null, fleetId: null });
+	const id = Number(to.slice(1));
+	return classify(
+		tx,
+		to.startsWith('f') ? { categoryId: null, fleetId: id } : { categoryId: id, fleetId: null }
+	);
+}
+
+/** Every ensemble below this one, itself included */
+async function assemblyFamily(tx: Tx, id: number) {
+	const all = await tx.assembly.findMany({ select: { id: true, parentId: true } });
+	const ids = [id];
+	for (let index = 0; index < ids.length; index++) {
+		for (const each of all) if (each.parentId === ids[index]) ids.push(each.id);
+	}
+	return ids;
+}
+
+/** Levels of ensembles from the top down to this one, itself included */
+async function assemblyLevel(tx: Tx, id: number) {
+	const all = new Map(
+		(await tx.assembly.findMany({ select: { id: true, parentId: true } })).map((a) => [a.id, a])
+	);
+	let level = 0;
+	for (let at = all.get(id); at; at = at.parentId ? all.get(at.parentId) : undefined) level++;
+	return level;
+}
+
+/** Levels of ensembles from this one down, itself included */
+async function assemblyHeight(tx: Tx, id: number) {
+	const all = await tx.assembly.findMany({ select: { id: true, parentId: true } });
+	const height = (of: number): number =>
+		1 + Math.max(0, ...all.filter((each) => each.parentId === of).map((each) => height(each.id)));
+	return height(id);
+}
+
+async function theAssembly(tx: Tx, id: number) {
+	const assembly = await tx.assembly.findUnique({ where: { id } });
+	if (!assembly) throw new BusinessError('Cet ensemble n’existe plus.');
+	return assembly;
+}
+
+const maxNameLength = 450;
+
+const tooLong = () =>
+	new BusinessError(`Le nom d’un ensemble fait ${maxNameLength} caractères au plus.`);
+
+const tooDeep = () =>
+	new BusinessError(`Les ensembles se rangent sur ${maxAssemblyDepth} niveaux au plus.`);
+
+/** The ensemble, its sub-ensembles and everything they hold follow a new classification */
+async function classifyAssembly(tx: Tx, id: number, classification: Classification) {
+	const ids = await assemblyFamily(tx, id);
+	await tx.assembly.updateMany({ where: { id: { in: ids } }, data: classification });
+	await tx.equipment.updateMany({ where: { assemblyId: { in: ids } }, data: classification });
+}
+
+/** Puts an ensemble in a classification, or in another ensemble, which gives it its own */
+async function placeAssembly(
+	tx: Tx,
+	id: number,
+	place: { parentId: number | null } & Classification
+) {
+	let classification: Classification;
+	if (place.parentId) {
+		if (place.parentId === id || (await assemblyFamily(tx, id)).includes(place.parentId)) {
+			throw new BusinessError('Un ensemble ne se range pas dans lui-même.');
+		}
+		const parent = await theAssembly(tx, place.parentId);
+		if ((await assemblyLevel(tx, parent.id)) + (await assemblyHeight(tx, id)) > maxAssemblyDepth) {
+			throw tooDeep();
+		}
+		classification = { categoryId: parent.categoryId, fleetId: parent.fleetId };
+	} else {
+		classification = await classify(tx, place);
+	}
+	await tx.assembly.update({ where: { id }, data: { parentId: place.parentId } });
+	await classifyAssembly(tx, id, classification);
+}
+
+/** Puts records in an ensemble: they take its classification */
+async function fillAssembly(tx: Tx, assemblyId: number, ids: number[]) {
+	const assembly = await theAssembly(tx, assemblyId);
+	const found = await tx.equipment.findMany({ where: { id: { in: ids } } });
+	if (found.length !== new Set(ids).size) throw new BusinessError('Une fiche n’existe plus.');
+	const inside = found.find((item) => item.assemblyId && item.assemblyId !== assemblyId);
+	if (inside) {
+		throw new BusinessError(
+			`« ${inside.name} » fait déjà partie d’un ensemble : retirez-le d’abord de celui-ci.`
+		);
+	}
+	const { categoryId, fleetId } = assembly;
+	await tx.equipment.updateMany({
+		where: { id: { in: ids } },
+		data: { assemblyId, categoryId, fleetId }
+	});
+}
+
+/** One step of a rearrangement: a fleet into a category, an ensemble or a record into a fleet, a category or an ensemble */
 async function moveOne(tx: Tx, { key, to }: Move) {
+	if (!/^[fae]\d+$/.test(key) || !/^(sans|[cfa]\d+)$/.test(to)) {
+		throw new BusinessError('Ce déplacement n’est pas possible.');
+	}
 	const id = Number(key.slice(1));
 	if (key.startsWith('f')) {
 		if (!to.startsWith('c')) throw new BusinessError('Un parc se range dans une famille.');
@@ -286,28 +349,37 @@ async function moveOne(tx: Tx, { key, to }: Move) {
 		}
 		await tx.fleet.update({ where: { id }, data: { categoryId } });
 		await tx.equipment.updateMany({ where: { fleetId: id }, data: { categoryId } });
+		await tx.assembly.updateMany({ where: { fleetId: id }, data: { categoryId } });
 		return;
 	}
-	if (to.startsWith('e')) return attachPart(tx, id, Number(to.slice(1)));
-	const classification = await classify(
-		tx,
-		to === 'sans'
-			? { categoryId: null, fleetId: null }
-			: to.startsWith('f')
-				? { categoryId: null, fleetId: Number(to.slice(1)) }
-				: { categoryId: Number(to.slice(1)), fleetId: null }
-	);
+	if (key.startsWith('a')) {
+		await theAssembly(tx, id);
+		if (to.startsWith('a')) {
+			return placeAssembly(tx, id, {
+				parentId: Number(to.slice(1)),
+				categoryId: null,
+				fleetId: null
+			});
+		}
+		return placeAssembly(tx, id, { parentId: null, ...(await classOf(tx, to)) });
+	}
 	if (!(await tx.equipment.count({ where: { id } }))) {
 		throw new BusinessError('Cette fiche n’existe plus.');
 	}
-	await tx.equipment.update({ where: { id }, data: { parentId: null, ...classification } });
-	await tx.equipment.updateMany({ where: { parentId: id }, data: classification });
+	if (to.startsWith('a')) {
+		await tx.equipment.update({ where: { id }, data: { assemblyId: null } });
+		return fillAssembly(tx, Number(to.slice(1)), [id]);
+	}
+	await tx.equipment.update({
+		where: { id },
+		data: { assemblyId: null, ...(await classOf(tx, to)) }
+	});
 }
 
 /**
  * Applies a rearrangement of the graph all at once. A step may depend on another (an ensemble must
- * give up its parts before it joins another record), so a refused step is tried again after the
- * others; if none can go ahead, nothing is saved.
+ * be moved before what it takes along), so a refused step is tried again after the others; if none
+ * can go ahead, nothing is saved.
  */
 export const moveInGraph = (moves: Move[]) =>
 	db().$transaction(async (tx) => {
@@ -331,17 +403,94 @@ export const moveInGraph = (moves: Move[]) =>
 		return moves.length;
 	});
 
-/** Moves a record under another object, or back on its own */
-export const setParent = (id: number, parentId: number | null) =>
+export interface AssemblyInput {
+	name: string;
+	notes: string;
+}
+
+/**
+ * A new ensemble in a fleet, a family or another ensemble, with the records it groups. Without a
+ * name, it is called after them: the name is easy to change afterwards.
+ */
+export const createAssembly = (
+	input: AssemblyInput,
+	place: { parentId: number | null } & Classification,
+	equipmentIds: number[]
+) =>
 	db().$transaction(async (tx) => {
-		if (parentId) await attachPart(tx, id, parentId);
-		else await tx.equipment.update({ where: { id }, data: { parentId: null } });
+		const ids = [...new Set(equipmentIds)];
+		const members = await tx.equipment.findMany({
+			where: { id: { in: ids } },
+			orderBy: [{ name: 'asc' }, { id: 'asc' }]
+		});
+		if (members.length !== ids.length) throw new BusinessError('Une fiche n’existe plus.');
+		const name = input.name.trim() || assemblyName(members.map((member) => member.name));
+		if (!name) throw new BusinessError('Donnez un nom à l’ensemble.');
+		if (name.length > maxNameLength) throw tooLong();
+		let classification: Classification;
+		if (place.parentId) {
+			const parent = await theAssembly(tx, place.parentId);
+			if ((await assemblyLevel(tx, parent.id)) >= maxAssemblyDepth) throw tooDeep();
+			classification = { categoryId: parent.categoryId, fleetId: parent.fleetId };
+		} else {
+			classification = await classify(tx, place);
+		}
+		const created = await tx.assembly.create({
+			data: { name, notes: input.notes, parentId: place.parentId, ...classification }
+		});
+		if (ids.length) await fillAssembly(tx, created.id, ids);
+		return created.id;
 	});
 
-export const addParts = (parentId: number, ids: number[]) =>
+/** Name and notes, and where it is filed when `place` is given: all or nothing */
+export const updateAssembly = (
+	id: number,
+	input: AssemblyInput,
+	place?: { parentId: number | null } & Classification
+) =>
+	db().$transaction(async (tx) => {
+		await theAssembly(tx, id);
+		const name = input.name.trim();
+		if (!name) throw new BusinessError('Donnez un nom à l’ensemble.');
+		if (name.length > maxNameLength) throw tooLong();
+		await tx.assembly.update({ where: { id }, data: { name, notes: input.notes } });
+		if (place) await placeAssembly(tx, id, place);
+	});
+
+/** Where an ensemble sits: in a fleet or a family, or inside another ensemble */
+export const moveAssembly = (id: number, place: { parentId: number | null } & Classification) =>
+	db().$transaction((tx) => placeAssembly(tx, id, place));
+
+export const addToAssembly = (id: number, ids: number[]) =>
 	db().$transaction(async (tx) => {
 		if (!ids.length) throw new BusinessError('Cochez au moins une fiche.');
-		for (const id of ids) await attachPart(tx, id, parentId);
+		await fillAssembly(tx, id, ids);
+	});
+
+/** Puts a record in an ensemble, or takes it out (it stays where the ensemble was filed) */
+export const setAssembly = (id: number, assemblyId: number | null) =>
+	db().$transaction(async (tx) => {
+		if (assemblyId) {
+			await tx.equipment.update({ where: { id }, data: { assemblyId: null } });
+			await fillAssembly(tx, assemblyId, [id]);
+		} else {
+			await tx.equipment.update({ where: { id }, data: { assemblyId: null } });
+		}
+	});
+
+/** What it held stays: records and sub-ensembles go up one level, where the ensemble was filed */
+export const dissolveAssembly = (id: number) =>
+	db().$transaction(async (tx) => {
+		const assembly = await theAssembly(tx, id);
+		await tx.equipment.updateMany({
+			where: { assemblyId: id },
+			data: { assemblyId: assembly.parentId }
+		});
+		await tx.assembly.updateMany({
+			where: { parentId: id },
+			data: { parentId: assembly.parentId }
+		});
+		await tx.assembly.delete({ where: { id } });
 	});
 
 /**
@@ -350,13 +499,13 @@ export const addParts = (parentId: number, ids: number[]) =>
  */
 export const createEquipment = (
 	input: EquipmentInput,
-	{ count = 1, value, parentId }: { count?: number; value?: LineInput; parentId?: number } = {}
+	{ count = 1, value, assemblyId }: { count?: number; value?: LineInput; assemblyId?: number } = {}
 ) =>
 	db().$transaction(async (tx) => {
 		if (count < 1 || count > 100) throw new BusinessError('Créez entre 1 et 100 fiches à la fois.');
-		const object = parentId ? await asObject(tx, parentId) : null;
-		const classification = await classify(tx, object ?? input);
-		const data = { ...input, ...classification, parentId: object?.id ?? null };
+		const assembly = assemblyId ? await theAssembly(tx, assemblyId) : null;
+		const classification = await classify(tx, assembly ?? input);
+		const data = { ...input, ...classification, assemblyId: assembly?.id ?? null };
 		const ids: number[] = [];
 		for (const [index, reference] of (await nextReferences(tx, count)).entries()) {
 			const name = !input.name
@@ -384,21 +533,18 @@ export const splitEquipment = (id: number) =>
 	db().$transaction(async (tx) => {
 		const item = await tx.equipment.findUnique({
 			where: { id },
-			include: { shares: true, _count: { select: { parts: true } } }
+			include: { shares: true }
 		});
 		if (!item) throw new BusinessError('Cette fiche n’existe plus.');
 		const count = item.quantity;
 		if (count < 2) throw new BusinessError('Cette fiche ne compte qu’un article.');
 		if (count > 100)
 			throw new BusinessError('Séparez d’abord ce lot : 100 fiches au plus à la fois.');
-		if (item._count.parts) {
-			throw new BusinessError('Cette fiche a des éléments : détachez-les d’abord.');
-		}
 		const {
 			kind,
 			categoryId,
 			fleetId,
-			parentId,
+			assemblyId,
 			state,
 			location,
 			acquisitionDate,
@@ -409,7 +555,7 @@ export const splitEquipment = (id: number) =>
 			kind,
 			categoryId,
 			fleetId,
-			parentId,
+			assemblyId,
 			state,
 			location,
 			acquisitionDate,
@@ -446,17 +592,16 @@ export const splitEquipment = (id: number) =>
 
 export const updateEquipment = (id: number, input: EquipmentInput) =>
 	db().$transaction(async (tx) => {
-		const { parent } = await tx.equipment.findUniqueOrThrow({
+		const { assembly } = await tx.equipment.findUniqueOrThrow({
 			where: { id },
-			include: { parent: true }
+			include: { assembly: true }
 		});
-		const classification = await classify(tx, parent ?? input);
+		const classification = await classify(tx, assembly ?? input);
 		const current = await tx.equipment.findUniqueOrThrow({ where: { id } });
 		await tx.equipment.update({
 			where: { id },
 			data: { ...input, name: input.name || current.reference, ...classification }
 		});
-		await tx.equipment.updateMany({ where: { parentId: id }, data: classification });
 	});
 
 /** For a record made by mistake: once it has a history, it leaves the inventory instead */
@@ -884,6 +1029,62 @@ export const attachInvoice = ({ kind, id }: LinkTarget, link: InvoiceLink) =>
 		if (!count) throw new BusinessError('La ligne à rattacher n’existe plus.');
 	});
 
+/** Every ensemble, with the chain of ensembles above it and how many levels deep it sits */
+export async function listAssemblies() {
+	const all = await db().assembly.findMany({
+		include: { category: true, fleet: true },
+		orderBy: [{ name: 'asc' }, { id: 'asc' }]
+	});
+	const byId = new Map(all.map((assembly) => [assembly.id, assembly]));
+	return all.map((assembly) => {
+		const chain: { id: number; name: string }[] = [];
+		for (let at: (typeof all)[number] | undefined = assembly; at;) {
+			chain.unshift({ id: at.id, name: at.name });
+			at = at.parentId ? byId.get(at.parentId) : undefined;
+		}
+		return {
+			...assembly,
+			chain,
+			level: chain.length,
+			path: chain.map((each) => each.name).join(' › ')
+		};
+	});
+}
+
+export const getAssembly = (id: number) =>
+	db().assembly.findUnique({ where: { id }, include: { category: true, fleet: true } });
+
+/** The ensembles a record can be put in, with where each one is filed */
+export async function assemblyChoices() {
+	return (await listAssemblies())
+		.filter((assembly) => assembly.level <= maxAssemblyDepth)
+		.map((assembly): [string, string] => [
+			String(assembly.id),
+			[classLabel(assembly), assembly.path].filter(Boolean).join(' · ')
+		]);
+}
+
+/**
+ * Where an ensemble can be filed: not classified, in a family or a park, or in another ensemble. For one that
+ * exists, it leaves out itself and what it holds, and what would make the ensembles too deep.
+ */
+export async function placeChoices(assemblyId?: number) {
+	const [classes, all] = await Promise.all([classChoices(), listAssemblies()]);
+	const own = assemblyId ? (all.find((assembly) => assembly.id === assemblyId) ?? null) : null;
+	const inside = (assembly: (typeof all)[number]) =>
+		own !== null && assembly.chain.some((link) => link.id === own.id);
+	const levels = own ? Math.max(...all.filter(inside).map((a) => a.level)) - own.level + 1 : 1;
+	return [
+		...classes,
+		...all
+			.filter((assembly) => !inside(assembly) && assembly.level + levels <= maxAssemblyDepth)
+			.map((assembly): [string, string] => [
+				`a${assembly.id}`,
+				`Ensemble : ${[classLabel(assembly), assembly.path].filter(Boolean).join(' · ')}`
+			])
+	];
+}
+
 /** Categories and their fleets, by name */
 export const classification = () =>
 	db().equipmentCategory.findMany({
@@ -897,8 +1098,16 @@ export const classification = () =>
 /** The records filed directly in a family, by name: what a family without fleets holds */
 export const looseEquipment = (categoryIds: number[]) =>
 	db().equipment.findMany({
+		where: { categoryId: { in: categoryIds }, fleetId: null, assemblyId: null },
+		select: { id: true, name: true, categoryId: true },
+		orderBy: { name: 'asc' }
+	});
+
+/** The ensembles filed directly in a family, outside any park and any other ensemble */
+export const looseAssemblies = (categoryIds: number[]) =>
+	db().assembly.findMany({
 		where: { categoryId: { in: categoryIds }, fleetId: null, parentId: null },
-		select: { id: true, name: true, categoryId: true, _count: { select: { parts: true } } },
+		select: { id: true, name: true, categoryId: true },
 		orderBy: { name: 'asc' }
 	});
 
@@ -929,9 +1138,12 @@ export const deleteCategory = (id: number) =>
 	db().$transaction(async (tx) => {
 		const used =
 			(await tx.equipment.count({ where: { categoryId: id } })) +
+			(await tx.assembly.count({ where: { categoryId: id } })) +
 			(await tx.fleet.count({ where: { categoryId: id } }));
 		if (used) {
-			throw new BusinessError('Cette famille a des fiches ou des parcs : déplacez-les d’abord.');
+			throw new BusinessError(
+				'Cette famille a des fiches, des ensembles ou des parcs : déplacez-les d’abord.'
+			);
 		}
 		await tx.equipmentCategory.delete({ where: { id } });
 	});
@@ -948,6 +1160,7 @@ export const saveFleet = (name: string, categoryId: number, id?: number) =>
 		}
 		const fleet = await tx.fleet.update({ where: { id }, data: { name, categoryId } });
 		await tx.equipment.updateMany({ where: { fleetId: id }, data: { categoryId } });
+		await tx.assembly.updateMany({ where: { fleetId: id }, data: { categoryId } });
 		return fleet;
 	});
 
@@ -955,6 +1168,7 @@ export const saveFleet = (name: string, categoryId: number, id?: number) =>
 export const deleteFleet = (id: number) =>
 	db().$transaction(async (tx) => {
 		await tx.equipment.updateMany({ where: { fleetId: id }, data: { fleetId: null } });
+		await tx.assembly.updateMany({ where: { fleetId: id }, data: { fleetId: null } });
 		await tx.fleet.delete({ where: { id } });
 	});
 
@@ -982,7 +1196,7 @@ export async function formChoices() {
 	return {
 		equipment: equipment.map((item) => ({
 			...item,
-			name: item.parent ? `${item.name} (${item.parent.name})` : item.name,
+			name: item.assembly ? `${item.name} (${item.assembly.name})` : item.name,
 			group: classLabel(item)
 		})),
 		investments,
@@ -1142,25 +1356,31 @@ export const importInventory = (
 				}
 				return { categoryId: category.id, fleetId: fleet.id };
 			};
-			// Objects first, so that their parts find them whatever the order of the lines
-			const ordered = [...equipment].sort((a, b) => Number(!!a.parent) - Number(!!b.parent));
-			for (const { category, fleet, parent, ...row } of ordered) {
+			// An ensemble named in the file is made once for the records of one place
+			const assemblies = new Map<string, number>();
+			for (const { category, fleet, assembly, ...row } of equipment) {
 				if (known.has(row.reference)) {
 					result.skipped++;
 					continue;
 				}
-				const data = { ...row, ...(await classFor(category, fleet)) };
-				const created = await tx.equipment.create({ data });
-				known.set(row.reference, created.id);
-				if (parent) {
-					const parentId = known.get(parent);
-					if (!parentId) {
-						throw new BusinessError(
-							`Matériel « ${row.reference} » : la fiche « ${parent} » n’existe pas.`
-						);
-					}
-					await attachPart(tx, created.id, parentId);
+				const classification = await classFor(category, fleet);
+				let assemblyId: number | null = null;
+				if (assembly) {
+					const where = `${classification.categoryId}/${classification.fleetId}/${assembly.toLocaleLowerCase('fr')}`;
+					assemblyId =
+						assemblies.get(where) ??
+						(
+							await tx.assembly.findFirst({
+								where: { ...classification, parentId: null, name: assembly }
+							})
+						)?.id ??
+						(await tx.assembly.create({ data: { name: assembly, ...classification } })).id;
+					assemblies.set(where, assemblyId);
 				}
+				const created = await tx.equipment.create({
+					data: { ...row, ...classification, assemblyId }
+				});
+				known.set(row.reference, created.id);
 				result.equipment++;
 			}
 			const lines = new Set(

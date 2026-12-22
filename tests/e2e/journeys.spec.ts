@@ -911,23 +911,36 @@ test('keeps an inventory of equipment', async () => {
 	const csv = await page.request.get('/inventaire/valeurs/export?annee=2026');
 	expect(await csv.text()).toContain('M-0001, M-0002');
 
+	// An ensemble groups records, which stay records of their own
 	await page.goto('/inventaire/1');
-	await page.getByRole('link', { name: 'Créer un élément' }).click();
+	await page.getByRole('link', { name: 'Mettre dans un ensemble' }).click();
+	await accessible();
+	await page.getByRole('link', { name: /^Créer un nouvel ensemble/ }).click();
+	await accessible();
+	await field(/^Nom de l’ensemble/).fill('Équipage complet');
+	await button('Créer l’ensemble').click();
+	await expect(page.getByRole('status').first()).toContainText('Ensemble créé');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Équipage complet');
+	await accessible();
+	await page.getByRole('link', { name: 'Créer un équipement' }).click();
 	await field(/^Nom \(facultatif\)/).fill('Grand-voile');
 	await button('Créer', { exact: true }).click();
-	await expect(page).toHaveURL(/\/inventaire\/1$/);
+	await expect(page).toHaveURL(/\/inventaire\/ensembles\/\d+$/);
 	await page.getByRole('link', { name: 'Grand-voile' }).click();
-	await expect(page.getByText(/Fait partie de/)).toBeVisible();
-	await page.getByRole('link', { name: 'Détacher ou déplacer' }).click();
+	await expect(page.getByText(/Dans l’ensemble/)).toBeVisible();
+	await page.getByRole('link', { name: 'Changer d’ensemble ou le retirer' }).click();
 	await accessible();
-	await field(/^Objet/).selectOption({ label: 'Aucun : ce matériel est seul' });
+	await field(/^Ensemble/).selectOption({ label: 'Aucun : ce matériel est seul' });
 	await button('Enregistrer').click();
-	await expect(page.getByRole('status')).toContainText('détaché');
-	await page.goto('/inventaire/1/elements');
+	await expect(page.getByRole('status')).toContainText('retiré');
+	await page.goto('/inventaire/1');
+	await page.getByRole('link', { name: 'Équipage complet', exact: true }).click();
+	await page.getByRole('link', { name: 'Ajouter des équipements existants' }).click();
 	await accessible();
 	await page.getByRole('checkbox', { name: /^Grand-voile/ }).check();
-	await button('Rattacher').click();
-	await expect(page.getByRole('status')).toContainText('rattachés');
+	await button('Ajouter', { exact: true }).click();
+	await expect(page.getByRole('status')).toContainText('ajoutés');
+	await expect(page.getByRole('link', { name: 'Grand-voile' })).toBeVisible();
 	await accessible();
 
 	await page.goto('/inventaire/import');
@@ -936,7 +949,7 @@ test('keeps an inventory of equipment', async () => {
 		name: 'materiel.csv',
 		mimeType: 'text/csv',
 		buffer: Buffer.from(
-			'Référence;Désignation;Famille;Parc;Fait partie de;Quantité;État;Numéro de série;Emplacement;Date d’acquisition;Échéance;Observations\n' +
+			'Référence;Désignation;Famille;Parc;Ensemble;Quantité;État;Numéro de série;Emplacement;Date d’acquisition;Échéance;Observations\n' +
 				'EQ-1;Radeau;Sécurité;;;1;En service;;;;01/01/2026;'
 		)
 	});
@@ -1103,6 +1116,8 @@ test('plans a maintenance, is reminded of it, then notes it done', async () => {
 	await field(/^Ce qu’il faudra faire/).fill('Révision des coques');
 	await field(/^Date prévue/).fill(new Date().toLocaleDateString('sv'));
 	await expect(page.getByRole('checkbox', { name: /^Coque d’école n° 1/ })).toBeChecked();
+	// Every record of the park is ticked, the sail too: this revision is for the hulls
+	await page.getByRole('checkbox', { name: /^Grand-voile/ }).uncheck();
 	await accessible();
 	await button('Planifier', { exact: true }).click();
 	await expect(page.getByRole('status').first()).toContainText('planifiée sur 2 matériels');
@@ -1385,7 +1400,7 @@ test('is accessible on the remaining pages', async () => {
 		'/inventaire/1',
 		'/inventaire/1/modifier',
 		'/inventaire/1/rattacher',
-		'/inventaire/1/elements',
+		'/inventaire/ensembles/nouveau',
 		'/inventaire/classement',
 		'/inventaire/1/journal/nouveau',
 		'/inventaire/valeurs'
@@ -2046,6 +2061,17 @@ test('adds to the inventory from the graph, which pans, fills the screen and fil
 	await button('Créer', { exact: true }).click();
 	await expect(page.getByRole('status')).toContainText('Fiche créée');
 	await expect(page).toHaveURL(/\/inventaire\/graphe$/);
+	await expect(page.getByRole('button', { name: 'Équipement Annexe du graphe' })).toBeVisible();
+
+	// An ensemble made from the park takes the equipment chosen, which stays shown as equipment
+	await page.getByRole('link', { name: 'Créer un ensemble ici' }).click();
+	await field(/^Nom de l’ensemble/).fill('Ensemble du graphe');
+	await page.getByRole('checkbox', { name: /^Annexe du graphe/ }).check();
+	await button('Créer l’ensemble').click();
+	await expect(page.getByRole('status')).toContainText('Ensemble créé');
+	await expect(page).toHaveURL(/\/inventaire\/graphe$/);
+	await page.getByRole('button', { name: 'Équipements', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Ensemble Ensemble du graphe' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Équipement Annexe du graphe' })).toBeVisible();
 
 	// Dragging the background moves the graph

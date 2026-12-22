@@ -1,25 +1,27 @@
 import { buildGraph } from '#lib/domain/inventory-graph';
 import { today } from '#lib/domain/dates';
 import { db } from './db';
-import { classification, listEquipment } from './services/inventory';
+import { classification, listAssemblies, listEquipment } from './services/inventory';
 
 /** The inventory as the nodes of the graph page */
 export async function loadGraph(now = today()) {
-	const [items, categories, organization] = await Promise.all([
+	const [items, categories, assemblies, organization] = await Promise.all([
 		listEquipment(now),
 		classification(),
+		listAssemblies(),
 		db().organization.findUnique({ where: { id: 1 } })
 	]);
 	return buildGraph(
 		{
 			rootName: organization?.name || 'Mon établissement',
 			categories,
+			assemblies,
 			items: items.map((item) => ({
 				id: item.id,
 				name: item.name,
 				categoryId: item.categoryId,
 				fleetId: item.fleetId,
-				parentId: item.parentId,
+				assemblyId: item.assemblyId,
 				state: item.state,
 				attention:
 					item.due === 'late' || item.todo.late

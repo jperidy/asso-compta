@@ -39,6 +39,7 @@ const long = {
 	Funder: { patterns: 'VarChar(1000)' },
 	BankTransaction: { label: 'VarChar(500)', reference: 'VarChar(500)' },
 	Equipment: { name: 'VarChar(500)', notes: 'VarChar(2000)' },
+	Assembly: { name: 'VarChar(500)', notes: 'VarChar(2000)' },
 	AssetLine: { label: 'VarChar(500)', notes: 'VarChar(2000)' },
 	EquipmentEvent: { label: 'VarChar(500)', notes: 'VarChar(2000)' },
 	EquipmentReport: { description: 'VarChar(2000)' },

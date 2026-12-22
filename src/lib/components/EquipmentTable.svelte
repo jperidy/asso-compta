@@ -10,7 +10,12 @@
 
 	type Item = Awaited<ReturnType<typeof listEquipment>>[number];
 
-	let { items, classed, empty }: { items: Item[]; classed?: boolean; empty?: string } = $props();
+	let {
+		items,
+		classed,
+		empty,
+		showAssembly = true
+	}: { items: Item[]; classed?: boolean; empty?: string; showAssembly?: boolean } = $props();
 
 	const tones = { IN_SERVICE: 'good', OUT_OF_SERVICE: 'warning', DISPOSED: 'neutral' } as const;
 	const columns = $derived([
@@ -45,10 +50,13 @@
 					<span class="text-muted block text-sm">
 						{item.reference}{item.serialNumber && ` · ${item.serialNumber}`}{item.quantity > 1
 							? ` · ${item.quantity} articles`
-							: ''}{item.parts ? ` · ${item.parts} élément(s)` : ''}{item.parent
-							? ` · dans ${item.parent.name}`
 							: ''}
 					</span>
+					{#if item.assembly && showAssembly}
+						<span class="text-muted block text-sm">
+							Ensemble <a href="/inventaire/ensembles/{item.assembly.id}">{item.assembly.name}</a>
+						</span>
+					{/if}
 				</span>
 			</span>
 		</td>
@@ -56,10 +64,10 @@
 		<td><Badge tone={tones[item.state]} text={equipmentStates[item.state]} /></td>
 		<td>{item.acquisitionDate && formatDate(item.acquisitionDate)}</td>
 		<td class="text-right whitespace-nowrap">
-			{#if item.totalCents}<Money cents={item.totalCents} />{/if}
+			{#if item.valueCents}<Money cents={item.valueCents} />{/if}
 		</td>
 		<td class="text-right whitespace-nowrap">
-			{#if item.totalCents}<Money cents={item.totalNetCents} />{/if}
+			{#if item.valueCents}<Money cents={item.netCents} />{/if}
 		</td>
 		<td><TodoBadges {...item.todo} /></td>
 	{/snippet}

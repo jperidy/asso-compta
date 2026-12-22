@@ -21,11 +21,11 @@
 	back={origin()
 		? [origin()!, originLabel(origin()!)]
 		: data.object
-			? [`/inventaire/${data.object.id}`, data.object.name]
+			? [`/inventaire/ensembles/${data.object.id}`, data.object.name]
 			: invoice
 				? [`/depenses/${invoice.purchaseId}`, 'La dépense']
 				: ['/inventaire', 'Inventaire']}
-	title={data.object ? `Ajouter un élément à ${data.object.name}` : 'Ajouter du matériel'}
+	title={data.object ? `Ajouter un équipement à ${data.object.name}` : 'Ajouter du matériel'}
 />
 
 <Form>

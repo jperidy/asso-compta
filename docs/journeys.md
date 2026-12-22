@@ -87,7 +87,7 @@ même une page pour ajouter ou modifier.
 - **Familles et parcs** : Inventaire > Familles et parcs > Nouvelle famille, puis Nouveau parc. Une
   fiche choisit « Famille ou parc ». Le matériel commun d’un parc (voiles de rechange, dérives) est une
   fiche du parc, en quantité. Mêmes mots pour toutes les associations (voile, football, tennis de
-  table…) : Établissement, Famille, Parc, Ensemble (un matériel qui a des éléments), Équipement.
+  table…) : Établissement, Famille, Parc, Ensemble (un regroupement nommé d’équipements), Équipement.
   Une famille sans parc liste directement les fiches qui y sont rangées.
   Une valeur qui couvre plusieurs fiches se répartit à parts égales, puis se réajuste (« Répartir » sur la fiche ou « Modifier la répartition » sur la valeur, `/inventaire/valeurs/[id]/repartition`) : les montants font toujours le total de la valeur, l’amortissement suit. Un coût de journal noté pour plusieurs fiches est partagé de même (une ligne par fiche, même facture) puis réajusté (`/inventaire/[id]/journal/[ligne]/repartition`) ; une réparation reste une charge, hors de la valeur.
   Une fiche qui compte plusieurs articles se sépare en une fiche par article (« Séparer en N fiches » sur
@@ -101,14 +101,20 @@ même une page pour ajouter ou modifier.
   du parc n’apparaît que si on le demande. Le panneau d’un élément propose d’ajouter une famille, un parc
   ou un équipement (dans un parc, une famille ou un ensemble) : la page d’ajout ramène au graphe tel qu’il
   était (éléments ouverts, choisi, position). « Réorganiser » (bouton de la barre du graphe, accès complet, y compris en plein écran ; « Quitter la réorganisation » en sort, après confirmation s’il reste des déplacements ; la page `/inventaire/graphe/reorganiser` ouvre directement ce mode) : on glisse un parc sur
-  une autre famille, un équipement sur un parc, une famille ou un autre équipement (qui devient un
-  ensemble), ou on le choisit dans « Déplacer vers… » (seule façon sur téléphone). Ce qui bouge est
+  une autre famille, un ensemble ou un équipement sur un parc, une famille ou un ensemble, ou on le
+  choisit dans « Déplacer vers… » (seule façon sur téléphone). Ce qui bouge est
   jaune, rien n’est écrit avant « Appliquer », qui enregistre tout en une fois ou rien ; quitter la page
-  avant demande confirmation. Les éléments d’un ensemble suivent son classement ; valeurs, photos et
-  étiquettes QR ne changent pas. Un ensemble ne se range pas sous un autre : un seul niveau d’éléments.
-- **Composer un objet** : sur la fiche (bateau, zodiac), cadre « Éléments » : Créer un élément, ou
-  Rattacher des fiches existantes. Sur un élément, « Détacher ou déplacer ». Un seul niveau ; l’élément
-  suit la famille et le parc de l’objet, et garde son journal et ses valeurs.
+  avant demande confirmation. Le contenu d’un ensemble suit son classement ; valeurs, photos et
+  étiquettes QR ne changent pas. Un ensemble peut contenir d’autres ensembles, sur trois niveaux au plus.
+- **Regrouper en ensemble** : sur la fiche d’un équipement, « Mettre dans un ensemble » > « Créer un nouvel
+  ensemble avec ce matériel » (`/inventaire/ensembles/nouveau`), ou « Créer un ensemble » depuis un parc ou
+  une famille (page du groupe, graphe). On coche les équipements (les autres restent chacun sur leur fiche) ;
+  sans nom, l’ensemble porte celui des équipements accolés, à renommer. La page de l’ensemble
+  (`/inventaire/ensembles/[id]`, consultation seule) donne la somme des valeurs et des opérations à faire,
+  ses sous-ensembles et ses équipements ; « Modifier » (nom, rangement, observations, « Dégrouper »),
+  « Ajouter des équipements existants », « Créer un équipement », « Créer un sous-ensemble » ouvrent chacun
+  leur page. « Dégrouper » ne supprime que le regroupement : les équipements restent à leur place.
+  Équipements et sous-ensembles suivent la famille et le parc de l’ensemble.
 - **Retrouver une facture ancienne** : sur une valeur ou une ligne du journal, « Enregistrer et chercher
   la facture » > fournisseur, mot ou montant, toutes années confondues > Rattacher. La recherche porte sur
   les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (sur la fiche) crée

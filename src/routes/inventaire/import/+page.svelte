@@ -22,7 +22,8 @@
 		<li>
 			<a href={download(data.templates.equipment)} download="materiel.csv">Modèle « matériel »</a> : une
 			ligne par fiche. États : En service, Hors service, Sorti du parc. Les familles et parcs absents
-			sont créés ; « Fait partie de » reprend la référence de l’objet, dont l’élément suit le classement.
+			sont créés ; « Ensemble » donne le nom du regroupement (créé s’il n’existe pas dans ce parc), dont
+			l’équipement suit le classement.
 		</li>
 		<li>
 			<a href={download(data.templates.values)} download="valeurs.csv">Modèle « valeurs »</a> : une ligne

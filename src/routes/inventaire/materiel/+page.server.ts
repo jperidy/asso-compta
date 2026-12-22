@@ -22,15 +22,11 @@ export const load = async ({ url }) => {
 				item.location
 			)
 	);
-	// A part is read on its object, unless it is searched for or the object is filtered out
-	const listed = new Set(found.map((item) => item.id));
-	const rows = found.filter((item) => search || !item.parentId || !listed.has(item.parentId));
-
 	return {
 		search,
 		choice,
 		state,
-		pages: paginate(rows, Number(url.searchParams.get('page'))),
+		pages: paginate(found, Number(url.searchParams.get('page'))),
 		classes: (await classChoices()).filter(([value]) => value),
 		records: found.length,
 		count: found.reduce((sum, item) => sum + item.quantity, 0)

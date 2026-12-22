@@ -18,7 +18,7 @@
 			notes: string;
 		};
 		classes: [string, string][];
-		/** Set when the record is part of an object, whose classification it follows */
+		/** Set when the record is in an ensemble, whose classification it follows */
 		object?: { name: string } | null;
 		name?: string;
 		date?: string;

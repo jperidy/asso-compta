@@ -27,6 +27,15 @@ export const plannedKinds = {
 
 export type EquipmentState = keyof typeof equipmentStates;
 
+/** The name given to an ensemble nobody named: its records' names, to be renamed later */
+export function assemblyName(names: string[], maximum = 80) {
+	const joined = names
+		.map((name) => name.trim())
+		.filter(Boolean)
+		.join(' + ');
+	return joined.length > maximum ? `${joined.slice(0, maximum - 1).trimEnd()}…` : joined;
+}
+
 /** Value of the single field which picks a category, or one of its fleets */
 export const classKey = (item: { categoryId: number | null; fleetId: number | null }) =>
 	item.fleetId ? `f${item.fleetId}` : item.categoryId ? `c${item.categoryId}` : '';
@@ -187,7 +196,7 @@ export const equipmentColumns = [
 	'Désignation',
 	'Famille',
 	'Parc',
-	'Fait partie de',
+	'Ensemble',
 	'Quantité',
 	'État',
 	'Numéro de série',
@@ -253,12 +262,17 @@ function unique(references: string[], file: string) {
 }
 
 export function readEquipmentCsv(content: string) {
+	if (/(^|;)Fait partie de(;|\r?\n|$)/.test(content.split('\n')[0] ?? '')) {
+		throw new Error(
+			'La colonne « Fait partie de » est devenue « Ensemble » : indiquez-y le nom de l’ensemble (le même pour les équipements qu’il regroupe).'
+		);
+	}
 	const rows = parseCsvRecords(content, [...equipmentColumns]).map((row, index) => {
 		const where = `Matériel, ligne ${index + 2}`;
 		if (!row.Référence || !row.Désignation) {
 			throw new Error(`${where} : la référence et la désignation sont obligatoires.`);
 		}
-		if (row.Parc && !row.Famille && !row['Fait partie de']) {
+		if (row.Parc && !row.Famille) {
 			throw new Error(`${where} : un parc demande une famille.`);
 		}
 		return {
@@ -266,7 +280,7 @@ export function readEquipmentCsv(content: string) {
 			name: fit(row.Désignation, where, 450),
 			category: fit(row.Famille, where),
 			fleet: fit(row.Parc, where),
-			parent: fit(row['Fait partie de'], where),
+			assembly: fit(row.Ensemble, where, 450),
 			quantity: readCount(row.Quantité, 1, where, 1),
 			state: readState(row.État, where),
 			serialNumber: fit(row['Numéro de série'], where),
@@ -280,11 +294,6 @@ export function readEquipmentCsv(content: string) {
 		rows.map((row) => row.reference),
 		'Matériel'
 	);
-	const parts = new Set(rows.filter((row) => row.parent).map((row) => row.reference));
-	const nested = rows.find((row) => parts.has(row.parent));
-	if (nested) {
-		throw new Error(`Matériel : « ${nested.parent} » est un élément, il ne peut pas en porter.`);
-	}
 	return rows;
 }
 

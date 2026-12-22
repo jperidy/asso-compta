@@ -868,8 +868,9 @@ model Product {
 model EquipmentCategory {
   id        Int         @id @default(autoincrement())
   name      String      @unique
-  fleets    Fleet[]
-  equipment Equipment[]
+  fleets     Fleet[]
+  equipment  Equipment[]
+  assemblies Assembly[]
 }
 
 /// Similar objects of one category, with the material they share
@@ -879,8 +880,29 @@ model Fleet {
   categoryId Int
   category   EquipmentCategory @relation(fields: [categoryId], references: [id])
   equipment  Equipment[]
+  assemblies Assembly[]
 
   @@unique([categoryId, name])
+}
+
+/// A named grouping of equipment, such as a hull with its sails. It holds no value of its own: the
+/// figures of what it contains add up. Its members follow its classification
+model Assembly {
+  id         Int                @id @default(autoincrement())
+  name       String
+  notes      String             @default("")
+  categoryId Int?
+  category   EquipmentCategory? @relation(fields: [categoryId], references: [id])
+  // Always a fleet of the category above
+  fleetId    Int?
+  fleet      Fleet?             @relation(fields: [fleetId], references: [id])
+  // The assembly this one belongs to, when it is not directly in a fleet or a category
+  parentId   Int?
+  parent     Assembly?          @relation("Nested", fields: [parentId], references: [id])
+  children   Assembly[]         @relation("Nested")
+  equipment  Equipment[]
+
+  @@index([parentId])
 }
 
 model Equipment {
@@ -896,10 +918,9 @@ model Equipment {
   // Always a fleet of the category above
   fleetId         Int?
   fleet           Fleet?             @relation(fields: [fleetId], references: [id])
-  // The object this item is part of; one level only, and both share the same classification
-  parentId        Int?
-  parent          Equipment?         @relation("Parts", fields: [parentId], references: [id])
-  parts           Equipment[]        @relation("Parts")
+  // The assembly this item belongs to; it shares the classification of the assembly
+  assemblyId      Int?
+  assembly        Assembly?          @relation(fields: [assemblyId], references: [id])
   quantity        Int                @default(1)
   state           EquipmentState     @default(IN_SERVICE)
   serialNumber    String             @default("")
@@ -914,7 +935,7 @@ model Equipment {
   reports         EquipmentReport[]
   attachments     Attachment[]
 
-  @@index([parentId])
+  @@index([assemblyId])
 }
 
 /// A value in the fixed assets: one item can carry several, and one value can cover several items

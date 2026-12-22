@@ -101,3 +101,32 @@ export function readInitialValue(data: FormData, equipment: EquipmentInput): Lin
 		notes: ''
 	};
 }
+
+const placeKey = z
+	.string()
+	.regex(/^([cfa]\d{1,9})?$/, 'Choisissez dans la liste.')
+	.default('');
+
+/** Where an ensemble is filed, from the single field which names a family, a park or an ensemble */
+export function readPlace(data: FormData) {
+	const { place } = parse({ place: placeKey }, data);
+	const id = Number(place.slice(1)) || null;
+	return {
+		parentId: place.startsWith('a') ? id : null,
+		categoryId: place.startsWith('c') ? id : null,
+		fleetId: place.startsWith('f') ? id : null
+	};
+}
+
+export const placeOf = (assembly: {
+	parentId: number | null;
+	categoryId: number | null;
+	fleetId: number | null;
+}) =>
+	assembly.parentId
+		? `a${assembly.parentId}`
+		: assembly.fleetId
+			? `f${assembly.fleetId}`
+			: assembly.categoryId
+				? `c${assembly.categoryId}`
+				: '';
