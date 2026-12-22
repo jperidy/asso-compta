@@ -1666,7 +1666,7 @@ test('records a loan with its schedule', async () => {
 	await page.getByText('Ajouter un nouveau prêteur').click();
 	await field(/^Nom du nouveau prêteur/).fill('Banque des Rives');
 	await button('Enregistrer l’emprunt').click();
-	await expect(page.getByRole('status')).toContainText('Emprunt enregistré');
+	await expect(page.getByRole('status').filter({ hasText: 'Emprunt enregistré' })).toBeVisible();
 	await page.getByRole('link', { name: 'Banque des Rives' }).click();
 	await expect(page.getByText('Rôles')).toBeVisible();
 	await expect(page.getByText('Fournisseur, Prêteur')).toBeVisible();
@@ -2421,6 +2421,36 @@ test('asks on a page of its own before an action nobody can undo', async () => {
 	await accessible();
 	await button('Annuler la dépense').click();
 	await expect(page.getByRole('status')).toContainText('Dépense annulée');
+});
+
+test('lands back on the row after saving from a long list, and gives no filled form on browser back', async () => {
+	await page.setViewportSize({ width: 1000, height: 320 });
+	await page.goto('/depenses');
+	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+	const row = page.getByRole('row').last().getByRole('link').first();
+	const id = ((await row.getAttribute('id')) ?? '').replace('depense-', '');
+	expect(id).not.toBe('');
+	await row.click();
+	await expect(page).toHaveURL(new RegExp(`/depenses/${id}\\?origine=`));
+	await page.getByRole('link', { name: 'Modifier' }).first().click();
+	await button('Enregistrer les modifications').click();
+	await expect(page).toHaveURL(new RegExp(`/depenses#depense-${id}$`));
+	await expect(page.locator(`#depense-${id}`)).toBeInViewport();
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	// Browser back after an entry: the empty form, never the one just sent
+	await page.goto('/depenses/nouvelle');
+	await page.getByText('Ajouter un nouveau fournisseur').click();
+	await field(/^Nom du nouveau fournisseur/).fill('Fournisseur du retour');
+	await field(/^Objet de la dépense/).fill('Dépense du retour');
+	await field(/^Montant total/).fill('9');
+	await choose(/^Catégorie\s\(obligatoire\)/, 'Carburant');
+	await field('Non, elle reste à payer').check();
+	await button('Enregistrer la dépense').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	await page.goBack();
+	await expect(page).toHaveURL(/\/depenses\/nouvelle$/);
+	await expect(field(/^Objet de la dépense/)).toHaveValue('');
 });
 
 test('says what a new contact is close to, and enters several in a row', async () => {

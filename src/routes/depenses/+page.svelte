@@ -52,7 +52,11 @@
 		empty="Aucune dépense ne correspond."
 	>
 		{#snippet cells(p)}
-			<td><a href={withOrigin(`/depenses/${p.id}`, here())}>{p.number}</a></td>
+			<td>
+				<a id="depense-{p.id}" href={withOrigin(`/depenses/${p.id}`, `${here()}#depense-${p.id}`)}>
+					{p.number}
+				</a>
+			</td>
 			<td>{formatDate(p.invoiceDate)}</td>
 			<td>{p.contact?.name ?? `Note de frais ${p.claimantName}`}<br />{p.label}</td>
 			<td>

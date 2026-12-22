@@ -5,52 +5,168 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<title>Maquette - Paiement d'une dépense (U-20)</title>
 		<style>
-			:root { --primary:#4338ca; --soft:#eef2ff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --surface:#f6f7fb; }
-			* { box-sizing: border-box; }
-			body { margin:0; font:15px/1.45 system-ui,sans-serif; color:var(--ink); background:var(--surface); }
-			.mock { background:#0f172a; color:#e2e8f0; padding:.4rem 1rem; font-size:13px; }
-			main { max-width:52rem; margin:0 auto; padding:1rem; display:grid; gap:1rem; }
-			h1 { font-size:1.4rem; margin:.5rem 0 0; } h2 { font-size:1.05rem; margin:0 0 .5rem; }
-			.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:1rem; }
-			.card { background:#fff; border:1px solid var(--line); border-radius:.6rem; padding:1rem; }
-			.steps { display:flex; gap:.3rem; list-style:none; padding:0; margin:.2rem 0 .8rem; flex-wrap:wrap; }
-			.steps li { padding:.2rem .6rem; border-radius:999px; border:1px solid var(--line); font-size:13px; color:var(--muted); }
-			.steps li.on { background:var(--primary); color:#fff; border-color:var(--primary); font-weight:600; }
-			.steps li.done { background:var(--soft); color:var(--primary); border-color:var(--primary); }
-			.btn { display:inline-block; background:var(--primary); color:#fff; border-radius:.4rem; padding:.45rem .8rem; text-decoration:none; }
-			.btn.sec { background:#fff; color:var(--primary); border:1px solid var(--primary); }
-			.muted { color:var(--muted); } .why { font-size:13px; color:var(--muted); margin:.4rem 0 0; }
+			:root {
+				--primary: #4338ca;
+				--soft: #eef2ff;
+				--ink: #0f172a;
+				--muted: #475569;
+				--line: #cbd5e1;
+				--surface: #f6f7fb;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				font:
+					15px/1.45 system-ui,
+					sans-serif;
+				color: var(--ink);
+				background: var(--surface);
+			}
+			.mock {
+				background: #0f172a;
+				color: #e2e8f0;
+				padding: 0.4rem 1rem;
+				font-size: 13px;
+			}
+			main {
+				max-width: 52rem;
+				margin: 0 auto;
+				padding: 1rem;
+				display: grid;
+				gap: 1rem;
+			}
+			h1 {
+				font-size: 1.4rem;
+				margin: 0.5rem 0 0;
+			}
+			h2 {
+				font-size: 1.05rem;
+				margin: 0 0 0.5rem;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+				gap: 1rem;
+			}
+			.card {
+				background: #fff;
+				border: 1px solid var(--line);
+				border-radius: 0.6rem;
+				padding: 1rem;
+			}
+			.steps {
+				display: flex;
+				gap: 0.3rem;
+				list-style: none;
+				padding: 0;
+				margin: 0.2rem 0 0.8rem;
+				flex-wrap: wrap;
+			}
+			.steps li {
+				padding: 0.2rem 0.6rem;
+				border-radius: 999px;
+				border: 1px solid var(--line);
+				font-size: 13px;
+				color: var(--muted);
+			}
+			.steps li.on {
+				background: var(--primary);
+				color: #fff;
+				border-color: var(--primary);
+				font-weight: 600;
+			}
+			.steps li.done {
+				background: var(--soft);
+				color: var(--primary);
+				border-color: var(--primary);
+			}
+			.btn {
+				display: inline-block;
+				background: var(--primary);
+				color: #fff;
+				border-radius: 0.4rem;
+				padding: 0.45rem 0.8rem;
+				text-decoration: none;
+			}
+			.btn.sec {
+				background: #fff;
+				color: var(--primary);
+				border: 1px solid var(--primary);
+			}
+			.muted {
+				color: var(--muted);
+			}
+			.why {
+				font-size: 13px;
+				color: var(--muted);
+				margin: 0.4rem 0 0;
+			}
 		</style>
 	</head>
 	<body>
-		<div class="mock">Maquette U-20, fictive et à valider : un seul bloc « Paiement » sur la fiche d’une dépense (et d’une facture client).</div>
+		<div class="mock">
+			Maquette U-20, fictive et à valider : un seul bloc « Paiement » sur la fiche d’une dépense (et
+			d’une facture client).
+		</div>
 		<main>
 			<h1>Dépense 2027-0042 · Essence du bateau · 100,00 €</h1>
-			<p class="muted">Aujourd’hui, la fiche montre deux blocs qui ne se parlent pas : « Payée le … Corriger les paiements » et « Opération bancaire : aucune opération associée ». Demain, un seul bloc, avec un état qu’on lit d’un coup d’œil et la seule action utile.</p>
+			<p class="muted">
+				Aujourd’hui, la fiche montre deux blocs qui ne se parlent pas : « Payée le … Corriger les
+				paiements » et « Opération bancaire : aucune opération associée ». Demain, un seul bloc,
+				avec un état qu’on lit d’un coup d’œil et la seule action utile.
+			</p>
 
 			<div class="grid">
 				<section class="card">
 					<h2>Paiement</h2>
-					<ol class="steps"><li class="on">À payer</li><li>Payée</li><li>Confirmée par la banque</li></ol>
+					<ol class="steps">
+						<li class="on">À payer</li>
+						<li>Payée</li>
+						<li>Confirmée par la banque</li>
+					</ol>
 					<p>Échéance le 15/04/2027 · reste <strong>100,00 €</strong></p>
-					<p><a class="btn" href="#">Enregistrer le paiement</a> <a class="btn sec" href="#">Rapprocher avec la banque</a></p>
-					<p class="why">Rapprocher une opération bancaire enregistre le paiement à la date de la banque : on n’a pas à le saisir avant.</p>
+					<p>
+						<a class="btn" href="#">Enregistrer le paiement</a>
+						<a class="btn sec" href="#">Rapprocher avec la banque</a>
+					</p>
+					<p class="why">
+						Rapprocher une opération bancaire enregistre le paiement à la date de la banque : on n’a
+						pas à le saisir avant.
+					</p>
 				</section>
 				<section class="card">
 					<h2>Paiement</h2>
-					<ol class="steps"><li class="done">À payer</li><li class="on">Payée (déclarée)</li><li>Confirmée par la banque</li></ol>
+					<ol class="steps">
+						<li class="done">À payer</li>
+						<li class="on">Payée (déclarée)</li>
+						<li>Confirmée par la banque</li>
+					</ol>
 					<p>Payée le 06/03/2027 par prélèvement · <strong>100,00 €</strong></p>
 					<p class="muted">Pas encore retrouvée sur le relevé.</p>
-					<p><a class="btn" href="#">Rapprocher avec la banque</a> <a class="btn sec" href="#">Corriger le paiement</a></p>
-					<p class="why">« Déclarée » : saisie à la main. Elle devient « confirmée » quand une opération bancaire correspond.</p>
+					<p>
+						<a class="btn" href="#">Rapprocher avec la banque</a>
+						<a class="btn sec" href="#">Corriger le paiement</a>
+					</p>
+					<p class="why">
+						« Déclarée » : saisie à la main. Elle devient « confirmée » quand une opération bancaire
+						correspond.
+					</p>
 				</section>
 				<section class="card">
 					<h2>Paiement</h2>
-					<ol class="steps"><li class="done">À payer</li><li class="done">Payée</li><li class="on">Confirmée par la banque</li></ol>
+					<ol class="steps">
+						<li class="done">À payer</li>
+						<li class="done">Payée</li>
+						<li class="on">Confirmée par la banque</li>
+					</ol>
 					<p>Payée le 06/03/2027 · 100,00 €</p>
 					<p>Opération : <a href="#">06/03/2027 · PRLV STATION DU PORT · −100,00 €</a></p>
 					<p><a class="btn sec" href="#">Retirer le rapprochement</a></p>
-					<p class="why">Rien d’autre à faire. Un paiement confirmé ne se corrige que par le rapprochement.</p>
+					<p class="why">
+						Rien d’autre à faire. Un paiement confirmé ne se corrige que par le rapprochement.
+					</p>
 				</section>
 			</div>
 
@@ -58,19 +174,41 @@
 				<h2>Règles de lecture</h2>
 				<ul>
 					<li><strong>À payer</strong> : aucun paiement. Deux gestes possibles, au choix.</li>
-					<li><strong>Payée (déclarée)</strong> : au moins un paiement saisi, aucune opération bancaire. Signalée dans les contrôles si la dépense date de plus de 30 jours sans relevé à rapprocher.</li>
-					<li><strong>Confirmée par la banque</strong> : une opération bancaire correspond au montant payé.</li>
-					<li>Paiement partiel : « Payée 40,00 € sur 100,00 € » et les mêmes étapes pour chaque paiement.</li>
-					<li>Même vocabulaire pour une facture client : « Règlement » devient « Paiement », « Rapprocher avec la banque » est identique.</li>
+					<li>
+						<strong>Payée (déclarée)</strong> : au moins un paiement saisi, aucune opération
+						bancaire. Signalée dans les contrôles si la dépense date de plus de 30 jours sans relevé
+						à rapprocher.
+					</li>
+					<li>
+						<strong>Confirmée par la banque</strong> : une opération bancaire correspond au montant
+						payé.
+					</li>
+					<li>
+						Paiement partiel : « Payée 40,00 € sur 100,00 € » et les mêmes étapes pour chaque
+						paiement.
+					</li>
+					<li>
+						Même vocabulaire pour une facture client : « Règlement » devient « Paiement », «
+						Rapprocher avec la banque » est identique.
+					</li>
 				</ul>
 			</section>
 
 			<section class="card">
 				<h2>Questions pour vous</h2>
 				<ol>
-					<li>Faut-il garder la possibilité de déclarer un paiement sans opération bancaire (espèces, avance personnelle) ?</li>
-					<li>Le signalement « payée mais jamais retrouvée en banque » : après combien de jours (30 ?) et où le voir (accueil, Contrôles) ?</li>
-					<li>Les notes de frais (payées par la personne) : même bloc, avec « Remboursée à… » au lieu de « Payée » ?</li>
+					<li>
+						Faut-il garder la possibilité de déclarer un paiement sans opération bancaire (espèces,
+						avance personnelle) ?
+					</li>
+					<li>
+						Le signalement « payée mais jamais retrouvée en banque » : après combien de jours (30 ?)
+						et où le voir (accueil, Contrôles) ?
+					</li>
+					<li>
+						Les notes de frais (payées par la personne) : même bloc, avec « Remboursée à… » au lieu
+						de « Payée » ?
+					</li>
 				</ol>
 			</section>
 		</main>

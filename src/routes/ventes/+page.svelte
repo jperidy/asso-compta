@@ -54,7 +54,14 @@
 		empty="Aucun document ne correspond."
 	>
 		{#snippet cells(sale)}
-			<td><a href={withOrigin(`/ventes/${sale.id}`, here())}>{saleReference(sale)}</a></td>
+			<td>
+				<a
+					id="vente-{sale.id}"
+					href={withOrigin(`/ventes/${sale.id}`, `${here()}#vente-${sale.id}`)}
+				>
+					{saleReference(sale)}
+				</a>
+			</td>
 			<td>{formatDate(sale.issueDate)}</td>
 			<td>{sale.contact.name}<br />{sale.subject}</td>
 			<td class="text-right">

@@ -290,6 +290,10 @@ Réglages > Démarrer ou reprendre l'existant (`/reglages/demarrer`) : les impor
 
 Une organisation n'existe qu'une fois dans « Contacts ». Sa fiche indique ses rôles, calculés d'après ce qui est enregistré (`domain/contact-roles.ts`) : fournisseur (type ou dépenses), client (type ou ventes), adhérent (cotisations), financeur (convention où l'argent arrive, ou financeur du budget relié), prêteur (emprunt relié). Un financeur du budget et un emprunt peuvent désigner un contact (`Funder.contactId`, `Loan.contactId`) : le nom du contact remplace alors le texte saisi. L'avertissement de doublon à la création d'un contact (nom écrit autrement) reste en place.
 
+## Retrouver sa place dans une longue liste
+
+Les listes des dépenses et des ventes donnent à chaque fiche leur adresse en `origine`, terminée par `#depense-N` ou `#vente-N` : après un enregistrement, la liste s'ouvre sur la ligne de la fiche modifiée, même sans JavaScript. « Annuler » et le lien de retour reviennent dans l'historique et le navigateur restaure le défilement.
+
 ## Confirmer une action destructive
 
 Une règle, pour savoir où l'on confirme :
