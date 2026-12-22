@@ -266,6 +266,7 @@ export const manual: ManualChapter[] = [
 				points: [
 					'« Autres recettes » > « Enregistrer une recette » : une recette sans facture, comme une subvention.',
 					'« Cotisations » : qui a payé, et jusqu’à quand.',
+					'Plusieurs cotisations ou recettes d’affilée : « Enregistrer et en ajouter une autre » garde la date et le moyen de paiement.',
 					'« Dons et reçus » : « Générer le reçu » pour le don d’un particulier. Le mécénat d’entreprise a son propre modèle, établi ailleurs.'
 				],
 				link: { href: '/operations', label: 'Autres recettes' }

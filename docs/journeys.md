@@ -336,6 +336,8 @@ Pour l'année en cours, le détail du budget montre la trésorerie estimée au 3
 
 Autres recettes > Cotisations enregistre chaque cotisation : l'adhérent (un contact, éventuellement créé sur place), la période couverte, le montant et le moyen de paiement. La recette est passée sur le compte 756 et la liste montre, pour l'année choisie, qui a payé, ainsi que les adhérents à jour aujourd'hui.
 
+« Enregistrer et en ajouter une autre » (cotisations et recettes sans facture) rouvre le formulaire avec la date et le moyen de paiement de la saisie précédente (`?date=&moyen=&suite=1`) ; montant, personne et libellé sont vidés.
+
 ## Reçus fiscaux générés
 
 Autres recettes > Dons et reçus fiscaux : pour un don de particulier (compte 7541), « Générer le reçu » demande le donateur (nom, adresse), la nature du don et le mode de versement, puis numérote le reçu (RF-année-0001) et produit un PDF qui reprend les rubriques du Cerfa 11580*05. Il faut avoir renseigné dans Réglages > Association l'adresse, le SIRET (ou le numéro RNA) et l'objet. Le mécénat d'entreprise (7542) n'est pas concerné : il a son propre modèle. On peut toujours enregistrer à la place le numéro et le fichier d'un reçu établi ailleurs.

@@ -36,14 +36,22 @@
 				name="paymentDate"
 				type="date"
 				max={data.today}
-				value={data.today}
+				value={data.series.date}
 				required
 			/>
 			<Field label="Montant (€)" name="amount" format="decimal" required />
-			<Field label="Moyen de paiement" name="method" options={Object.entries(paymentMethods)} />
+			<Field
+				label="Moyen de paiement"
+				name="method"
+				options={Object.entries(paymentMethods)}
+				value={data.series.method}
+			/>
 		</div>
 		<div class={actions}>
 			<Button>Enregistrer la cotisation</Button>
+			<Button variant="secondary" name="again" value="1">
+				Enregistrer et en ajouter une autre
+			</Button>
 			<Button href="/operations/cotisations" variant="secondary">Annuler</Button>
 		</div>
 	</Form>

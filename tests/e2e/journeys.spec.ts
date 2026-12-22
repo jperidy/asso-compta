@@ -1772,6 +1772,32 @@ test('records a membership fee for a new member', async () => {
 	await accessible();
 });
 
+test('enters several membership fees and income in a row, keeping the date and the way of payment', async () => {
+	await page.goto('/operations/cotisations/nouvelle');
+	await page.getByText('Ajouter un nouvel adhérent').click();
+	await field(/^Nom du nouvel adhérent/).fill('Max Série');
+	await field('Date d’encaissement').fill('2026-03-02');
+	await field('Montant (€)').fill('20');
+	await field('Moyen de paiement').selectOption({ label: 'Chèque' });
+	await button('Enregistrer et en ajouter une autre').click();
+	await expect(page.getByRole('status').first()).toContainText('en saisir une autre');
+	await expect(field('Date d’encaissement')).toHaveValue('2026-03-02');
+	await expect(field('Moyen de paiement')).toHaveValue('CHEQUE');
+	await expect(field('Montant (€)')).toHaveValue('');
+	await accessible();
+
+	await page.goto('/operations/recette');
+	await field('Date d’encaissement').fill('2026-03-03');
+	await field('Montant (€)').fill('12');
+	await field('Libellé').fill('Buvette');
+	await field('Moyen de paiement').selectOption({ label: 'Espèces' });
+	await button('Enregistrer et en ajouter une autre').click();
+	await expect(page.getByRole('status').first()).toContainText('en saisir une autre');
+	await expect(field('Date d’encaissement')).toHaveValue('2026-03-03');
+	await expect(field('Moyen de paiement')).toHaveValue('CASH');
+	await expect(field('Libellé')).toHaveValue('');
+});
+
 test('sells at the counter once the module is enabled', async () => {
 	const off = await page.goto('/comptoir');
 	expect(off?.status()).toBe(404);

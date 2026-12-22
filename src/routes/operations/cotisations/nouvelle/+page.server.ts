@@ -6,12 +6,14 @@ import { resolveContact } from '#lib/server/purchase-form';
 import { listContacts } from '#lib/server/services/directory';
 import { recordMembership } from '#lib/server/services/memberships';
 import { BusinessError } from '#lib/server/errors';
+import { seriesAddress, seriesDefaults } from '#lib/server/series';
 
-export const load = async () => {
+export const load = async ({ url }) => {
 	const year = Number(today().slice(0, 4));
 	return {
 		contacts: await listContacts(),
 		today: today(),
+		series: seriesDefaults(url, today()),
 		defaults: { start: `${year}-01-01`, end: `${year}-12-31` }
 	};
 };
@@ -40,6 +42,13 @@ export const actions = {
 			amountCents: input.amount,
 			method: input.method
 		});
+		if (data.get('again')) {
+			redirectWith(
+				cookies,
+				seriesAddress('/operations/cotisations/nouvelle', input.paymentDate, input.method),
+				'Cotisation enregistrée. Vous pouvez en saisir une autre.'
+			);
+		}
 		redirectWith(cookies, '/operations/cotisations', 'Cotisation enregistrée.');
 	})
 };

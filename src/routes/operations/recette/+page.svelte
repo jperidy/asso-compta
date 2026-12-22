@@ -29,7 +29,7 @@
 				name="date"
 				type="date"
 				max={today()}
-				value={today()}
+				value={data.series.date}
 				required
 			/>
 			<Field label="Montant (€)" name="amount" format="decimal" required />
@@ -44,10 +44,18 @@
 				name="categoryId"
 				options={data.categories.map((c): [number, string] => [c.id, c.label])}
 			/>
-			<Field label="Moyen de paiement" name="method" options={Object.entries(paymentMethods)} />
+			<Field
+				label="Moyen de paiement"
+				name="method"
+				options={Object.entries(paymentMethods)}
+				value={data.series.method}
+			/>
 		</div>
 		<div class={actions}>
 			<Button>Enregistrer la recette</Button>
+			<Button variant="secondary" name="again" value="1">
+				Enregistrer et en ajouter une autre
+			</Button>
 			<Button href="/operations" variant="secondary">Annuler</Button>
 		</div>
 	</Form>
