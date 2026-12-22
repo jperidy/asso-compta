@@ -190,6 +190,10 @@ Réglages, Cohérence des écritures (administrateurs). Le accueil signale les a
 expliquée avec ses numéros techniques ; le rapport est affiché tel qu'il serait envoyé, puis envoyé au
 mainteneur (si `MAINTAINER_EMAIL` et l'e-mail sont configurés) ou téléchargé.
 
+## Classer une opération sans facture : choix habituels
+
+Sur la page d'une opération à traiter, la liste « Catégorie » met en tête (après « Choisir ») la catégorie de la règle qui s'applique, puis les catégories déjà choisies pour des opérations du même compte, de même sens et de libellé semblable (même début de libellé, `suggestPattern`), les plus fréquentes d'abord (4 au plus). Le reste garde l'ordre habituel. Une note sous la liste le dit.
+
 ## Comment une opération est rapprochée
 
 Pour chaque opération bancaire non rapprochée, les factures et mouvements déjà saisis sont classés par un score :

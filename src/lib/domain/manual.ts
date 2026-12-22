@@ -306,6 +306,7 @@ export const manual: ManualChapter[] = [
 				points: [
 					'Rapprocher : l’opération paie une facture ou un mouvement déjà saisi. C’est toujours le premier choix.',
 					'Classer : il n’y a pas de facture dans l’application.',
+					'En classant, les premiers choix de la liste sont ceux de la règle qui s’applique, puis ceux déjà faits pour des libellés semblables.',
 					'Classer une opération qui a déjà sa facture la compte deux fois.',
 					'Une erreur : ouvrez l’opération, « Défaire le rapprochement » ou « Défaire le traitement ».'
 				]

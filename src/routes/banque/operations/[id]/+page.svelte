@@ -183,7 +183,13 @@
 	>
 		<Form action="?/classify">
 			<div class="grid gap-3 sm:grid-cols-2">
-				<TargetFields categories={data.categories} chart={data.chart} {incoming} index="1" />
+				<TargetFields
+					categories={data.categories}
+					chart={data.chart}
+					{incoming}
+					index="1"
+					preferred={data.usual}
+				/>
 			</div>
 			<details>
 				<summary class="cursor-pointer font-medium">

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { useMounted } from './ui/mounted.svelte';
 	import { untrack } from 'svelte';
-	import { usualAccounts } from '#lib/domain/bank';
+	import { preferOptions, usualAccounts } from '#lib/domain/bank';
 	import Field from './ui/Field.svelte';
 
 	interface Props {
@@ -13,6 +13,8 @@
 		/** Number in the field names, when the labels do not show it */
 		index?: string;
 		required?: boolean;
+		/** Values of the list to put first: the ones usually chosen for this operation */
+		preferred?: string[];
 	}
 
 	let {
@@ -22,7 +24,8 @@
 		initial,
 		suffix = '',
 		index = suffix.trim(),
-		required
+		required,
+		preferred = []
 	}: Props = $props();
 	let target = $state(untrack(() => initial?.target ?? ''));
 	const mounted = useMounted();
@@ -32,7 +35,7 @@
 	const ordered = $derived(
 		[...categories].sort((a, b) => Number(a.kind !== first) - Number(b.kind !== first))
 	);
-	const options = $derived<[string, string][]>([
+	const all = $derived<[string, string][]>([
 		['', 'Choisir'],
 		['account:53', usualAccounts['53']!],
 		['account:58', usualAccounts['58']!],
@@ -43,9 +46,17 @@
 		...['164', '6611'].map((code): [string, string] => [`account:${code}`, usualAccounts[code]!]),
 		['other:', 'Autre compte comptable…']
 	]);
+	const options = $derived(preferOptions(all, preferred));
 </script>
 
-<Field label="Catégorie{suffix}" name="target{index}" {options} {required} bind:value={target} />
+<Field
+	label="Catégorie{suffix}"
+	name="target{index}"
+	{options}
+	{required}
+	hint={preferred.length ? 'En tête : les choix habituels pour ce libellé.' : undefined}
+	bind:value={target}
+/>
 <!-- Only asked for when no usual choice fits; always there without JavaScript -->
 {#if !mounted.current || target === 'other:'}
 	<Field

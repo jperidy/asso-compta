@@ -27,6 +27,7 @@ export const load = async ({ params, cookies }) => {
 		groupings: groupings(line, available),
 		choices: rankCandidates(line, everything).slice(0, 150),
 		lines: await listBudgetLines(),
+		usual: open ? await bank.usualTargetsFor(line.id) : [],
 		...(await targetChoices())
 	};
 };

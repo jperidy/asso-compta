@@ -203,6 +203,25 @@ export function suggestPattern(label: string) {
 	return result.length < 3 ? label : result;
 }
 
+/**
+ * The choices to put first when classifying an operation: the one its rule gives, then what was
+ * chosen most often for operations with a similar label
+ */
+export function usualTargets(ruleTarget: string | null, past: string[], max = 4) {
+	const counts = new Map<string, number>();
+	for (const target of past) counts.set(target, (counts.get(target) ?? 0) + 1);
+	const byUse = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
+	return [...new Set([...(ruleTarget ? [ruleTarget] : []), ...byUse])].slice(0, max);
+}
+
+/** The options with the preferred ones right after the first (empty) choice, keeping the order of the rest */
+export function preferOptions<T extends [string, string]>(options: T[], preferred: string[]) {
+	const head = options.filter(([value]) => value === '');
+	const chosen = preferred.flatMap((value) => options.filter((option) => option[0] === value));
+	const rest = options.filter(([value]) => value !== '' && !preferred.includes(value));
+	return [...head, ...chosen, ...rest];
+}
+
 export function guessMethod(label: string) {
 	const text = normalizeLabel(label);
 	if (text.startsWith('PRLV')) return 'DIRECT_DEBIT' as const;

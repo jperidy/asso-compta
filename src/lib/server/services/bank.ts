@@ -17,6 +17,8 @@ import {
 	plausible,
 	rankLines,
 	sumHistories,
+	suggestPattern,
+	usualTargets,
 	type Candidate,
 	dayGap,
 	type LineState
@@ -1187,6 +1189,56 @@ export function allocationsFor(accountCode: string, line: { label: string; amoun
 		{ accountCode, amountCents: split.capitalCents },
 		{ accountCode: accounts.loanInterest, amountCents: split.interestCents }
 	].filter((a) => a.amountCents);
+}
+
+/** The category or account to offer first for an operation: its rule, then what similar operations got */
+export async function usualTargetsFor(lineId: number) {
+	const line = await db().bankTransaction.findUnique({
+		where: { id: lineId },
+		include: { account: true }
+	});
+	if (!line) return [];
+	const pattern = suggestPattern(line.label);
+	const [rules, categories, similar] = await Promise.all([
+		listRules(),
+		db().category.findMany({ where: { active: true }, orderBy: { id: 'asc' } }),
+		db().bankTransaction.findMany({
+			where: { posted: true, ignored: false, accountId: line.accountId, id: { not: line.id } },
+			select: { id: true, label: true, amountCents: true },
+			orderBy: { date: 'desc' },
+			take: 3000
+		})
+	]);
+	const targetOf = (accountCode: string) => {
+		const category = categories.find((c) => c.accountCode === accountCode);
+		return category ? `category:${category.id}` : `account:${accountCode}`;
+	};
+	const rule = bestRule(
+		line,
+		rules.filter((r) => r.categoryId || r.accountCode)
+	);
+	const ruleTarget = rule
+		? rule.categoryId
+			? `category:${rule.categoryId}`
+			: `account:${rule.accountCode}`
+		: null;
+	const ids = similar
+		.filter((s) => Math.sign(s.amountCents) === Math.sign(line.amountCents))
+		.filter((s) => matchesPattern(s.label, pattern))
+		.slice(0, 60)
+		.map((s) => s.id);
+	const entries = ids.length
+		? await db().journalEntry.findMany({
+				where: { sourceType: 'BANK', sourceId: { in: ids }, reversesId: null, reversedBy: null },
+				include: { lines: true }
+			})
+		: [];
+	const past = entries.flatMap((entry) =>
+		entry.lines
+			.filter((l) => l.accountCode !== line.account.accountCode)
+			.map((l) => targetOf(l.accountCode))
+	);
+	return usualTargets(ruleTarget, past);
 }
 
 /** Open lines a rule can book. Lines that may settle an invoice are left to reconciliation. */
