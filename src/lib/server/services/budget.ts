@@ -282,7 +282,8 @@ export async function budgetReport(requested?: number, estimate: Estimate = 'smo
 	};
 }
 
-export const listFunders = () => db().funder.findMany({ orderBy: { id: 'asc' } });
+export const listFunders = () =>
+	db().funder.findMany({ include: { contact: true }, orderBy: { id: 'asc' } });
 
 function subsidiesAmong(
 	transactions: { date: string; label: string; amountCents: number; budgetLineId: number | null }[],
@@ -308,7 +309,10 @@ export async function unknownSubsidies() {
 		.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export async function saveFunder(input: { name: string; patterns: string }, id?: number) {
+export async function saveFunder(
+	input: { name: string; patterns: string; contactId?: number | null },
+	id?: number
+) {
 	if (!funderWords(input.patterns).length) {
 		throw new BusinessError('Indiquez au moins un mot du libellé bancaire.');
 	}
@@ -317,8 +321,12 @@ export async function saveFunder(input: { name: string; patterns: string }, id?:
 		where: { name: input.name, NOT: id ? { id } : undefined }
 	});
 	if (duplicate) throw new BusinessError('Un financeur porte déjà ce nom.');
-	if (id) await db().funder.update({ where: { id }, data: input });
-	else await db().funder.create({ data: input });
+	if (input.contactId && !(await db().contact.findUnique({ where: { id: input.contactId } }))) {
+		throw new BusinessError('Ce contact n’existe plus.');
+	}
+	const data = { ...input, contactId: input.contactId ?? null };
+	if (id) await db().funder.update({ where: { id }, data });
+	else await db().funder.create({ data });
 }
 
 export const deleteFunder = (id: number) => db().funder.delete({ where: { id } });

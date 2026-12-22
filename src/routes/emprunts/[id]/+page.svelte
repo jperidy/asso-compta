@@ -84,7 +84,14 @@
 		</p>
 	{/if}
 	{#if loan.reference}<p>Numéro du prêt : {loan.reference}</p>{/if}
-	{#if loan.lender}<p>Prêteur : {loan.lender}</p>{/if}
+	{#if loan.contact || loan.lender}
+		<p>
+			Prêteur :
+			{#if loan.contact}<a href="/contacts/{loan.contact.id}">
+					{loan.contact.name}
+				</a>{:else}{loan.lender}{/if}
+		</p>
+	{/if}
 	{#if loan.notes}<p class="whitespace-pre-line">{loan.notes}</p>{/if}
 </Card>
 

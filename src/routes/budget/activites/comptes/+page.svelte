@@ -14,7 +14,7 @@
 <PageHeader
 	title="Regrouper les comptes"
 	description="Donnez le même nom d’activité aux comptes à additionner. Sans nom, le compte garde sa propre ligne."
-	back={[back, 'Activités']}
+	back={[back, 'Regroupements de ventes']}
 />
 
 <Card>
@@ -31,7 +31,7 @@
 					list="activities"
 					maxlength="100"
 					autocomplete="off"
-					aria-label="Activité du compte {account.code} · {account.label}"
+					aria-label="Regroupement du compte {account.code} · {account.label}"
 					class={fullControl}
 				/>
 			</label>

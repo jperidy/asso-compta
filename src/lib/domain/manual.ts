@@ -428,8 +428,8 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Suivre les ventes par activité',
-				text: '« Activités » > « Regrouper les comptes » (un même nom fait une même ligne), puis « Saisir le budget » des ventes.',
-				link: { href: '/budget/activites', label: 'Activités' }
+				text: '« Regroupements de ventes » > « Regrouper les comptes » (un même nom fait une même ligne), puis « Saisir le budget » des ventes.',
+				link: { href: '/budget/activites', label: 'Regroupements de ventes' }
 			},
 			{
 				title: 'Comprendre un écart',
@@ -498,7 +498,7 @@ export const manual: ManualChapter[] = [
 		sections: [
 			{
 				title: 'Contacts',
-				text: 'Clients, fournisseurs, adhérents et financeurs. « Ajouter un contact », ou créez-le au moment de saisir une dépense ou une facture.',
+				text: 'Clients, fournisseurs, adhérents, financeurs et prêteurs. Une même organisation n’est saisie qu’une fois : sa fiche affiche ses « Rôles » d’après ce qui est enregistré (dépenses, factures, cotisations, convention, financeur du budget, emprunt). « Ajouter un contact », ou créez-le au moment de saisir une dépense, une facture ou un emprunt.',
 				link: { href: '/contacts', label: 'Contacts' }
 			},
 			{

@@ -1,13 +1,17 @@
 <script lang="ts">
 	import { toDecimalString } from '#lib/domain/money';
+	import ContactFields from './ContactFields.svelte';
 	import Field from './ui/Field.svelte';
 
 	let {
-		loan
+		loan,
+		contacts
 	}: {
+		contacts: { id: number; name: string }[];
 		loan?: {
 			label: string;
 			lender: string;
+			contactId?: number | null;
 			principalCents: number;
 			startDate: string;
 			notes: string;
@@ -27,8 +31,14 @@
 	value={loan?.label}
 	required
 />
+<ContactFields {contacts} noun="Prêteur" value={loan?.contactId ?? ''} />
+{#if loan?.lender && !loan.contactId}
+	<input type="hidden" name="lender" value={loan.lender} />
+	<p class="text-muted text-sm">
+		Prêteur noté jusqu’ici : {loan.lender}. Choisissez le contact correspondant, ou ajoutez-le.
+	</p>
+{/if}
 <div class="grid gap-4 sm:grid-cols-3">
-	<Field label="Prêteur" name="lender" placeholder="Ex. la banque" value={loan?.lender} />
 	<Field
 		label="Capital emprunté (€)"
 		name="principal"

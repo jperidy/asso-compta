@@ -675,10 +675,10 @@ test('takes over a past year, groups sales and compares the treasury years', asy
 
 	await page.goto('/budget/activites?annee=2027');
 	await page.getByRole('link', { name: 'Regrouper les comptes' }).click();
-	await field(/^Activité du compte 706 ·/).fill('École de voile');
+	await field(/^Regroupement du compte 706 ·/).fill('École de voile');
 	await accessible();
 	await button('Enregistrer les activités').click();
-	await expect(page.getByRole('status')).toContainText('Activités enregistrées');
+	await expect(page.getByRole('status')).toContainText('Regroupements enregistrés');
 	await page.getByRole('link', { name: 'Saisir le budget 2027' }).click();
 	await field('École de voile').fill('1500');
 	await accessible();
@@ -1559,10 +1559,10 @@ test('shows what stands in the way of closing the year', async () => {
 	await page.goto('/exports');
 	await page.getByRole('link', { name: 'Préparer la clôture' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: /^Clôturer l’exercice/ })).toBeVisible();
-	await expect(page.getByText('Tous les mois sont verrouillés')).toBeVisible();
+	await expect(page.getByText('Tous les mois sont verrouillés', { exact: true })).toBeVisible();
 	await expect(button('Clôturer l’exercice')).toBeDisabled();
 	await accessible();
-	await page.getByRole('link', { name: 'Traiter' }).last().click();
+	await page.getByRole('link', { name: /^Traiter : Le cabinet a validé/ }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Validation du cabinet');
 	await accessible();
 	await field(/^Validé par/).fill('Cabinet Exemple');
@@ -1663,8 +1663,15 @@ test('records a loan with its schedule', async () => {
 	await field(/^Nom de l’emprunt/).fill('Prêt du bateau');
 	await field(/^Capital emprunté/).fill('10000');
 	await field(/^Date du contrat/).fill('2026-01-15');
+	await page.getByText('Ajouter un nouveau prêteur').click();
+	await field(/^Nom du nouveau prêteur/).fill('Banque des Rives');
 	await button('Enregistrer l’emprunt').click();
 	await expect(page.getByRole('status')).toContainText('Emprunt enregistré');
+	await page.getByRole('link', { name: 'Banque des Rives' }).click();
+	await expect(page.getByText('Rôles')).toBeVisible();
+	await expect(page.getByText('Fournisseur, Prêteur')).toBeVisible();
+	await accessible();
+	await page.goBack();
 	await page.getByRole('link', { name: 'Gérer les échéances' }).click();
 	await field(/^Date de l’échéance/).fill('2027-01-15');
 	await field(/^Capital remboursé/).fill('500');

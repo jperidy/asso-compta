@@ -16,6 +16,6 @@ export const actions = {
 				.map(([key, value]) => [key.slice('activity-'.length), String(value)])
 		);
 		await saveActivities(chosen);
-		redirectWith(cookies, `/budget/activites${url.search}`, 'Activités enregistrées.');
+		redirectWith(cookies, `/budget/activites${url.search}`, 'Regroupements enregistrés.');
 	})
 };

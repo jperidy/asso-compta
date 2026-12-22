@@ -16,6 +16,8 @@ import { post, reverseSource } from './ledger';
 export interface LoanInput {
 	label: string;
 	lender: string;
+	/** The lender as a contact: its name then replaces the text */
+	contactId?: number | null;
 	principalCents: number;
 	startDate: string;
 	notes: string;
@@ -71,6 +73,11 @@ const terms = ['principalCents', 'rateHundredths', 'durationMonths', 'firstDueDa
 export async function saveLoan(input: LoanInput, id?: number, now = today()) {
 	validate(input);
 	return db().$transaction(async (tx) => {
+		const contact = input.contactId
+			? await tx.contact.findUnique({ where: { id: input.contactId } })
+			: null;
+		if (input.contactId && !contact) throw new BusinessError('Ce contact n’existe plus.');
+		input = { ...input, contactId: contact?.id ?? null, lender: contact?.name ?? input.lender };
 		const before = id ? await tx.loan.findUniqueOrThrow({ where: { id } }) : null;
 		const loan = id
 			? await tx.loan.update({ where: { id }, data: input })
@@ -107,14 +114,19 @@ export const removeDrawdown = (loanId: number, id: number, now = today()) =>
 
 export const deleteLoan = (id: number) => db().loan.delete({ where: { id } });
 
-export const getLoan = (id: number) => db().loan.findUnique({ where: { id }, include: full });
+export const getLoan = (id: number) =>
+	db().loan.findUnique({ where: { id }, include: { ...full, contact: true } });
 
 export async function listLoans(now = today()) {
-	const loans = await db().loan.findMany({ include: full, orderBy: { startDate: 'desc' } });
-	return loans.map(({ instalments, drawdowns, ...loan }) => {
+	const loans = await db().loan.findMany({
+		include: { ...full, contact: true },
+		orderBy: { startDate: 'desc' }
+	});
+	return loans.map(({ instalments, drawdowns, contact, ...loan }) => {
 		const drawn = drawnCapital(loan.principalCents, drawdowns, now);
 		return {
 			...loan,
+			lender: contact?.name ?? loan.lender,
 			remainingCents: remainingCapital(drawn, instalments, now),
 			toDrawCents: loan.principalCents - drawn,
 			next: nextInstalment(instalments, now) ?? null

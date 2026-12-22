@@ -27,6 +27,13 @@
 				hint="Séparés par des virgules. Un seul suffit à reconnaître le financeur."
 				required
 			/>
+			<Field
+				label="Contact de l’organisme (facultatif)"
+				name="contactId"
+				options={[['', 'Aucun'], ...data.contacts.map((c): [number, string] => [c.id, c.name])]}
+				value={funder?.contactId ?? ''}
+				hint="Pour retrouver ses coordonnées et ses conventions sans les ressaisir."
+			/>
 		</div>
 		<div class={actions}>
 			<Button>Enregistrer</Button>

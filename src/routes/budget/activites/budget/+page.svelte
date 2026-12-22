@@ -14,7 +14,7 @@
 <PageHeader
 	title="Budget des ventes {data.year}"
 	description="Le chiffre d’affaires espéré pour chaque activité."
-	back={[back, 'Activités']}
+	back={[back, 'Regroupements de ventes']}
 />
 
 <Card>

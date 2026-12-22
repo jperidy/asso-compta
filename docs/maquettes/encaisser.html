@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Maquette - Encaisser (U-06)</title>
+		<style>
+			:root { --primary:#4338ca; --soft:#eef2ff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --surface:#f6f7fb; --warn:#b45309; --ok:#166534; }
+			* { box-sizing: border-box; }
+			body { margin:0; font:15px/1.45 system-ui,sans-serif; color:var(--ink); background:var(--surface); }
+			.mock { background:#0f172a; color:#e2e8f0; padding:.4rem 1rem; font-size:13px; }
+			main { max-width:46rem; margin:0 auto; padding:1rem; display:grid; gap:1rem; }
+			h1 { font-size:1.4rem; margin:.5rem 0 0; } h2 { font-size:1.05rem; margin:0 0 .5rem; }
+			.card { background:#fff; border:1px solid var(--line); border-radius:.6rem; padding:1rem; }
+			.choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:.6rem; border:0; padding:0; margin:0; }
+			.choices label { border:1px solid var(--line); border-radius:.5rem; padding:.6rem .7rem; display:flex; gap:.5rem; cursor:pointer; background:#fff; }
+			.choices label:has(input:checked) { border-color:var(--primary); background:var(--soft); }
+			.choices small { display:block; color:var(--muted); }
+			legend { font-weight:600; padding:0; margin-bottom:.5rem; }
+			.field { display:grid; gap:.2rem; margin:.5rem 0; } .field input,.field select { padding:.45rem; border:1px solid var(--line); border-radius:.4rem; font:inherit; }
+			.btn { background:var(--primary); color:#fff; border:0; border-radius:.4rem; padding:.55rem .9rem; font:inherit; }
+			.btn.sec { background:#fff; color:var(--primary); border:1px solid var(--primary); }
+			.warn { background:#fffbeb; border:1px solid #f59e0b; color:#78350f; border-radius:.5rem; padding:.6rem .8rem; }
+			.muted { color:var(--muted); } .when { display:none; } [data-what="facture"] .for-facture,[data-what="cotisation"] .for-cotisation,[data-what="don"] .for-don,[data-what="autre"] .for-autre,[data-what="comptoir"] .for-comptoir { display:block; }
+			table { border-collapse:collapse; width:100%; } td,th { text-align:left; padding:.35rem .5rem; border-top:1px solid var(--line); }
+		</style>
+	</head>
+	<body data-what="cotisation">
+		<div class="mock">Maquette U-06, fictive et à valider : une seule entrée « Encaisser ». Aucune donnée réelle.</div>
+		<main>
+			<h1>Encaisser</h1>
+			<p class="muted">On dit d’abord <strong>quoi</strong>, puis <strong>comment</strong>. L’application ouvre le bon formulaire : les pages actuelles (Cotisations, Autres recettes, Espèces reçues, Reçus fiscaux) deviennent des vues de ce qui a été encaissé.</p>
+
+			<form class="card" onsubmit="return false">
+				<fieldset class="choices">
+					<legend>1. Qu’est-ce qui a été encaissé ?</legend>
+					<label><input type="radio" name="what" value="facture" onchange="document.body.dataset.what=this.value" /><span>Le règlement d’une facture<small>Facture ou acompte d’un client</small></span></label>
+					<label><input type="radio" name="what" value="cotisation" checked onchange="document.body.dataset.what=this.value" /><span>Une cotisation<small>Adhérent, période</small></span></label>
+					<label><input type="radio" name="what" value="don" onchange="document.body.dataset.what=this.value" /><span>Un don<small>Avec reçu fiscal si besoin</small></span></label>
+					<label><input type="radio" name="what" value="comptoir" onchange="document.body.dataset.what=this.value" /><span>Une vente au comptoir<small>Ouvre la caisse enregistreuse</small></span></label>
+					<label><input type="radio" name="what" value="autre" onchange="document.body.dataset.what=this.value" /><span>Autre recette<small>Subvention, remboursement…</small></span></label>
+				</fieldset>
+			</form>
+
+			<form class="card" onsubmit="return false">
+				<fieldset class="choices">
+					<legend>2. Comment ?</legend>
+					<label><input type="radio" name="how" checked /><span>Espèces<small>Entre dans la caisse</small></span></label>
+					<label><input type="radio" name="how" /><span>Chèque<small>À remettre en banque</small></span></label>
+					<label><input type="radio" name="how" /><span>Virement ou carte<small>Se rapproche de la banque</small></span></label>
+				</fieldset>
+			</form>
+
+			<form class="card" onsubmit="return false">
+				<h2>3. Les détails</h2>
+				<div class="when for-facture"><div class="field"><label>Facture</label><select><option>F2027-0012 · École des Mouettes · reste 220,00 €</option></select></div></div>
+				<div class="when for-cotisation"><div class="field"><label>Adhérent</label><input value="Lou Adhérent" /></div><div class="field"><label>Période</label><input value="01/01/2027 → 31/12/2027" /></div></div>
+				<div class="when for-don"><div class="field"><label>Donateur</label><input placeholder="Nom et adresse" /></div><label><input type="checkbox" /> Générer un reçu fiscal ensuite</label></div>
+				<div class="when for-comptoir"><p class="muted">La caisse enregistreuse s’ouvre : produits, quantités, ticket.</p></div>
+				<div class="when for-autre"><div class="field"><label>Libellé</label><input placeholder="Ex. Subvention de la commune" /></div><div class="field"><label>Catégorie</label><select><option>Subventions</option></select></div></div>
+				<div class="field"><label>Date</label><input type="date" value="2027-03-02" /></div>
+				<div class="field"><label>Montant (€)</label><input value="25,00" /></div>
+				<p class="warn" role="status">Déjà saisi ? Une cotisation de 25,00 € pour Lou Adhérent existe le 02/03/2027. <a href="#">La voir</a></p>
+				<p><button class="btn">Enregistrer</button> <button class="btn sec">Enregistrer et en ajouter une autre</button></p>
+			</form>
+
+			<section class="card">
+				<h2>Ce qui change par rapport à aujourd’hui</h2>
+				<table>
+					<tr><th>Aujourd’hui</th><th>Demain</th></tr>
+					<tr><td>Cotisation : Adhésions, ou Autres recettes, ou Espèces reçues</td><td>Une cotisation : « Encaisser > Une cotisation » (les trois mènent là)</td></tr>
+					<tr><td>Don : Reçus fiscaux ou Autres recettes</td><td>Un don, puis « Générer le reçu fiscal » proposé après</td></tr>
+					<tr><td>Espèces reçues : affecter plus tard</td><td>« Comment ? Espèces » entre dans la caisse dès la saisie ; reste « à rattacher » si on ne sait pas quoi</td></tr>
+					<tr><td>Rien n’empêche un doublon</td><td>Avertissement si même personne, même montant, même jour</td></tr>
+				</table>
+			</section>
+
+			<section class="card">
+				<h2>Questions pour vous</h2>
+				<ol>
+					<li>Où mettre « Encaisser » : un bouton sur l’accueil et dans Caisse, Ventes et Adhésions (même page partout) ?</li>
+					<li>La saisie « Espèces reçues… à affecter » (cas où l’on ne sait pas encore à quoi correspond l’argent) reste-t-elle un 6<sup>e</sup> choix, « Je ne sais pas encore » ?</li>
+					<li>Un chèque doit-il apparaître dans « Chèques en main » dès la saisie ?</li>
+					<li>Les droits d’accès : « Saisie limitée » peut-elle encaisser une cotisation ou une vente seulement ?</li>
+				</ol>
+			</section>
+		</main>
+	</body>
+</html>

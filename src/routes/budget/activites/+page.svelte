@@ -8,7 +8,7 @@
 </script>
 
 <PageHeader
-	title="Activités {data.year}"
+	title="Regroupements de ventes {data.year}"
 	description="Les ventes du budget sont présentées par activité : une activité réunit des comptes de ventes."
 	back={[`/budget?annee=${data.year}`, 'Budget']}
 >
@@ -30,13 +30,13 @@
 		</p>
 	</Card>
 {:else}
-	<Card title="Activités">
+	<Card title="Regroupements de ventes">
 		{#if data.activities.length}
 			<table class="w-full max-w-2xl">
-				<caption class="sr-only">Activités et budget {data.year}</caption>
+				<caption class="sr-only">Regroupements de ventes et budget {data.year}</caption>
 				<thead>
 					<tr class="border-line border-b">
-						<th scope="col" class="text-left">Activité</th>
+						<th scope="col" class="text-left">Regroupement</th>
 						<th scope="col" class="text-right">Comptes</th>
 						<th scope="col" class="text-right">Budget {data.year}</th>
 					</tr>
@@ -64,7 +64,7 @@
 			<thead>
 				<tr class="border-line border-b">
 					<th scope="col" class="text-left">Compte</th>
-					<th scope="col" class="text-left">Activité</th>
+					<th scope="col" class="text-left">Regroupement</th>
 				</tr>
 			</thead>
 			<tbody>

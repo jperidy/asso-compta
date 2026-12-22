@@ -101,6 +101,16 @@ describe('starting from a spreadsheet', () => {
 		expect(report.funding.totals).toHaveLength(report.series.length);
 	});
 
+	it('links a funder to the organisation as a contact', async () => {
+		const contact = await db().contact.create({ data: { name: 'Département', kind: 'CLIENT' } });
+		await budget.saveFunder({ name: 'Département', patterns: 'dept', contactId: contact.id });
+		const funder = (await budget.listFunders()).find((f) => f.name === 'Département');
+		expect(funder?.contact?.id).toBe(contact.id);
+		await expect(
+			budget.saveFunder({ name: 'Fantôme', patterns: 'x', contactId: 99999 })
+		).rejects.toThrow('n’existe plus');
+	});
+
 	it('reads a finished year whole', async () => {
 		const { rows } = await budget.budgetReport(2026);
 		expect(rows.every((r) => r.forecastCents === r.actualCents)).toBe(true);

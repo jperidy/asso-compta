@@ -13,6 +13,7 @@
 	const facts = $derived(
 		[
 			['Type', contactKinds[contact.kind]],
+			['Rôles', data.roles.join(', ')],
 			['À l’attention de', contact.attention],
 			[
 				'Adresse',

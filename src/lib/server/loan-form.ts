@@ -5,17 +5,21 @@ import {
 	optionalCount,
 	optionalDate,
 	optionalHundredths,
+	optionalId,
 	parse,
 	required,
 	text
 } from './forms';
+import { resolveContact } from './purchase-form';
 import { getLoan, type LoanInput } from './services/loans';
 
-export const readLoan = (data: FormData): LoanInput => {
-	const { principal, rate, duration, ...input } = parse(
+export const readLoan = async (data: FormData): Promise<LoanInput> => {
+	const { principal, rate, duration, contactId, newContact, ...input } = parse(
 		{
 			label: required,
 			lender: text,
+			contactId: optionalId,
+			newContact: text,
 			principal: hundredths,
 			startDate: date,
 			notes: text,
@@ -29,6 +33,7 @@ export const readLoan = (data: FormData): LoanInput => {
 	);
 	return {
 		...input,
+		contactId: await resolveContact(contactId, newContact, 'SUPPLIER', data),
 		principalCents: principal,
 		rateHundredths: rate,
 		durationMonths: duration ?? 0,

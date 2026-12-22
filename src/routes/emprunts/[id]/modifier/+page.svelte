@@ -16,7 +16,7 @@
 
 <Card>
 	<Form action="?/save">
-		{#key loan.id}<LoanForm {loan} />{/key}
+		{#key loan.id}<LoanForm {loan} contacts={data.contacts} />{/key}
 		<div class={actions}>
 			<Button>Enregistrer les modifications</Button>
 			<Button href={back} variant="secondary">Annuler</Button>

@@ -59,11 +59,11 @@ même une page pour ajouter ou modifier.
   courbes par année (cocher les années à comparer, l’année en cours plus épaisse, prévision en
   pointillé), activité, subventions, comptes. « Reste de l’année estimé d’après » : 3 dernières
   années lissées (par défaut) ou l’an passé seul.
-- **Activités** : Budget > Activités > Regrouper les comptes (même nom = même ligne) > Saisir le
+- **Regroupements de ventes** : Budget > Regroupements de ventes > Regrouper les comptes (même nom = même ligne) > Saisir le
   budget des ventes.
 - **Années passées** : Budget > Années passées > Reprendre une année (FEC, ou tableau
   Compte;Libellé;Montant) ; administrateurs seulement.
-- **Financeurs** : Budget > Gérer les financeurs > nom et mots du libellé > le graphique et le
+- **Financeurs** : Budget > Gérer les financeurs > nom, mots du libellé et, si l'organisme est déjà un contact, ce contact > le graphique et le
   tableau « Qui nous subventionne ? » se mettent à jour.
 - **Budget** : Budget > Détail et saisie > saisir les amortissements > comparer
   réalisé, an passé et prévu > pré-remplir l’année suivante >
@@ -278,13 +278,17 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Hypothèses et versions du budget** (Budget > Hypothèses, Versions validées) : des variables nommées (effectifs, tarifs, hausses) avec leur explication, et la validation du budget sous un nom, avec la date et l’instance (texte libre). La version fige les montants prévus et les hypothèses ; sa page montre ce qui a changé depuis. Les hypothèses sont propres à une année : on choisit l’année, et « Reprendre les hypothèses de l’année précédente » prépare le budget suivant (variables et postes calculés) sans modifier l’ancien ; l’historique d’une année reste lisible, et les versions validées en gardent une copie.
 
-- **Emprunts** (menu Emprunts, module facultatif) : montant, taux, durée et première échéance du contrat ; les « Déblocages » quand le prêt est versé en plusieurs fois. Les échéances se calculent, ou se saisissent d’après le tableau du prêteur, qui fait foi. La page donne le capital restant dû, les échéances des cinq prochaines années et leur poids sur 100 € gagnés ; le budget de l’année en cours reprend ces repères. En fin d’exercice, Comptabilité > Préparer les intérêts courus passe la charge (6611 / 1688) avec son extourne le lendemain ; la clôture le réclame.
+- **Emprunts** (menu Emprunts, module facultatif) : prêteur choisi parmi les contacts (ou ajouté sur place ; un emprunt ancien garde son texte jusqu'à ce qu'on choisisse le contact), montant, taux, durée et première échéance du contrat ; les « Déblocages » quand le prêt est versé en plusieurs fois. Les échéances se calculent, ou se saisissent d’après le tableau du prêteur, qui fait foi. La page donne le capital restant dû, les échéances des cinq prochaines années et leur poids sur 100 € gagnés ; le budget de l’année en cours reprend ces repères. En fin d’exercice, Comptabilité > Préparer les intérêts courus passe la charge (6611 / 1688) avec son extourne le lendemain ; la clôture le réclame.
 
 - **Acompte sur un devis** (devis émis > Acomptes) : l’argent reçu avant la facture est gardé en avance client (4191). Quand le devis devient facture, l’acompte est imputé sur la facture (OD : 4191 / 411) et devient l’un de ses règlements ; le reste à payer se règle ensuite normalement. Le rapprochement bancaire d’un acompte n’est pas encore proposé.
 
 ## Démarrer ou reprendre l'existant
 
 Réglages > Démarrer ou reprendre l'existant (`/reglages/demarrer`) : les imports qu'on fait une fois, dans l'ordre (soldes d'ouverture, reprise des fichiers de l'ancien outil, années passées du budget, import du matériel, valeurs rapprochées du cabinet), chacun avec son état quand l'application peut le savoir (`domain/start.ts`). Dessous, les imports réguliers (relevé bancaire avec la date de la dernière opération connue, ventes d'un outil externe) restent dans leur flux et ne sont que rappelés.
+
+## Un contact, plusieurs rôles
+
+Une organisation n'existe qu'une fois dans « Contacts ». Sa fiche indique ses rôles, calculés d'après ce qui est enregistré (`domain/contact-roles.ts`) : fournisseur (type ou dépenses), client (type ou ventes), adhérent (cotisations), financeur (convention où l'argent arrive, ou financeur du budget relié), prêteur (emprunt relié). Un financeur du budget et un emprunt peuvent désigner un contact (`Funder.contactId`, `Loan.contactId`) : le nom du contact remplace alors le texte saisi. L'avertissement de doublon à la création d'un contact (nom écrit autrement) reste en place.
 
 ## Confirmer une action destructive
 

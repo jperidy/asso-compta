@@ -15,6 +15,8 @@ haut permet de **voir comme** une autre personne et de passer d'une maquette à 
 | `application.html?app=caisse&tab=1&as=accueil`   | Caisse : journée (`&tab=2` : produits)                                                                                           |
 | `application.html?app=budget&as=chef`            | Budget : synthèse ; `&tab=2&edit=1` : mise à jour du reste prévu                                                                 |
 | `application.html?app=materiel&as=salarie`       | Matériel en saisie limitée ; `&fiche=1` : compléter une fiche                                                                    |
+| [encaisser.html](encaisser.html)                 | Une seule entrée « Encaisser » : quoi, puis comment, puis les détails (audit U-06, à valider)                                    |
+| [paiement-depense.html](paiement-depense.html)   | Un seul bloc « Paiement » : À payer, Payée (déclarée), Confirmée par la banque (audit U-20, à valider)                           |
 | [inventaire-graphe.html](inventaire-graphe.html) | Inventaire en graphe ; `?mode=edit` : glisser-déposer ; `?vocab=foot` ou `tt` : autre association ; `?w=390` : largeur téléphone |
 
 ## Décisions prises (2026-12-15)

@@ -292,6 +292,8 @@ model Contact {
   agreements        Agreement[]
   memberships       Membership[]
   aliases           SupplierAlias[]
+  funders           Funder[]
+  loans             Loan[]
 }
 
 model Purchase {
@@ -778,6 +780,9 @@ model Loan {
   id             Int              @id @default(autoincrement())
   label          String
   lender         String           @default("")
+  /// The lender as a contact: then its name is shown instead of the typed one
+  contactId      Int?
+  contact        Contact?         @relation(fields: [contactId], references: [id])
   principalCents Int
   startDate      String
   notes          String           @default("")
@@ -862,6 +867,9 @@ model Funder {
   id         Int         @id @default(autoincrement())
   name       String      @unique
   patterns   String
+  /// The organisation as a contact, when it is one: its name and details are kept once
+  contactId  Int?
+  contact    Contact?    @relation(fields: [contactId], references: [id])
   agreements Agreement[]
 }
 

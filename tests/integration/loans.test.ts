@@ -125,4 +125,43 @@ describe('a loan paid out in several times', () => {
 			600_000
 		);
 	});
+
+	it('takes the lender from a contact, and shows its current name', async () => {
+		const contact = await db().contact.create({
+			data: { name: 'Crédit des rives', kind: 'SUPPLIER' }
+		});
+		const loan = await saveLoan({
+			label: 'Prêt relié',
+			lender: 'texte ignoré',
+			contactId: contact.id,
+			principalCents: 5000,
+			startDate: '2027-01-01',
+			notes: ''
+		});
+		expect(loan).toMatchObject({ contactId: contact.id, lender: 'Crédit des rives' });
+		await db().contact.update({ where: { id: contact.id }, data: { name: 'Crédit des rives SA' } });
+		expect((await listLoans()).find((l) => l.id === loan.id)?.lender).toBe('Crédit des rives SA');
+		expect((await getLoan(loan.id))?.contact?.name).toBe('Crédit des rives SA');
+	});
+
+	it('refuses a contact that does not exist, and keeps the typed lender without one', async () => {
+		await expect(
+			saveLoan({
+				label: 'x',
+				lender: '',
+				contactId: 99999,
+				principalCents: 1,
+				startDate: '2027-01-01',
+				notes: ''
+			})
+		).rejects.toThrow('n’existe plus');
+		const typed = await saveLoan({
+			label: 'Texte seul',
+			lender: 'Ancien prêteur',
+			principalCents: 1,
+			startDate: '2027-01-01',
+			notes: ''
+		});
+		expect(typed).toMatchObject({ contactId: null, lender: 'Ancien prêteur' });
+	});
 });

@@ -50,7 +50,9 @@
 	{#if mounted.current}
 		<button type="button" class="{button} bg-white" onclick={() => window.print()}>Imprimer</button>
 	{/if}
-	<Button href="/budget/activites?annee={data.year}" variant="secondary">Activités</Button>
+	<Button href="/budget/activites?annee={data.year}" variant="secondary">
+		Regroupements de ventes
+	</Button>
 	<Button href="/budget/historique" variant="secondary">Années passées</Button>
 </PageHeader>
 
@@ -102,7 +104,7 @@
 	<Card title="En bref">
 		<ul class="flex flex-col gap-2">
 			<li>
-				<strong>Activité :</strong> chiffre d’affaires {word} de <Money
+				<strong>Ventes :</strong> chiffre d’affaires {word} de <Money
 					cents={revenue}
 				/>{data.previousCents === null
 					? ''
