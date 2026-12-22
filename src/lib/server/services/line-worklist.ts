@@ -107,7 +107,7 @@ export async function lineWorklist(purchaseId: number) {
 				? allocations
 						.filter((allocation) => allocation.categoryId === category.id)
 						.map((allocation) => ({
-							name: labels.get(allocation.id) ?? 'Affectation',
+							name: labels.get(allocation.id) ?? 'Rattachement',
 							href: `/inventaire/affectations/${allocation.id}`
 						}))
 				: []

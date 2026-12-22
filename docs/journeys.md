@@ -1,5 +1,7 @@
 # Parcours
 
+**Verbes de l’interface** (aussi dans le manuel, chapitre « Lexique ») : _Rapprocher_ = lien avec la banque ; _Rattacher_ = lien avec une autre fiche (matériel, convention, parc) ; _Classer_ = choisir la catégorie d’une opération sans facture ; _Découper_ = scinder un montant ; _Retirer_ / _Défaire_ pour agir sur des données ; _Annuler_ seulement pour quitter un formulaire. « Catégorie » est le seul mot pour la liste de choix (« Compte » reste dans les écrans comptables) ; l’« affectation du résultat » est un terme comptable distinct.
+
 > Ce document décrit l’application actuelle. Les parcours repensés (proposition en cours de validation) sont dans [parcours-cibles.md](parcours-cibles.md).
 
 Une page qui affiche une fiche (dépense, devis ou facture, contact, matériel) ne contient aucun champ :
@@ -38,13 +40,13 @@ même une page pour ajouter ou modifier.
   paiement groupé) s’ouvrent un par un ; un badge « Proposition » les signale dans la liste.
 - **Choisir soi-même** : sur une dépense, Rapprocher avec la banque > « Choisir une autre opération » (recherche par libellé ou montant) ; sur
   une opération, « Choisir moi-même une ou plusieurs factures » avec le total en direct.
-- **Règles** : à réserver aux flux sans facture (frais bancaires, salaires et charges sociales, échéances de prêt, subventions, virements entre comptes) : les fournisseurs et les clients se règlent par leurs factures, et la nature de l’opération vient de la pièce. Banque > Règles > chercher > cliquer une ligne (ou Nouvelle règle) > voir les opérations concernées >
+- **Règles** : à réserver aux flux sans facture (frais bancaires, salaires et charges sociales, échéances de prêt, subventions, virements entre comptes) : les fournisseurs et les clients se règlent par leurs factures, et la catégorie de l’opération vient de la pièce. Banque > Règles > chercher > cliquer une ligne (ou Nouvelle règle) > voir les opérations concernées >
   cocher > enregistrer.
 - **Longues listes** : opérations et dépenses par pages de 50 ; les opérations se filtrent aussi par
   année. L’export porte sur tout le résultat filtré, pas sur la seule page.
 - **Traitement groupé** : déplier la liste des opérations concernées avant de valider.
 - **Export bancaire** : Banque > Opérations > filtrer > Exporter (CSV avec poste et comptes).
-- **Postes par nature** : Budget > Postes par nature > remplir d’après les opérations > relire.
+- **Postes par catégorie** : Budget > Postes par catégorie > remplir d’après les opérations > relire.
 - **Justificatifs non réclamés** : Réglages > Devis et factures > « Les réclamer à partir du ».
 - **Justifier un paiement** : Dépenses > la dépense > Rapprocher avec la banque > Rapprocher.
 - **Où finira l’année** : Budget (d’après la comptabilité) > atterrissage, « Pour 100 € gagnés »
@@ -124,21 +126,21 @@ même une page pour ajouter ou modifier.
 - **Découper une dépense** (`/depenses/[id]/ventilation`) : le justificatif joint (PDF ou image) s'affiche à côté des
   lignes sur grand écran (volet qui reste en vue), repliable sous « Voir la facture » sur téléphone.
 - **Créer une valeur depuis une facture découpée** : `/inventaire/nouveau?depense=` et `/inventaire/valeurs/nouvelle?depense=`
-  montrent les lignes de la dépense (nature, montant) ; le montant proposé est celui des lignes
+  montrent les lignes de la dépense (catégorie, montant) ; le montant proposé est celui des lignes
   d’immobilisation, `?ligne=` reprend celui d’une autre ligne.
 - **Rattacher une valeur à plusieurs équipements** : sur le formulaire d'une valeur, une liste avec recherche coche
   d'un coup les équipements d'un parc, d'un ensemble ou d'une famille (JavaScript requis pour ce raccourci ; les
   équipements se cochent aussi un à un sans lui). « Regroupement » est une étiquette libre.
-- **Affecter une dépense à du matériel** : depuis une dépense (carte « Rattachement au matériel » : une ligne par ligne de facture, bouton « Rattacher »,
-  cible choisie d’abord parmi l’existant, création possible, enchaînement « passer à la ligne suivante »), ou depuis une fiche, un ensemble, un parc ou une famille (« Affecter
+- **Rattacher une dépense à du matériel** : depuis une dépense (carte « Rattachement au matériel » : une ligne par ligne de facture, bouton « Rattacher »,
+  cible choisie d’abord parmi l’existant, création possible, enchaînement « passer à la ligne suivante »), ou depuis une fiche, un ensemble, un parc ou une famille (« Rattacher
   une dépense »), vers `/inventaire/affectations/nouvelle` : dépense (ou débit bancaire sans dépense), montant
-  (par défaut le reste), cible, répartition égale ou selon la valeur. La page de l’affectation
+  (par défaut le reste), cible, répartition égale ou selon la valeur. La page du rattachement
   (`/inventaire/affectations/[id]`, consultation seule) montre la part de chaque fiche ; « Ajuster la
   répartition » et « Modifier » (qui supprime aussi) ont leur page. Une répartition est figée : si la cible change de
   contenu, rien ne bouge, et « Modifier » la répartit de nouveau. Une dépense qui mêle immobilisation et charges se
-  ventile en lignes : la part immobilisée suit « Valeurs », la part de charges s’affecte ici ; ce que le journal a
+  ventile en lignes : la part immobilisée suit « Valeurs », la part de charges se rattache ici ; ce que le journal a
   déjà pris est déduit du reste. Liste : `/inventaire/affectations`. Rapport : `/inventaire/couts?annee=` (coût d’achat, valeur nette et frais de
-  l’exercice de chaque élément de l’arbre, cumulés vers le haut, et contrôle par compte : dépensé, affecté, reste).
+  l’exercice de chaque élément de l’arbre, cumulés vers le haut, et contrôle par compte : dépensé, rattaché, reste).
 - **Retrouver une facture ancienne** : sur une valeur ou une ligne du journal, « Enregistrer et chercher
   la facture » > fournisseur, mot ou montant, toutes années confondues > Rattacher. La recherche porte sur
   les dépenses et sur les débits bancaires sans dépense. « Partir d’une facture » (sur la fiche) crée
@@ -149,7 +151,7 @@ même une page pour ajouter ou modifier.
   « Dépense » rattache une dépense déjà saisie).
 - **Amortissements** : Inventaire > Valeurs et amortissements > choisir l’exercice > comparer avec le
   montant saisi au budget > exporter en CSV pour le cabinet.
-- **Reprise d’un tableur** : Banque > importer un relevé > Réglages > Reprise de données > déposer
+- **Reprise d’un tableur** : Banque > importer un relevé > Réglages > Reprise des fichiers de l’ancien outil > déposer
   les fichiers CSV.
 - **Ventes d’un outil externe** : Factures > Importer des ventes (administrateur) > choisir l’outil (OuiRésa ou format
   standard) > déposer ses fichiers > Analyser > lire les points à vérifier et les totaux > choisir un
@@ -184,7 +186,7 @@ même une page pour ajouter ou modifier.
 
 ## Contrôler les données
 
-Réglages, Contrôles (administrateurs). Le accueil signale les anomalies. Chaque anomalie est
+Réglages, Cohérence des écritures (administrateurs). Le accueil signale les anomalies. Chaque anomalie est
 expliquée avec ses numéros techniques ; le rapport est affiché tel qu'il serait envoyé, puis envoyé au
 mainteneur (si `MAINTAINER_EMAIL` et l'e-mail sont configurés) ou téléchargé.
 
@@ -218,8 +220,8 @@ tout, avec les filtres « montant exact » et « cité dans le libellé », et l
 ## Caisse
 
 Suivi de l’argent > Caisse : le montant en caisse est calculé à partir des mouvements. « Espèces reçues » (règlement d’une
-facture, recette sans facture, ou « à affecter » si l’on ne sait pas encore) et « Espèces versées » (paiement d’une dépense ou
-d’une note de frais, ou « à affecter » en attendant le justificatif). Les espèces à affecter se rattachent plus tard depuis la
+facture, recette sans facture, ou « à rattacher » si l’on ne sait pas encore) et « Espèces versées » (paiement d’une dépense ou
+d’une note de frais, ou « à rattacher » en attendant le justificatif). Les espèces à rattacher se rattachent plus tard depuis la
 Caisse ou le accueil. « Versement ou retrait en banque » se rapproche ensuite d’une ligne du relevé. « Compter la
 caisse » remet le montant à ce qui est réellement en main : l’écart est enregistré (charge ou produit divers) et reste « à
 justifier » jusqu’à ce qu’on l’explique. Un comptage se refait ou s’annule à tout moment.

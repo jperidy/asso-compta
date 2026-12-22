@@ -37,7 +37,7 @@ type Source = { purchaseId: number | null; transactionId: number | null; categor
 export async function basis(tx: Tx, source: Source, ignoring?: number) {
 	const category = await tx.category.findUnique({ where: { id: source.categoryId } });
 	if (!category || category.kind !== 'EXPENSE' || !category.onEquipment) {
-		throw new BusinessError('Cette catégorie de dépense ne s’affecte pas à du matériel.');
+		throw new BusinessError('Cette catégorie de dépense ne se rattache pas à du matériel.');
 	}
 	let totalCents: number;
 	let label: string;
@@ -61,14 +61,15 @@ export async function basis(tx: Tx, source: Source, ignoring?: number) {
 			include: { matches: true }
 		});
 		if (!bank) throw new BusinessError('Ce mouvement n’existe plus.');
-		if (bank.amountCents >= 0) throw new BusinessError('Seul un débit bancaire peut être affecté.');
+		if (bank.amountCents >= 0)
+			throw new BusinessError('Seul un débit bancaire peut être rattaché.');
 		if (bank.matches.length) {
-			throw new BusinessError('Ce débit est déjà rapproché d’une dépense : affectez la dépense.');
+			throw new BusinessError('Ce débit est déjà rapproché d’une dépense : rattachez la dépense.');
 		}
 		totalCents = -bank.amountCents;
 		label = bank.label;
 	} else {
-		throw new BusinessError('Choisissez la dépense à affecter.');
+		throw new BusinessError('Choisissez la dépense à rattacher.');
 	}
 	if (totalCents === 0) throw new BusinessError('Cette dépense n’a rien sur cette catégorie.');
 	const natureTaken = await tx.costAllocation.aggregate({
@@ -195,7 +196,7 @@ export async function updateAllocation(
 	const { shares } = await plan(input);
 	return db().$transaction(async (tx) => {
 		const before = await tx.costAllocation.findUnique({ where: { id } });
-		if (!before) throw new BusinessError('Cette affectation n’existe plus.');
+		if (!before) throw new BusinessError('Ce rattachement n’existe plus.');
 		const source = {
 			purchaseId: before.purchaseId,
 			transactionId: before.transactionId,
@@ -229,7 +230,7 @@ export async function assertSplitKeepsAllocations(
 		if (Math.abs(total) < Math.abs(allocated) || Math.sign(total) !== Math.sign(allocated)) {
 			const category = await tx.category.findUnique({ where: { id: row.categoryId } });
 			throw new BusinessError(
-				`Une partie de cette dépense est affectée à du matériel sur « ${category?.label} » : retirez d’abord l’affectation avant de réduire cette catégorie.`
+				`Une partie de cette dépense est rattachée à du matériel sur « ${category?.label} » : retirez d’abord le rattachement avant de réduire cette catégorie.`
 			);
 		}
 	}

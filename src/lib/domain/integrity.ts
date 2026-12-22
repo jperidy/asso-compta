@@ -423,7 +423,7 @@ export function checkIntegrity(data: CheckData): Finding[] {
 			'stale-match',
 			'warning',
 			'Rapprochements bancaires sur des pièces non payées',
-			'Une opération bancaire est associée à une pièce qui n’est pas marquée payée.',
+			'Une opération bancaire est rapprochée d’une pièce qui n’est pas marquée payée.',
 			staleMatches
 		),
 		...finding(

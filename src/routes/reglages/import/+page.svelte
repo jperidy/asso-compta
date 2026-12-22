@@ -25,7 +25,7 @@
 	]);
 </script>
 
-<PageHeader title="Reprise de données" />
+<PageHeader title="Reprise des fichiers de l’ancien outil" />
 
 <Card
 	title="Historique bancaire, budget et investissements"

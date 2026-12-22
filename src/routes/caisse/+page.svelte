@@ -17,8 +17,8 @@
 		income: 'Recette sans facture',
 		deposit: 'Versement en banque',
 		withdrawal: 'Retrait de la banque',
-		pendingIn: 'Reçu, à affecter',
-		pendingOut: 'Versé, à affecter',
+		pendingIn: 'Reçu, à rattacher',
+		pendingOut: 'Versé, à rattacher',
 		count: 'Comptage',
 		other: 'Autre mouvement'
 	} as const;
@@ -86,7 +86,7 @@
 {#if book.cashLike.length}
 	<Card
 		title="Opérations bancaires qui ressemblent à des espèces"
-		description="Un dépôt à l’automate, un retrait… Ouvrez l’opération et choisissez la nature « Caisse : versement ou retrait d’espèces » ; cochez « Créer ensuite une règle » pour que les suivantes (par exemple « VERST DEPOT AUTOMATE ») soient reconnues seules."
+		description="Un dépôt à l’automate, un retrait… Ouvrez l’opération et choisissez la catégorie « Caisse : versement ou retrait d’espèces » ; cochez « Créer ensuite une règle » pour que les suivantes (par exemple « VERST DEPOT AUTOMATE ») soient reconnues seules."
 	>
 		<ul class="divide-line divide-y">
 			{#each book.cashLike as line (line.id)}
@@ -105,7 +105,7 @@
 
 {#if book.pending.length}
 	<Card
-		title="Espèces à affecter"
+		title="Espèces à rattacher"
 		description="Des espèces dont on ne sait pas encore à quoi elles correspondent : rattachez-les à une facture ou à une dépense quand vous la connaissez."
 	>
 		<ul class="divide-line divide-y">
@@ -115,7 +115,7 @@
 						{formatDate(m.date)} - {m.label} - <Money cents={m.cents} />
 					</span>
 					{#if write}
-						<a href="/caisse/{m.sourceId}/affecter">
+						<a href="/caisse/{m.sourceId}/rattacher">
 							Rattacher<span class="sr-only"> : {m.label}</span>
 						</a>
 					{/if}

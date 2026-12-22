@@ -76,7 +76,7 @@
 				</div>
 				<details open={Boolean(initial.budgetLine)}>
 					<summary class="cursor-pointer font-medium">
-						Imposer un poste de budget (sinon, il vient de la nature)
+						Imposer un poste de budget (sinon, il vient de la catégorie)
 					</summary>
 					<div class="mt-2 grid gap-3 sm:grid-cols-3">
 						<Field
@@ -84,7 +84,7 @@
 							name="budgetLine"
 							value={initial.budgetLine}
 							options={[
-								['', 'Automatique, d’après la nature'],
+								['', 'Automatique, d’après la catégorie'],
 								...data.lines.map((l): [number, string] => [l.id, l.name])
 							]}
 						/>

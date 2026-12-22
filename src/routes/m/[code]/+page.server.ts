@@ -11,7 +11,7 @@ import { allowed } from '#lib/server/throttle';
 async function find(code: string) {
 	if ((await disabledModules()).includes('inventaire')) error(404, 'Page introuvable.');
 	const item = await publicEquipment(code);
-	if (!item) error(404, 'Ce code n’est associé à aucun matériel.');
+	if (!item) error(404, 'Ce code n’est rattaché à aucun matériel.');
 	return item;
 }
 

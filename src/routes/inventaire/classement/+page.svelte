@@ -31,7 +31,7 @@
 						</span>
 						{#if write}
 							<a
-								href="/inventaire/classement/flotte/{fleet.id}"
+								href="/inventaire/classement/parc/{fleet.id}"
 								aria-label="Modifier le parc {fleet.name}"
 							>
 								Modifier
@@ -58,7 +58,7 @@
 		{#if write}
 			<div class={actions}>
 				<Button
-					href="/inventaire/classement/flotte/nouvelle?categorie={category.id}"
+					href="/inventaire/classement/parc/nouvelle?categorie={category.id}"
 					variant="secondary"
 					aria-label="Nouveau parc dans {category.name}"
 				>

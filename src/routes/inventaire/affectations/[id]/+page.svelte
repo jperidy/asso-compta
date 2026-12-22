@@ -24,8 +24,8 @@
 </script>
 
 <PageHeader
-	back={[back, origin() ? originLabel(back) : 'Coûts affectés']}
-	title="Coût affecté"
+	back={[back, origin() ? originLabel(back) : 'Coûts rattachés']}
+	title="Coût rattaché"
 	description={row.purchase?.label ?? row.transaction?.label}
 >
 	{#if access.write}
@@ -43,7 +43,7 @@
 		{:else if row.transaction}
 			le débit bancaire « {row.transaction.label} » du {formatDate(row.transaction.date)}
 		{/if}
-		, affectés à
+		, rattachés à
 		{#if row.targetName !== 'Cible supprimée'}
 			{kindNames[row.targetKind].toLowerCase()} <a href={targetLink}>{row.targetName}</a>.
 		{:else}

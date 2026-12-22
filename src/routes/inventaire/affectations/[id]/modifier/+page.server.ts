@@ -13,7 +13,7 @@ import {
 
 export const load = async ({ params }) => {
 	const allocation = await getAllocation(Number(params.id));
-	if (!allocation) error(404, 'Affectation introuvable.');
+	if (!allocation) error(404, 'Rattachement introuvable.');
 	return {
 		allocation,
 		target: targetKey(allocation.targetKind, allocation.targetId),
@@ -45,11 +45,11 @@ export const actions = {
 		redirectWith(
 			cookies,
 			cameFrom(data, `/inventaire/affectations/${id}`),
-			'Affectation enregistrée.'
+			'Rattachement enregistré.'
 		);
 	}),
 	remove: action(async (data, { params, cookies }) => {
 		await deleteAllocation(Number(params.id));
-		redirectWith(cookies, '/inventaire/affectations', 'Affectation supprimée.');
+		redirectWith(cookies, '/inventaire/affectations', 'Rattachement supprimé.');
 	})
 };

@@ -22,12 +22,12 @@
 		params.set('cible', 'eNEW');
 		return withOrigin('/inventaire/nouveau', `${page.url.pathname}?${params}`);
 	});
-	const backLabel = $derived(origin() ? originLabel(back) : 'Coûts affectés');
+	const backLabel = $derived(origin() ? originLabel(back) : 'Coûts rattachés');
 </script>
 
 <PageHeader
 	back={[back, backLabel]}
-	title="Affecter une dépense"
+	title="Rattacher une dépense"
 	description="Mettez tout ou partie d’une dépense sur du matériel, un ensemble, un parc ou une famille."
 />
 
@@ -39,8 +39,9 @@
 		</FilterForm>
 		{#if data.found.length === 0}
 			<p class="text-muted">
-				Aucune dépense à affecter. Seules les natures cochées « Peut être affectée à du matériel »
-				(réglages des catégories) sont proposées, ainsi que les débits bancaires sans dépense.
+				Aucune dépense à rattacher. Seules les catégories cochées « Peut être rattachée à du
+				matériel » (réglages des catégories) sont proposées, ainsi que les débits bancaires sans
+				dépense.
 			</p>
 		{:else}
 			<ul class="divide-line divide-y">
@@ -75,12 +76,12 @@
 		{#if data.problem}
 			<p role="alert">{data.problem}</p>
 			<div class={actions}>
-				<Button href={back} variant="secondary">Retour</Button>
+				<Button href={back} variant="secondary">Revenir à {backLabel}</Button>
 			</div>
 		{:else if data.info}
 			{#if data.lineLabel}<p>Ligne de la facture : <strong>{data.lineLabel}</strong></p>{/if}
 			<p>
-				Reste à affecter : <strong><Money cents={data.info.remainingCents} /></strong> sur
+				Reste à rattacher : <strong><Money cents={data.info.remainingCents} /></strong> sur
 				<Money cents={data.info.totalCents} />.
 			</p>
 			<Form>
@@ -88,7 +89,7 @@
 				<input type="hidden" name="transactionId" value={data.source.transactionId ?? ''} />
 				{#if data.categories.length}
 					<Field
-						label="Nature de la dépense"
+						label="Catégorie de la dépense"
 						name="categoryId"
 						options={data.categories.map((c) => [c.id, c.label])}
 						value={data.source.categoryId}
@@ -97,7 +98,7 @@
 					<input type="hidden" name="categoryId" value={data.source.categoryId} />
 				{/if}
 				<Field
-					label="Affecter à"
+					label="Rattacher à"
 					name="target"
 					options={[
 						['', 'Choisir un équipement, un ensemble, un parc ou une famille…'],
@@ -112,11 +113,11 @@
 					(vous revenez ici avec lui choisi).
 				</p>
 				<Field
-					label="Montant à affecter (€)"
+					label="Montant à rattacher (€)"
 					name="amount"
 					format="decimal"
 					value={toDecimalString(data.suggestedCents)}
-					hint="Par défaut, le montant de la ligne ; réduisez-le pour n’en affecter qu’une partie."
+					hint="Par défaut, le montant de la ligne ; réduisez-le pour n’en rattacher qu’une partie."
 					required
 				/>
 				<Field
@@ -132,10 +133,10 @@
 				<Field label="Précision (facultatif)" name="label" maxlength={500} />
 				<div class={actions}>
 					{#if data.ligne}<input type="hidden" name="ligne" value={data.ligne} />{/if}
-					<Button>Affecter</Button>
+					<Button>Rattacher</Button>
 					{#if data.source.purchaseId}
 						<Button name="next" value="line" variant="secondary">
-							Affecter et passer à la ligne suivante
+							Rattacher et passer à la ligne suivante
 						</Button>
 					{/if}
 					<Button href={back} variant="secondary">Annuler</Button>

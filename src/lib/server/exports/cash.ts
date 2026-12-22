@@ -8,8 +8,8 @@ const natures = {
 	income: 'Recette sans facture',
 	deposit: 'Versement en banque',
 	withdrawal: 'Retrait de la banque',
-	pendingIn: 'Reçu, à affecter',
-	pendingOut: 'Versé, à affecter',
+	pendingIn: 'Reçu, à rattacher',
+	pendingOut: 'Versé, à rattacher',
 	count: 'Écart de comptage',
 	other: 'Autre mouvement'
 } as const;

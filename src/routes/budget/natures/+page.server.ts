@@ -18,6 +18,6 @@ export const actions = {
 	}),
 	suggest: action(async () => {
 		const count = await applySuggestions();
-		return { done: `${count} nature(s) remplie(s) d’après vos opérations. Relisez-les.` };
+		return { done: `${count} catégorie(s) remplie(s) d’après vos opérations. Relisez-les.` };
 	})
 };

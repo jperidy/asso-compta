@@ -27,10 +27,10 @@
 				<Money cents={Math.abs(row.cents)} />
 				{#if write}
 					<Button
-						href="/caisse/{row.sourceId}/affecter?origine=/caisse/controles"
+						href="/caisse/{row.sourceId}/rattacher?origine=/caisse/controles"
 						variant="secondary"
 					>
-						Affecter<span class="sr-only"> {row.label}</span>
+						Rattacher<span class="sr-only"> {row.label}</span>
 					</Button>
 				{/if}
 			</li>

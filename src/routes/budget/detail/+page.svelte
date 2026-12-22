@@ -58,7 +58,7 @@
 			Ajouter un poste
 		</Button>
 	{/if}
-	<Button href="/budget/natures" variant="secondary">Postes par nature</Button>
+	<Button href="/budget/natures" variant="secondary">Postes par catégorie</Button>
 </PageHeader>
 
 <BudgetYear years={data.years} year={data.year} estimate={data.estimate} />
@@ -80,7 +80,7 @@
 	<Card>
 		<p>
 			Aucun poste de budget. Ajoutez-en un avec le bouton ci-dessus, ou reprenez vos données dans
-			Réglages, Reprise de données.
+			Réglages, Reprise des fichiers de l’ancien outil.
 		</p>
 	</Card>
 {:else}

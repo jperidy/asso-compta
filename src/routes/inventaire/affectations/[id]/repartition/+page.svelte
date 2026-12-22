@@ -16,7 +16,7 @@
 </script>
 
 <PageHeader
-	back={[back, origin() ? originLabel(back) : 'Coût affecté']}
+	back={[back, origin() ? originLabel(back) : 'Coût rattaché']}
 	title="Ajuster la répartition"
 	description="{row.category} - {row.purchase?.label ?? row.transaction?.label}"
 />

@@ -117,12 +117,12 @@
 			},
 			{
 				title: data.cashLate
-					? `Espèces à affecter (dont ${data.cashLate} en retard)`
-					: 'Espèces à affecter',
+					? `Espèces à rattacher (dont ${data.cashLate} en retard)`
+					: 'Espèces à rattacher',
 				list: '/caisse/controles',
 				queue: 'caisse' as const,
 				tasks: data.cashPending.map((m): Task => ({
-					href: withOrigin(`/caisse/${m.sourceId}/affecter`, '/'),
+					href: withOrigin(`/caisse/${m.sourceId}/rattacher`, '/'),
 					title: m.label,
 					cents: Math.abs(m.cents)
 				}))

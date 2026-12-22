@@ -13,9 +13,9 @@
 </script>
 
 <PageHeader
-	back={['/inventaire/affectations', 'Coûts affectés']}
+	back={['/inventaire/affectations', 'Coûts rattachés']}
 	title="Coûts du matériel par exercice"
-	description="Pour chaque famille, parc, ensemble et équipement : coût d’achat, valeur nette après amortissement, et frais de l’exercice (dépenses affectées et coûts notés au journal des fiches). Un frais est daté du début de sa période de service, à défaut de la date de la facture."
+	description="Pour chaque famille, parc, ensemble et équipement : coût d’achat, valeur nette après amortissement, et frais de l’exercice (dépenses rattachées et coûts notés au journal des fiches). Un frais est daté du début de sa période de service, à défaut de la date de la facture."
 />
 
 <FilterForm submit="Afficher">
@@ -49,9 +49,9 @@
 		icon="wallet"
 	/>
 	<StatTile
-		label="Pas encore affecté"
+		label="Pas encore rattaché"
 		cents={left}
-		note="Dépenses affectables de l’exercice"
+		note="Dépenses rattachables de l’exercice"
 		icon="box"
 	/>
 </div>
@@ -64,7 +64,7 @@
 		caption="Coûts par élément"
 		columns={['Élément', 'Coût d’achat', 'Valeur nette', 'Frais de l’exercice']}
 		rows={data.table}
-		empty="Aucun coût affecté sur cet exercice."
+		empty="Aucun coût rattaché sur cet exercice."
 	>
 		{#snippet cells(row)}
 			<td class="px-3 py-2" style="padding-left:{0.75 + row.depth * 1.25}rem">
@@ -79,13 +79,13 @@
 
 <Card
 	title="Contrôle par compte"
-	description="Pour chaque compte de dépense affectable : ce qui a été dépensé, ce qui est affecté, ce que le journal d’une fiche a déjà pris, ce qui reste."
+	description="Pour chaque compte de dépense rattachable : ce qui a été dépensé, ce qui est rattaché, ce que le journal d’une fiche a déjà pris, ce qui reste."
 >
 	<DataTable
 		caption="Contrôle par compte"
-		columns={['Compte', 'Dépensé', 'Affecté', 'Au journal des fiches', 'Reste à affecter']}
+		columns={['Compte', 'Dépensé', 'Rattaché', 'Au journal des fiches', 'Reste à rattacher']}
 		rows={data.accounts}
-		empty="Aucune dépense affectable sur cet exercice."
+		empty="Aucune dépense rattachable sur cet exercice."
 	>
 		{#snippet cells(row)}
 			<td class="px-3 py-2">{row.accountCode === '0' ? '' : `${row.accountCode} - `}{row.label}</td>
@@ -95,7 +95,7 @@
 			<td class="px-3 py-2 text-right">
 				<Money cents={row.remainingCents} />
 				{#if row.remainingCents !== 0 && access.write && row.accountCode !== '0'}
-					<a class="ml-2" href="/inventaire/affectations/nouvelle">Affecter</a>
+					<a class="ml-2" href="/inventaire/affectations/nouvelle">Rattacher</a>
 				{/if}
 			</td>
 		{/snippet}

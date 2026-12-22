@@ -17,8 +17,8 @@
 </script>
 
 <PageHeader
-	back={[back, origin() ? originLabel(back) : 'Coût affecté']}
-	title="Modifier l’affectation"
+	back={[back, origin() ? originLabel(back) : 'Coût rattaché']}
+	title="Modifier le rattachement"
 	description="{row.category} - {row.purchase?.label ?? row.transaction?.label}"
 />
 
@@ -26,14 +26,14 @@
 	<Form action="?/save">
 		{#key row.id}
 			<Field
-				label="Montant affecté (€)"
+				label="Montant rattaché (€)"
 				name="amount"
 				format="decimal"
 				value={toDecimalString(row.amountCents)}
 				required
 			/>
 			<div class="flex flex-col gap-1.5">
-				<label for="target" class="text-sm font-medium">Affecter à</label>
+				<label for="target" class="text-sm font-medium">Rattacher à</label>
 				<select id="target" name="target" class="border-line rounded-md border px-3 py-2" required>
 					{#each data.targets as group (group.kind)}
 						<optgroup label={kindNames[group.kind]}>
@@ -67,7 +67,7 @@
 <Card title="Supprimer">
 	<Confirm
 		action="?/remove"
-		label="Supprimer l’affectation"
-		explanation="La dépense reste telle quelle ; sa part redevient à affecter."
+		label="Supprimer le rattachement"
+		explanation="La dépense reste telle quelle ; sa part redevient à rattacher."
 	/>
 </Card>

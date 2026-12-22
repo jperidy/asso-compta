@@ -10,7 +10,7 @@
 
 <div class="flex min-w-0 flex-col gap-6 print:hidden">
 	<PageHeader
-		back={[data.back, 'Retour']}
+		back={[data.back, data.backLabel]}
 		title="Étiquettes QR"
 		description="À imprimer et à coller sur le matériel. Le QR code ouvre la fiche pour l’équipe, et la page de signalement pour tous les autres."
 	>

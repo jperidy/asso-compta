@@ -16,13 +16,14 @@ export const remainingCents = (linesCents: number, allocatedCents: number) =>
 
 /** Why this amount cannot be allocated, or null: same sign as what is left, and no more of it */
 export function allocationProblem(amountCents: number, remaining: number) {
-	if (!Number.isInteger(amountCents) || amountCents === 0) return 'Indiquez un montant à affecter.';
-	if (remaining === 0) return 'Cette dépense est déjà entièrement affectée.';
+	if (!Number.isInteger(amountCents) || amountCents === 0)
+		return 'Indiquez un montant à rattacher.';
+	if (remaining === 0) return 'Cette dépense est déjà entièrement rattachée.';
 	if (Math.sign(amountCents) !== Math.sign(remaining)) {
-		return 'Le montant affecté doit avoir le même sens que la dépense.';
+		return 'Le montant rattaché doit avoir le même sens que la dépense.';
 	}
 	if (Math.abs(amountCents) > Math.abs(remaining)) {
-		return 'Le montant dépasse ce qui reste à affecter sur cette dépense.';
+		return 'Le montant dépasse ce qui reste à rattacher sur cette dépense.';
 	}
 	return null;
 }

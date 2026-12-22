@@ -83,10 +83,10 @@ export const queues: Record<QueueId, Queue> = {
 			)
 	},
 	caisse: {
-		title: 'Espèces à affecter',
+		title: 'Espèces à rattacher',
 		list: '/caisse',
 		items: async () =>
-			(await cashBook()).pending.map((movement) => `/caisse/${movement.sourceId}/affecter`)
+			(await cashBook()).pending.map((movement) => `/caisse/${movement.sourceId}/rattacher`)
 	},
 	banque: {
 		title: 'Opérations de banque à traiter',

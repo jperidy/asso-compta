@@ -112,7 +112,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="text-muted">Aucune opération associée.</p>
+			<p class="text-muted">Aucune opération rapprochée.</p>
 		{/if}
 		{#if editable}
 			<div>
@@ -130,7 +130,7 @@
 		<Card
 			title="Rattachement au matériel"
 			description={work.lines.length
-				? `${work.treated} ligne${work.treated > 1 ? 's' : ''} sur ${work.lines.length} rattachée${work.treated > 1 ? 's' : ''} au matériel. Une immobilisation devient une valeur amortie, une charge devient un coût affecté.`
+				? `${work.treated} ligne${work.treated > 1 ? 's' : ''} sur ${work.lines.length} rattachée${work.treated > 1 ? 's' : ''} au matériel. Une immobilisation devient une valeur amortie, une charge devient un coût rattaché.`
 				: undefined}
 		>
 			{#if work.lines.length}

@@ -7,6 +7,7 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { origin } from '#lib/components/origin';
+	import { originLabel } from '#lib/domain/navigation';
 	import { toDecimalString } from '#lib/domain/money';
 
 	let { data } = $props();
@@ -15,7 +16,7 @@
 </script>
 
 <PageHeader
-	back={[back, origin() ? 'Retour' : line.label]}
+	back={[back, origin() ? originLabel(back) : line.label]}
 	title="Répartir la valeur"
 	description="{line.label} : ce que chaque fiche prend de la valeur."
 />

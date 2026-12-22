@@ -19,7 +19,7 @@ const formPages = [
 	/^\/inventaire\/\d+\/(modifier|photo|documents|rattacher|journal\/\w+)$/,
 	/^\/inventaire\/ensembles\/(nouveau|\d+\/(modifier|membres))$/,
 	/^\/inventaire\/affectations\/(nouvelle|\d+\/(modifier|repartition))$/,
-	/^\/inventaire\/classement\/(categorie|flotte)\/\w+$/,
+	/^\/inventaire\/classement\/(categorie|parc)\/\w+$/,
 	/^\/depenses\/\d+\/(modifier|ventilation|paiement|abandon|banque|justificatifs)$/,
 	/^\/depenses\/brouillons\/\d+\/refuser$/,
 	/^\/ventes\/\d+\/(reglement|acompte|prix|fichiers|classement)$/,

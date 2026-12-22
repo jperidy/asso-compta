@@ -10,6 +10,12 @@ export const load = async ({ url }) => {
 		: items.filter((item) => !group || inGroup(group)(item));
 	const codes = await publicCodes(chosen.map((item) => item.id));
 	return {
+		backLabel:
+			picked.length === 1
+				? (items.find((item) => item.id === picked[0])?.name ?? 'Matériel')
+				: group
+					? 'Groupe'
+					: 'Inventaire',
 		back:
 			picked.length === 1
 				? `/inventaire/${picked[0]}`

@@ -104,6 +104,14 @@ export const lineStates = {
 
 export type LineState = keyof typeof lineStates;
 
+export const lineStateHelp: Record<LineState, string> = {
+	'a-traiter': 'Pas encore expliquée : à rapprocher d’une dépense ou d’une facture, ou à classer.',
+	rapprochee: 'Reliée à une dépense ou à une facture qu’elle paie.',
+	classee: 'Rangée dans une catégorie sans facture (frais bancaires, salaires…).',
+	ignoree: 'Mise de côté : elle ne produit aucune écriture.',
+	historique: 'Antérieure à la reprise : déjà comptabilisée ailleurs, elle n’est pas retraitée.'
+};
+
 export const isLineState = (value: string): value is LineState => Object.hasOwn(lineStates, value);
 
 export function lineState(line: {

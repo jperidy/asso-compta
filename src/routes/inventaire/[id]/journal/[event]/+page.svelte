@@ -9,6 +9,7 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { origin } from '#lib/components/origin';
+	import { originLabel } from '#lib/domain/navigation';
 	import { eventKinds, plannedKinds } from '#lib/domain/inventory';
 	import { toDecimalString } from '#lib/domain/money';
 
@@ -21,7 +22,7 @@
 </script>
 
 <PageHeader
-	back={[back, origin() ? 'Retour' : item.name]}
+	back={[back, origin() ? originLabel(back) : item.name]}
 	title={planned
 		? 'Modifier la maintenance prévue'
 		: event

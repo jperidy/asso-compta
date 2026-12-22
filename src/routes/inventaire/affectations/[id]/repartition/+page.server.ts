@@ -6,7 +6,7 @@ import { getAllocation, updateAllocation } from '#lib/server/services/allocation
 
 export const load = async ({ params }) => {
 	const allocation = await getAllocation(Number(params.id));
-	if (!allocation) error(404, 'Affectation introuvable.');
+	if (!allocation) error(404, 'Rattachement introuvable.');
 	return { allocation };
 };
 
@@ -14,7 +14,7 @@ export const actions = {
 	default: action(async (data, { params, cookies }) => {
 		const id = Number(params.id);
 		const row = await getAllocation(id);
-		if (!row) error(404, 'Affectation introuvable.');
+		if (!row) error(404, 'Rattachement introuvable.');
 		await updateAllocation(id, {
 			amountCents: row.amountCents,
 			label: row.label,

@@ -17,8 +17,8 @@
 
 <PageHeader
 	back={['/budget', 'Budget']}
-	title="Poste de budget de chaque nature"
-	description="Une opération classée ou rapprochée prend le poste de sa nature. Une règle ou un choix à la main l’emporte."
+	title="Poste de budget de chaque catégorie"
+	description="Une opération classée ou rapprochée prend le poste de sa catégorie. Une règle ou un choix à la main l’emporte."
 />
 
 {#if suggested}
@@ -26,7 +26,7 @@
 		<Form action="?/suggest">
 			<div>
 				<Button variant="secondary">
-					Remplir les {suggested} nature(s) vides d’après vos opérations
+					Remplir les {suggested} catégorie(s) vide(s) d’après vos opérations
 				</Button>
 			</div>
 		</Form>

@@ -567,7 +567,7 @@ test('imports a bank statement and books what has no invoice', async () => {
 	await accessible();
 	await page.getByRole('link', { name: 'FRAIS TENUE DE COMPTE' }).first().click();
 	await accessible();
-	await choose(/^Nature(?! [0-9])/, 'Dépense : Frais bancaires');
+	await choose(/^Catégorie(?! [0-9])/, 'Dépense : Frais bancaires');
 	await field(/Créer ensuite une règle/).check();
 	await button('Classer l’opération').click();
 	await expect(page.getByRole('status').filter({ hasText: 'Opération classée' })).toBeVisible();
@@ -807,7 +807,7 @@ test('keeps an inventory of equipment', async () => {
 	await accessible();
 	await button('Enregistrer').click();
 	await expect(page.getByRole('status')).toContainText('Parc créé');
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Associer du matériel');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rattacher du matériel');
 	await page.getByRole('link', { name: 'Annuler' }).click();
 	await page.goto('/inventaire/classement');
 	await expect(page.getByRole('link', { name: 'Flotte école', exact: true })).toBeVisible();
@@ -1069,11 +1069,11 @@ test('labels equipment with a QR code, takes a public report and handles it', as
 test('offers to put existing equipment in a fleet', async () => {
 	await page.goto('/inventaire');
 	await page.getByRole('link', { name: 'Flotte école' }).click();
-	await page.getByRole('link', { name: 'Associer du matériel existant' }).click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Associer du matériel');
+	await page.getByRole('link', { name: 'Rattacher du matériel existant' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rattacher du matériel');
 	await expect(page.getByText('Matériel à ranger dans Dériveurs · Flotte école')).toBeVisible();
 	await accessible();
-	await button('Associer').click();
+	await button('Rattacher').click();
 	await expect(page.getByRole('alert')).toContainText('au moins une fiche');
 	await page.getByRole('link', { name: 'Annuler' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Flotte école');
@@ -1221,8 +1221,8 @@ test('keeps a cash book and counts the cash', async () => {
 	await field(/^Libellé/).fill('Espèces d’un parent');
 	await accessible();
 	await button('Enregistrer').click();
-	await expect(page.getByRole('status')).toContainText('à affecter');
-	await expect(page.getByRole('heading', { name: 'Espèces à affecter' })).toBeVisible();
+	await expect(page.getByRole('status')).toContainText('à rattacher');
+	await expect(page.getByRole('heading', { name: 'Espèces à rattacher' })).toBeVisible();
 	await accessible();
 
 	await page.getByRole('link', { name: 'Espèces versées' }).click();
@@ -2141,28 +2141,28 @@ test('puts part of an expense on equipment and adjusts the spread', async () => 
 	await accessible();
 
 	await page.getByRole('link', { name: 'Rattacher', exact: true }).click();
-	await expect(page.getByText('Reste à affecter : 120,00')).toBeVisible();
+	await expect(page.getByText('Reste à rattacher : 120,00')).toBeVisible();
 	await accessible();
-	await choose(/^Affecter à/, 'Matériel : Radeau');
-	await field(/^Montant à affecter/).fill('50');
-	await button('Affecter', { exact: true }).click();
+	await choose(/^Rattacher à/, 'Matériel : Radeau');
+	await field(/^Montant à rattacher/).fill('50');
+	await button('Rattacher', { exact: true }).click();
 	// Back on the expense, which now shows where the line went and what is left
-	await expect(page.getByRole('status')).toContainText('Dépense affectée');
+	await expect(page.getByRole('status')).toContainText('Dépense rattachée');
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
 	await expect(page.getByText('Reste 70,00')).toBeVisible();
 	await page.getByRole('link', { name: 'Radeau' }).click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coût affecté');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coût rattaché');
 	await expect(page.getByRole('table', { name: 'Répartition par fiche' })).toContainText('50,00');
 	await accessible();
 
 	// The rest goes to a family, spread over what it holds, then adjusted by hand
 	await page.goBack();
 	await page.getByRole('link', { name: 'Continuer' }).click();
-	await expect(page.getByText('Reste à affecter : 70,00')).toBeVisible();
-	await choose(/^Affecter à/, 'Famille : Sécurité');
-	await expect(field(/^Montant à affecter/)).toHaveValue('70,00');
-	await button('Affecter', { exact: true }).click();
-	await expect(page.getByRole('status')).toContainText('Dépense affectée');
+	await expect(page.getByText('Reste à rattacher : 70,00')).toBeVisible();
+	await choose(/^Rattacher à/, 'Famille : Sécurité');
+	await expect(field(/^Montant à rattacher/)).toHaveValue('70,00');
+	await button('Rattacher', { exact: true }).click();
+	await expect(page.getByRole('status')).toContainText('Dépense rattachée');
 	await expect(page.getByText('Rattachée', { exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Sécurité' }).click();
 	await page.getByRole('link', { name: 'Ajuster la répartition' }).click();
@@ -2171,7 +2171,7 @@ test('puts part of an expense on equipment and adjusts the spread', async () => 
 	await expect(page.getByRole('status')).toContainText('Répartition enregistrée');
 
 	await page.goto('/inventaire/affectations');
-	await expect(page.getByRole('table', { name: 'Coûts affectés' })).toContainText(
+	await expect(page.getByRole('table', { name: 'Coûts rattachés' })).toContainText(
 		'Entretien de la flotte'
 	);
 	await accessible();
@@ -2180,7 +2180,7 @@ test('puts part of an expense on equipment and adjusts the spread', async () => 
 	await expect(page.getByRole('table', { name: 'Contrôle par compte' })).toContainText('Carburant');
 	await accessible();
 	await page.goto('/inventaire/1');
-	await expect(page.getByRole('heading', { name: 'Coûts affectés' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Coûts rattachés' })).toBeVisible();
 	await accessible();
 
 	// Deleting an allocation gives its part back
@@ -2188,9 +2188,9 @@ test('puts part of an expense on equipment and adjusts the spread', async () => 
 	await page.getByRole('link', { name: 'Entretien de la flotte' }).first().click();
 	await page.getByRole('link', { name: 'Modifier', exact: true }).click();
 	await accessible();
-	await page.getByText('Supprimer l’affectation').first().click();
-	await button(/Confirmer : supprimer l’affectation/i).click();
-	await expect(page.getByRole('status')).toContainText('Affectation supprimée');
+	await page.getByText('Supprimer le rattachement').first().click();
+	await button(/Confirmer : supprimer le rattachement/i).click();
+	await expect(page.getByRole('status')).toContainText('Rattachement supprimé');
 });
 
 test('shows the lines of a split invoice when creating a value from it', async () => {
@@ -2260,10 +2260,10 @@ test('shows the lines of a split invoice when creating a value from it', async (
 	await expect(page.getByRole('heading', { name: 'Répartir la valeur' })).toBeVisible();
 	await button('Enregistrer la répartition').click();
 	// Next comes the charge line, to allocate
-	await expect(page.getByText('Reste à affecter : 40,00')).toBeVisible();
+	await expect(page.getByText('Reste à rattacher : 40,00')).toBeVisible();
 	await accessible();
-	await choose(/^Affecter à/, 'Matériel : Radeau');
-	await button('Affecter', { exact: true }).click();
+	await choose(/^Rattacher à/, 'Matériel : Radeau');
+	await button('Rattacher', { exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
 	await expect(page.getByText('2 lignes sur 2 rattachées')).toBeVisible();
 });
@@ -2273,7 +2273,7 @@ test('the data check finds nothing wrong after the journeys', async () => {
 	await expect(page.getByRole('heading', { name: 'Tout est cohérent' })).toBeVisible();
 	await accessible();
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Contrôle des données' })).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: 'Cohérence des écritures' })).toHaveCount(0);
 });
 
 test('keeps the menu up to date while several people work', async () => {

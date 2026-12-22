@@ -67,7 +67,7 @@ export async function bankCsv(filter: Filter) {
 			'Montant',
 			'État',
 			'Poste de budget',
-			'Place au compte de résultat',
+			'Rubrique du résultat',
 			'Comptes comptables',
 			'Intitulés des comptes',
 			'Pièces'

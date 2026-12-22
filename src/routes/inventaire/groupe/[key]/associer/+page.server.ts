@@ -41,6 +41,6 @@ export const actions = {
 	default: action(async (data, { params, cookies }) => {
 		const group = await target(params.key);
 		const count = await classifyEquipment(data.getAll('equipment').map(Number), group.to);
-		redirectWith(cookies, `/inventaire/groupe/${params.key}`, `${count} matériel(s) associé(s).`);
+		redirectWith(cookies, `/inventaire/groupe/${params.key}`, `${count} matériel(s) rattaché(s).`);
 	})
 };

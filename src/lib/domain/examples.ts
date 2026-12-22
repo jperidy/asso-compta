@@ -168,7 +168,7 @@ export const starterExample: ExampleFile[] = [
 			'Priorité',
 			'Validé'
 		],
-		[['Flotte', 'Bateau', 'Investissement', 2027, 'T2', 2, '1500,00', 'Emprunt', 5, 1, 'Oui']]
+		[['Parc', 'Bateau', 'Investissement', 2027, 'T2', 2, '1500,00', 'Emprunt', 5, 1, 'Oui']]
 	)
 ];
 

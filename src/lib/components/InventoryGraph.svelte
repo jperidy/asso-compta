@@ -319,7 +319,7 @@
 		if (node.kind === 'fleet') {
 			return {
 				open: `/inventaire/groupe/f${node.id}`,
-				edit: here(`/inventaire/classement/flotte/${node.id}`),
+				edit: here(`/inventaire/classement/parc/${node.id}`),
 				adds: adds
 					? [
 							{
@@ -341,7 +341,7 @@
 				adds: adds
 					? [
 							{
-								href: here(`/inventaire/classement/flotte/nouvelle?categorie=${node.id}`),
+								href: here(`/inventaire/classement/parc/nouvelle?categorie=${node.id}`),
 								label: 'Ajouter un parc'
 							},
 							{

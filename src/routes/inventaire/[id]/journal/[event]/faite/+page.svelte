@@ -5,6 +5,7 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { origin } from '#lib/components/origin';
+	import { originLabel } from '#lib/domain/navigation';
 	import { actions } from '#lib/components/ui/styles';
 	import { formatDate } from '#lib/domain/dates';
 
@@ -15,7 +16,7 @@
 </script>
 
 <PageHeader
-	back={[back, 'Retour']}
+	back={[back, origin() ? originLabel(back) : item.name]}
 	title="Noter comme faite"
 	description="{event.label} · {item.name} · prévue le {formatDate(event.date)}"
 />

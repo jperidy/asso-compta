@@ -214,7 +214,7 @@ async function checkLink(
 			});
 			if (shared && Math.abs(cents) > Math.abs((await room(tx, source)).remainingCents)) {
 				throw new BusinessError(
-					'Ce montant dépasse la part de la dépense qui n’est pas déjà affectée à du matériel (coûts affectés) : il serait compté deux fois.'
+					'Ce montant dépasse la part de la dépense qui n’est pas déjà rattachée à du matériel (coûts rattachés) : il serait compté deux fois.'
 				);
 			}
 		}

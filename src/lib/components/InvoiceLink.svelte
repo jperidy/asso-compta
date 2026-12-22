@@ -49,7 +49,7 @@
 			<div class="flex flex-col gap-1">
 				<p class="text-muted text-sm">
 					Cette facture est découpée en {invoice.lines.length} lignes. Une valeur d’inventaire reprend
-					les lignes d’immobilisation ; les autres lignes sont des charges, à affecter depuis la dépense.
+					les lignes d’immobilisation ; les autres lignes sont des charges, à rattacher depuis la dépense.
 				</p>
 				<ul class="divide-line divide-y text-sm">
 					{#each invoice.lines as line (line.position)}

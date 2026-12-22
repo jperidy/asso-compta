@@ -1,8 +1,13 @@
 <script lang="ts">
 	let {
 		tone = 'neutral',
-		text
-	}: { tone?: 'neutral' | 'good' | 'warning' | 'bad' | 'info'; text: string } = $props();
+		text,
+		title
+	}: {
+		tone?: 'neutral' | 'good' | 'warning' | 'bad' | 'info';
+		text: string;
+		title?: string;
+	} = $props();
 
 	const tones = {
 		neutral: 'bg-gray-100 text-gray-900',
@@ -14,6 +19,7 @@
 </script>
 
 <span
+	{title}
 	class="inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-sm font-medium {tones[tone]}"
 >
 	{text}

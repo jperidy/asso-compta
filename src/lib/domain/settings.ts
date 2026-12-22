@@ -23,7 +23,11 @@ export const settingsGroups = [
 	{
 		title: 'Démarrer et reprendre',
 		pages: [
-			{ href: '/reglages/import', label: 'Reprise de données', about: 'Fichiers d’un autre outil' },
+			{
+				href: '/reglages/import',
+				label: 'Reprise des fichiers de l’ancien outil',
+				about: 'Fichiers d’un autre outil'
+			},
 			{
 				href: '/reglages/ouverture',
 				label: 'Soldes d’ouverture',
@@ -34,7 +38,11 @@ export const settingsGroups = [
 	{
 		title: 'Fin de période',
 		pages: [
-			{ href: '/reglages/controles', label: 'Contrôles', about: 'Cohérence des écritures' },
+			{
+				href: '/reglages/controles',
+				label: 'Cohérence des écritures',
+				about: 'Écritures équilibrées, paiements, numérotation'
+			},
 			{ href: '/reglages/verrouillage', label: 'Verrouillage', about: 'Figer les mois contrôlés' },
 			{
 				href: '/reglages/archives',

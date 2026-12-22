@@ -34,7 +34,7 @@
 
 <div class={files.length ? 'grid items-start gap-4 lg:grid-cols-2' : ''}>
 	<Card
-		title="Une facture, plusieurs natures"
+		title="Une facture, plusieurs catégories"
 		description="Découpez le total de {toDecimalString(
 			purchase.amountCents
 		)} € en lignes : chacune a sa catégorie, et son axe si vous en utilisez un. La somme des lignes doit être égale au total. Une période concernée, facultative, sert à rattacher la charge à son exercice."

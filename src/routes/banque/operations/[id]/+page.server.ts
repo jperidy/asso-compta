@@ -69,7 +69,7 @@ export const actions = {
 			parts.push({ ...(await resolveTarget(target, code)), amountCents: cents });
 		}
 		if (remember && parts.length !== 1) {
-			throw new BusinessError('Une règle ne peut retenir qu’une seule nature.');
+			throw new BusinessError('Une règle ne peut retenir qu’une seule catégorie.');
 		}
 		// Validate the rule before booking, so that a refused rule leaves nothing half done
 		if (remember && pattern.length < 3) {

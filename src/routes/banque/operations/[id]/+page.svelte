@@ -187,10 +187,10 @@
 			</div>
 			<details>
 				<summary class="cursor-pointer font-medium">
-					Répartir sur plusieurs natures (échéance d’emprunt, par exemple)
+					Répartir sur plusieurs catégories (échéance d’emprunt, par exemple)
 				</summary>
 				<div class="mt-3 flex flex-col gap-3">
-					<Field label="Montant de la nature 1" name="amount1" format="decimal" />
+					<Field label="Montant de la catégorie 1" name="amount1" format="decimal" />
 					{#each ['2', '3'] as index (index)}
 						<div class="grid gap-3 sm:grid-cols-3">
 							<TargetFields
@@ -223,13 +223,16 @@
 {/if}
 
 {#if data.lines.length}
-	<Card title="Poste de budget">
+	<Card
+		title="Où cette opération compte dans le budget"
+		description="Le poste suit la catégorie ; changez-le seulement si cette opération fait exception."
+	>
 		<p>
 			{data.lines.find((l) => l.id === data.line.budgetLineId)?.name ??
-				'Il viendra de la nature choisie.'}
+				'Il viendra de la catégorie choisie.'}
 		</p>
 		<details>
-			<summary class="cursor-pointer font-medium">Changer de poste (exception)</summary>
+			<summary class="cursor-pointer font-medium">Choisir un autre poste</summary>
 			<Form action="?/budgetLine" class="flex flex-wrap items-end gap-3">
 				<div class="min-w-72">
 					<Field

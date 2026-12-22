@@ -23,13 +23,7 @@
 		<Form action="?/save">
 			<input type="hidden" name="from" value={data.from} />
 			<div class="grid gap-3 sm:grid-cols-3">
-				<Field
-					label="Famille"
-					name="family"
-					placeholder="Ex. Flotte"
-					value={item?.family}
-					required
-				/>
+				<Field label="Famille" name="family" placeholder="Ex. Parc" value={item?.family} required />
 				<Field
 					label="Désignation"
 					name="label"

@@ -8,13 +8,14 @@
 	import { origin } from '#lib/components/origin';
 	import { actions } from '#lib/components/ui/styles';
 	import { plannedKinds } from '#lib/domain/inventory';
+	import { originLabel } from '#lib/domain/navigation';
 
 	let { data } = $props();
 	const back = $derived(origin() ?? '/inventaire/maintenances');
 </script>
 
 <PageHeader
-	back={[back, 'Retour']}
+	back={[back, origin() ? originLabel(back) : 'Maintenances']}
 	title="Planifier une maintenance"
 	description="Elle est notée au journal de chaque matériel, et rappelée 30 jours avant."
 />

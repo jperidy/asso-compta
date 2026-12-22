@@ -13,21 +13,21 @@
 </script>
 
 <PageHeader
-	title="Coûts affectés"
+	title="Coûts rattachés"
 	description="Les parts de dépenses mises sur du matériel, un ensemble, un parc ou une famille. Cela sert au suivi : les écritures comptables ne changent pas."
 >
 	<Button href={carry('/inventaire/couts')} variant="secondary">Coûts par exercice</Button>
 	{#if access.write}
-		<Button href={carry('/inventaire/affectations/nouvelle')}>Affecter une dépense</Button>
+		<Button href={carry('/inventaire/affectations/nouvelle')}>Rattacher une dépense</Button>
 	{/if}
 </PageHeader>
 
 <Card>
 	<DataTable
-		caption="Coûts affectés"
-		columns={['Dépense', 'Nature', 'Affecté à', 'Montant']}
+		caption="Coûts rattachés"
+		columns={['Dépense', 'Nature', 'Rattaché à', 'Montant']}
 		rows={data.allocations}
-		empty="Aucune dépense n’est encore affectée à du matériel."
+		empty="Aucune dépense n’est encore rattachée à du matériel."
 	>
 		{#snippet cells(row)}
 			<td class="px-3 py-2">

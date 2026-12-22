@@ -27,7 +27,7 @@
 </script>
 
 <Card
-	title="Coûts affectés"
+	title="Coûts rattachés"
 	description="Parts de dépenses mises sur ce matériel, pour le suivi : la comptabilité ne change pas."
 >
 	{#if costs.allocations.length}
@@ -40,7 +40,7 @@
 							{row.purchase?.label ?? row.transaction?.label}
 						</a>
 						<span class="text-muted block text-xs">
-							{row.category} - affecté à {kindNames[row.targetKind].toLowerCase()}
+							{row.category} - rattaché à {kindNames[row.targetKind].toLowerCase()}
 							{row.targetName}
 						</span>
 					</span>
@@ -51,12 +51,12 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="text-muted">Aucune dépense n’est affectée ici pour le moment.</p>
+		<p class="text-muted">Aucune dépense n’est rattachée ici pour le moment.</p>
 	{/if}
 	{#if access.write && target}
 		<div>
 			<Button href={carry(`/inventaire/affectations/nouvelle?cible=${target}`)} variant="secondary">
-				Affecter une dépense
+				Rattacher une dépense
 			</Button>
 		</div>
 	{/if}

@@ -9,7 +9,7 @@
 	let { data } = $props();
 </script>
 
-<PageHeader back={[`/inventaire/groupe/${data.key}`, data.name]} title="Associer du matériel" />
+<PageHeader back={[`/inventaire/groupe/${data.key}`, data.name]} title="Rattacher du matériel" />
 
 <Card>
 	<Form>
@@ -20,7 +20,7 @@
 			hint="Chaque fiche quitte son classement actuel, indiqué entre parenthèses."
 		/>
 		<div class={actions}>
-			<Button>Associer</Button>
+			<Button>Rattacher</Button>
 			<Button href="/inventaire/groupe/{data.key}" variant="secondary">Annuler</Button>
 		</div>
 	</Form>

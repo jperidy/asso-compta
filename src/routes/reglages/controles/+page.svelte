@@ -13,7 +13,7 @@
 </script>
 
 <PageHeader
-	title="Contrôle des données"
+	title="Cohérence des écritures"
 	description="Vérifie que la comptabilité est cohérente : écritures équilibrées, paiements, numérotation."
 />
 

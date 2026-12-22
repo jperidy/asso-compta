@@ -45,7 +45,7 @@
 	]);
 </script>
 
-<Field label="Nature{suffix}" name="target{index}" {options} {required} bind:value={target} />
+<Field label="Catégorie{suffix}" name="target{index}" {options} {required} bind:value={target} />
 <!-- Only asked for when no usual choice fits; always there without JavaScript -->
 {#if !mounted.current || target === 'other:'}
 	<Field

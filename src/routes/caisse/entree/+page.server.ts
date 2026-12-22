@@ -45,6 +45,6 @@ export const actions = {
 			redirectWith(cookies, '/caisse', 'Recette en espèces enregistrée.');
 		}
 		await recordPendingCash(input, 'in');
-		redirectWith(cookies, '/caisse', 'Espèces reçues enregistrées, à affecter.');
+		redirectWith(cookies, '/caisse', 'Espèces reçues enregistrées, à rattacher.');
 	})
 };

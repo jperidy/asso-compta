@@ -108,7 +108,7 @@ describe('cost allocations', () => {
 			allocations.createAllocation(
 				input({ purchaseId, categoryId: rent.id, amountCents: 1000, targetId: boat })
 			)
-		).rejects.toThrow('ne s’affecte pas');
+		).rejects.toThrow('ne se rattache pas');
 	});
 
 	it('allocates a part to one record, then the rest to a fleet spread equally and frozen', async () => {
@@ -210,7 +210,7 @@ describe('cost allocations', () => {
 					serviceEnd: ''
 				}
 			])
-		).rejects.toThrow('retirez d’abord l’affectation');
+		).rejects.toThrow('retirez d’abord le rattachement');
 	});
 
 	it('refuses a target with nothing in it', async () => {
@@ -287,7 +287,7 @@ describe('cost allocations', () => {
 			allocations.createAllocation(
 				input({ transactionId: debit.id, categoryId: rent.id, amountCents: 100, targetId: sail })
 			)
-		).rejects.toThrow('ne s’affecte pas');
+		).rejects.toThrow('ne se rattache pas');
 	});
 
 	it('never counts a part of an expense twice, yet lets one expense feed both circuits', async () => {

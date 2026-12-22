@@ -88,7 +88,7 @@ describe('authentication', () => {
 			'/inventaire/affectations/3/repartition',
 			'/inventaire/ensembles/3/modifier',
 			'/inventaire/ensembles/3/membres',
-			'/inventaire/classement/flotte/nouvelle',
+			'/inventaire/classement/parc/nouvelle',
 			'/inventaire/3/journal/9',
 			'/depenses/3/paiement',
 			'/depenses/3/ventilation',

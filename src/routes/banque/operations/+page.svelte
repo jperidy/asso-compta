@@ -12,7 +12,7 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import Pager from '#lib/components/ui/Pager.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { lineStates } from '#lib/domain/bank';
+	import { lineStateHelp, lineStates } from '#lib/domain/bank';
 	import { formatDate } from '#lib/domain/dates';
 
 	let { data } = $props();
@@ -148,6 +148,17 @@
 			value={data.search}
 		/>
 	</FilterForm>
+	<details class="my-2">
+		<summary class="cursor-pointer">Que veulent dire ces états ?</summary>
+		<dl class="mt-2 grid gap-1">
+			{#each Object.entries(lineStates) as [value, label] (value)}
+				<div>
+					<dt class="inline font-medium">{label} :</dt>
+					<dd class="inline">{lineStateHelp[value as keyof typeof lineStates]}</dd>
+				</div>
+			{/each}
+		</dl>
+	</details>
 	<p>
 		<a href="/banque/operations/export{page.url.search}" download data-sveltekit-reload>
 			Exporter ces opérations avec leur classement (CSV, {data.pages.total} lignes)

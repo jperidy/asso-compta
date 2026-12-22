@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { lineState, lineStates } from '#lib/domain/bank';
+	import { lineState, lineStateHelp, lineStates } from '#lib/domain/bank';
 	import Badge from './ui/Badge.svelte';
 
 	let { line }: { line: Parameters<typeof lineState>[0] } = $props();
@@ -14,4 +14,4 @@
 	const state = $derived(lineState(line));
 </script>
 
-<Badge tone={tones[state]} text={lineStates[state]} />
+<Badge tone={tones[state]} text={lineStates[state]} title={lineStateHelp[state]} />

@@ -37,6 +37,6 @@ export const actions = {
 			{ date: base.date, label, amountCents: base.amount, method: 'CASH' },
 			'out'
 		);
-		redirectWith(cookies, '/caisse', 'Espèces versées enregistrées, à affecter.');
+		redirectWith(cookies, '/caisse', 'Espèces versées enregistrées, à rattacher.');
 	})
 };

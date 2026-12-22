@@ -44,7 +44,7 @@
 				{#if usable && difference}
 					- écart de <Money cents={Math.abs(difference)} />, enregistré à part
 				{/if}
-				{#if line.posted}- classée sans facture : l’associer annule ce classement{/if}
+				{#if line.posted}- classée sans facture : la rapprocher annule ce classement{/if}
 				{#if line.archived && !line.posted}- reprise de l’historique{/if}
 			</span>
 		</span>
@@ -77,7 +77,7 @@
 	{@const others = choices.filter((line) => !proposed.has(line.id))}
 	<Card
 		title="Opération bancaire"
-		description="L’associer prouve que la facture a été encaissée, à la date de la banque."
+		description="Le rapprochement prouve que la facture a été encaissée, à la date de la banque."
 	>
 		{#each linked as line (line.id)}
 			<p>
@@ -88,7 +88,7 @@
 			</p>
 			<Confirm
 				action="?/unlink"
-				label="Dissocier l’opération"
+				label="Retirer le rapprochement"
 				context="du {formatDate(line.date)}, {line.label}"
 				explanation="Si le paiement venait de cette association, il est annulé et la facture redevient « à encaisser »."
 			>

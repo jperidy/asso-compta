@@ -99,7 +99,7 @@ export const actions = {
 		redirectWith(
 			cookies,
 			await afterLine(data, cameFrom(data, `/inventaire/affectations/${id}`)),
-			'Dépense affectée.'
+			'Dépense rattachée.'
 		);
 	})
 };
