@@ -2251,6 +2251,8 @@ test('invites only once e-mail is configured', async () => {
 });
 
 test('offers a password reset without revealing accounts', async () => {
+	// The slowest runners need more than the default to sign out, load the form and send it
+	test.setTimeout(90_000);
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.getByRole('banner').locator('details').last().locator('summary').click();
 	await button('Se déconnecter').click();
