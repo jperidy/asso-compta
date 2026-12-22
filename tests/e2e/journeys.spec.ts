@@ -2475,6 +2475,10 @@ test('goes back to where it started from a cash movement, and opens the closing 
 	await page.goto('/exports/cloture');
 	await expect(page).toHaveURL(/\/exports\/cloture/);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Clôturer l’exercice');
+	await expect(page.getByRole('heading', { name: 'Les étapes, dans l’ordre' })).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'Prochaine étape' })).toBeVisible();
+	await expect(page.getByRole('listitem').filter({ hasText: 'Pour mémoire' })).toHaveCount(1);
+	await accessible();
 });
 
 test('hands over an invitation link when no mail server is set up', async () => {

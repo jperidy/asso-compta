@@ -473,7 +473,8 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Clôturer',
 				steps: [
-					'« Comptabilité » > « Préparer la clôture » (administrateurs) : « Traiter » chaque point de la liste.',
+					'« Comptabilité » > « Clôture » (administrateurs) : les étapes sont dans l’ordre, de la saisie au verrouillage. Suivez « Prochaine étape » et « Traiter » chaque point.',
+					'« À faire » bloque la clôture ; « À vérifier » (régularisations, subventions) peut rester vide si l’association n’en a pas ; « Pour mémoire » rappelle les écritures diverses.',
 					'Enregistrez la validation du cabinet : date et nom.',
 					'Tapez l’exercice pour confirmer, puis « Clôturer l’exercice ».',
 					'La clôture est définitive. Une erreur découverte ensuite se corrige dans l’exercice suivant.'

@@ -60,6 +60,28 @@ describe('closing a fiscal year', () => {
 		await expect(closeFiscalYear(id, 'oui')).rejects.toThrow('Tapez « 2025 »');
 	});
 
+	it('lists the steps in the order a year is closed, and only the required ones block', async () => {
+		const { id } = await year();
+		const items = await closingChecklist(id);
+		expect(items.map((item) => item.id)).toEqual([
+			'drafts',
+			'bank',
+			'cash',
+			'cutoff',
+			'depreciation',
+			'interest',
+			'grants',
+			'manual',
+			'review',
+			'lock'
+		]);
+		expect(items.filter((item) => item.kind === 'advisory').map((item) => item.id)).toEqual([
+			'cutoff',
+			'grants'
+		]);
+		expect(items.find((item) => item.id === 'manual')?.kind).toBe('info');
+	});
+
 	it('waits for the accountant to approve the year', async () => {
 		const { id } = await year();
 		await expect(closeFiscalYear(id, '2025')).rejects.toThrow(/cabinet a validé/);

@@ -34,3 +34,37 @@ describe('categories offered on a quote or an invoice', () => {
 		expect(documentCategories(categories, 4).map((c) => c.id)).toEqual([1, 2, 4]);
 	});
 });
+
+describe('closing steps', () => {
+	const item = (id: string, ok: boolean, kind?: 'required' | 'advisory' | 'info') => ({
+		id,
+		label: id,
+		ok,
+		detail: '',
+		href: '/',
+		kind
+	});
+
+	it('only required steps block the closing', async () => {
+		const { blocking } = await import('#lib/domain/closing');
+		const items = [
+			item('a', true),
+			item('b', false, 'advisory'),
+			item('c', false, 'info'),
+			item('d', false)
+		];
+		expect(blocking(items).map((i) => i.id)).toEqual(['d']);
+	});
+
+	it('points to the first step not done, skipping reminders', async () => {
+		const { nextStep } = await import('#lib/domain/closing');
+		const items = [
+			item('a', true),
+			item('m', false, 'info'),
+			item('b', false, 'advisory'),
+			item('c', false)
+		];
+		expect(nextStep(items)?.id).toBe('b');
+		expect(nextStep([item('a', true), item('m', true, 'info')])).toBeUndefined();
+	});
+});

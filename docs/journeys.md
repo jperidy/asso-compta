@@ -258,7 +258,7 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Contrôles de la caisse** (Caisse > Contrôles) : entrées et sorties sans explication, versements ou retraits à retrouver en banque, écarts de comptage non expliqués. Au-delà du délai réglé dans Réglages > Caisse (10 jours par défaut), un mouvement est « en retard » et le accueil le signale.
 
-- **Clôture de l’exercice** (Comptabilité > Préparer la clôture, administrateur) : liste de contrôle (mois verrouillés, aucun brouillon, banque et caisse traitées), puis confirmation en tapant l’exercice. La clôture est définitive ; le report à nouveau est passé au premier jour de l’exercice suivant (résultat en 120 ou 129). Une erreur découverte plus tard se corrige par une écriture à cette date, avec la mention de la date d’origine.
+- **Clôture de l’exercice** (Comptabilité > Préparer la clôture, administrateur) : liste d'étapes dans l'ordre de la clôture (brouillons, banque, caisse, régularisations*, amortissements, intérêts courus, subventions*, écritures diverses (rappel), validation du cabinet, verrouillage ; * = « à vérifier », ne bloque pas) avec une « Prochaine étape » en tête, puis confirmation en tapant l’exercice. La clôture est définitive ; le report à nouveau est passé au premier jour de l’exercice suivant (résultat en 120 ou 129). Une erreur découverte plus tard se corrige par une écriture à cette date, avec la mention de la date d’origine.
 
 - **Solder une convention** (fiche de la convention > Solder) : date de solde et date du compte rendu remis ; les rappels s’arrêtent, la convention peut être rouverte. La valeur des contributions en nature (locaux, matériel) s’indique à titre d’estimation dans la fiche.
 
