@@ -11,9 +11,10 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { browser } from '$app/env';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 
 	let { data } = $props();
-	let paid = $state((page.form?.values?.paid as string) ?? '');
+	let paid = $state((page.form?.values?.paid as string) ?? untrack(() => data.usualPaid));
 </script>
 
 <PageHeader back={['/depenses', 'Dépenses']} title="Ajouter une dépense" />
@@ -43,6 +44,11 @@
 			axis={data.axis}
 			prefill={data.draft ?? undefined}
 			purchase={data.copy ?? undefined}
+			onwho={(who) => {
+				untrack(() => {
+					if (who === 'claimant' && paid !== 'no') paid = 'yes';
+				});
+			}}
 		/>
 	</Card>
 	<Card title="3. Le paiement">

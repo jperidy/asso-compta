@@ -205,6 +205,7 @@ export const manual: ManualChapter[] = [
 					'Le jour du paiement, ouvrez la dépense : « Enregistrer le paiement ».',
 					'Indiquez le montant (un paiement partiel est possible), la date et le moyen.',
 					'Quand le relevé arrive, l’opération de la banque se rapproche de ce paiement (« Rapprocher avec la banque » sur la dépense).',
+					'« Est-elle déjà payée ? » est présélectionné « Oui » pour une note de frais, et selon vos dernières saisies ; changez-le si besoin.',
 					'Plusieurs factures d’affilée : « Enregistrer et en ajouter une autre » garde la page prête pour la suivante ; « Dupliquer » repart d’une dépense semblable.'
 				],
 				link: { href: '/depenses', label: 'Voir les dépenses' }

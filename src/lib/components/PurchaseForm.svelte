@@ -11,6 +11,8 @@
 		contacts: { id: number; name: string; defaultCategoryId: number | null }[];
 		categories: Suggestible[];
 		split?: boolean;
+		/** Told when the person switches between a supplier's invoice and an expense claim */
+		onwho?: (who: 'supplier' | 'claimant') => void;
 		prefill?: { label: string; amountCents: number };
 		axis?: { label: string; values: { id: number; name: string }[] } | null;
 		purchase?: {
@@ -27,7 +29,7 @@
 		};
 	}
 
-	let { contacts, categories, axis, split = false, prefill, purchase }: Props = $props();
+	let { contacts, categories, axis, split = false, prefill, purchase, onwho }: Props = $props();
 
 	// The form is seeded once from the record being edited, then owned by the user
 	// svelte-ignore state_referenced_locally
@@ -35,6 +37,7 @@
 	// svelte-ignore state_referenced_locally
 	const seed = prefill;
 	let who = $state<'supplier' | 'claimant'>(initial?.claimantName ? 'claimant' : 'supplier');
+	$effect(() => onwho?.(who));
 	let contactId = $state<string | number>(initial?.contactId ?? '');
 	let categoryId = $state<string | number>(initial?.categoryId ?? '');
 	let amount = $state(

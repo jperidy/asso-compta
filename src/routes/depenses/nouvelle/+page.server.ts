@@ -19,6 +19,7 @@ import { createPurchase, findDuplicate } from '#lib/server/services/purchases';
 import { completeDraft, createDraft, deleteDraft, getDraft } from '#lib/server/services/drafts';
 import { db } from '#lib/server/db';
 import { today } from '#lib/domain/dates';
+import { usualPaid } from '#lib/domain/payments';
 
 const optionalAmount = z
 	.string()
@@ -45,7 +46,18 @@ export const load = async ({ url }) => {
 				needsReview: false
 			}
 		: null;
-	return { ...(await purchaseOptions()), draft, copy };
+	const recent = await db().purchase.findMany({
+		where: { cancelledAt: null },
+		select: { paymentDate: true },
+		orderBy: { id: 'desc' },
+		take: 20
+	});
+	return {
+		...(await purchaseOptions()),
+		draft,
+		copy,
+		usualPaid: usualPaid(recent.map((purchase) => purchase.paymentDate !== null))
+	};
 };
 
 export const actions = {

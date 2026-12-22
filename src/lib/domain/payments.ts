@@ -1,4 +1,12 @@
 /** What was paid of a document, in the sign of the document (an expense or an invoice: positive) */
+/** Whether new expenses are usually entered already paid: only said once there is enough history to tell */
+export function usualPaid(recentWerePaid: boolean[], minimum = 5): 'yes' | 'no' | '' {
+	if (recentWerePaid.length < minimum) return '';
+	const paid = recentWerePaid.filter(Boolean).length;
+	if (paid * 2 === recentWerePaid.length) return '';
+	return paid * 2 > recentWerePaid.length ? 'yes' : 'no';
+}
+
 export const paidOf = (payments: { amountCents: number }[]) =>
 	payments.reduce((sum, payment) => sum + payment.amountCents, 0);
 

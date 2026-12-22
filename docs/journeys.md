@@ -286,6 +286,11 @@ avant le début et 60 jours après la fin de la convention.
 
 Tout formulaire du composant `Form` compare son contenu à celui de l'ouverture (`components/unsaved.ts`). Si la personne a saisi quelque chose et le quitte sans enregistrer, une boîte de dialogue demande « Rester sur la page » ou « Quitter sans enregistrer » (lien interne, retour arrière), et le navigateur pose sa propre question en cas de rechargement, de fermeture de l'onglet ou de changement de site. Retaper l'ancienne valeur annule l'alerte ; un refus du serveur garde la saisie, donc l'alerte. Un champ rempli par le code sans événement de saisie (ligne ajoutée par un bouton) ne déclenche l'alerte qu'à la saisie suivante. Les formulaires de recherche et de filtre (GET) n'ont rien à perdre et ne la déclenchent pas.
 
+## Valeurs proposées à la saisie
+
+- Dépense : « Est-elle déjà payée ? » est présélectionné « Oui » pour une note de frais (la personne a avancé l'argent), et selon la majorité des 20 dernières dépenses (au moins 5, pas d'égalité). Un choix explicite de la personne n'est jamais écrasé.
+- Devis et facture : « Type de recette » ne propose que les ventes (comptes 70x : prestations, marchandises, produits annexes) ; un document existant garde sa catégorie. « Valable jusqu'au » / « À régler avant le » indique la date qui sera retenue si le champ reste vide.
+
 ## Brouillons de dépenses
 
 Une pièce reçue sans toutes les informations se garde de côté : sur « Nouvelle dépense », le bouton « Garder en brouillon » enregistre l'objet, le fournisseur saisi, le montant et les fichiers, sans rien comptabiliser. La liste « Dépenses à compléter » (bouton « À compléter » sur les dépenses) propose « Compléter », qui rouvre le formulaire prérempli ; à l'enregistrement, les fichiers suivent la dépense et le brouillon disparaît. Un brouillon se supprime depuis le formulaire repris.

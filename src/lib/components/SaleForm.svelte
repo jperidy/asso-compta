@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { today } from '#lib/domain/dates';
+	import { addDays, formatDate, isIsoDate, today } from '#lib/domain/dates';
 	import { formatEuros, parseHundredths, toDecimalString } from '#lib/domain/money';
-	import { totals } from '#lib/domain/sales';
+	import { documentCategories, totals } from '#lib/domain/sales';
 	import AddressInput from './AddressInput.svelte';
 	import ContactFields from './ContactFields.svelte';
 	import SaleLines, { blankLine } from './SaleLines.svelte';
@@ -14,7 +14,7 @@
 		/** A quote is priced in steps of its own: here only who it is for and what it covers */
 		scope?: 'full' | 'details';
 		contacts: ({ id: number } & Recipient)[];
-		categories: { id: number; label: string }[];
+		categories: { id: number; label: string; accountCode?: string }[];
 		issuer: Issuer;
 		axis?: { label: string; values: { id: number; name: string }[] } | null;
 		sale?: {
@@ -69,9 +69,20 @@
 	);
 	const sum = $derived(totals(amounts, parseHundredths(discount) ?? 0));
 
+	const choices = $derived(documentCategories(categories, initial?.categoryId));
+
 	let fields = $state<HTMLElement>();
 	let values = $state.raw<Record<string, string>>({});
 	let client = $state.raw<Recipient>({ name: '' });
+
+	const calculated = $derived(
+		isIsoDate(values.issueDate ?? '')
+			? addDays(
+					values.issueDate!,
+					kind === 'QUOTE' ? issuer.quoteValidityDays : issuer.paymentDelayDays
+				)
+			: ''
+	);
 
 	function read() {
 		const controls = [...(fields?.querySelectorAll<HTMLInputElement>('[name]') ?? [])];
@@ -98,8 +109,8 @@
 				<Field
 					label="Type de recette"
 					name="categoryId"
-					options={categories.map((c): [number, string] => [c.id, c.label])}
-					value={sale?.categoryId ?? categories.find((c) => c.label.startsWith('Prestations'))?.id}
+					options={choices.map((c): [number, string] => [c.id, c.label])}
+					value={sale?.categoryId ?? choices.find((c) => c.label.startsWith('Prestations'))?.id}
 				/>
 				<Field
 					label="Date du document"
@@ -112,7 +123,9 @@
 					label={kind === 'QUOTE' ? 'Valable jusqu’au' : 'À régler avant le'}
 					name="dueDate"
 					type="date"
-					hint="Facultatif : calculé automatiquement"
+					hint={calculated
+						? `Facultatif. Sans date, ce sera le ${formatDate(calculated)}.`
+						: 'Facultatif : calculé d’après la date du document.'}
 					value={sale?.dueDate}
 				/>
 				<AddressInput

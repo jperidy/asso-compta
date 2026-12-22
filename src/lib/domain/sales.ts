@@ -10,6 +10,16 @@ export interface SaleLine {
 export const lineTotal = (line: SaleLine) =>
 	Math.round((line.quantityHundredths * line.unitPriceCents) / 100);
 
+/** What a quote or an invoice can be for: sales of services, of goods and side products (accounts 70x) */
+export function documentCategories<T extends { id: number; accountCode?: string }>(
+	categories: T[],
+	keep?: number
+) {
+	return categories.filter(
+		(category) => category.id === keep || (category.accountCode ?? '70').startsWith('70')
+	);
+}
+
 export function totals(lines: SaleLine[], discountBasisPoints: number) {
 	const subtotalCents = lines.reduce((sum, line) => sum + lineTotal(line), 0);
 	const discountCents = Math.round((subtotalCents * discountBasisPoints) / 10000);

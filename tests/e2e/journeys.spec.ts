@@ -1798,6 +1798,16 @@ test('enters several membership fees and income in a row, keeping the date and t
 	await expect(field('Libellé')).toHaveValue('');
 });
 
+test('presents an expense claim as already paid, and keeps the choice of the person', async () => {
+	await page.goto('/depenses/nouvelle');
+	await field(/^Une note de frais/).check();
+	await expect(field('Oui, elle est payée')).toBeChecked();
+	await field('Non, elle reste à payer').check();
+	await field(/^Une facture d’un fournisseur/).check();
+	await field(/^Une note de frais/).check();
+	await expect(field('Non, elle reste à payer')).toBeChecked();
+});
+
 test('sells at the counter once the module is enabled', async () => {
 	const off = await page.goto('/comptoir');
 	expect(off?.status()).toBe(404);
