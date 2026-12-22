@@ -12,7 +12,7 @@
 </script>
 
 <PageHeader
-	back={['/caisse', 'Caisse']}
+	back={['/caisse', 'Espèces et chèques']}
 	title="Compter la caisse"
 	description="Saisissez ce que vous avez réellement en main. Si le montant diffère du calcul, l’écart est enregistré et vous pourrez l’expliquer."
 />

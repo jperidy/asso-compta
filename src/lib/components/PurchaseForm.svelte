@@ -2,6 +2,7 @@
 	import type { Suggestible } from '#lib/domain/assistant';
 	import { today } from '#lib/domain/dates';
 	import { toDecimalString } from '#lib/domain/money';
+	import { browser } from '$app/env';
 	import CategoryPicker from './CategoryPicker.svelte';
 	import ContactFields from './ContactFields.svelte';
 	import Field from './ui/Field.svelte';
@@ -33,6 +34,7 @@
 	const initial = purchase;
 	// svelte-ignore state_referenced_locally
 	const seed = prefill;
+	let who = $state<'supplier' | 'claimant'>(initial?.claimantName ? 'claimant' : 'supplier');
 	let contactId = $state<string | number>(initial?.contactId ?? '');
 	let categoryId = $state<string | number>(initial?.categoryId ?? '');
 	let amount = $state(
@@ -49,13 +51,27 @@
 	});
 </script>
 
-<ContactFields {contacts} noun="Fournisseur" bind:value={contactId} />
-<Field
-	label="Note de frais : personne à rembourser"
-	name="claimantName"
-	hint="Laisser vide pour une facture d’un fournisseur"
-	value={purchase?.claimantName}
-/>
+<fieldset class="flex flex-col gap-2">
+	<legend class="font-medium">De quoi s’agit-il ?</legend>
+	<label class="flex gap-2">
+		<input type="radio" name="who" value="supplier" bind:group={who} /> Une facture d’un fournisseur
+	</label>
+	<label class="flex gap-2">
+		<input type="radio" name="who" value="claimant" bind:group={who} /> Une note de frais : une personne
+		à rembourser
+	</label>
+</fieldset>
+{#if !browser || who === 'supplier'}
+	<ContactFields {contacts} noun="Fournisseur" bind:value={contactId} />
+{/if}
+{#if !browser || who === 'claimant'}
+	<Field
+		label="Personne à rembourser"
+		name="claimantName"
+		hint="Laisser vide pour une facture d’un fournisseur"
+		value={purchase?.claimantName}
+	/>
+{/if}
 <Field
 	label="Objet de la dépense"
 	name="label"

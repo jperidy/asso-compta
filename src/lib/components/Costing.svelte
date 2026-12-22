@@ -113,7 +113,7 @@
 		label="Jours de matériel"
 		name="equipmentDays"
 		format="decimal"
-		hint="Usure de la flotte et du matériel"
+		hint="Usure du matériel et des bateaux"
 		bind:value={equipmentDays}
 	/>
 </div>

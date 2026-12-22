@@ -47,6 +47,11 @@ const field = (name: string | RegExp, options?: { exact?: boolean }) =>
 
 // Long lists are searched: type, then pick
 async function choose(name: string | RegExp, option: string) {
+	await page.waitForLoadState('networkidle');
+	if ((await field(name).evaluate((node) => node.tagName)) === 'SELECT') {
+		await field(name).selectOption({ label: option });
+		return;
+	}
 	await field(name).fill(option);
 	await page.getByRole('option', { name: option, exact: true }).click();
 }
@@ -253,11 +258,6 @@ test('turns a quote into a paid invoice', async () => {
 	await accessible();
 	await button('Continuer').click();
 
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Estimons vos coûts');
-	await accessible();
-	await field(/^Carburant \(/).fill('500');
-	await button('Enregistrer et continuer').click();
-
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posons les produits');
 	await accessible();
 	await button('Ajouter un produit du catalogue').click();
@@ -270,6 +270,11 @@ test('turns a quote into a paid invoice', async () => {
 	await expect(page.getByText('Total 240,00').first()).toBeVisible();
 	await field('Prix unitaire (€)').first().fill('22');
 	await expect(page.getByText('Total 220,00').first()).toBeVisible();
+	await button('Enregistrer et continuer').click();
+
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Estimons vos coûts');
+	await accessible();
+	await field(/^Carburant \(/).fill('500');
 	await button('Enregistrer et continuer').click();
 
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contrôlons le prix');
@@ -764,7 +769,7 @@ test('takes over a past year, groups sales and compares the treasury years', asy
 	await plain.context().close();
 	await page.goto('/budget?annee=2027');
 
-	await page.getByRole('link', { name: 'Trésorerie', exact: true }).first().click();
+	await page.getByRole('link', { name: 'Trésorerie prévue', exact: true }).first().click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Trésorerie');
 	const table = page.getByRole('table', { name: /Solde des comptes en fin de mois/ });
 	await page.getByText('Voir les soldes en tableau').click();
@@ -1194,21 +1199,21 @@ test('pays an expense in two parts from the bank', async () => {
 
 	await page.goto(`${record}/banque`);
 	await accessible();
-	await button(/^Associer en paiement partiel l’opération du .*CARTE CHANTIER NAVAL/).click();
+	await button(/^Rapprocher en paiement partiel l’opération du .*CARTE CHANTIER NAVAL/).click();
 	await expect(page.getByText('Payée en partie')).toBeVisible();
 	await expect(page.getByText(/il reste 60,00/)).toBeVisible();
 	await accessible();
 
 	await page.goto(`${record}/banque`);
 	await expect(page.getByText(/Reste à rapprocher/)).toBeVisible();
-	await button(/^Associer l’opération du .*VIR CHANTIER NAVAL/).click();
+	await button(/^Rapprocher l’opération du .*VIR CHANTIER NAVAL/).click();
 	await expect(page.getByText(/^Payée le/)).toBeVisible();
 	await accessible();
 });
 
 test('keeps a cash book and counts the cash', async () => {
 	await page.goto('/caisse');
-	await expect(page.getByRole('heading', { level: 1, name: 'Caisse' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Espèces et chèques' })).toBeVisible();
 	await accessible();
 	await page.getByRole('link', { name: 'Espèces reçues' }).click();
 	await page.getByRole('radio', { name: /Je ne sais pas encore/ }).check();
@@ -1503,7 +1508,7 @@ test('splits a bill over several categories with an analysis axis', async () => 
 	await field('Non, elle reste à payer').check();
 	await button('Enregistrer la dépense').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
-	await page.getByRole('link', { name: 'Répartir' }).click();
+	await page.getByRole('link', { name: 'Découper', exact: true }).click();
 	await accessible();
 	await field('Montant (€)').first().fill('60');
 	await field('Libellé').nth(1).fill('Peinture');
@@ -1567,7 +1572,8 @@ test('shows what stands in the way of closing the year', async () => {
 
 test('lets a volunteer waive an expense claim as a gift', async () => {
 	await page.goto('/depenses/nouvelle');
-	await field(/^Note de frais : personne à rembourser/).fill('Camille Test');
+	await field(/Une note de frais/).check();
+	await field(/^Personne à rembourser/).fill('Camille Test');
 	await field(/^Objet de la dépense/).fill('Colle et pinceaux');
 	await field(/^Montant total/).fill('25');
 	await choose(/^Catégorie\s\(obligatoire\)/, 'Carburant');
@@ -1756,8 +1762,8 @@ test('keeps the tax receipt of a gift', async () => {
 
 test('records a membership fee for a new member', async () => {
 	await page.goto('/operations/cotisations/nouvelle');
-	await page.getByText('Ajouter un nouveau adhérent').click();
-	await field(/^Nom du nouveau adhérent/).fill('Lou Adhérent');
+	await page.getByText('Ajouter un nouvel adhérent').click();
+	await field(/^Nom du nouvel adhérent/).fill('Lou Adhérent');
 	await field('Montant (€)').fill('25');
 	await field('Moyen de paiement').selectOption({ label: 'Virement' });
 	await button('Enregistrer la cotisation').click();
@@ -1769,8 +1775,10 @@ test('records a membership fee for a new member', async () => {
 test('sells at the counter once the module is enabled', async () => {
 	const off = await page.goto('/comptoir');
 	expect(off?.status()).toBe(404);
+	// A disabled part is explained and leads somewhere, not to a bare code
+	await expect(page.getByRole('link', { name: 'Revenir à l’accueil' })).toBeVisible();
 	await page.goto('/reglages/modules');
-	await field('Caisse enregistreuse').check();
+	await field('Vente au comptoir').check();
 	await button('Enregistrer').click();
 	await expect(page.getByRole('status')).toContainText('enregistr');
 	await page.goto('/comptoir');
@@ -1811,6 +1819,8 @@ test('sells at the counter once the module is enabled', async () => {
 	await field('Ajouter un : Initiation voile').click();
 	await field('Ajouter un : Initiation voile').click();
 	await expect(page.getByRole('status').filter({ hasText: 'Total' })).toContainText('48');
+	await expect(page.getByLabel('Chèque vacances', { exact: true })).toBeVisible();
+	await expect(page.getByLabel('Autre', { exact: true })).toBeVisible();
 	await page.getByLabel('Espèces', { exact: true }).check();
 	await page.getByLabel(/^Espèces reçues/).fill('50');
 	await expect(page.getByRole('status').filter({ hasText: 'Monnaie' })).toContainText('2,00');
@@ -2238,7 +2248,7 @@ test('shows the lines of a split invoice when creating a value from it', async (
 	await page.getByRole('link', { name: 'Reprendre le montant des immobilisations' }).click();
 	await expect(field(/^Montant \(€\)/)).toHaveValue('60,00');
 	// A park can be ticked at once from a searchable list
-	await field(/^Cocher d’un coup/).selectOption('Flotte : Flotte école');
+	await field(/^Cocher d’un coup/).selectOption('Parc : Flotte école');
 	await expect(
 		page
 			.getByRole('group', { name: /^Équipements concernés/ })
@@ -2312,6 +2322,83 @@ test('filters the lists with a hint in the search boxes', async () => {
 	}
 });
 
+test('confirms what is created and lets several expenses be entered in a row', async () => {
+	await page.goto('/depenses/nouvelle');
+	await choose(/^Fournisseur/, 'Station du port');
+	await field(/^Objet de la dépense/).fill('Essence de la série');
+	await field(/^Montant total/).fill('12');
+	await field('Non, elle reste à payer').check();
+	await button('Enregistrer et en ajouter une autre').click();
+	await expect(page.getByRole('status').first()).toContainText('enregistrée');
+	await expect(page).toHaveURL(/\/depenses\/nouvelle$/);
+	await expect(field(/^Objet de la dépense/)).toHaveValue('');
+
+	await choose(/^Fournisseur/, 'Station du port');
+	await field(/^Objet de la dépense/).fill('Seconde de la série');
+	await field(/^Montant total/).fill('8');
+	await field('Non, elle reste à payer').check();
+	await button('Enregistrer la dépense').click();
+	await expect(page.getByRole('status').first()).toContainText('enregistrée');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+
+	// The same expense again: who, what and how much are kept, the invoice number is not
+	await page.getByRole('link', { name: 'Dupliquer' }).click();
+	await expect(field(/^Objet de la dépense/)).toHaveValue('Seconde de la série');
+	await expect(field(/^Numéro de la facture/)).toHaveValue('');
+	await accessible();
+});
+
+test('says what a new contact is close to, and enters several in a row', async () => {
+	await page.goto('/contacts/nouveau');
+	await field(/Nom/).fill('Lucie Serie');
+	await button('Enregistrer et en ajouter un autre').click();
+	await expect(page.getByRole('status').first()).toContainText('Lucie Serie');
+	await expect(field(/Nom/)).toHaveValue('');
+	await page.waitForLoadState('networkidle');
+	await field(/Nom/).fill('SERIE Lucie');
+	await button('Enregistrer', { exact: true }).click();
+	await expect(
+		page.getByRole('status').filter({ hasText: 'existe déjà, écrit autrement' })
+	).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('SERIE Lucie');
+});
+
+test('asks for a first line before a draft can be validated, and duplicates a document', async () => {
+	await page.goto('/ventes/nouveau?type=devis');
+	await choose(/^Client/, 'École des Mouettes');
+	await field(/^Objet\s\(obligatoire\)/).fill('Devis à dupliquer');
+	await button('Continuer').click();
+	await expect(page.getByRole('status').first()).toContainText('Brouillon de devis créé');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posons les produits');
+	await page.goto(page.url().replace('/preparer/produits', ''));
+	await expect(button('Valider et numéroter')).toHaveCount(0);
+	await expect(page.getByText('Ajoutez au moins une ligne')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Ajouter des produits' })).toBeVisible();
+	await button('Dupliquer').click();
+	await expect(page.getByRole('status').first()).toContainText('Brouillon créé à partir');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('brouillon');
+	await accessible();
+});
+
+test('goes back to where it started from a cash movement, and opens the closing without a year', async () => {
+	await page.goto('/operations/mouvement');
+	await expect(page.getByRole('link', { name: 'Annuler' })).toHaveAttribute('href', '/caisse');
+	await page.goto('/exports/cloture');
+	await expect(page).toHaveURL(/\/exports\/cloture/);
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Clôturer l’exercice');
+});
+
+test('hands over an invitation link when no mail server is set up', async () => {
+	await page.goto('/reglages/utilisateurs/inviter');
+	await field(/^Nom/).fill('Camille Lien');
+	await field(/^Adresse e-mail/).fill('camille.lien@example.org');
+	await button('Créer le compte et obtenir le lien').click();
+	await expect(page.getByRole('textbox', { name: 'Lien d’invitation' })).toHaveValue(
+		/\/mot-de-passe\/\w+/
+	);
+	await accessible();
+});
+
 test('invites only once e-mail is configured', async () => {
 	await page.goto('/reglages/utilisateurs/inviter');
 	await expect(page.getByText('n’est pas encore configuré')).toBeVisible();
@@ -2324,9 +2411,9 @@ test('invites only once e-mail is configured', async () => {
 	await page.goto('/reglages/utilisateurs');
 	await page.getByRole('link', { name: 'Inviter une personne' }).click();
 	await expect(button('Envoyer l’invitation')).toBeVisible();
-	await expect(page.getByLabel('Caisse', { exact: true })).toHaveValue('none');
+	await expect(page.getByLabel('Vente au comptoir', { exact: true })).toHaveValue('none');
 	await page.getByRole('checkbox', { name: /Accueil/ }).check();
-	await expect(page.getByLabel('Caisse', { exact: true })).toHaveValue('limited');
+	await expect(page.getByLabel('Vente au comptoir', { exact: true })).toHaveValue('limited');
 	await accessible();
 });
 

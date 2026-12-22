@@ -4,7 +4,14 @@ import type { PaymentMethod } from '../generated/prisma/client';
 import { sellAtCounter } from './sales';
 
 const walkIn = 'Client de passage';
-export const counterMethods = ['CASH', 'CARD', 'CHEQUE', 'TRANSFER'] as const;
+export const counterMethods = [
+	'CASH',
+	'CARD',
+	'CHEQUE',
+	'HOLIDAY_VOUCHER',
+	'TRANSFER',
+	'OTHER'
+] as const;
 
 async function customer(contactId: number | null) {
 	if (contactId) return contactId;
@@ -28,7 +35,7 @@ export interface CounterInput {
 
 export async function counterSale(input: CounterInput) {
 	if (!counterMethods.includes(input.method as (typeof counterMethods)[number])) {
-		throw new BusinessError('Choisissez espèces, carte, chèque ou virement.');
+		throw new BusinessError('Choisissez un moyen de paiement.');
 	}
 	const wanted = input.items.filter((item) => item.quantity > 0);
 	const products = await db().product.findMany({

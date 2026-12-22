@@ -42,6 +42,7 @@
 			categories={data.categories}
 			axis={data.axis}
 			prefill={data.draft ?? undefined}
+			purchase={data.copy ?? undefined}
 		/>
 	</Card>
 	<Card title="3. Le paiement">
@@ -59,7 +60,12 @@
 		</div>
 	</Card>
 	<div class={actions}>
-		{#if access.write}<Button>Enregistrer la dépense</Button>{/if}
+		{#if access.write}
+			<Button>Enregistrer la dépense</Button>
+			<Button variant="secondary" name="again" value="1">
+				Enregistrer et en ajouter une autre
+			</Button>
+		{/if}
 		<Button variant={access.write ? 'secondary' : 'primary'} formaction="?/draft" formnovalidate>
 			{access.write ? 'Garder en brouillon' : 'Proposer la dépense'}
 		</Button>

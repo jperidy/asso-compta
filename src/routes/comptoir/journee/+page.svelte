@@ -6,14 +6,14 @@
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { paymentMethods } from '#lib/domain/labels';
+	import { invoiceMethods } from '#lib/domain/labels';
 
 	let { data } = $props();
 	const summary = $derived(data.summary);
 </script>
 
 <PageHeader
-	back={['/comptoir', 'Caisse enregistreuse']}
+	back={['/comptoir', 'Vente au comptoir']}
 	title="Clôturer la journée"
 	description="Les ventes du jour par moyen de paiement. Les espèces attendues se comparent à celles que l’on compte."
 />
@@ -32,7 +32,7 @@
 		empty="Aucune vente ce jour."
 	>
 		{#snippet cells(row)}
-			<td>{paymentMethods[row.method as keyof typeof paymentMethods] ?? row.method}</td>
+			<td>{invoiceMethods[row.method as keyof typeof invoiceMethods] ?? row.method}</td>
 			<td class="text-right"><Money cents={row.cents} /></td>
 		{/snippet}
 	</DataTable>

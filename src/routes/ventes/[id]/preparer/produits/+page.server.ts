@@ -31,10 +31,13 @@ export const load = async ({ params, locals }) => {
 };
 
 export const actions = {
-	next: action(async (data, { params }) => {
+	next: action(async (data, { params, locals }) => {
 		await draftQuote(params.id);
 		await setDraftLines(Number(params.id), readLines(data));
-		redirect(303, `/ventes/${params.id}/preparer/prix`);
+		redirect(
+			303,
+			`/ventes/${params.id}/preparer/${canEstimateCosts(locals.user) ? 'couts' : 'prix'}`
+		);
 	}),
 	save: action(async (data, { params }) => {
 		await draftQuote(params.id);

@@ -224,7 +224,7 @@ Le parcours vaut pour les bénévoles comme pour les salariés qui avancent des 
 9. Retrouver : « Non réglées », « Partiellement réglées », « Réglées sans mouvement retrouvé » (annoncées
    par l'outil externe, jamais vues en banque ni en caisse).
 
-### 6.1 bis Ventes au comptoir : module « Caisse enregistreuse » (buvette, glaces, boissons)
+### 6.1 bis Ventes au comptoir : module « Vente au comptoir » (buvette ; ex-« Caisse enregistreuse », glaces, boissons)
 
 Prévu pour l'an prochain, module facultatif. Un récapitulatif quotidien ne suffit pas : chaque vente a sa
 facture (ou son ticket numéroté). C'est l'unique exception à la chaîne devis > facture > règlement, parce que

@@ -72,7 +72,17 @@
 			</p>
 		</div>
 		<div class="border-primary shadow-card rounded-2xl border-2 bg-white p-4">
-			<p class="text-muted">{data.current ? 'Atterrissage au 31/12' : 'Résultat de l’année'}</p>
+			<p class="text-muted">
+				{#if data.current}
+					<abbr
+						title="Là où l’année devrait finir d’après ce qui est comptabilisé et ce qui reste prévu"
+					>
+						Atterrissage
+					</abbr> au 31/12
+				{:else}
+					Résultat de l’année
+				{/if}
+			</p>
 			<p class="text-2xl font-bold"><Money cents={data.forecastCents} /></p>
 			{#if gap !== null}
 				<p class={gap < 0 ? 'text-red-800' : 'text-green-800'}>
@@ -101,7 +111,13 @@
 			<li>
 				<strong>Résultat :</strong>
 				{resultWord(data.forecastCents)}
-				{word} de <Money cents={Math.abs(data.forecastCents)} />, avec un EBE de
+				{word} de <Money cents={Math.abs(data.forecastCents)} />, avec un
+				<abbr
+					title="Excédent brut d’exploitation : ce que l’activité dégage une fois payés salaires, achats et frais"
+				>
+					EBE
+				</abbr>
+				de
 				<Money cents={ebe} />.
 			</li>
 		</ul>

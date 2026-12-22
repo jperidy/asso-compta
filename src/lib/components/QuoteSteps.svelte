@@ -11,8 +11,8 @@
 
 	const steps = $derived(
 		[
-			...(costing ? [['couts', 'Estimons vos coûts', done.couts] as const] : []),
 			['produits', 'Posons les produits', done.produits] as const,
+			...(costing ? [['couts', 'Estimons vos coûts', done.couts] as const] : []),
 			['prix', 'Contrôlons le prix', false] as const
 		].map(([key, label, finished], index) => ({ key, label, finished, number: index + 1 }))
 	);

@@ -24,7 +24,7 @@ describe('manual entry lines', () => {
 		['no amount', [row('486'), row('616', 0, 800)], 'Ligne 1'],
 		['no account', [row('', 800), row('616', 0, 800)], 'indiquez le compte'],
 		['a negative amount', [row('486', -1), row('616', 0, -1)], 'négatif'],
-		['the cash account', [row('53', 800), row('616', 0, 800)], 'page Caisse'],
+		['the cash account', [row('53', 800), row('616', 0, 800)], 'page Espèces et chèques'],
 		['the bank account', [row('512101', 800), row('616', 0, 800)], 'page Banque']
 	])('refuses %s', (_name, rows, message) => {
 		expect(() => manualLines(rows, [])).toThrow(message);

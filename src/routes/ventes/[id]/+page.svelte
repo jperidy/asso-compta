@@ -20,6 +20,13 @@
 	import { remainingOf } from '#lib/domain/payments';
 	import { formatQuantity, lineTotal } from '#lib/domain/sales';
 
+	const linkedKinds: Record<string, string> = {
+		INVOICE: 'Facture liée',
+		QUOTE: 'Devis lié',
+		CREDIT_NOTE: 'Avoir lié',
+		ORDER: 'Commande liée'
+	};
+
 	let { data } = $props();
 	const sale = $derived(data.sale);
 	const leftToPay = $derived(remainingOf(sale.totalCents, sale.invoicePayments));
@@ -35,6 +42,11 @@
 		: [`/ventes?type=${sale.kind === 'QUOTE' ? 'devis' : 'factures'}`, 'Liste']}
 	title="{documentKinds[sale.kind]} {sale.number ?? sale.externalRef ?? '(brouillon)'}"
 >
+	{#if !external && write && sale.kind !== 'CREDIT_NOTE'}
+		<Form action="?/duplicate" class="contents">
+			<Button variant="secondary">Dupliquer</Button>
+		</Form>
+	{/if}
 	{#if !external}
 		<Button href="/ventes/{sale.id}/pdf" variant="secondary" download>
 			{draft ? 'Aperçu PDF' : 'Télécharger le PDF'}
@@ -81,7 +93,7 @@
 	{/if}
 	{#each sale.derived as child (child.id)}
 		<p>
-			{documentKinds[child.kind]} lié :
+			{linkedKinds[child.kind] ?? documentKinds[child.kind]} :
 			<a href="/ventes/{child.id}">{child.number ?? child.externalRef ?? 'brouillon'}</a>
 		</p>
 	{/each}
@@ -107,14 +119,21 @@
 			</p>
 			<div class="flex flex-wrap items-start gap-3">
 				{#if quote}
-					<Button href={carry(`/ventes/${sale.id}/preparer`)} variant="secondary">
-						Modifier les produits et le prix
+					<Button
+						href={carry(`/ventes/${sale.id}/preparer/produits`)}
+						variant={sale.lines.length ? 'secondary' : 'primary'}
+					>
+						{sale.lines.length ? 'Modifier les produits et le prix' : 'Ajouter des produits'}
 					</Button>
 				{/if}
 				<Button href={carry(`/ventes/${sale.id}/modifier`)} variant="secondary">
 					{quote ? 'Modifier le client et la prestation' : 'Modifier'}
 				</Button>
-				<Form action="?/issue"><Button>Valider et numéroter</Button></Form>
+				{#if sale.lines.length}
+					<Form action="?/issue"><Button>Valider et numéroter</Button></Form>
+				{:else}
+					<p class="basis-full">Ajoutez au moins une ligne avant de pouvoir valider ce document.</p>
+				{/if}
 				<Button href={carry(`/ventes/${sale.id}/supprimer`)} variant="danger">
 					{quote ? 'Supprimer ce devis' : 'Supprimer le brouillon'}
 				</Button>
@@ -156,7 +175,7 @@
 			{#if !sale.invoicePayments.length}
 				<Confirm
 					action="?/creditNote"
-					label="Annuler la facture"
+					label="Annuler par un avoir"
 					explanation="Un avoir du même montant sera créé et numéroté."
 				/>
 			{/if}

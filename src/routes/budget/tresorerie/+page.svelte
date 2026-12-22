@@ -45,7 +45,7 @@
 </script>
 
 <PageHeader
-	title="Trésorerie {data.year}"
+	title="Trésorerie prévue {data.year}"
 	description={data.current
 		? `D’après la banque, au ${formatDate(data.asOf)}.`
 		: 'Année terminée, d’après la banque.'}

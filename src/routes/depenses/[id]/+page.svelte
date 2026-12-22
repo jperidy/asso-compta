@@ -33,8 +33,11 @@
 	back={origin() ? [origin()!, originLabel(origin()!)] : ['/depenses', 'Dépenses']}
 	title="Dépense {purchase.number}"
 >
+	{#if write}
+		<Button href="/depenses/nouvelle?copie={purchase.id}" variant="secondary">Dupliquer</Button>
+	{/if}
 	{#if editable}
-		<Button href={withOrigin(`${base}/ventilation`, here())} variant="secondary">Répartir</Button>
+		<Button href={withOrigin(`${base}/ventilation`, here())} variant="secondary">Découper</Button>
 		<Button href={carry(`${base}/modifier`)} variant="secondary">Modifier la dépense</Button>
 	{/if}
 </PageHeader>
@@ -95,7 +98,9 @@
 {#if !purchase.cancelledAt && (data.bank.left || data.bank.linked.length)}
 	<Card
 		title="Opération bancaire"
-		description="L’associer prouve que la dépense a été payée, à la date de la banque."
+		description={purchase.paymentDate || purchase.invoicePayments.length
+			? 'Le paiement est enregistré, mais la banque ne l’a pas encore confirmé. Rapprocher la dépense d’une opération du relevé le confirme, à la date de la banque.'
+			: 'La rapprocher d’une opération du relevé prouve qu’elle a été payée, à la date de la banque.'}
 	>
 		{#if data.bank.linked.length}
 			<ul class="list-disc pl-5">
@@ -112,7 +117,7 @@
 		{#if editable}
 			<div>
 				<Button href={carry(`${base}/banque`)} variant="secondary">
-					{data.bank.linked.length ? 'Gérer les opérations associées' : 'Associer une opération'}
+					{data.bank.linked.length ? 'Gérer les rapprochements' : 'Rapprocher avec la banque'}
 				</Button>
 			</div>
 		{/if}
@@ -154,13 +159,17 @@
 										tone="warning"
 										text="Reste {formatEuros(line.amountCents - line.doneCents)}"
 									/>
+								{:else if line.kind === 'charge'}
+									<Badge text="Facultatif" />
 								{:else}
 									<Badge text="À rattacher" />
 								{/if}
 								{#if editable && line.status !== 'done'}
 									<Button
 										href={withOrigin(lineHref(purchase.id, line), here())}
-										variant={line.status === 'todo' ? 'primary' : 'secondary'}
+										variant={line.status === 'todo' && line.kind === 'asset'
+											? 'primary'
+											: 'secondary'}
 									>
 										{line.status === 'partial' ? 'Continuer' : 'Rattacher'}
 									</Button>

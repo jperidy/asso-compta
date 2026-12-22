@@ -1,13 +1,29 @@
-import { redirect } from '@sveltejs/kit';
+import { findSimilar } from '#lib/domain/contact-names';
+import { db } from '#lib/server/db';
 import { readContact } from '#lib/server/contact-form';
+import { redirectWith } from '#lib/server/flash';
 import { action } from '#lib/server/forms';
 import { listCategories, saveContact } from '#lib/server/services/directory';
 
 export const load = async () => ({ categories: await listCategories('EXPENSE') });
 
 export const actions = {
-	default: action(async (data) => {
-		await saveContact(readContact(data));
-		redirect(303, '/contacts');
+	default: action(async (data, { cookies }) => {
+		const contact = await saveContact(readContact(data));
+		const similar = findSimilar(
+			contact.name,
+			await db().contact.findMany({ select: { name: true } })
+		);
+		const warning = similar.length
+			? ` Attention : « ${similar[0]!.name} » existe déjà, écrit autrement : est-ce la même personne ?`
+			: '';
+		if (data.get('again')) {
+			redirectWith(
+				cookies,
+				'/contacts/nouveau',
+				`Contact « ${contact.name} » enregistré.${warning} Un autre ?`
+			);
+		}
+		redirectWith(cookies, `/contacts/${contact.id}`, `Contact enregistré.${warning}`);
 	})
 };

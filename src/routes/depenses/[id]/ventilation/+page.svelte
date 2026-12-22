@@ -22,7 +22,7 @@
 
 <PageHeader
 	back={[back, `Dépense ${purchase.number}`]}
-	title="Répartir la dépense {purchase.number}"
+	title="Découper la dépense {purchase.number}"
 />
 
 {#if files.length}

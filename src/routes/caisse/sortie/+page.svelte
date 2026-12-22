@@ -15,7 +15,7 @@
 </script>
 
 <PageHeader
-	back={['/caisse', 'Caisse']}
+	back={['/caisse', 'Espèces et chèques']}
 	title="Espèces versées"
 	description="De l’argent liquide sort de la caisse : achat, remboursement d’une note de frais…"
 />

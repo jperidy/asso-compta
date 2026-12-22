@@ -6,6 +6,7 @@
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { counterMethods } from '#lib/domain/labels';
 	import { formatEuros } from '#lib/domain/money';
 	import { levelForPath } from '#lib/domain/permissions';
 	import { access } from '#lib/components/access.svelte';
@@ -24,12 +25,7 @@
 	const basket = $derived(data.products.filter((product) => count(product.id) > 0));
 	const givenCents = $derived(Math.round(Number(given.replace(',', '.')) * 100) || 0);
 	const changeCents = $derived(givenCents - total);
-	const methods: [string, string][] = [
-		['CASH', 'Espèces'],
-		['CARD', 'Carte bancaire'],
-		['CHEQUE', 'Chèque'],
-		['TRANSFER', 'Virement']
-	];
+	const methods = Object.entries(counterMethods);
 
 	// The page stays after a sale: the basket is emptied for the next customer
 	$effect(() => {
@@ -41,7 +37,7 @@
 </script>
 
 <PageHeader
-	title="Caisse enregistreuse"
+	title="Vente au comptoir"
 	description="Touchez les articles, choisissez le paiement, encaissez."
 ></PageHeader>
 
@@ -135,7 +131,7 @@
 		<Card title="2. Le paiement">
 			<fieldset>
 				<legend class="sr-only">Moyen de paiement</legend>
-				<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+				<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
 					{#each methods as [value, label] (value)}
 						<label
 							class="border-line has-checked:border-primary has-checked:bg-primary-soft flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 font-medium"

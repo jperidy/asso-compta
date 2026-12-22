@@ -428,7 +428,7 @@ describe('cost allocations', () => {
 		const groups = await allocations.groupChoices();
 		expect(groups).toEqual(
 			expect.arrayContaining([
-				expect.objectContaining({ key: `f${fleetId}`, label: 'Flotte : Flotte A' }),
+				expect.objectContaining({ key: `f${fleetId}`, label: 'Parc : Flotte A' }),
 				expect.objectContaining({
 					key: `a${assemblyId}`,
 					label: 'Ensemble : Bateau complet',

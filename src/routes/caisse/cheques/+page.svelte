@@ -13,7 +13,7 @@
 </script>
 
 <PageHeader
-	back={['/caisse', 'Caisse']}
+	back={['/caisse', 'Espèces et chèques']}
 	title="Chèques en main"
 	description="Un chèque reçu reste en main jusqu’à sa remise en banque. Cochez ceux déposés ensemble : la remise se rapproche ensuite d’une seule ligne du relevé."
 />

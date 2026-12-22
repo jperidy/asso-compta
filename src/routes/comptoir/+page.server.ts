@@ -1,7 +1,7 @@
 import { today } from '#lib/domain/dates';
 import { formatEuros } from '#lib/domain/money';
 import { redirectWith } from '#lib/server/flash';
-import { action, optionalId, parse, pastDate, paymentMethod } from '#lib/server/forms';
+import { action, counterPaymentMethod, optionalId, parse, pastDate } from '#lib/server/forms';
 import { BusinessError } from '#lib/server/errors';
 import { counterSale, ticket } from '#lib/server/services/counter';
 import { listContacts } from '#lib/server/services/directory';
@@ -17,7 +17,7 @@ export const load = async ({ url }) => ({
 export const actions = {
 	default: action(async (data, { cookies }) => {
 		const { date, method, contactId } = parse(
-			{ date: pastDate, method: paymentMethod, contactId: optionalId },
+			{ date: pastDate, method: counterPaymentMethod, contactId: optionalId },
 			data
 		);
 		const items = [...data]

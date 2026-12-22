@@ -6,7 +6,7 @@ export type SpreadMode = 'equal' | 'value' | 'free';
 export const kindNames: Record<AllocationKind, string> = {
 	EQUIPMENT: 'Matériel',
 	ASSEMBLY: 'Ensemble',
-	FLEET: 'Flotte',
+	FLEET: 'Parc',
 	CATEGORY: 'Famille'
 };
 

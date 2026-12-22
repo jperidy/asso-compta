@@ -28,7 +28,7 @@
 <PageHeader
 	back={[back, backLabel]}
 	title="Affecter une dépense"
-	description="Mettez tout ou partie d’une dépense sur du matériel, un ensemble, une flotte ou une famille."
+	description="Mettez tout ou partie d’une dépense sur du matériel, un ensemble, un parc ou une famille."
 />
 
 {#if data.step === 'choose'}

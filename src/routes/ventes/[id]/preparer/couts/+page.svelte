@@ -24,7 +24,7 @@
 		<Costing costing={data.costing} />
 		<div class="flex flex-wrap items-center gap-3">
 			<Button>Enregistrer et continuer</Button>
-			<a href="/ventes/{data.sale.id}/preparer/produits">Passer cette étape</a>
+			<a href="/ventes/{data.sale.id}/preparer/prix">Passer cette étape</a>
 		</div>
 	</Form>
 </Card>

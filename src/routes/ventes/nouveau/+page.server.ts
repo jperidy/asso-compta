@@ -1,4 +1,4 @@
-import { redirect } from '@sveltejs/kit';
+import { redirectWith } from '#lib/server/flash';
 import { action } from '#lib/server/forms';
 import { readSale, readSaleDetails, saleOptions } from '#lib/server/sale-form';
 import { createDraft } from '#lib/server/services/sales';
@@ -11,16 +11,16 @@ export const load = async ({ url }) => ({
 });
 
 export const actions = {
-	default: action(async (data, { url }) => {
+	default: action(async (data, { url, cookies }) => {
 		if (kindOf(url) === 'QUOTE') {
 			const quote = await createDraft('QUOTE', {
 				...(await readSaleDetails(data)),
 				discountBasisPoints: 0,
 				lines: []
 			});
-			redirect(303, `/ventes/${quote.id}/preparer`);
+			redirectWith(cookies, `/ventes/${quote.id}/preparer`, 'Brouillon de devis créé.');
 		}
 		const sale = await createDraft('INVOICE', await readSale(data));
-		redirect(303, `/ventes/${sale.id}`);
+		redirectWith(cookies, `/ventes/${sale.id}`, 'Brouillon de facture créé.');
 	})
 };

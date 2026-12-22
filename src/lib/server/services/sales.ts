@@ -464,6 +464,32 @@ export async function invoiceFromQuote(id: number) {
 	});
 }
 
+/** A new draft with the same client, subject and lines, dated today: for what is sold again and again */
+export async function duplicateSale(id: number) {
+	return db().$transaction(async (tx) => {
+		const document = await tx.salesDocument.findUniqueOrThrow({
+			where: { id },
+			include: { contact: true, category: true, lines: { orderBy: { position: 'asc' } } }
+		});
+		if (document.externalSystem || !['QUOTE', 'INVOICE'].includes(document.kind)) {
+			throw new BusinessError('Seul un devis ou une facture de cette application se duplique.');
+		}
+		const organization = await tx.organization.findUniqueOrThrow({ where: { id: 1 } });
+		const issueDate = today();
+		const delay =
+			document.kind === 'QUOTE' ? organization.quoteValidityDays : organization.paymentDelayDays;
+		return tx.salesDocument.create({
+			data: {
+				...copyOf(document),
+				sourceId: undefined,
+				kind: document.kind,
+				issueDate,
+				dueDate: addDays(issueDate, delay)
+			}
+		});
+	});
+}
+
 export async function cancelInvoice(id: number) {
 	return db().$transaction(async (tx) => {
 		const invoice = await inStatus(tx, id, 'ISSUED');

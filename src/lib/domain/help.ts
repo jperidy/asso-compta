@@ -36,12 +36,12 @@ export const help: { section: string; items: { question: string; steps: string[]
 		]
 	},
 	{
-		section: 'Caisse enregistreuse',
+		section: 'Vente au comptoir',
 		items: [
 			{
 				question: 'Ajouter ou modifier un article vendu',
 				steps: [
-					'Menu « Caisse enregistreuse », bouton « Produits ».',
+					'Menu « Vente au comptoir », bouton « Produits ».',
 					'« Nouveau produit » ou « Modifier » : nom, prix, et une image (sur téléphone, « Prendre une photo »).',
 					'Décochez « En vente à la caisse » pour le retirer sans le supprimer.'
 				]
@@ -141,7 +141,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 			},
 			{
 				question: 'J’ai rapproché ou classé par erreur',
-				steps: ['Ouvrez l’opération, puis « Annuler le traitement ».']
+				steps: ['Ouvrez l’opération, puis « Défaire le traitement ».']
 			}
 		]
 	},

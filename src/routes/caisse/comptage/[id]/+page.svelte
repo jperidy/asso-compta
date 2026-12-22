@@ -14,7 +14,7 @@
 	const write = $derived(access.write);
 </script>
 
-<PageHeader back={['/caisse', 'Caisse']} title="Comptage du {formatDate(count.date)}" />
+<PageHeader back={['/caisse', 'Espèces et chèques']} title="Comptage du {formatDate(count.date)}" />
 
 <Card>
 	<p>

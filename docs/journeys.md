@@ -8,13 +8,19 @@ même une page pour ajouter ou modifier.
 
 - **Facture à payer** : Dépenses > Ajouter > fichier, informations, « reste à payer ». Elle
   apparaît dans le accueil jusqu’au paiement : la dépense > Enregistrer le paiement.
-- **Devis puis facture** : Créer un devis (client et prestation) > « Estimons vos coûts » (administrateurs et profils « Saisie », pas la lecture seule)
-  > « Posons les produits » > « Contrôlons le prix » > relire > Valider et numéroter > PDF >
+- **Devis puis facture** : Créer un devis (client et prestation) > « Posons les produits » > « Estimons vos coûts » (administrateurs et profils « Saisie », pas la lecture seule)
+  > « Contrôlons le prix » > relire > Valider et numéroter > PDF >
   > Transformer en facture > Valider > Enregistrer le règlement. Chaque étape se passe ou se reprend :
   > Devis > le brouillon > « Modifier les produits et le prix ».
 - **Devis d’essai** : tant qu’il est un brouillon (pas encore « Valider et numéroter »), un devis ou une
   facture se supprime : le brouillon > Supprimer. Il n’a ni numéro ni destinataire, la numérotation ne
   change pas. Une fois validé, un devis ne se supprime plus ; une facture s’annule par un avoir.
+- **Saisir en série, répéter** : « Enregistrer et en ajouter une autre » (dépense, contact) revient au formulaire vide
+  avec la confirmation ; « Dupliquer » sur une dépense ouvre le formulaire pré-rempli (fournisseur, objet, montant,
+  catégorie ; ni la date ni le numéro de facture), sur un devis ou une facture crée un brouillon avec les mêmes lignes.
+  Un brouillon sans ligne n’offre pas « Valider » : « Ajouter des produits ».
+- **Inviter sans serveur d’e-mail** : Réglages > Utilisateurs > Inviter > « Créer le compte et obtenir le lien » : le lien
+  (7 jours) s’affiche une fois, à transmettre soi-même.
 - **Traiter les tâches l’une après l’autre** : depuis le accueil ou une liste filtrée, ouvrir une
   fiche, faire l’action (payer, valider, ajouter un justificatif…) : on revient à l’endroit de départ,
   avec la confirmation. Le lien « Retour » de la fiche y mène aussi. Technique : l’adresse porte
@@ -30,7 +36,7 @@ même une page pour ajouter ou modifier.
 - **Relevé bancaire** (chaque mois) : Banque > Importer un relevé (OFX) > Opérations à traiter >
   accepter les rapprochements évidents > appliquer les règles > traiter le reste une par une. Les rapprochements « à vérifier » (écart de quelques centimes,
   paiement groupé) s’ouvrent un par un ; un badge « Proposition » les signale dans la liste.
-- **Choisir soi-même** : sur une dépense, Associer une opération > « Choisir une autre opération » (recherche par libellé ou montant) ; sur
+- **Choisir soi-même** : sur une dépense, Rapprocher avec la banque > « Choisir une autre opération » (recherche par libellé ou montant) ; sur
   une opération, « Choisir moi-même une ou plusieurs factures » avec le total en direct.
 - **Règles** : à réserver aux flux sans facture (frais bancaires, salaires et charges sociales, échéances de prêt, subventions, virements entre comptes) : les fournisseurs et les clients se règlent par leurs factures, et la nature de l’opération vient de la pièce. Banque > Règles > chercher > cliquer une ligne (ou Nouvelle règle) > voir les opérations concernées >
   cocher > enregistrer.
@@ -40,7 +46,7 @@ même une page pour ajouter ou modifier.
 - **Export bancaire** : Banque > Opérations > filtrer > Exporter (CSV avec poste et comptes).
 - **Postes par nature** : Budget > Postes par nature > remplir d’après les opérations > relire.
 - **Justificatifs non réclamés** : Réglages > Devis et factures > « Les réclamer à partir du ».
-- **Justifier un paiement** : Dépenses > la dépense > Associer une opération > Associer.
+- **Justifier un paiement** : Dépenses > la dépense > Rapprocher avec la banque > Rapprocher.
 - **Où finira l’année** : Budget (d’après la comptabilité) > atterrissage, « Pour 100 € gagnés »
   (5 dernières années, budget et atterrissage), cascades du résultat et de l’EBE, produits et charges
   par poste : réalisé, reste prévu, atterrissage, écart au budget > Imprimer.
@@ -158,7 +164,7 @@ même une page pour ajouter ou modifier.
   compte, mois, meilleurs produits et encaissements par mode ; export CSV. Il se lit avant les
   régularisations de clôture.
 - **Rapprocher les encaissements** : Banque > Encaissements : les paiements repris d’un outil externe
-  sont reliés aux crédits du relevé (automatique si une seule solution, sinon à choisir) ; la liste des rapprochements proposés est affichée avant de valider, et l'onglet « À traiter » signale ceux qui attendent ; la même
+  et ceux de la vente au comptoir (cartes, chèques vacances, virements ; un ticket compte pour un paiement, négatif dans la liste interne) sont reliés aux crédits du relevé (automatique si une seule solution, sinon à choisir) ; la liste des rapprochements proposés est affichée avant de valider, et l'onglet « À traiter » signale ceux qui attendent ; la même
   page contrôle les écarts mensuels, les paiements absents de la banque et les factures en double.
   La page montre une année à la fois (la courante par défaut, sélecteur « Année affichée ») ; les paiements rattachés « par lot » à des remises historiques ignorées (source BATCH) sortent du tableau d’écart. Annuler un lien : détail de l’opération > Annuler le rapprochement. Un virement de l’ANCV (« VIR DRFIP … BDR ») est rapproché des chèques-vacances importés, la commission retenue (2,5 %) étant comptabilisée en 6278.
 - **Régularisations de clôture** : Exports > Régularisations de clôture : vérifier les propositions
@@ -242,7 +248,7 @@ avant le début et 60 jours après la fin de la convention.
 - **Traiter à la suite** : le menu affiche, pour Dépenses, Ventes, Caisse, Banque et Inventaire, le nombre d’éléments à traiter. Les boutons « Tout traiter à la suite » du accueil ouvrent le premier dossier d’une file (`/traiter/<file>`) ; un bandeau permet de passer à un autre dossier ou d’arrêter, et la file se termine sur le accueil.
 - **Verrouillage** (Réglages > Verrouillage) : jusqu’à la fin d’un mois contrôlé, plus aucune écriture ne se crée, ne se contre-passe ni ne se rapproche. Retirer ou reculer le verrou demande un motif, conservé dans le journal d’activité.
 - **Archives** (Réglages > Archives) : copie en lecture seule des opérations d’avant une date (banque, dépenses, ventes, règlements, caisse), consultable et exportable depuis le menu Archives.
-- **Répartir une dépense** : une facture peut porter plusieurs lignes (catégorie, axe, période concernée). La somme des lignes doit égaler le total ; les écritures sont recomptabilisées. L’**axe d’analyse** (Réglages > Axe d’analyse) est un second regard facultatif (activité, projet, site) choisi par ligne.
+- **Découper une dépense** : une facture peut porter plusieurs lignes (catégorie, axe, période concernée). La somme des lignes doit égaler le total ; les écritures sont recomptabilisées. L’**axe d’analyse** (Réglages > Axe d’analyse) est un second regard facultatif (activité, projet, site) choisi par ligne.
 
 - **Contrôles de la caisse** (Caisse > Contrôles) : entrées et sorties sans explication, versements ou retraits à retrouver en banque, écarts de comptage non expliqués. Au-delà du délai réglé dans Réglages > Caisse (10 jours par défaut), un mouvement est « en retard » et le accueil le signale.
 
@@ -344,9 +350,9 @@ Comptabilité > Subventions d'investissement : on déclare chaque aide reçue po
 
 Réglages > Soldes d'ouverture propose, en plus de la saisie manuelle, d'importer un fichier CSV (Compte, Libellé, Débit, Crédit), une ligne par compte, par exemple tiré du bilan détaillé du cabinet. Les comptes que le plan de l'application ne connaît pas sont créés avec leur libellé ; un écart d'arrondi se porte au compte 110 ou 119. L'écriture d'ouverture reste annulable.
 
-## Caisse enregistreuse
+## Vente au comptoir
 
-Module facultatif, désactivé par défaut : Réglages > Modules > Caisse enregistreuse. Les produits se gèrent dans le module (« Produits » : nom, prix, unité, image choisie ou photographiée au téléphone, « En vente à la caisse », « Proposé aussi dans les devis »). L'écran de vente les montre en tuiles avec leur image ; un appui ajoute un article, « − » le retire (le champ numérique fonctionne aussi sans JavaScript). Puis le moyen de paiement (espèces, carte, chèque, virement), la date (modifiable pour rattraper une vente) et un client facultatif (« Client de passage » par défaut). « Encaisser » crée un ticket numéroté dans la série T (distincte de la série F), déjà réglé, et l’on reste sur la caisse pour la vente suivante (« Voir le ticket » pour qui a accès aux ventes) : les espèces vont en caisse (53), les cartes et virements attendent le relevé bancaire, les chèques restent en 5112 jusqu'à la remise. « Clôturer la journée » affiche les totaux du jour par moyen de paiement, les espèces attendues et un lien vers le comptage de caisse.
+Module facultatif, désactivé par défaut : Réglages > Modules > Vente au comptoir. Les produits se gèrent dans le module (« Produits » : nom, prix, unité, image choisie ou photographiée au téléphone, « En vente à la caisse », « Proposé aussi dans les devis »). L'écran de vente les montre en tuiles avec leur image ; un appui ajoute un article, « − » le retire (le champ numérique fonctionne aussi sans JavaScript). Puis le moyen de paiement (espèces, carte, chèque, chèque vacances, virement, autre), la date (modifiable pour rattraper une vente) et un client facultatif (« Client de passage » par défaut). « Encaisser » crée un ticket numéroté dans la série T (distincte de la série F), déjà réglé, et l’on reste sur la caisse pour la vente suivante (« Voir le ticket » pour qui a accès aux ventes) : les espèces vont en caisse (53), les cartes, chèques vacances, virements et « autre » sont comptés en banque dès la vente et attendent le relevé : « Banque › Encaissements » les rapproche des remises (une remise de carte couvre plusieurs tickets, comme pour un outil de vente externe) et les compte dans l'écart mensuel avec la banque ; les chèques restent en 5112 jusqu'à la remise. « Clôturer la journée » affiche les totaux du jour par moyen de paiement, les espèces attendues et un lien vers le comptage de caisse.
 
 ## Chercher dans les listes
 

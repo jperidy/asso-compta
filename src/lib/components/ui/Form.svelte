@@ -39,6 +39,11 @@
 				if (result.type === 'redirect') discardUnsaved();
 				// A task ends on the page it started from, at the same scroll position
 				if (result.type === 'redirect' && goBackTo(result.location)) return;
+				// « Save and add another » comes back to this very page: a fresh form, not the one just filled
+				if (result.type === 'redirect' && submitter?.getAttribute('name') === 'again') {
+					location.assign(result.location);
+					return;
+				}
 				await update({ reset: false });
 				// What the server sent back is now the reference
 				if (result.type === 'success') {

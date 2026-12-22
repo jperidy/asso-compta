@@ -108,10 +108,7 @@
 	<div class="flex flex-wrap items-center gap-3">
 		<Button formaction="?/next">Enregistrer et continuer</Button>
 		<Button variant="secondary">Enregistrer</Button>
-		<a href="/ventes/{data.sale.id}/preparer/prix">Passer cette étape</a>
-		{#if data.costingStep}
-			<a href="/ventes/{data.sale.id}/preparer/couts">← Retour aux coûts</a>
-		{/if}
+		<a href="/ventes/{data.sale.id}/preparer/prix">Passer à la suite</a>
 	</div>
 
 	<!-- After the buttons above: the first button of a form is the one the Enter key presses -->

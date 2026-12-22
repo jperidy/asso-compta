@@ -3,16 +3,23 @@ import { accessApps } from '#lib/domain/apps';
 import { redirectWith } from '#lib/server/flash';
 import { action, parse, required } from '#lib/server/forms';
 import { isMailConfigured } from '#lib/server/services/mail';
-import { inviteUser } from '#lib/server/services/users';
+import { inviteByLink, inviteUser } from '#lib/server/services/users';
 
 export const load = async () => ({ mailReady: await isMailConfigured() });
 
+const readInvitation = (data: FormData) => ({
+	input: parse({ name: required, email: z.email('Adresse invalide.') }, data),
+	access: Object.fromEntries(accessApps.map(({ id }) => [id, String(data.get(`app-${id}`) ?? '')]))
+});
+
 export const actions = {
-	default: action(async (data, { url, cookies }) => {
-		const input = parse({ name: required, email: z.email('Adresse invalide.') }, data);
-		const access = Object.fromEntries(
-			accessApps.map(({ id }) => [id, String(data.get(`app-${id}`) ?? '')])
-		);
+	link: action(async (data, { url }) => {
+		const { input, access } = readInvitation(data);
+		const link = await inviteByLink({ ...input, access }, url.origin);
+		return { link, done: `Compte créé pour ${input.email}. Transmettez-lui le lien.` };
+	}),
+	mail: action(async (data, { url, cookies }) => {
+		const { input, access } = readInvitation(data);
 		await inviteUser({ ...input, access }, url.origin);
 		redirectWith(cookies, '/reglages/utilisateurs', `Invitation envoyée à ${input.email}.`);
 	})

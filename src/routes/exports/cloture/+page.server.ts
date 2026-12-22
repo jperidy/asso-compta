@@ -7,7 +7,11 @@ import { listFiscalYears } from '#lib/server/services/ledger';
 
 async function yearFor(param: string | null, user?: { access: string } | null) {
 	if (!isAdmin(user)) error(403, 'Réservé aux administrateurs.');
-	const year = (await listFiscalYears()).find((y) => String(y.id) === param);
+	const years = await listFiscalYears();
+	// Without a year (the « Clôture » tab): the oldest one still open, which is the next to close
+	const year = param
+		? years.find((y) => String(y.id) === param)
+		: [...years].reverse().find((y) => !y.closed);
 	if (!year) redirect(303, '/exports');
 	if (year.closed) redirect(303, `/exports?exercice=${year.id}`);
 	return year;

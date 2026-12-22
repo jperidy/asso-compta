@@ -35,7 +35,7 @@
 </script>
 
 <PageHeader
-	title="Caisse"
+	title="Espèces et chèques"
 	description="Les espèces de l’association : ce qui est entré, sorti, versé en banque, et ce qui est compté."
 >
 	{#if write}

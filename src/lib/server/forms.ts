@@ -67,6 +67,11 @@ export const paymentMethod = z.enum(
 	'Choisissez un mode de paiement.'
 );
 
+export const counterPaymentMethod = z.enum(
+	['CASH', 'CARD', 'CHEQUE', 'HOLIDAY_VOUCHER', 'TRANSFER', 'OTHER'],
+	'Choisissez un moyen de paiement.'
+);
+
 export function confirmedPassword(data: FormData) {
 	const { password, confirmation } = parse(
 		{ password: required, confirmation: z.string().default('') },

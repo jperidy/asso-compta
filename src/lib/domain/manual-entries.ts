@@ -26,7 +26,7 @@ export function manualLines(rows: ManualRow[], bankAccounts: string[]): Line[] {
 		}
 		if (!debitCents === !creditCents) refuse('indiquez un montant au débit ou au crédit, un seul.');
 		if (accountCode.startsWith('53')) {
-			refuse('la caisse (53) se mouvemente depuis la page Caisse.');
+			refuse('la caisse (53) se mouvemente depuis la page Espèces et chèques.');
 		}
 		if (accountCode.startsWith('512') || bankAccounts.includes(accountCode)) {
 			refuse('la banque (512) se mouvemente depuis la page Banque.');

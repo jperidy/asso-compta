@@ -26,8 +26,8 @@ export const platformApps: PlatformApp[] = [
 	{
 		id: 'caisse',
 		limited: 'Encaisser, compter et clôturer, sans modifier les produits ni les prix',
-		label: 'Caisse',
-		description: 'Encaisser, clôturer la journée, compter les espèces',
+		label: 'Vente au comptoir',
+		description: 'Vendre au comptoir, clôturer la journée, compter les espèces',
 		icon: 'wallet',
 		owns: ['/comptoir', '/caisse/comptage'],
 		tabs: [
@@ -99,7 +99,7 @@ export const platformApps: PlatformApp[] = [
 		owns: ['/budget'],
 		tabs: [
 			{ href: '/budget', label: 'Budget' },
-			{ href: '/budget/tresorerie', label: 'Trésorerie' },
+			{ href: '/budget/tresorerie', label: 'Trésorerie prévue' },
 			{ href: '/budget/reste-prevu', label: 'Reste prévu' },
 			{ href: '/budget/detail', label: 'Détail et saisie' },
 			{ href: '/budget/hypotheses', label: 'Hypothèses' },

@@ -17,7 +17,7 @@
 <PageHeader
 	title="Encaissements et banque"
 	back={['/banque', 'Banque']}
-	description="Rapproche les remises de cartes, de chèques et les virements des paiements des ventes importées."
+	description="Retrouve en banque ce qui a été encaissé : les remises de cartes, de chèques et de chèques-vacances et les virements sont rapprochés des paiements de l’outil de vente externe et de la vente au comptoir."
 />
 
 <Card>

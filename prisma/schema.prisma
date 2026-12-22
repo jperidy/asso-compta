@@ -72,6 +72,8 @@ enum PaymentMethod {
   CHEQUE
   CASH
   WAIVER
+  HOLIDAY_VOUCHER
+  OTHER
 }
 
 enum DraftStatus {

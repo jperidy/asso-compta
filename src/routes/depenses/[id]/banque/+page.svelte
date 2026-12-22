@@ -7,7 +7,7 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { fullControl } from '#lib/components/ui/styles';
-	import { gapToleranceCents } from '#lib/domain/bank';
+	import { gapToleranceCents, toleranceLabel } from '#lib/domain/bank';
 	import { carry } from '#lib/components/origin';
 	import { formatDate } from '#lib/domain/dates';
 
@@ -60,10 +60,10 @@
 				<Button
 					variant="secondary"
 					aria-label="{part
-						? 'Associer en paiement partiel'
-						: 'Associer'} l’opération du {formatDate(line.date)}, {line.label}"
+						? 'Rapprocher en paiement partiel'
+						: 'Rapprocher'} l’opération du {formatDate(line.date)}, {line.label}"
 				>
-					{part ? 'Paiement partiel' : 'Associer'}
+					{part ? 'Paiement partiel' : 'Rapprocher'}
 				</Button>
 			</Form>
 		{/if}
@@ -109,8 +109,7 @@
 				</ul>
 			{:else}
 				<p class="text-muted">
-					Aucune opération du montant de cette dépense (à {gapToleranceCents / 100} € près) sur le compte
-					courant.
+					Aucune opération du montant de cette dépense (à {toleranceLabel} près) sur le compte courant.
 				</p>
 			{/if}
 			<div id="operation" class="flex flex-col gap-3">

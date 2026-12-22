@@ -13,6 +13,7 @@
 	let { contacts, value = $bindable(''), noun }: Props = $props();
 
 	const lower = $derived(noun.toLowerCase());
+	const fresh = $derived(lower === 'adhérent' ? 'nouvel' : 'nouveau');
 	const submitted = $derived((page.form?.values ?? {}) as Record<string, string>);
 </script>
 
@@ -27,10 +28,11 @@
 />
 <details class="border-line rounded-xl border" open={Boolean(submitted.newContact)}>
 	<summary class="text-primary flex cursor-pointer items-center gap-2 px-4 py-3 font-medium">
-		<Icon name="plus" /> Ajouter un nouveau {lower}
+		<Icon name="plus" /> Ajouter un {fresh}
+		{lower}
 	</summary>
 	<div class="border-line grid items-start gap-4 border-t p-4 sm:grid-cols-2">
-		<Field label="Nom du nouveau {lower}" name="newContact" value={submitted.newContact} />
+		<Field label="Nom du {fresh} {lower}" name="newContact" value={submitted.newContact} />
 		<Field label="À l’attention de" name="attention" value={submitted.attention} />
 		<AddressFields address={submitted.address} zipCode={submitted.zipCode} city={submitted.city} />
 		<Field label="Adresse e-mail" name="email" type="email" value={submitted.email} />

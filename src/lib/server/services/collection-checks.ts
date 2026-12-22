@@ -11,10 +11,18 @@ import { db } from '../db';
 
 export async function collectionChecks(now = today()) {
 	const since = `${Number(now.slice(0, 4)) - 1}-01-01`;
-	const [payments, lines, invoices] = await Promise.all([
+	const [payments, ticketed, lines, invoices] = await Promise.all([
 		db().salesPayment.findMany({
 			where: { date: { gte: since } },
 			include: { document: { include: { contact: true } } }
+		}),
+		db().invoicePayment.findMany({
+			where: {
+				date: { gte: since },
+				method: { in: ['CARD', 'TRANSFER', 'HOLIDAY_VOUCHER'] },
+				salesDocument: { counter: true, status: 'PAID' }
+			},
+			include: { salesDocument: { include: { contact: true, bankMatches: true } } }
 		}),
 		db().bankTransaction.findMany({
 			where: {
@@ -46,6 +54,18 @@ export async function collectionChecks(now = today()) {
 		reference: payment.invoiceRef || payment.document?.externalRef || '',
 		customer: payment.document?.contact.name ?? ''
 	}));
+	// Payments taken at the counter weigh as much as imported ones when the bank is compared
+	facts.push(
+		...ticketed.map((payment) => ({
+			id: -payment.id,
+			date: payment.date,
+			amountCents: payment.amountCents,
+			method: payment.method as ReceiptMethodCode,
+			linked: !!payment.salesDocument?.bankMatches.length,
+			reference: payment.salesDocument?.number ?? '',
+			customer: payment.salesDocument?.contact.name ?? ''
+		}))
+	);
 	const fact = (invoice: (typeof invoices)[number]): InvoiceFact => ({
 		id: invoice.id,
 		contactId: invoice.contactId,

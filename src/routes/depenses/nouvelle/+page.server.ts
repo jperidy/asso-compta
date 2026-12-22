@@ -18,6 +18,7 @@ import { attach } from '#lib/server/services/attachments';
 import { createPurchase, findDuplicate } from '#lib/server/services/purchases';
 import { completeDraft, createDraft, deleteDraft, getDraft } from '#lib/server/services/drafts';
 import { db } from '#lib/server/db';
+import { today } from '#lib/domain/dates';
 
 const optionalAmount = z
 	.string()
@@ -27,7 +28,24 @@ const optionalAmount = z
 
 export const load = async ({ url }) => {
 	const draft = await getDraft(Number(url.searchParams.get('brouillon')));
-	return { ...(await purchaseOptions()), draft };
+	const model = Number(url.searchParams.get('copie'))
+		? await db().purchase.findUnique({ where: { id: Number(url.searchParams.get('copie')) } })
+		: null;
+	// What a repeated expense keeps: who, what, how much, which category. The date and the invoice number are new
+	const copy = model
+		? {
+				contactId: model.contactId,
+				claimantName: model.claimantName,
+				label: model.label,
+				supplierRef: '',
+				invoiceDate: today(),
+				dueDate: null,
+				amountCents: model.amountCents,
+				categoryId: model.categoryId,
+				needsReview: false
+			}
+		: null;
+	return { ...(await purchaseOptions()), draft, copy };
 };
 
 export const actions = {
@@ -54,7 +72,15 @@ export const actions = {
 				`Dépense enregistrée. Attention : la dépense ${twin.number} a le même fournisseur, le même montant et la même référence ou date : est-ce un doublon ?`
 			);
 		}
-		redirect(303, `/depenses/${purchase.id}${rejected ? '/justificatifs?fichier-refuse' : ''}`);
+		if (rejected) redirect(303, `/depenses/${purchase.id}/justificatifs?fichier-refuse`);
+		if (data.get('again')) {
+			redirectWith(
+				cookies,
+				'/depenses/nouvelle',
+				`Dépense ${purchase.number} enregistrée. Vous pouvez en saisir une autre.`
+			);
+		}
+		redirectWith(cookies, `/depenses/${purchase.id}`, `Dépense ${purchase.number} enregistrée.`);
 	}),
 	draft: action(async (data, { cookies }) => {
 		const input = parse(

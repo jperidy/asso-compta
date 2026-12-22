@@ -4,7 +4,13 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import { useMounted } from '#lib/components/ui/mounted.svelte';
 	import { fullControl } from '#lib/components/ui/styles';
-	import { gapToleranceCents, matchesSearch, whyProposed, type Candidate } from '#lib/domain/bank';
+	import {
+		gapToleranceCents,
+		matchesSearch,
+		toleranceLabel,
+		whyProposed,
+		type Candidate
+	} from '#lib/domain/bank';
 	import { formatDate } from '#lib/domain/dates';
 
 	type Choice = Candidate & { named: boolean; cited: boolean; difference: number };
@@ -20,6 +26,12 @@
 	let filter = $state('');
 	let onlyTied = $state(false);
 	let onlyExact = $state(false);
+	let showUnlikely = $state(false);
+
+	// Neither the name nor the number is found and the gap is bigger than the operation itself
+	const unlikely = (choice: Choice) =>
+		!choice.named && !choice.cited && Math.abs(choice.difference) > Math.abs(amountCents);
+	const unlikelyCount = $derived(choices.filter(unlikely).length);
 
 	const total = $derived(
 		choices.filter((c) => chosen.includes(c.key)).reduce((sum, c) => sum + c.amountCents, 0)
@@ -34,6 +46,7 @@
 	const shown = (choice: Choice) =>
 		chosen.includes(choice.key) ||
 		(matchesFilter(choice) &&
+			(!mounted.current || showUnlikely || !unlikely(choice)) &&
 			(!onlyTied || choice.named || choice.cited) &&
 			(!onlyExact || Math.abs(choice.difference) <= gapToleranceCents));
 </script>
@@ -54,12 +67,18 @@
 			<label class="flex gap-2">
 				<input type="checkbox" bind:checked={onlyTied} /> Nom ou numéro retrouvé seulement
 			</label>
+			{#if unlikelyCount}
+				<label class="flex gap-2">
+					<input type="checkbox" bind:checked={showUnlikely} /> Afficher aussi les {unlikelyCount} éléments
+					sans rapport apparent
+				</label>
+			{/if}
 		</div>
 	{/if}
 	<fieldset class="flex flex-col gap-2">
 		<legend class="font-medium">
 			Éléments réglés par cette opération (le total doit être égal à
-			<Money cents={amountCents} />, à {gapToleranceCents / 100} € près)
+			<Money cents={amountCents} />, à {toleranceLabel} près)
 		</legend>
 		<ul class="divide-line max-h-96 divide-y overflow-y-auto">
 			{#each choices as choice (choice.key)}

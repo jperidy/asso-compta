@@ -74,7 +74,7 @@
 
 	const external = $derived(
 		[...new Set(data.externalOpen.map((s) => s.externalSystem))].map((system) => ({
-			title: `Non soldées dans ${system}`,
+			title: `Commandes ${system} à encaisser`,
 			list: '/ventes?type=factures&statut=ISSUED',
 			tasks: data.externalOpen
 				.filter((s) => s.externalSystem === system)
@@ -189,6 +189,7 @@
 				cents={total(purchases(data.toPay))}
 				note="{data.toPay.length} facture(s)"
 				icon="receipt"
+				href="/depenses?a-payer=on"
 			/>
 		{/if}
 		{#if seen('/ventes')}
@@ -197,6 +198,7 @@
 				cents={total(sales(data.toCollect))}
 				note="{data.toCollect.length} facture(s)"
 				icon="wallet"
+				href="/ventes?type=factures&statut=ISSUED"
 			/>
 		{/if}
 		{#if seen('/depenses')}
@@ -205,6 +207,7 @@
 				cents={data.spentCents}
 				note="Factures reçues"
 				icon="chart"
+				href="/depenses"
 			/>
 		{/if}
 		{#if seen('/ventes')}
@@ -213,6 +216,7 @@
 				cents={data.billedCents}
 				note="Factures émises, avoirs déduits"
 				icon="invoice"
+				href="/ventes/chiffre-affaires"
 			/>
 		{/if}
 	</div>
@@ -288,7 +292,7 @@
 <div class="grid items-start gap-4 xl:grid-cols-2">
 	{#each groups as group (group.title)}
 		<Card title="{group.title} ({group.tasks.length})">
-			{#if group.tasks.some((task) => task.cents !== undefined)}
+			{#if group.tasks.some((task) => task.cents !== undefined) && total(group.tasks) !== 0}
 				<p class="text-muted text-sm">Total : <Money cents={total(group.tasks)} /></p>
 			{/if}
 			<ul class="divide-line divide-y">

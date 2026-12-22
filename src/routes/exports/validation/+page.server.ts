@@ -8,7 +8,8 @@ import { listReviews, recordReview } from '#lib/server/services/review';
 
 async function yearFor(param: string | null, user?: { access: string } | null) {
 	if (!isAdmin(user)) error(403, 'Réservé aux administrateurs.');
-	const year = (await listFiscalYears()).find((item) => String(item.id) === param);
+	const years = await listFiscalYears();
+	const year = param ? years.find((item) => String(item.id) === param) : years[0];
 	if (!year) redirect(303, '/exports');
 	return year;
 }

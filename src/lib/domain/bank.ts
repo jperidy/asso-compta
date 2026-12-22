@@ -298,6 +298,9 @@ export function plausible(line: DatedAmount & { label?: string }, candidate: Can
 /** A payment may differ from its invoice by a few cents (rounding, currency conversion) */
 export const gapToleranceCents = 10;
 
+/** The tolerance as read in French: « 10 centimes » */
+export const toleranceLabel = `${gapToleranceCents} centimes`;
+
 /** How much the dates say: paid close to the bank date, or an open invoice settled on time */
 function dateScore(line: DatedAmount, candidate: Candidate) {
 	if (candidate.paid) {

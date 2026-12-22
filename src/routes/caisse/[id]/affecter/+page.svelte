@@ -26,7 +26,7 @@
 	]);
 </script>
 
-<PageHeader back={['/caisse', 'Caisse']} title="Rattacher des espèces" />
+<PageHeader back={['/caisse', 'Espèces et chèques']} title="Rattacher des espèces" />
 
 <Card>
 	<p>

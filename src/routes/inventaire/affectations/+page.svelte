@@ -14,7 +14,7 @@
 
 <PageHeader
 	title="Coûts affectés"
-	description="Les parts de dépenses mises sur du matériel, un ensemble, une flotte ou une famille. Cela sert au suivi : les écritures comptables ne changent pas."
+	description="Les parts de dépenses mises sur du matériel, un ensemble, un parc ou une famille. Cela sert au suivi : les écritures comptables ne changent pas."
 >
 	<Button href={carry('/inventaire/couts')} variant="secondary">Coûts par exercice</Button>
 	{#if access.write}

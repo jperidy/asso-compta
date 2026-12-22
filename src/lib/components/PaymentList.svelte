@@ -34,9 +34,9 @@
 				{:else if cancelable}
 					<Confirm
 						action="?/unpay"
-						label="Annuler ce paiement"
+						label="Retirer ce paiement"
 						context="du {formatDate(payment.date)}, {invoiceMethods[payment.method]}"
-						explanation="Le paiement et son écriture sont annulés ; le reste à payer augmente."
+						explanation="Le paiement est retiré et son écriture contre-passée ; le reste à payer augmente."
 					>
 						<input type="hidden" name="payment" value={payment.id} />
 					</Confirm>

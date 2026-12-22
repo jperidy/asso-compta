@@ -9,7 +9,7 @@
 	let { data } = $props();
 </script>
 
-<PageHeader title="Archives" />
+<PageHeader title="Copie des années passées" />
 
 <Card
 	title="Copier les années passées"

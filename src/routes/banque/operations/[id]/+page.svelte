@@ -77,7 +77,7 @@
 			{/each}
 		</ul>
 		<Confirm
-			label="Annuler le rapprochement"
+			label="Défaire le rapprochement"
 			explanation="Les encaissements redeviennent disponibles pour une autre opération."
 			action="?/undo"
 		/>
@@ -88,32 +88,12 @@
 		</p>
 	{:else if !data.open}
 		<Confirm
-			label="Annuler le traitement"
+			label="Défaire le traitement"
 			explanation="Les paiements marqués par le rapprochement redeviennent « à payer » et les écritures sont contre-passées."
 			action="?/undo"
 		/>
 	{/if}
 </Card>
-
-{#if isEnabled('/conventions', data.disabledModules) && !data.line.ignored && data.line.account.accountCode === '512'}
-	<Card
-		title="Convention"
-		description="Une subvention ou un partenariat explique-t-il cette opération ? Le rattachement ne change pas le traitement comptable."
-	>
-		{#if data.line.agreement}
-			<p><a href="/conventions/{data.line.agreement.id}">{data.line.agreement.title}</a></p>
-		{:else}
-			<p class="text-muted">Aucune convention rattachée.</p>
-		{/if}
-		{#if access.write}
-			<div>
-				<Button href={carry(`/banque/operations/${data.line.id}/convention`)} variant="secondary">
-					{data.line.agreement ? 'Changer ou détacher la convention' : 'Rattacher à une convention'}
-				</Button>
-			</div>
-		{/if}
-	</Card>
-{/if}
 
 {#if data.open || data.booked}
 	{#if data.choices.length}
@@ -265,5 +245,25 @@
 				<div class="pb-1.5"><Button variant="secondary">Enregistrer le poste</Button></div>
 			</Form>
 		</details>
+	</Card>
+{/if}
+
+{#if isEnabled('/conventions', data.disabledModules) && !data.line.ignored && data.line.account.accountCode === '512'}
+	<Card
+		title="Convention"
+		description="Une subvention ou un partenariat explique-t-il cette opération ? Le rattachement ne change pas le traitement comptable."
+	>
+		{#if data.line.agreement}
+			<p><a href="/conventions/{data.line.agreement.id}">{data.line.agreement.title}</a></p>
+		{:else}
+			<p class="text-muted">Aucune convention rattachée.</p>
+		{/if}
+		{#if access.write}
+			<div>
+				<Button href={carry(`/banque/operations/${data.line.id}/convention`)} variant="secondary">
+					{data.line.agreement ? 'Changer ou détacher la convention' : 'Rattacher à une convention'}
+				</Button>
+			</div>
+		{/if}
 	</Card>
 {/if}

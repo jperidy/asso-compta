@@ -102,7 +102,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Choisir les parties utiles',
-				text: 'Banque, budget, inventaire, conventions, emprunts, ventes d’un outil externe et régularisations se désactivent si vous n’en avez pas l’usage. La caisse enregistreuse et le temps de travail sont à activer. Les données restent.',
+				text: 'Banque, budget, inventaire, conventions, emprunts, ventes d’un outil externe et régularisations se désactivent si vous n’en avez pas l’usage. La vente au comptoir et le temps de travail sont à activer. Les données restent.',
 				link: { href: '/reglages/modules', label: 'Modules' }
 			},
 			{
@@ -204,13 +204,14 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'Le jour du paiement, ouvrez la dépense : « Enregistrer le paiement ».',
 					'Indiquez le montant (un paiement partiel est possible), la date et le moyen.',
-					'Quand le relevé arrive, l’opération de la banque se rapproche de ce paiement.'
+					'Quand le relevé arrive, l’opération de la banque se rapproche de ce paiement (« Rapprocher avec la banque » sur la dépense).',
+					'Plusieurs factures d’affilée : « Enregistrer et en ajouter une autre » garde la page prête pour la suivante ; « Dupliquer » repart d’une dépense semblable.'
 				],
 				link: { href: '/depenses', label: 'Voir les dépenses' }
 			},
 			{
 				title: 'Une note de frais',
-				text: 'Choisissez la personne à rembourser au lieu du fournisseur. En brouillon, la note se soumet puis s’approuve ou se refuse. Si la personne renonce au remboursement : « Abandonner le remboursement » enregistre un don.'
+				text: 'Choisissez « Une note de frais » puis la personne à rembourser, au lieu du fournisseur. En brouillon, la note se soumet puis s’approuve ou se refuse. Si la personne renonce au remboursement : « Abandonner le remboursement » enregistre un don.'
 			},
 			{
 				title: 'Acheter du matériel',
@@ -220,7 +221,7 @@ export const manual: ManualChapter[] = [
 				title: 'Corriger',
 				points: [
 					'« Modifier la dépense » : l’ancienne écriture est annulée et une nouvelle est passée.',
-					'« Répartir » : plusieurs lignes (catégorie, axe, période) pour une même facture ; si la facture est jointe à la dépense, elle s’affiche à côté du découpage (sur téléphone, sous « Voir la facture »).',
+					'« Découper » : plusieurs lignes (catégorie, axe, période) pour une même facture ; si la facture est jointe à la dépense, elle s’affiche à côté du découpage (sur téléphone, sous « Voir la facture »).',
 					'« Corriger les paiements » : si un paiement a été mal saisi.'
 				]
 			}
@@ -234,7 +235,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Du devis au règlement',
 				steps: [
-					'« Devis » > « Créer un devis » : le client et la prestation, puis les coûts, les produits et le prix.',
+					'« Devis » > « Créer un devis » : le client et la prestation, puis les produits, les coûts (facultatif) et le prix. « Dupliquer » repart d’un devis ou d’une facture existants.',
 					'« Valider et numéroter », puis « Télécharger le PDF » et envoyez-le.',
 					'Le client répond : « Devis accepté » ou « Devis refusé ».',
 					'« Transformer en facture », puis « Valider et numéroter ».',
@@ -247,17 +248,18 @@ export const manual: ManualChapter[] = [
 				points: [
 					'Un brouillon se supprime. Un devis validé ne se supprime plus.',
 					'Un acompte reçu sur un devis : bouton « Acomptes » ; il sera déduit de la facture.',
-					'Une facture validée ne se modifie pas : « Annuler la facture » crée un avoir, puis refaites-en une.'
+					'Une facture validée ne se modifie pas : « Annuler par un avoir » crée un avoir, puis refaites-en une.'
 				]
 			},
 			{
-				title: 'La caisse enregistreuse (buvette, boutique)',
+				title: 'La vente au comptoir (buvette, boutique)',
 				steps: [
 					'Une fois le module activé, créez les articles par « Produits ».',
-					'Touchez les articles, choisissez le moyen de paiement, « Encaisser ».',
+					'Touchez les articles, choisissez le moyen de paiement (espèces, carte, chèque, chèque vacances, virement ou autre), « Encaisser ».',
+					'Les cartes, chèques vacances et virements attendent la banque : « Banque › Encaissements » les rapproche des remises du relevé, comme pour un outil de vente externe. Les chèques passent par « Chèques en main », puis la remise en banque.',
 					'En fin de journée, « Clôturer la journée » puis comptez la caisse.'
 				],
-				link: { href: '/comptoir', label: 'Ouvrir la caisse enregistreuse', write: true }
+				link: { href: '/comptoir', label: 'Ouvrir la vente au comptoir', write: true }
 			},
 			{
 				title: 'Subventions, cotisations, dons',
@@ -304,7 +306,7 @@ export const manual: ManualChapter[] = [
 					'Rapprocher : l’opération paie une facture ou un mouvement déjà saisi. C’est toujours le premier choix.',
 					'Classer : il n’y a pas de facture dans l’application.',
 					'Classer une opération qui a déjà sa facture la compte deux fois.',
-					'Une erreur : ouvrez l’opération, « Annuler le rapprochement » ou « Annuler le traitement ».'
+					'Une erreur : ouvrez l’opération, « Défaire le rapprochement » ou « Défaire le traitement ».'
 				]
 			},
 			{
@@ -312,16 +314,16 @@ export const manual: ManualChapter[] = [
 				points: [
 					'« Virements entre comptes » : un débit et un crédit identiques entre vos comptes.',
 					'Échéance d’emprunt : répartissez entre capital et intérêts.',
-					'« Encaissements » : relie aux crédits du relevé les paiements d’un outil externe. La page liste d’abord chaque rapprochement proposé (opération et paiements) : relisez-la avant « Rapprocher automatiquement ». L’onglet « À traiter » vous y renvoie quand il y en a.',
+					'« Encaissements » : relie aux crédits du relevé les paiements d’un outil externe et ceux de la vente au comptoir (cartes, chèques vacances, virements). La page liste d’abord chaque rapprochement proposé (opération et paiements) : relisez-la avant « Rapprocher automatiquement ». L’onglet « À traiter » vous y renvoie quand il y en a.',
 					'La pastille de l’onglet « À traiter » compte les opérations qui attendent un traitement.',
-					'Chèques reçus : voir « La caisse et les chèques ».'
+					'Chèques reçus : voir « Les espèces et les chèques ».'
 				]
 			}
 		]
 	},
 	{
 		slug: 'caisse',
-		title: 'La caisse et les chèques',
+		title: 'Les espèces et les chèques',
 		about: 'Les espèces, leur comptage et les remises de chèques.',
 		sections: [
 			{
@@ -332,7 +334,7 @@ export const manual: ManualChapter[] = [
 					'Vous ne savez pas encore à quoi elles correspondent : laissez-les « à affecter » et complétez plus tard.',
 					'« Versement ou retrait en banque » : l’argent passe de la caisse au compte, ou l’inverse.'
 				],
-				link: { href: '/caisse', label: 'Ouvrir la caisse' }
+				link: { href: '/caisse', label: 'Ouvrir les espèces et chèques' }
 			},
 			{
 				title: 'Compter la caisse',
@@ -396,7 +398,7 @@ export const manual: ManualChapter[] = [
 				title: 'Les trois pages',
 				points: [
 					'« Budget » : d’après la comptabilité, réalisé, reste prévu et atterrissage (le résultat attendu au 31 décembre).',
-					'« Trésorerie » : d’après la banque, l’argent disponible et les années comparées.',
+					'« Trésorerie prévue » : d’après la banque, l’argent disponible et les années comparées.',
 					'« Détail et saisie » : le montant prévu de chaque poste.'
 				],
 				link: { href: '/budget', label: 'Ouvrir le budget' }
@@ -476,7 +478,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Après la clôture',
-				text: 'Le résultat est reporté au premier jour du nouvel exercice. Après l’assemblée générale, son affectation se saisit en opération diverse. Les années anciennes peuvent être copiées dans « Archives ».'
+				text: 'Le résultat est reporté au premier jour du nouvel exercice. Après l’assemblée générale, son affectation se saisit en opération diverse. Les années anciennes peuvent être mises à l’écart dans les archives (Réglages > « Copie des années passées »).'
 			}
 		]
 	},
@@ -661,7 +663,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Une dépense ou une recette apparaît deux fois',
-				text: 'La saisie signale une dépense semblable et les contrôles listent les doublons probables. Sur l’opération de banque, « Annuler le traitement », puis rapprochez-la de la facture.'
+				text: 'La saisie signale une dépense semblable et les contrôles listent les doublons probables. Sur l’opération de banque, « Défaire le traitement », puis rapprochez-la de la facture.'
 			},
 			{
 				title: 'Impossible d’enregistrer à une date',

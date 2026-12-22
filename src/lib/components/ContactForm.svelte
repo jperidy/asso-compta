@@ -65,6 +65,9 @@
 	/>
 	<div class={actions}>
 		<Button>Enregistrer</Button>
+		{#if !contact}
+			<Button variant="secondary" name="again" value="1">Enregistrer et en ajouter un autre</Button>
+		{/if}
 		{#if cancel}<Button href={cancel} variant="secondary">Annuler</Button>{/if}
 	</div>
 </Form>

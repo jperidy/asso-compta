@@ -13,7 +13,7 @@
 </script>
 
 <PageHeader
-	back={['/caisse', 'Caisse']}
+	back={['/caisse', 'Espèces et chèques']}
 	title="Contrôles de la caisse"
 	description="Tout ce qui attend une explication. Au-delà de {controls.days} jours, le mouvement passe en alerte."
 />

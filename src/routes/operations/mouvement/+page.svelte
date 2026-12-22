@@ -11,7 +11,10 @@
 	let { data } = $props();
 </script>
 
-<PageHeader back={['/caisse', 'Caisse']} title="Mouvement entre la caisse et la banque" />
+<PageHeader
+	back={['/caisse', 'Espèces et chèques']}
+	title="Mouvement entre la caisse et la banque"
+/>
 
 {#if data.suggestions.length}
 	<Card
@@ -77,7 +80,7 @@
 		</div>
 		<div class={actions}>
 			<Button>Enregistrer le mouvement</Button>
-			<Button href="/operations" variant="secondary">Annuler</Button>
+			<Button href="/caisse" variant="secondary">Annuler</Button>
 		</div>
 	</Form>
 </Card>

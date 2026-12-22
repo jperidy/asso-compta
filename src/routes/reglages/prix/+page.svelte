@@ -12,7 +12,7 @@
 </script>
 
 <PageHeader
-	title="Contrôle du prix"
+	title="Prix de revient"
 	description="Sert à vérifier qu’un devis couvre bien vos coûts. Rien de tout cela n’apparaît sur les documents."
 />
 

@@ -39,12 +39,7 @@ const messages = {
 	}
 };
 
-export async function sendPasswordLink(
-	userId: number,
-	kind: keyof typeof messages,
-	origin: string
-) {
-	const user = await db().user.findUniqueOrThrow({ where: { id: userId } });
+async function issueToken(userId: number, kind: keyof typeof messages) {
 	const token = randomBytes(32).toString('hex');
 	await db().userToken.deleteMany({ where: { userId } });
 	await db().userToken.create({
@@ -54,6 +49,16 @@ export async function sendPasswordLink(
 			expiresAt: new Date(Date.now() + linkLifetimes[kind])
 		}
 	});
+	return token;
+}
+
+export async function sendPasswordLink(
+	userId: number,
+	kind: keyof typeof messages,
+	origin: string
+) {
+	const user = await db().user.findUniqueOrThrow({ where: { id: userId } });
+	const token = await issueToken(userId, kind);
 	const { subject, intro, validity } = messages[kind];
 	await sendMail(
 		user.email,
@@ -77,6 +82,21 @@ export async function inviteUser(
 		data: { name: input.name, email, access: serializeAccess(input.access) }
 	});
 	await sendPasswordLink(user.id, 'invitation', origin);
+}
+
+/** Without a mail server: the account is created and the link is handed to the administrator */
+export async function inviteByLink(
+	input: { name: string; email: string; access: Record<string, string> },
+	origin: string
+) {
+	const email = input.email.trim().toLowerCase();
+	if (await db().user.findUnique({ where: { email } })) {
+		throw new BusinessError('Cette adresse est déjà utilisée.');
+	}
+	const user = await db().user.create({
+		data: { name: input.name, email, access: serializeAccess(input.access) }
+	});
+	return `${origin}/mot-de-passe/${await issueToken(user.id, 'invitation')}`;
 }
 
 export async function requestPasswordReset(email: string, origin: string) {

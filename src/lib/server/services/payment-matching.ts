@@ -6,6 +6,8 @@ import { BusinessError } from '../errors';
 import { post } from './ledger';
 
 const matchable = ['CARD', 'CHEQUE', 'TRANSFER', 'HOLIDAY_VOUCHER'] as const;
+/** What the sales counter takes that reaches the bank on its own; its cheques go through a deposit */
+const counterMatchable = ['CARD', 'TRANSFER', 'HOLIDAY_VOUCHER'] as const;
 
 const openCredit = {
 	amountCents: { gt: 0 },
@@ -16,14 +18,34 @@ const openCredit = {
 } as const;
 
 async function load(tx: Tx, oldestFirst = false) {
-	const [lines, payments] = await Promise.all([
+	const [lines, imported, ticketed] = await Promise.all([
 		tx.bankTransaction.findMany({ where: openCredit, orderBy: { date: 'asc' } }),
 		tx.salesPayment.findMany({
 			where: { transactionId: null, method: { in: [...matchable] } },
 			include: { document: { select: { externalRef: true, contact: { select: { name: true } } } } },
 			orderBy: { date: 'asc' }
+		}),
+		tx.invoicePayment.findMany({
+			where: {
+				method: { in: [...counterMatchable] },
+				salesDocument: { counter: true, status: 'PAID', bankMatches: { none: {} } }
+			},
+			include: { salesDocument: { select: { number: true, contact: { select: { name: true } } } } },
+			orderBy: { date: 'asc' }
 		})
 	]);
+	// A payment taken at the counter carries the negative of its number, so that both kinds share one list
+	const payments = [
+		...imported,
+		...ticketed.map((payment) => ({
+			id: -payment.id,
+			date: payment.date,
+			method: payment.method,
+			amountCents: payment.amountCents,
+			invoiceRef: payment.salesDocument?.number ?? '',
+			document: { externalRef: null, contact: { name: payment.salesDocument?.contact.name ?? '' } }
+		}))
+	];
 	const credits: BankCredit[] = lines.map(({ id, date, amountCents, label }) => ({
 		id,
 		date,
@@ -101,12 +123,26 @@ async function link(
 	source: 'AUTO' | 'MANUAL',
 	commissionCents = 0
 ) {
-	await tx.bankMatch.create({ data: { transactionId } });
-	await tx.salesPayment.updateMany({
-		where: { id: { in: paymentIds } },
-		data: { transactionId, linkSource: source }
-	});
-	await payInCheques(tx, transactionId, paymentIds);
+	const imported = paymentIds.filter((id) => id > 0);
+	const ticketed = paymentIds.filter((id) => id < 0).map((id) => -id);
+	if (imported.length) {
+		await tx.bankMatch.create({ data: { transactionId } });
+		await tx.salesPayment.updateMany({
+			where: { id: { in: imported } },
+			data: { transactionId, linkSource: source }
+		});
+	}
+	// Till payments were booked on the bank account when taken: the link only says the bank has received them
+	for (const payment of await tx.invoicePayment.findMany({ where: { id: { in: ticketed } } })) {
+		await tx.bankMatch.create({
+			data: {
+				transactionId,
+				salesDocumentId: payment.salesDocumentId,
+				amountCents: payment.amountCents
+			}
+		});
+	}
+	await payInCheques(tx, transactionId, imported);
 	if (commissionCents > 0) await bookCommission(tx, transactionId, commissionCents);
 }
 
@@ -175,13 +211,12 @@ export const linkChosen = (transactionId: number, paymentIds: number[]) =>
 			where: { id: transactionId, ...openCredit }
 		});
 		if (!line) throw new BusinessError('Cette opération est déjà traitée.');
-		const payments = await tx.salesPayment.findMany({
-			where: { id: { in: paymentIds }, transactionId: null }
-		});
-		if (!payments.length || payments.length !== new Set(paymentIds).size) {
+		const { payments } = await load(tx);
+		const wanted = payments.filter((payment) => paymentIds.includes(payment.id));
+		if (!wanted.length || wanted.length !== new Set(paymentIds).size) {
 			throw new BusinessError('Ces paiements ne sont plus disponibles.');
 		}
-		if (payments.reduce((sum, payment) => sum + payment.amountCents, 0) !== line.amountCents) {
+		if (wanted.reduce((sum, payment) => sum + payment.amountCents, 0) !== line.amountCents) {
 			throw new BusinessError(
 				'Le total des paiements ne correspond pas au montant de l’opération.'
 			);
