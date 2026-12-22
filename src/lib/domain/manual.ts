@@ -249,7 +249,7 @@ export const manual: ManualChapter[] = [
 				points: [
 					'Un brouillon se supprime. Un devis validé ne se supprime plus.',
 					'Un acompte reçu sur un devis : bouton « Acomptes » ; il sera déduit de la facture.',
-					'Une facture validée ne se modifie pas : « Annuler par un avoir » crée un avoir, puis refaites-en une.'
+					'Une facture validée ne se modifie pas : « Annuler par un avoir » ouvre une page qui explique ce qui suit, puis crée l’avoir ; refaites ensuite une facture.'
 				]
 			},
 			{

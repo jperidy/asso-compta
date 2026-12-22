@@ -2384,6 +2384,37 @@ test('confirms what is created and lets several expenses be entered in a row', a
 	await accessible();
 });
 
+test('asks on a page of its own before an action nobody can undo', async () => {
+	// A loan: the page says what disappears, and leaving it changes nothing
+	await page.goto('/emprunts/nouveau');
+	await field(/^Nom de l’emprunt/).fill('Prêt à effacer');
+	await field(/^Capital emprunté/).fill('1000');
+	await field(/^Date du contrat/).fill('2026-02-01');
+	await button('Enregistrer l’emprunt').click();
+	const loan = page.url();
+	await page.goto(`${loan}/modifier`);
+	await page.getByRole('link', { name: 'Supprimer l’emprunt…' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Supprimer l’emprunt');
+	await expect(page.getByText('La suppression est définitive')).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: 'Annuler' }).click();
+	await expect(page).toHaveURL(new RegExp(`${loan}$`));
+	await page.goto(`${loan}/supprimer`);
+	await button('Supprimer l’emprunt').click();
+	await expect(page.getByRole('status')).toContainText('Emprunt supprimé');
+
+	// An expense: cancelling leaves it visible, marked as cancelled
+	await page.goto('/depenses');
+	await page.getByRole('link', { name: 'Seconde de la série' }).first().click();
+	const purchase = page.url();
+	await page.goto(`${purchase}/modifier`);
+	await page.getByRole('link', { name: 'Annuler la dépense…' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annuler la dépense');
+	await accessible();
+	await button('Annuler la dépense').click();
+	await expect(page.getByRole('status')).toContainText('Dépense annulée');
+});
+
 test('says what a new contact is close to, and enters several in a row', async () => {
 	await page.goto('/contacts/nouveau');
 	await field(/Nom/).fill('Lucie Serie');
@@ -2414,6 +2445,28 @@ test('asks for a first line before a draft can be validated, and duplicates a do
 	await expect(page.getByRole('status').first()).toContainText('Brouillon créé à partir');
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('brouillon');
 	await accessible();
+});
+
+test('cancels an unpaid invoice by a credit note after a page that says what follows', async () => {
+	await page.goto('/ventes/nouveau?type=factures');
+	await choose(/^Client/, 'École des Mouettes');
+	await field(/^Objet\s\(obligatoire\)/).fill('Facture à annuler');
+	await field('Désignation').first().fill('Séance');
+	await field('Quantité').first().fill('1');
+	await field('Prix unitaire (€)').first().fill('80');
+	await button('Enregistrer et relire').click();
+	await button('Valider et numéroter').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText(/F\d{4}-\d+/);
+	const invoice = page.url();
+	await page.getByRole('link', { name: 'Annuler par un avoir…' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+		'Annuler la facture par un avoir'
+	);
+	await expect(page.getByText('Cette opération ne peut pas être défaite')).toBeVisible();
+	await accessible();
+	await button('Émettre l’avoir').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText(/A\d{4}-\d+/);
+	expect((await page.goto(`${invoice}/avoir`))?.status()).toBe(404);
 });
 
 test('goes back to where it started from a cash movement, and opens the closing without a year', async () => {

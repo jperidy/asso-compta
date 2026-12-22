@@ -282,6 +282,13 @@ avant le début et 60 jours après la fin de la convention.
 
 - **Acompte sur un devis** (devis émis > Acomptes) : l’argent reçu avant la facture est gardé en avance client (4191). Quand le devis devient facture, l’acompte est imputé sur la facture (OD : 4191 / 411) et devient l’un de ses règlements ; le reste à payer se règle ensuite normalement. Le rapprochement bancaire d’un acompte n’est pas encore proposé.
 
+## Confirmer une action destructive
+
+Une règle, pour savoir où l'on confirme :
+
+- **Irréversible** (rien ne la défait, ou elle émet un document numéroté) : une page à part, qui dit ce qui change et ce qui ne change pas (`components/ConfirmPage.svelte`). C'est le cas de « Supprimer ce devis / ce brouillon » (`/ventes/[id]/supprimer`), « Annuler la facture par un avoir » (`/ventes/[id]/avoir`), « Annuler la dépense » (`/depenses/[id]/annuler`), « Supprimer l'emprunt » (`/emprunts/[id]/supprimer`), « Abandonner le remboursement » et « Refuser un brouillon ».
+- **Réversible** (on peut le refaire : retirer un paiement, défaire un rapprochement ou un traitement, retirer une ligne, une photo, une règle, supprimer une fiche qui n'a ni journal ni document) : une confirmation sur la page même (`ui/Confirm.svelte`, bouton « Confirmer : … »).
+
 ## Saisie non enregistrée
 
 Tout formulaire du composant `Form` compare son contenu à celui de l'ouverture (`components/unsaved.ts`). Si la personne a saisi quelque chose et le quitte sans enregistrer, une boîte de dialogue demande « Rester sur la page » ou « Quitter sans enregistrer » (lien interne, retour arrière), et le navigateur pose sa propre question en cas de rechargement, de fermeture de l'onglet ou de changement de site. Retaper l'ancienne valeur annule l'alerte ; un refus du serveur garde la saisie, donc l'alerte. Un champ rempli par le code sans événement de saisie (ligne ajoutée par un bouton) ne déclenche l'alerte qu'à la saisie suivante. Les formulaires de recherche et de filtre (GET) n'ont rien à perdre et ne la déclenchent pas.

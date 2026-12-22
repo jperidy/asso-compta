@@ -3,7 +3,6 @@
 	import PurchaseForm from '#lib/components/PurchaseForm.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
-	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { carry } from '#lib/components/origin';
@@ -34,9 +33,7 @@
 			<Button href={base} variant="secondary">Annuler</Button>
 		</div>
 	</Form>
-	<Confirm
-		action="?/cancel"
-		label="Annuler la dépense"
-		explanation="La dépense reste visible comme annulée et ses écritures sont contre-passées."
-	/>
+	<p>
+		<a href={carry(`/depenses/${purchase.id}/annuler`)}>Annuler la dépense…</a>
+	</p>
 </Card>

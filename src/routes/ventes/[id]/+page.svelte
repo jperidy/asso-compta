@@ -7,7 +7,6 @@
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
-	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
@@ -173,11 +172,9 @@
 				</Button>
 			</div>
 			{#if !sale.invoicePayments.length}
-				<Confirm
-					action="?/creditNote"
-					label="Annuler par un avoir"
-					explanation="Un avoir du même montant sera créé et numéroté."
-				/>
+				<p>
+					<a href={carry(`/ventes/${sale.id}/avoir`)}>Annuler par un avoir…</a>
+				</p>
 			{/if}
 		{:else if sale.status === 'PAID' && sale.paymentDate}
 			<p>Réglée le {formatDate(sale.paymentDate)}.</p>
