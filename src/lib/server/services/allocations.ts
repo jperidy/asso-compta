@@ -2,7 +2,9 @@ import {
 	allocationProblem,
 	costDate,
 	costRows,
+	noFigures,
 	type CostNode,
+	type Figures,
 	spread,
 	spreadProblem,
 	type AllocationKind,
@@ -470,41 +472,43 @@ export const sourceInfo = (source: Source) => db().$transaction((tx) => basis(tx
 export async function costReport(year: number) {
 	const month = await startMonth();
 	const yearOf = (date: string) => Number(fiscalYearBounds(date, month).startDate.slice(0, 4));
-	const [rows, items, assemblies, families, purchases, debits, events, values] = await Promise.all([
-		db().costAllocation.findMany({
-			where: live,
-			include: {
-				shares: true,
-				category: true,
-				purchase: { include: { lines: true } },
-				transaction: true
-			}
-		}),
-		db().equipment.findMany({
-			select: { id: true, name: true, categoryId: true, fleetId: true, assemblyId: true }
-		}),
-		db().assembly.findMany({
-			select: { id: true, name: true, parentId: true, categoryId: true, fleetId: true }
-		}),
-		db().equipmentCategory.findMany({
-			orderBy: { name: 'asc' },
-			include: { fleets: { orderBy: { name: 'asc' } } }
-		}),
-		db().purchase.findMany({
-			where: { cancelledAt: null },
-			include: { lines: { include: { category: true } }, category: true }
-		}),
-		db().bankTransaction.findMany({
-			where: { amountCents: { lt: 0 }, matches: { none: {} }, ignored: false, cashTransfer: false }
-		}),
-		db().equipmentEvent.findMany({
-			where: {
-				costCents: { not: null },
-				OR: [{ purchaseId: { not: null } }, { transactionId: { not: null } }]
-			}
-		}),
-		db().assetLine.findMany({ where: { transactionId: { not: null } } })
-	]);
+	const [rows, items, assemblies, families, purchases, debits, events, values, valued] =
+		await Promise.all([
+			db().costAllocation.findMany({
+				where: live,
+				include: {
+					shares: true,
+					category: true,
+					purchase: { include: { lines: true } },
+					transaction: true
+				}
+			}),
+			db().equipment.findMany({
+				select: { id: true, name: true, categoryId: true, fleetId: true, assemblyId: true }
+			}),
+			db().assembly.findMany({
+				select: { id: true, name: true, parentId: true, categoryId: true, fleetId: true }
+			}),
+			db().equipmentCategory.findMany({
+				orderBy: { name: 'asc' },
+				include: { fleets: { orderBy: { name: 'asc' } } }
+			}),
+			db().purchase.findMany({
+				where: { cancelledAt: null },
+				include: { lines: { include: { category: true } }, category: true }
+			}),
+			db().bankTransaction.findMany({
+				where: {
+					amountCents: { lt: 0 },
+					matches: { none: {} },
+					ignored: false,
+					cashTransfer: false
+				}
+			}),
+			db().equipmentEvent.findMany({ where: { costCents: { not: null }, planned: false } }),
+			db().assetLine.findMany({ where: { transactionId: { not: null } } }),
+			listEquipment(`${year}-${String(month).padStart(2, '0')}-01`)
+		]);
 	// One expense nature is dated once, from the start of its service, so that what is spent
 	// and what is allocated on it always fall in the same fiscal year
 	const natureDate = (
@@ -583,12 +587,19 @@ export async function costReport(year: number) {
 		if (rows.some((row) => row.transactionId === debit.id))
 			bankAccount().spentCents += -debit.amountCents;
 	}
+	// Costs noted in the journal of a record belong to it, as running costs of their own year
 	for (const event of events) {
 		if (yearOf(event.date) !== year) continue;
+		if (event.kind !== 'DISPOSAL') {
+			own.set(event.equipmentId, (own.get(event.equipmentId) ?? 0) + (event.costCents ?? 0));
+		}
 		if (event.purchaseId) {
 			const code = firstNature.get(event.purchaseId);
 			if (code) byAccount.get(code)!.journalCents += event.costCents ?? 0;
-		} else if (rows.some((row) => row.transactionId === event.transactionId)) {
+		} else if (
+			event.transactionId &&
+			rows.some((row) => row.transactionId === event.transactionId)
+		) {
 			bankAccount().journalCents += event.costCents ?? 0;
 		}
 	}
@@ -604,18 +615,27 @@ export async function costReport(year: number) {
 	const familyOf = (place: { categoryId: number | null; fleetId: number | null }) =>
 		place.fleetId ? (fleetFamily.get(place.fleetId) ?? null) : place.categoryId;
 	const known = new Set(assemblies.map((a) => a.id));
-	const equipmentNode = (item: (typeof items)[number]): CostNode => ({
-		key: `e${item.id}`,
-		label: item.name,
-		href: `/inventaire/${item.id}`,
-		ownCents: own.get(item.id) ?? 0,
-		children: []
-	});
+	const figures = new Map(valued.map((item) => [item.id, item]));
+	const equipmentNode = (item: (typeof items)[number]): CostNode => {
+		const known = figures.get(item.id);
+		const present = known && known.state !== 'DISPOSED';
+		return {
+			key: `e${item.id}`,
+			label: item.name,
+			href: `/inventaire/${item.id}`,
+			own: {
+				purchaseCents: present ? known.valueCents : 0,
+				netCents: present ? known.netCents : 0,
+				costCents: own.get(item.id) ?? 0
+			},
+			children: []
+		};
+	};
 	const assemblyNode = (assembly: (typeof assemblies)[number]): CostNode => ({
 		key: `a${assembly.id}`,
 		label: assembly.name,
 		href: `/inventaire/ensembles/${assembly.id}`,
-		ownCents: 0,
+		own: noFigures,
 		children: [
 			...assemblies.filter((a) => a.parentId === assembly.id).map(assemblyNode),
 			...items.filter((i) => i.assemblyId === assembly.id).map(equipmentNode)
@@ -644,13 +664,13 @@ export async function costReport(year: number) {
 			key: `c${family.id}`,
 			label: family.name,
 			href: `/inventaire/groupe/c${family.id}`,
-			ownCents: 0,
+			own: noFigures,
 			children: [
 				...family.fleets.map((fleet) => ({
 					key: `f${fleet.id}`,
 					label: fleet.name,
 					href: `/inventaire/groupe/f${fleet.id}`,
-					ownCents: 0,
+					own: noFigures,
 					children: placed(family.id, fleet.id)
 				})),
 				...placed(family.id, null)
@@ -660,7 +680,7 @@ export async function costReport(year: number) {
 			key: 'sans',
 			label: 'Non classé',
 			href: '/inventaire/groupe/sans',
-			ownCents: 0,
+			own: noFigures,
 			children: placed(null, null)
 		}
 	];
@@ -676,7 +696,16 @@ export async function costReport(year: number) {
 	for (const purchase of purchases) years.add(yearOf(purchase.invoiceDate));
 	return {
 		table,
-		totalCents: table.filter((row) => row.depth === 0).reduce((sum, row) => sum + row.cents, 0),
+		totals: table
+			.filter((row) => row.depth === 0)
+			.reduce<Figures>(
+				(sum, row) => ({
+					purchaseCents: sum.purchaseCents + row.purchaseCents,
+					netCents: sum.netCents + row.netCents,
+					costCents: sum.costCents + row.costCents
+				}),
+				noFigures
+			),
 		accounts,
 		years: [...years].filter(Boolean).sort((a, b) => b - a)
 	};

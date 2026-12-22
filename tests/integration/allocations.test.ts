@@ -374,10 +374,11 @@ describe('cost allocations', () => {
 	it('reports the costs of a fiscal year up the tree, and what is left per account', async () => {
 		const report = await allocations.costReport(2026);
 		const allocated = report.accounts.reduce((sum, row) => sum + row.allocatedCents, 0);
-		expect(report.totalCents).toBe(allocated);
-		expect(report.totalCents).toBeGreaterThan(0);
+		expect(allocated).toBeGreaterThan(0);
+		// Allocated expenses, plus what the journals of the records noted this year
+		expect(report.totals.costCents).toBe(allocated + 1000);
 		const family = report.table.find((row) => row.label === 'Voiliers')!;
-		expect(family).toMatchObject({ depth: 0, cents: report.totalCents });
+		expect(family).toMatchObject({ depth: 0, costCents: report.totals.costCents });
 		expect(report.table.find((row) => row.label === 'Flotte A')).toMatchObject({ depth: 1 });
 		const nested = report.table.find((row) => row.label === 'Bateau complet');
 		expect(nested).toBeDefined();
@@ -400,7 +401,7 @@ describe('cost allocations', () => {
 			journalCents: 1000,
 			remainingCents: 0
 		});
-		expect((await allocations.costReport(2025)).totalCents).toBe(0);
+		expect((await allocations.costReport(2025)).totals.costCents).toBe(0);
 	});
 
 	it('survives a backup and a restore', async () => {

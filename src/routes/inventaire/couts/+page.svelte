@@ -15,7 +15,7 @@
 <PageHeader
 	back={['/inventaire/affectations', 'Coûts affectés']}
 	title="Coûts du matériel par exercice"
-	description="Ce que coûte chaque famille, parc, ensemble et équipement, d’après les dépenses affectées. Un coût est daté du début de sa période de service, à défaut de la date de la facture."
+	description="Pour chaque famille, parc, ensemble et équipement : coût d’achat, valeur nette après amortissement, et frais de l’exercice (dépenses affectées et coûts notés au journal des fiches). Un frais est daté du début de sa période de service, à défaut de la date de la facture."
 />
 
 <FilterForm submit="Afficher">
@@ -29,8 +29,25 @@
 	</label>
 </FilterForm>
 
-<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-	<StatTile label="Coûts affectés" cents={data.totalCents} note="Sur l’exercice" icon="wallet" />
+<div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+	<StatTile
+		label="Coût d’achat"
+		cents={data.totals.purchaseCents}
+		note="Matériel en service"
+		icon="box"
+	/>
+	<StatTile
+		label="Valeur nette"
+		cents={data.totals.netCents}
+		note="Après amortissement"
+		icon="chart"
+	/>
+	<StatTile
+		label="Frais de l’exercice"
+		cents={data.totals.costCents}
+		note="Entretien, réparations, carburant…"
+		icon="wallet"
+	/>
 	<StatTile
 		label="Pas encore affecté"
 		cents={left}
@@ -45,7 +62,7 @@
 >
 	<DataTable
 		caption="Coûts par élément"
-		columns={['Élément', 'Coût de l’exercice']}
+		columns={['Élément', 'Coût d’achat', 'Valeur nette', 'Frais de l’exercice']}
 		rows={data.table}
 		empty="Aucun coût affecté sur cet exercice."
 	>
@@ -53,7 +70,9 @@
 			<td class="px-3 py-2" style="padding-left:{0.75 + row.depth * 1.25}rem">
 				<a href={row.href}>{row.label}</a>
 			</td>
-			<td class="px-3 py-2 text-right"><Money cents={row.cents} /></td>
+			<td class="px-3 py-2 text-right"><Money cents={row.purchaseCents} /></td>
+			<td class="px-3 py-2 text-right"><Money cents={row.netCents} /></td>
+			<td class="px-3 py-2 text-right"><Money cents={row.costCents} /></td>
 		{/snippet}
 	</DataTable>
 </Card>

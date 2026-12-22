@@ -33,7 +33,7 @@
 			name="place"
 			options={data.places}
 			value={data.place}
-			hint="Les équipements choisis prennent la famille et le parc de l’ensemble."
+			hint="Attention : les équipements choisis prennent la famille et le parc de l’ensemble. Avec un autre rangement que le leur, ou « Non classé », ils quittent leur parc actuel."
 		/>
 		<EquipmentPicker
 			equipment={data.free}

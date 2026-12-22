@@ -3,6 +3,7 @@ import {
 	allocationProblem,
 	costDate,
 	costRows,
+	noFigures,
 	spread,
 	spreadProblem
 } from '#lib/domain/allocation';
@@ -71,19 +72,31 @@ describe('allocation rules', () => {
 				key: 'c1',
 				label: 'Famille',
 				href: '/c1',
-				ownCents: 0,
+				own: noFigures,
 				children: [
-					{ key: 'e1', label: 'A', href: '/e1', ownCents: 300, children: [] },
-					{ key: 'e2', label: 'B', href: '/e2', ownCents: 200, children: [] },
-					{ key: 'e3', label: 'Vide', href: '/e3', ownCents: 0, children: [] }
+					{
+						key: 'e1',
+						label: 'A',
+						href: '/e1',
+						own: { ...noFigures, costCents: 300, purchaseCents: 1000 },
+						children: []
+					},
+					{
+						key: 'e2',
+						label: 'B',
+						href: '/e2',
+						own: { ...noFigures, costCents: 200, purchaseCents: 500 },
+						children: []
+					},
+					{ key: 'e3', label: 'Vide', href: '/e3', own: noFigures, children: [] }
 				]
 			},
-			{ key: 'c2', label: 'Rien', href: '/c2', ownCents: 0, children: [] }
+			{ key: 'c2', label: 'Rien', href: '/c2', own: noFigures, children: [] }
 		]);
-		expect(rows.map((r) => [r.label, r.depth, r.cents])).toEqual([
-			['Famille', 0, 500],
-			['A', 1, 300],
-			['B', 1, 200]
+		expect(rows.map((r) => [r.label, r.depth, r.costCents, r.purchaseCents])).toEqual([
+			['Famille', 0, 500, 1500],
+			['A', 1, 300, 1000],
+			['B', 1, 200, 500]
 		]);
 	});
 });
