@@ -14,13 +14,13 @@
 		accounts: { code: string; label: string }[];
 		investments: { id: number; year: number; label: string }[];
 		/** What a new value takes from the invoice it comes from */
-		invoice?: { amountCents: number; accountCode: string } | null;
+		invoice?: { amountCents: number; valueCents?: number; accountCode: string } | null;
 		required?: boolean;
 	}
 
 	let { line, accounts, usualAccounts, investments, invoice, required }: Props = $props();
 
-	const amount = $derived(line?.amountCents ?? invoice?.amountCents);
+	const amount = $derived(line?.amountCents ?? invoice?.valueCents ?? invoice?.amountCents);
 	const accountCode = $derived(line ? line.accountCode : (invoice?.accountCode ?? ''));
 </script>
 

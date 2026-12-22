@@ -2,6 +2,8 @@ import {
 	allocationProblem,
 	costDate,
 	costRows,
+	kindNames,
+	targetKey,
 	noFigures,
 	type CostNode,
 	type Figures,
@@ -450,6 +452,46 @@ export async function candidates(search = '') {
 }
 
 /** Natures which may be allocated, for a bank debit */
+/** Parks, ensembles and families, each with the records it holds: to tick them all at once */
+export async function groupChoices() {
+	const [targets, items, assemblies] = await Promise.all([
+		allocationTargets(),
+		db().equipment.findMany({
+			where: { state: { not: 'DISPOSED' } },
+			select: { id: true, categoryId: true, fleetId: true, assemblyId: true }
+		}),
+		db().assembly.findMany({ select: { id: true, parentId: true } })
+	]);
+	const family = (id: number) => {
+		const ids = [id];
+		for (let i = 0; i < ids.length; i++) {
+			for (const each of assemblies) if (each.parentId === ids[i]) ids.push(each.id);
+		}
+		return ids;
+	};
+	const held = (kind: AllocationKind, id: number) =>
+		items
+			.filter((item) =>
+				kind === 'FLEET'
+					? item.fleetId === id
+					: kind === 'CATEGORY'
+						? item.categoryId === id
+						: item.assemblyId !== null && family(id).includes(item.assemblyId)
+			)
+			.map((item) => item.id);
+	return targets
+		.filter((group) => group.kind !== 'EQUIPMENT')
+		.flatMap((group) =>
+			group.items
+				.map((item) => ({
+					key: targetKey(group.kind, item.id),
+					label: `${kindNames[group.kind]} : ${item.name}`,
+					ids: held(group.kind, item.id)
+				}))
+				.filter((choice) => choice.ids.length)
+		);
+}
+
 export const equipmentCategories = () =>
 	db().category.findMany({
 		where: { onEquipment: true, kind: 'EXPENSE', active: true },

@@ -1517,7 +1517,7 @@ test('splits a bill over several categories with an analysis axis', async () => 
 	await field('Montant (€)').nth(1).fill('40');
 	await button('Enregistrer la répartition').click();
 	await expect(page.getByRole('status')).toContainText('Répartition enregistrée');
-	await expect(page.getByText('Peinture')).toBeVisible();
+	await expect(page.getByText('Peinture', { exact: true })).toBeVisible();
 	await accessible();
 	await page.goto('/exports/axe');
 	await expect(
@@ -2126,30 +2126,35 @@ test('puts part of an expense on equipment and adjusts the spread', async () => 
 	await field('Non, elle reste à payer').check();
 	await button('Enregistrer la dépense').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
-	await expect(page.getByRole('heading', { name: 'Affectation au matériel' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Rattachement au matériel' })).toBeVisible();
+	await expect(page.getByText('0 ligne sur 1 rattachée')).toBeVisible();
 	await accessible();
 
-	await page.getByRole('link', { name: 'Affecter à du matériel' }).click();
+	await page.getByRole('link', { name: 'Rattacher', exact: true }).click();
 	await expect(page.getByText('Reste à affecter : 120,00')).toBeVisible();
 	await accessible();
-	await field('Affecter à').selectOption({ index: 1 });
+	await choose(/^Affecter à/, 'Matériel : Radeau');
 	await field(/^Montant à affecter/).fill('50');
-	await button('Affecter').click();
+	await button('Affecter', { exact: true }).click();
+	// Back on the expense, which now shows where the line went and what is left
 	await expect(page.getByRole('status')).toContainText('Dépense affectée');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	await expect(page.getByText('Reste 70,00')).toBeVisible();
+	await page.getByRole('link', { name: 'Radeau' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Coût affecté');
 	await expect(page.getByRole('table', { name: 'Répartition par fiche' })).toContainText('50,00');
 	await accessible();
 
 	// The rest goes to a family, spread over what it holds, then adjusted by hand
-	await page.goto('/inventaire/affectations/nouvelle');
-	await page.getByRole('link', { name: 'Entretien de la flotte' }).click();
+	await page.goBack();
+	await page.getByRole('link', { name: 'Continuer' }).click();
 	await expect(page.getByText('Reste à affecter : 70,00')).toBeVisible();
-	const families = await page.locator('#target optgroup[label="Famille"] option').allTextContents();
-	expect(families.length).toBeGreaterThan(0);
-	await field('Affecter à').selectOption({ label: families[0]! });
+	await choose(/^Affecter à/, 'Famille : Sécurité');
 	await expect(field(/^Montant à affecter/)).toHaveValue('70,00');
-	await button('Affecter').click();
+	await button('Affecter', { exact: true }).click();
 	await expect(page.getByRole('status')).toContainText('Dépense affectée');
+	await expect(page.getByText('Rattachée', { exact: true })).toBeVisible();
+	await page.getByRole('link', { name: 'Sécurité' }).click();
 	await page.getByRole('link', { name: 'Ajuster la répartition' }).click();
 	await accessible();
 	await button('Enregistrer la répartition').click();
@@ -2176,6 +2181,81 @@ test('puts part of an expense on equipment and adjusts the spread', async () => 
 	await page.getByText('Supprimer l’affectation').first().click();
 	await button(/Confirmer : supprimer l’affectation/i).click();
 	await expect(page.getByRole('status')).toContainText('Affectation supprimée');
+});
+
+test('shows the lines of a split invoice when creating a value from it', async () => {
+	test.setTimeout(90_000);
+	await page.goto('/depenses/nouvelle');
+	await page.getByText('Ajouter un nouveau fournisseur').click();
+	await field(/^Nom du nouveau fournisseur/).fill('Voilerie du port');
+	await field(/^Objet de la dépense/).fill('Focs et visserie');
+	await field(/^Montant total/).fill('100');
+	await choose(/^Catégorie\s\(obligatoire\)/, 'Immobilisation : matériel et machines');
+	await field('Non, elle reste à payer').check();
+	await button('Enregistrer la dépense').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	const record = page.url();
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.getByRole('link', { name: 'Ajouter un justificatif' }).click();
+	await field('Ajouter un fichier').setInputFiles({
+		name: 'facture.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from(
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+			'base64'
+		)
+	});
+	await button('Ajouter', { exact: true }).click();
+	await expect(page).toHaveURL(record);
+	await expect(page.getByRole('link', { name: 'facture.png' })).toBeVisible();
+	await page.goto(`${record}/ventilation`);
+	// The invoice stays in view while it is split
+	await expect(page.getByRole('complementary', { name: 'Facture' })).toBeVisible();
+	await expect(
+		page.getByRole('complementary', { name: 'Facture' }).getByAltText('Facture : facture.png')
+	).toBeVisible();
+	await accessible();
+	await field('Libellé').first().fill('Focs');
+	await field('Montant (€)').first().fill('60');
+	await field('Libellé').nth(1).fill('Visserie');
+	await field('Montant (€)').nth(1).fill('40');
+	await field(/^Catégorie$/)
+		.nth(1)
+		.fill('Carburant');
+	await page.getByRole('option', { name: 'Carburant', exact: true }).click();
+	await button('Enregistrer la répartition').click();
+	await expect(page.getByRole('status')).toContainText('Répartition enregistrée');
+
+	// The expense lists its lines, each to put on equipment, and comes back after each one
+	await expect(page.getByText('0 ligne sur 2 rattachée')).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: 'Rattacher', exact: true }).first().click();
+	await expect(page.getByText('Cette facture est découpée en 2 lignes')).toBeVisible();
+	await expect(field(/^Montant \(€\)/)).toHaveValue('60,00');
+	await accessible();
+	await page.getByRole('link', { name: 'Reprendre ce montant' }).click();
+	await expect(field(/^Montant \(€\)/)).toHaveValue('40,00');
+	await page.getByRole('link', { name: 'Reprendre le montant des immobilisations' }).click();
+	await expect(field(/^Montant \(€\)/)).toHaveValue('60,00');
+	// A park can be ticked at once from a searchable list
+	await field(/^Cocher d’un coup/).selectOption('Flotte : Flotte école');
+	await expect(
+		page
+			.getByRole('group', { name: /^Équipements concernés/ })
+			.getByRole('checkbox', { checked: true })
+	).not.toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Créer un équipement' })).toBeVisible();
+	await button('Enregistrer et passer à la ligne suivante').click();
+	// A value over several records asks for its spread, then the flow goes on
+	await expect(page.getByRole('heading', { name: 'Répartir la valeur' })).toBeVisible();
+	await button('Enregistrer la répartition').click();
+	// Next comes the charge line, to allocate
+	await expect(page.getByText('Reste à affecter : 40,00')).toBeVisible();
+	await accessible();
+	await choose(/^Affecter à/, 'Matériel : Radeau');
+	await button('Affecter', { exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	await expect(page.getByText('2 lignes sur 2 rattachées')).toBeVisible();
 });
 
 test('the data check finds nothing wrong after the journeys', async () => {

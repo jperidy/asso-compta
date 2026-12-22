@@ -17,7 +17,9 @@ export const load = async ({ url }) => {
 		await listPurchases({ from: year?.startDate, to: year?.endDate, unpaid })
 	).filter(
 		(p) =>
-			(!categoryId || p.categoryId === categoryId) &&
+			(!categoryId ||
+				p.categoryId === categoryId ||
+				p.lines.some((line) => line.categoryId === categoryId)) &&
 			matchesText(
 				search,
 				p.number,
@@ -25,7 +27,8 @@ export const load = async ({ url }) => {
 				p.supplierRef,
 				p.claimantName,
 				p.contact?.name,
-				p.category.label
+				p.category.label,
+				...p.lines.map((line) => line.category.label)
 			)
 	);
 	return {

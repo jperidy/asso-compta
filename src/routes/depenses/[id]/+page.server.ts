@@ -1,6 +1,6 @@
 import { purchaseOr404 } from '#lib/server/purchase-page';
 import { operationsFor } from '#lib/server/services/bank';
-import { purchaseAllocations } from '#lib/server/services/allocations';
+import { lineWorklist } from '#lib/server/services/line-worklist';
 import { purchaseLinks } from '#lib/server/services/inventory';
 
 export const load = async ({ params }) => {
@@ -9,6 +9,6 @@ export const load = async ({ params }) => {
 		purchase,
 		bank: await operationsFor(purchase, ''),
 		inventory: await purchaseLinks(purchase.id),
-		costs: await purchaseAllocations(purchase.id)
+		work: await lineWorklist(purchase.id)
 	};
 };

@@ -18,7 +18,10 @@ export const load = async ({ url }) => {
 		classes: await classChoices(),
 		classement: url.searchParams.get('classement') ?? '',
 		object: assembly && { id: assembly.id, name: assembly.name },
-		invoice: await linkedInvoice({ purchaseId, transactionId: null })
+		invoice: await linkedInvoice(
+			{ purchaseId, transactionId: null },
+			Number(url.searchParams.get('ligne')) || undefined
+		)
 	};
 };
 
@@ -40,9 +43,11 @@ export const actions = {
 			redirectWith(cookies, `/inventaire/factures?${search}`, 'Fiche créée.');
 		}
 		const list = assemblyId ? `/inventaire/ensembles/${assemblyId}` : '/inventaire/materiel';
+		// A form which sent us here waits for the new record: « eNEW » stands for it
+		const back = cameFrom(data, ids.length > 1 || assemblyId ? list : `/inventaire/${ids[0]}`);
 		redirectWith(
 			cookies,
-			cameFrom(data, ids.length > 1 || assemblyId ? list : `/inventaire/${ids[0]}`),
+			back.replace('cible=eNEW', `cible=e${ids[0]}`),
 			ids.length > 1 ? `${ids.length} fiches créées.` : 'Fiche créée.'
 		);
 	})

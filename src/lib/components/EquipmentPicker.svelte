@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { matchesText } from '#lib/domain/search';
+	import Field from './ui/Field.svelte';
 	import { useMounted } from './ui/mounted.svelte';
 	import { fullControl } from './ui/styles';
 
@@ -8,17 +9,27 @@
 		selected: number[];
 		legend?: string;
 		hint?: string;
+		/** Parks, ensembles and families, to tick all their equipment at once */
+		groups?: { key: string; label: string; ids: number[] }[];
 	}
 
 	let {
 		equipment,
 		selected,
-		legend = 'Fiches concernées',
-		hint = 'Le montant est réparti à parts égales. Aucune fiche : la valeur reste rattachée à la catégorie.'
+		legend = 'Équipements concernés',
+		hint = 'Le montant est réparti à parts égales entre les équipements cochés. Aucun équipement coché : la valeur reste sans équipement, avec son regroupement.',
+		groups = []
 	}: Props = $props();
 
 	const mounted = useMounted();
 	let search = $state('');
+	let pick = $state('');
+	$effect(() => {
+		const group = pick ? groups.find((each) => each.key === pick) : undefined;
+		if (!group) return;
+		checked = [...new Set([...checked, ...group.ids.map(String)])];
+		pick = '';
+	});
 	// svelte-ignore state_referenced_locally
 	let checked = $state(selected.map(String));
 	// svelte-ignore state_referenced_locally
@@ -30,6 +41,15 @@
 <fieldset class="flex flex-col gap-2">
 	<legend class="font-medium">{legend}</legend>
 	<p class="text-muted text-sm">{hint}</p>
+	{#if mounted.current && groups.length}
+		<Field
+			label="Cocher d’un coup tout un parc, un ensemble ou une famille"
+			name="pick"
+			options={[['', 'Choisir…'], ...groups.map((g): [string, string] => [g.key, g.label])]}
+			bind:value={pick}
+			hint="Les équipements sont cochés dans la liste ci-dessous ; vous pouvez ensuite en décocher."
+		/>
+	{/if}
 	{#each first as item (item.id)}
 		<label class="flex items-center gap-2 py-1 font-medium">
 			<input type="checkbox" name="equipment" value={String(item.id)} bind:group={checked} />
@@ -44,7 +64,7 @@
 	{#snippet list()}
 		{#if mounted.current && others.length > 10}
 			<label class="flex flex-col gap-1">
-				<span class="text-sm font-medium">Filtrer les fiches ({checked.length} cochée·s)</span>
+				<span class="text-sm font-medium">Filtrer les équipements ({checked.length} cochée·s)</span>
 				<input
 					type="search"
 					class={fullControl}
@@ -58,7 +78,7 @@
 		<div
 			class="border-line max-h-72 overflow-y-auto rounded-lg border p-3"
 			role="group"
-			aria-label="Liste des fiches"
+			aria-label="Liste des équipements"
 			tabindex="0"
 		>
 			{#each others as item (item.id)}
@@ -79,7 +99,7 @@
 					</span>
 				</label>
 			{:else}
-				<p class="text-muted">Aucune fiche pour le moment.</p>
+				<p class="text-muted">Aucun équipement pour le moment.</p>
 			{/each}
 		</div>
 	{/snippet}

@@ -2,7 +2,9 @@ import { error } from '@sveltejs/kit';
 import { withOrigin } from '#lib/domain/navigation';
 import { redirectWith } from '#lib/server/flash';
 import { action, optionalId, parse } from '#lib/server/forms';
+import { afterLine } from '#lib/server/line-flow';
 import { readLine } from '#lib/server/inventory-form';
+import { groupChoices } from '#lib/server/services/allocations';
 import {
 	deleteLine,
 	formChoices,
@@ -21,12 +23,17 @@ export const load = async ({ params, url }) => {
 		purchaseId: Number(url.searchParams.get('depense')) || null,
 		transactionId: Number(url.searchParams.get('operation')) || null
 	};
-	const invoice = await linkedInvoice(line ?? from);
+	const invoice = await linkedInvoice(
+		line ?? from,
+		Number(url.searchParams.get('ligne')) || undefined
+	);
 	const fiche = choices.equipment.find((e) => e.id === Number(url.searchParams.get('fiche')));
 	return {
 		line,
 		invoice,
+		ligne: Number(url.searchParams.get('ligne')) || null,
 		selected: line?.shares.map((share) => share.equipmentId) ?? (fiche ? [fiche.id] : []),
+		groups: await groupChoices(),
 		back: fiche?.id ?? null,
 		family: fiche?.category?.name ?? '',
 		...choices
@@ -51,7 +58,7 @@ export const actions = {
 			const search = new URLSearchParams({ pour: `valeur-${lineId}`, retour: String(back ?? '') });
 			redirectWith(cookies, `/inventaire/factures?${search}`, 'Valeur enregistrée.');
 		}
-		const done = back ? `/inventaire/${back}` : '/inventaire/valeurs';
+		const done = await afterLine(data, back ? `/inventaire/${back}` : '/inventaire/valeurs');
 		if (isNew(params.id) && ids.length > 1) {
 			redirectWith(
 				cookies,

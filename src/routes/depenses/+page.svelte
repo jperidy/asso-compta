@@ -55,7 +55,11 @@
 			<td><a href={withOrigin(`/depenses/${p.id}`, here())}>{p.number}</a></td>
 			<td>{formatDate(p.invoiceDate)}</td>
 			<td>{p.contact?.name ?? `Note de frais ${p.claimantName}`}<br />{p.label}</td>
-			<td>{p.category.label}</td>
+			<td>
+				{#each [...new Set(p.lines.length > 1 ? p.lines.map((line) => line.category.label) : [p.category.label])] as label, index (label)}
+					{#if index}<br />{/if}{label}
+				{/each}
+			</td>
 			<td class="text-right"><Money cents={p.amountCents} /></td>
 			<td>
 				{#if p.cancelledAt}

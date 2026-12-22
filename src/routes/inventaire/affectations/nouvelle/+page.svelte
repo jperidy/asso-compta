@@ -8,13 +8,20 @@
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { carry, origin } from '#lib/components/origin';
-	import { originLabel } from '#lib/domain/navigation';
+	import { originLabel, withOrigin } from '#lib/domain/navigation';
 	import { formatDate } from '#lib/domain/dates';
-	import { kindNames, targetKey } from '#lib/domain/allocation';
+	import { page } from '$app/state';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { toDecimalString } from '#lib/domain/money';
 
 	let { data } = $props();
 	const back = $derived(origin() ?? '/inventaire/affectations');
+	// Back from the creation of an equipment, this page opens with it chosen
+	const newEquipmentHref = $derived.by(() => {
+		const params = new SvelteURLSearchParams(page.url.search);
+		params.set('cible', 'eNEW');
+		return withOrigin('/inventaire/nouveau', `${page.url.pathname}?${params}`);
+	});
 	const backLabel = $derived(origin() ? originLabel(back) : 'Coûts affectés');
 </script>
 
@@ -71,6 +78,7 @@
 				<Button href={back} variant="secondary">Retour</Button>
 			</div>
 		{:else if data.info}
+			{#if data.lineLabel}<p>Ligne de la facture : <strong>{data.lineLabel}</strong></p>{/if}
 			<p>
 				Reste à affecter : <strong><Money cents={data.info.remainingCents} /></strong> sur
 				<Money cents={data.info.totalCents} />.
@@ -88,31 +96,27 @@
 				{:else}
 					<input type="hidden" name="categoryId" value={data.source.categoryId} />
 				{/if}
-				<div class="flex flex-col gap-1.5">
-					<label for="target" class="text-sm font-medium">Affecter à</label>
-					<select
-						id="target"
-						name="target"
-						class="border-line rounded-md border px-3 py-2"
-						required
-					>
-						<option value="">Choisir…</option>
-						{#each data.targets as group (group.kind)}
-							<optgroup label={kindNames[group.kind]}>
-								{#each group.items as item (item.id)}
-									{@const key = targetKey(group.kind, item.id)}
-									<option value={key} selected={key === data.target}>{item.name}</option>
-								{/each}
-							</optgroup>
-						{/each}
-					</select>
-				</div>
+				<Field
+					label="Affecter à"
+					name="target"
+					options={[
+						['', 'Choisir un équipement, un ensemble, un parc ou une famille…'],
+						...data.targetOptions
+					]}
+					value={data.target}
+					required
+				/>
+				<p class="text-sm">
+					Vous ne le trouvez pas ?
+					<a href={newEquipmentHref}>Créer un équipement</a>
+					(vous revenez ici avec lui choisi).
+				</p>
 				<Field
 					label="Montant à affecter (€)"
 					name="amount"
 					format="decimal"
-					value={toDecimalString(data.info.remainingCents)}
-					hint="Par défaut, tout ce qui reste ; réduisez-le pour n’affecter qu’une partie."
+					value={toDecimalString(data.suggestedCents)}
+					hint="Par défaut, le montant de la ligne ; réduisez-le pour n’en affecter qu’une partie."
 					required
 				/>
 				<Field
@@ -127,7 +131,13 @@
 				/>
 				<Field label="Précision (facultatif)" name="label" maxlength={500} />
 				<div class={actions}>
+					{#if data.ligne}<input type="hidden" name="ligne" value={data.ligne} />{/if}
 					<Button>Affecter</Button>
+					{#if data.source.purchaseId}
+						<Button name="next" value="line" variant="secondary">
+							Affecter et passer à la ligne suivante
+						</Button>
+					{/if}
 					<Button href={back} variant="secondary">Annuler</Button>
 				</div>
 			</Form>

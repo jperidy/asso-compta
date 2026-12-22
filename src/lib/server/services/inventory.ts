@@ -960,19 +960,57 @@ const fromOperation = (operation: {
 });
 
 /** The purchase or bank debit a link points to, for display */
-export async function linkedInvoice({ purchaseId, transactionId }: InvoiceLink) {
+export async function linkedInvoice({ purchaseId, transactionId }: InvoiceLink, position?: number) {
 	if (purchaseId) {
 		const purchase = await db().purchase.findUnique({
 			where: { id: purchaseId },
-			include: { contact: true, category: true }
+			include: {
+				contact: true,
+				category: true,
+				lines: { include: { category: true }, orderBy: { position: 'asc' } }
+			}
 		});
 		if (!purchase) return null;
-		const { isAsset, accountCode } = purchase.category;
-		return { ...fromPurchase(purchase), accountCode: isAsset ? accountCode : '' };
+		const lines = purchase.lines.map((line) => ({
+			position: line.position,
+			label: line.label,
+			category: line.category.label,
+			isAsset: line.category.isAsset,
+			amountCents: line.amountCents
+		}));
+		// An invoice split into several natures gives a value only for what is immobilised
+		const chosen = lines.find((line) => line.position === position);
+		const assets = lines.filter((line) => line.isAsset);
+		const valueCents = chosen
+			? chosen.amountCents
+			: lines.length > 1 && assets.length
+				? assets.reduce((sum, line) => sum + line.amountCents, 0)
+				: purchase.amountCents;
+		const asset = chosen?.isAsset ? chosen : assets[0];
+		const accountCode = asset
+			? purchase.lines.find((line) => line.position === asset.position)!.category.accountCode
+			: purchase.category.isAsset
+				? purchase.category.accountCode
+				: '';
+		return {
+			...fromPurchase(purchase),
+			accountCode,
+			valueCents,
+			lines: lines.length > 1 ? lines : [],
+			chosenLine: chosen?.position ?? null
+		};
 	}
 	if (!transactionId) return null;
 	const operation = await db().bankTransaction.findUnique({ where: { id: transactionId } });
-	return operation && { ...fromOperation(operation), accountCode: '' };
+	return (
+		operation && {
+			...fromOperation(operation),
+			accountCode: '',
+			valueCents: -operation.amountCents,
+			lines: [],
+			chosenLine: null
+		}
+	);
 }
 
 /**

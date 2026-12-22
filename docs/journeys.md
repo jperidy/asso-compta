@@ -115,8 +115,16 @@ même une page pour ajouter ou modifier.
   « Ajouter des équipements existants », « Créer un équipement », « Créer un sous-ensemble » ouvrent chacun
   leur page. « Dégrouper » ne supprime que le regroupement : les équipements restent à leur place.
   Équipements et sous-ensembles suivent la famille et le parc de l’ensemble.
-- **Affecter une dépense à du matériel** : depuis une dépense (carte « Affectation au matériel », bouton
-  « Affecter à du matériel » par nature), ou depuis une fiche, un ensemble, un parc ou une famille (« Affecter
+- **Découper une dépense** (`/depenses/[id]/ventilation`) : le justificatif joint (PDF ou image) s'affiche à côté des
+  lignes sur grand écran (volet qui reste en vue), repliable sous « Voir la facture » sur téléphone.
+- **Créer une valeur depuis une facture découpée** : `/inventaire/nouveau?depense=` et `/inventaire/valeurs/nouvelle?depense=`
+  montrent les lignes de la dépense (nature, montant) ; le montant proposé est celui des lignes
+  d’immobilisation, `?ligne=` reprend celui d’une autre ligne.
+- **Rattacher une valeur à plusieurs équipements** : sur le formulaire d'une valeur, une liste avec recherche coche
+  d'un coup les équipements d'un parc, d'un ensemble ou d'une famille (JavaScript requis pour ce raccourci ; les
+  équipements se cochent aussi un à un sans lui). « Regroupement » est une étiquette libre.
+- **Affecter une dépense à du matériel** : depuis une dépense (carte « Rattachement au matériel » : une ligne par ligne de facture, bouton « Rattacher »,
+  cible choisie d’abord parmi l’existant, création possible, enchaînement « passer à la ligne suivante »), ou depuis une fiche, un ensemble, un parc ou une famille (« Affecter
   une dépense »), vers `/inventaire/affectations/nouvelle` : dépense (ou débit bancaire sans dépense), montant
   (par défaut le reste), cible, répartition égale ou selon la valeur. La page de l’affectation
   (`/inventaire/affectations/[id]`, consultation seule) montre la part de chaque fiche ; « Ajuster la

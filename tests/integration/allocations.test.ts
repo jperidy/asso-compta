@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createBackup, readBackup, restoreBackup } from '#lib/server/backup';
 import { db } from '#lib/server/db';
 import * as allocations from '#lib/server/services/allocations';
+import { lineWorklist, nextTodo } from '#lib/server/services/line-worklist';
 import * as inventory from '#lib/server/services/inventory';
 import { cancelPurchase, createPurchase, setPurchaseLines } from '#lib/server/services/purchases';
 import { category, freshDatabase } from './setup';
@@ -342,6 +343,13 @@ describe('cost allocations', () => {
 		await allocations.createAllocation(
 			input({ purchaseId: mixed, categoryId: fuel.id, amountCents: 3000, targetId: boat })
 		);
+		// The value form shows the lines and only takes what is immobilised
+		const shown = (await inventory.linkedInvoice({ purchaseId: mixed, transactionId: null }))!;
+		expect(shown).toMatchObject({ valueCents: 6000, accountCode: '2154', chosenLine: null });
+		expect(shown.lines.map((line) => line.amountCents)).toEqual([6000, 4000]);
+		expect(
+			(await inventory.linkedInvoice({ purchaseId: mixed, transactionId: null }, 2))!.valueCents
+		).toBe(4000);
 		// A repair cost noted in a journal takes its part of what was left
 		await expect(
 			inventory.saveEvent(sail, {
@@ -363,6 +371,18 @@ describe('cost allocations', () => {
 			transactionId: null,
 			notes: ''
 		} as never);
+		// The expense lists its lines: the value matches the line of the same amount, the allocation the nature
+		const work = (await lineWorklist(mixed))!;
+		expect(work.lines.map((line) => [line.label, line.kind, line.status, line.doneCents])).toEqual([
+			['Voiles', 'asset', 'done', 6000],
+			['Accastillage', 'charge', 'partial', 3000]
+		]);
+		expect(work.lines[0]!.targets.map((target) => target.name)).toEqual(['Voiles neuves']);
+		expect(work.treated).toBe(1);
+		expect((await nextTodo(mixed, 1))!.position).toBe(2);
+		// A value of another amount is shown apart, and leaves the line to do
+		await inventory.createEquipment(equipment('Autre'), { value: { ...value, amountCents: 5000 } });
+		expect((await lineWorklist(mixed))!.otherValues).toMatchObject([{ amountCents: 5000 }]);
 		expect((await allocations.candidates('Voiles et accastillage')).length).toBe(0);
 		await expect(
 			allocations.createAllocation(
@@ -402,6 +422,20 @@ describe('cost allocations', () => {
 			remainingCents: 0
 		});
 		expect((await allocations.costReport(2025)).totals.costCents).toBe(0);
+	});
+
+	it('offers parks, ensembles and families to attach a value to at once', async () => {
+		const groups = await allocations.groupChoices();
+		expect(groups).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ key: `f${fleetId}`, label: 'Flotte : Flotte A' }),
+				expect.objectContaining({
+					key: `a${assemblyId}`,
+					label: 'Ensemble : Bateau complet',
+					ids: expect.arrayContaining([boat, sail])
+				})
+			])
+		);
 	});
 
 	it('survives a backup and a restore', async () => {

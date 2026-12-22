@@ -441,7 +441,12 @@ export const listPurchases = (filter: { from?: string; to?: string; unpaid?: boo
 			invoiceDate: { gte: filter.from, lte: filter.to },
 			...(filter.unpaid && { paymentDate: null, cancelledAt: null })
 		},
-		include: { contact: true, category: true, _count: { select: { attachments: true } } },
+		include: {
+			contact: true,
+			category: true,
+			lines: { include: { category: true }, orderBy: { position: 'asc' } },
+			_count: { select: { attachments: true } }
+		},
 		orderBy: [{ invoiceDate: 'desc' }, { id: 'desc' }]
 	});
 

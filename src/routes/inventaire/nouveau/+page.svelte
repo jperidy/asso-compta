@@ -68,7 +68,7 @@
 			investments={data.investments}
 			{invoice}
 		/>
-		<InvoiceLink {invoice} />
+		<InvoiceLink {invoice} pick />
 	</Card>
 	<div class={actions}>
 		<Button>Créer</Button>

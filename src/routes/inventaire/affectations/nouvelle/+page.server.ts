@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { readTarget } from '#lib/domain/allocation';
+import { kindNames, readTarget, targetKey } from '#lib/domain/allocation';
+import { capped } from '#lib/server/services/allocation-room';
+import { db } from '#lib/server/db';
+import { afterLine } from '#lib/server/line-flow';
 import { BusinessError } from '#lib/server/errors';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, hundredths, optionalId, parse, text } from '#lib/server/forms';
@@ -34,14 +37,36 @@ export const load = async ({ url }) => {
 		if (!(error instanceof BusinessError)) throw error;
 		problem = error.message;
 	}
+	// Coming from a line of the expense: its amount, or what is left of the nature if that is less
+	const ligne = number('ligne');
+	let suggestedCents = info?.remainingCents ?? 0;
+	let lineLabel = '';
+	if (info && ligne && source.purchaseId) {
+		const line = await db().purchaseLine.findFirst({
+			where: { purchaseId: source.purchaseId, position: ligne, categoryId: source.categoryId }
+		});
+		if (line) {
+			suggestedCents = capped(line.amountCents, info.remainingCents);
+			lineLabel = line.label;
+		}
+	}
+	const targets = await allocationTargets();
 	return {
 		step: 'form' as const,
 		source,
 		info,
 		problem,
+		ligne,
+		lineLabel,
+		suggestedCents,
+		targetOptions: targets.flatMap((group) =>
+			group.items.map((item): [string, string] => [
+				targetKey(group.kind, item.id),
+				`${kindNames[group.kind]} : ${item.name}`
+			])
+		),
 		target,
-		categories: source.transactionId ? categories.map((c) => ({ id: c.id, label: c.label })) : [],
-		targets: await allocationTargets()
+		categories: source.transactionId ? categories.map((c) => ({ id: c.id, label: c.label })) : []
 	};
 };
 
@@ -71,6 +96,10 @@ export const actions = {
 			targetId: target.id,
 			mode: input.mode
 		});
-		redirectWith(cookies, cameFrom(data, `/inventaire/affectations/${id}`), 'Dépense affectée.');
+		redirectWith(
+			cookies,
+			await afterLine(data, cameFrom(data, `/inventaire/affectations/${id}`)),
+			'Dépense affectée.'
+		);
 	})
 };

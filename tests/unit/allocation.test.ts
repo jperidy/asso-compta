@@ -3,6 +3,7 @@ import {
 	allocationProblem,
 	costDate,
 	costRows,
+	lineHref,
 	noFigures,
 	spread,
 	spreadProblem
@@ -98,5 +99,16 @@ describe('allocation rules', () => {
 			['A', 1, 300, 1000],
 			['B', 1, 200, 500]
 		]);
+	});
+});
+
+describe('lineHref', () => {
+	it('sends an asset line to the value form and a charge line to the allocation form', () => {
+		expect(lineHref(5, { position: 2, kind: 'asset', categoryId: 9 })).toBe(
+			'/inventaire/valeurs/nouvelle?depense=5&ligne=2'
+		);
+		expect(lineHref(5, { position: 3, kind: 'charge', categoryId: 9 })).toBe(
+			'/inventaire/affectations/nouvelle?depense=5&categorie=9&ligne=3'
+		);
 	});
 });

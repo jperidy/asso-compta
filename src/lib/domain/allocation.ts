@@ -125,3 +125,12 @@ export function costRows(nodes: CostNode[], depth = 0): CostRow[] {
 	}
 	return rows;
 }
+
+/** Where to work on a line of an expense: the value form for an immobilisation, the allocation form for a charge */
+export const lineHref = (
+	purchaseId: number,
+	line: { kind: 'asset' | 'charge'; position: number; categoryId: number }
+) =>
+	line.kind === 'asset'
+		? `/inventaire/valeurs/nouvelle?depense=${purchaseId}&ligne=${line.position}`
+		: `/inventaire/affectations/nouvelle?depense=${purchaseId}&categorie=${line.categoryId}&ligne=${line.position}`;
