@@ -183,6 +183,8 @@ model UserToken {
   userId    Int
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
+
+  @@index([userId])
 }
 
 model Session {
@@ -190,12 +192,17 @@ model Session {
   userId    Int
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
+
+  @@index([userId])
 }
 
+/// Failed logins, counted by account and address, by account alone, and by address alone; `email` holds that key, hashed
 model LoginAttempt {
-  email       String    @id
-  failures    Int       @default(0)
-  lockedUntil DateTime?
+  email          String    @id
+  failures       Int       @default(0)
+  lockedUntil    DateTime?
+  /// Failures older than the window no longer count
+  firstFailureAt DateTime?
 }
 
 enum ReceiptMethod {
@@ -242,17 +249,17 @@ model Account {
 }
 
 model Category {
-  id            Int             @id @default(autoincrement())
-  label         String          @unique
+  id            Int              @id @default(autoincrement())
+  label         String           @unique
   kind          CategoryKind
   accountCode   String
-  explanation   String          @default("")
-  keywords      String          @default("")
-  topic         String          @default("")
-  isAsset       Boolean         @default(false)
+  explanation   String           @default("")
+  keywords      String           @default("")
+  topic         String           @default("")
+  isAsset       Boolean          @default(false)
   /// Expenses of this nature may be allocated to equipment (fuel, upkeep, repair, supplies…)
-  onEquipment   Boolean         @default(false)
-  active        Boolean         @default(true)
+  onEquipment   Boolean          @default(false)
+  active        Boolean          @default(true)
   purchases     Purchase[]
   sales         SalesDocument[]
   contacts      Contact[]
@@ -322,6 +329,8 @@ model Purchase {
   equipmentEvents  EquipmentEvent[]
   lines            PurchaseLine[]
   allocations      CostAllocation[]
+
+  @@index([contactId])
 }
 
 /// A share of an expense with its own category, axis value and period concerned; the shares add up to the amount
@@ -385,6 +394,7 @@ model SalesDocument {
   counter             Boolean          @default(false)
 
   @@unique([externalSystem, externalRef])
+  @@index([contactId])
 }
 
 model SalesLine {
@@ -405,6 +415,8 @@ model SalesLine {
   modified           Boolean       @default(false)
   axisValueId        Int?
   axisValue          AxisValue?    @relation(fields: [axisValueId], references: [id], onDelete: SetNull)
+
+  @@index([documentId])
 }
 
 /// One file import from a selling tool, kept to refuse a second import of the same data
@@ -453,6 +465,7 @@ model SalesPayment {
   @@unique([externalSystem, externalKey])
   @@index([date])
   @@index([transactionId])
+  @@index([documentId])
 }
 
 model Attachment {
@@ -481,6 +494,15 @@ model Attachment {
   // The picture of an equipment record or of a product, shown apart from documents
   isPhoto         Boolean          @default(false)
   createdAt       DateTime         @default(now())
+
+  @@index([purchaseId])
+  @@index([salesDocumentId])
+  @@index([equipmentId])
+  @@index([agreementId])
+  @@index([receiptId])
+  @@index([draftId])
+  @@index([productId])
+  @@index([journalEntryId])
 }
 
 /// A membership fee paid by a member for a period; the money is an income operation
@@ -570,6 +592,9 @@ model JournalLine {
   auxLabel    String       @default("")
   debitCents  Int          @default(0)
   creditCents Int          @default(0)
+
+  @@index([entryId])
+  @@index([accountCode, entryId])
 }
 
 /// Who did what and when, never edited
@@ -677,6 +702,7 @@ model BankMatch {
 
   @@index([purchaseId])
   @@index([salesDocumentId])
+  @@index([transactionId])
 }
 
 /// A payment of an expense or of an invoice made here; several can settle one document
@@ -888,8 +914,8 @@ model Product {
 
 /// A physical item of the inventory; a quantity above one is a batch followed as a whole
 model EquipmentCategory {
-  id        Int         @id @default(autoincrement())
-  name      String      @unique
+  id         Int         @id @default(autoincrement())
+  name       String      @unique
   fleets     Fleet[]
   equipment  Equipment[]
   assemblies Assembly[]
@@ -928,30 +954,30 @@ model Assembly {
 }
 
 model Equipment {
-  id              Int                @id @default(autoincrement())
-  reference       String             @unique
+  id              Int                   @id @default(autoincrement())
+  reference       String                @unique
   // What the QR code on the item carries: never the id, so that nobody can walk through the records
-  publicCode      String?            @unique
+  publicCode      String?               @unique
   name            String
   // What the record is within its fleet (hull, sail, trailer…), free text; lets a fleet be counted by kind
-  kind            String             @default("")
+  kind            String                @default("")
   categoryId      Int?
-  category        EquipmentCategory? @relation(fields: [categoryId], references: [id])
+  category        EquipmentCategory?    @relation(fields: [categoryId], references: [id])
   // Always a fleet of the category above
   fleetId         Int?
-  fleet           Fleet?             @relation(fields: [fleetId], references: [id])
+  fleet           Fleet?                @relation(fields: [fleetId], references: [id])
   // The assembly this item belongs to; it shares the classification of the assembly
   assemblyId      Int?
-  assembly        Assembly?          @relation(fields: [assemblyId], references: [id])
-  quantity        Int                @default(1)
-  state           EquipmentState     @default(IN_SERVICE)
-  serialNumber    String             @default("")
-  location        String             @default("")
-  acquisitionDate String             @default("")
+  assembly        Assembly?             @relation(fields: [assemblyId], references: [id])
+  quantity        Int                   @default(1)
+  state           EquipmentState        @default(IN_SERVICE)
+  serialNumber    String                @default("")
+  location        String                @default("")
+  acquisitionDate String                @default("")
   // Next check, or date the item expires; empty when there is none
-  dueDate         String             @default("")
-  notes           String             @default("")
-  createdAt       DateTime           @default(now())
+  dueDate         String                @default("")
+  notes           String                @default("")
+  createdAt       DateTime              @default(now())
   shares          AssetShare[]
   events          EquipmentEvent[]
   reports         EquipmentReport[]
@@ -1024,21 +1050,21 @@ model EquipmentEvent {
 /// accounting entries are not touched. It stands on the expense and the nature (category) of the lines
 /// it covers, which survive a new split of the expense, or on a bank debit without any expense.
 model CostAllocation {
-  id            Int                    @id @default(autoincrement())
+  id            Int                   @id @default(autoincrement())
   purchaseId    Int?
-  purchase      Purchase?              @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  purchase      Purchase?             @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   transactionId Int?
-  transaction   BankTransaction?       @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transaction   BankTransaction?      @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   categoryId    Int
-  category      Category               @relation(fields: [categoryId], references: [id])
+  category      Category              @relation(fields: [categoryId], references: [id])
   // Same sign as the lines it comes from; never more of them than the lines hold
   amountCents   Int
-  label         String                 @default("")
+  label         String                @default("")
   // What was chosen. When it is a group, the amount is spread among its records once and kept as it was
   // (`shares`): records which come later or leave do not change it
   targetKind    AllocationTarget
   targetId      Int
-  createdAt     DateTime               @default(now())
+  createdAt     DateTime              @default(now())
   shares        CostAllocationShare[]
 
   @@index([purchaseId])
@@ -1192,35 +1218,35 @@ model Employee {
 }
 
 model WorkContract {
-  id            Int      @id @default(autoincrement())
-  employeeId    Int
-  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  kind          String
-  convention    String   @default("SPORT")
-  startDate     String
-  endDate       String   @default("")
-  weeklyMinutes Int
-  annualMinutes Int
-  modulated     Boolean  @default(true)
-  leaveDays     Int      @default(25)
+  id              Int      @id @default(autoincrement())
+  employeeId      Int
+  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  kind            String
+  convention      String   @default("SPORT")
+  startDate       String
+  endDate         String   @default("")
+  weeklyMinutes   Int
+  annualMinutes   Int
+  modulated       Boolean  @default(true)
+  leaveDays       Int      @default(25)
   /// Days worked in a week, 5 or 6: 25 or 30 days of leave, a sick week averaged over as many days
-  workDays      Int      @default(5)
+  workDays        Int      @default(5)
   /// First month of the period leave is counted over: 6 as the sport convention, 1 or 9 by contract
-  leaveStartMonth Int    @default(6)
+  leaveStartMonth Int      @default(6)
 
   @@index([employeeId])
 }
 
 model WorkDay {
-  id             Int      @id @default(autoincrement())
+  id             Int       @id @default(autoincrement())
   employeeId     Int
-  employee       Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee       Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   date           String
-  plannedMinutes Int      @default(0)
+  plannedMinutes Int       @default(0)
   workedMinutes  Int?
-  absence        String   @default("")
+  absence        String    @default("")
   /// Who last entered the hours or the absence of the day, and when
-  enteredBy      String   @default("")
+  enteredBy      String    @default("")
   enteredAt      DateTime?
 
   @@unique([employeeId, date])

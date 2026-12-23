@@ -31,6 +31,16 @@ jobs:
       - run: npx svelte-kit sync && npm run db:generate
       - run: npm run ${{ matrix.task }}
 
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm audit --omit=dev --audit-level=high
+
   mariadb:
     name: tests on MariaDB
     runs-on: ubuntu-latest

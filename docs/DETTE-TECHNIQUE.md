@@ -26,10 +26,10 @@ Chaque ligne dit ce qui sort de la liste. On retire la ligne quand c’est fait.
 
 ## Technique
 
-| Sujet                 | État                                                                     | Sortie                                            |
-| --------------------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
-| Accessibilité         | Contrôles automatiques seulement, PDF non balisés                        | Audit RGAA ([accessibility.md](accessibility.md)) |
-| `npm audit`           | Alerte haute dans `effect`, tirée par la ligne de commande Prisma        | Revoir à chaque montée de version                 |
-| Fichiers retirés      | Le lien est supprimé, le fichier reste dans le stockage                  | Nettoyage des fichiers orphelins                  |
-| Mémoire par processus | Compteurs du menu gardés par processus ; l’hébergement vise une instance | Vérifier avant de passer à plusieurs              |
-| Connexion             | Un compte peut être bloqué exprès (cinq échecs)                          | Limiter aussi par adresse d’origine               |
+| Sujet                 | État                                                                                                                                                 | Sortie                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Accessibilité         | Contrôles automatiques seulement, PDF non balisés                                                                                                    | Audit RGAA ([accessibility.md](accessibility.md))                                 |
+| `npm audit`           | `mysql2` et `effect` (tirés par la ligne de commande Prisma) sont forcés par `overrides` vers les versions corrigées ; la CI refuse une alerte haute | Retirer les `overrides` à la montée vers Prisma 8                                 |
+| Fichiers retirés      | Le lien est supprimé, le fichier reste dans le stockage                                                                                              | Nettoyage des fichiers orphelins                                                  |
+| Mémoire par processus | Compteurs du menu gardés par processus ; l’hébergement vise une instance                                                                             | Vérifier avant de passer à plusieurs                                              |
+| Connexion             | Comptage par adresse en place ; ce que Passenger transmet comme adresse n’a pas été constaté sur l’hébergement                                       | Vérifier sur o2switch, et ajouter une double authentification des administrateurs |

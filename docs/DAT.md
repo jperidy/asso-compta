@@ -144,6 +144,12 @@ Les justificatifs, photos et images de produits sont des `Attachment` ; `isPhoto
 unique d’une fiche ou d’un produit. Les retirer supprime le lien seulement : le stockage n’efface
 rien. Les documents du matériel ne font pas partie de l’archive destinée au comptable.
 
+Un fichier se lit (`/pieces/[id]`) avec l’accès à l’application de la fiche qui le porte
+(`attachmentPath`, dans `domain/attachment-access.ts` : dépenses, ventes, inventaire, conventions,
+reçus, comptoir, exports comptables). Un fichier détaché de toute fiche n’est lisible que par les
+administrateurs. La page `/pieces` n’appartient à aucune application : sans ce contrôle, tout compte
+connecté aurait lu n’importe quelle pièce à partir de son numéro.
+
 ### Manuel utilisateur
 
 Le manuel affiché sous `/aide` est du contenu versionné avec le code
@@ -205,8 +211,16 @@ anciens domaines). Elles seront supprimées une fois tous les comptes convertis.
 
 ### Connexion et en-têtes
 
-- Cinq échecs bloquent un compte 15 minutes (quelqu’un qui connaît une adresse peut donc la bloquer
-  exprès).
+- Les échecs sont comptés dans une fenêtre de 15 minutes, par compte et adresse du visiteur (cinq échecs
+  bloquent ce couple 15 minutes), par adresse seule (30 échecs, tous comptes confondus) et par compte
+  seul (50 échecs, pour une tentative répartie sur plusieurs adresses). Quelqu’un qui connaît une
+  adresse e-mail ne peut donc plus bloquer son propriétaire depuis une autre adresse. Les compteurs sont
+  enregistrés en base (`LoginAttempt`, clés hachées) et la tentative est réservée avant la vérification du mot de
+  passe, pour que des essais simultanés soient comptés.
+- L’adresse du visiteur vient de `getClientAddress` ; vide ou locale (`127.x`, `::1`), elle est ignorée et
+  seul le compte est compté (cinq échecs, comme avant). Derrière un proxy, définir `ADDRESS_HEADER`
+  (et `XFF_DEPTH`) pour l’adaptateur Node, faute de quoi tous les visiteurs ont l’adresse du proxy.
+  À vérifier sur l’hébergement : ce que Passenger transmet n’a pas été constaté.
 - Une tentative dure autant qu’un compte existe ou non (un hachage factice est vérifié sinon).
 - Les liens envoyés par e-mail sont construits depuis `ORIGIN` : sans lui, l’adaptateur croit
   l’en-tête `Host`. `ORIGIN` est obligatoire sur un serveur.

@@ -12,7 +12,6 @@ const derive = promisify(scrypt) as (
 
 export const sessionDurationMs = 12 * 60 * 60 * 1000;
 export const minimumPasswordLength = 12;
-const maximumFailures = 5;
 const lockDurationMs = 15 * 60 * 1000;
 
 export async function hashPassword(password: string) {
@@ -39,41 +38,133 @@ const absentPassword = hashPassword('a password nobody has');
 
 export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
-/** Counts the failures: five in a row lock the address for a while */
+const windowMs = 15 * 60 * 1000;
+const hashed = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 40);
+// One row per key; the key is hashed so that it fits the column and holds no address in clear
+const accountKey = (email: string, client: string) => `a:${hashed(email)}:${hashed(client)}`;
+const emailKey = (email: string) => `e:${hashed(email)}`;
+const clientKey = (client: string) => `i:${hashed(client)}`;
+
+/** Failures of one account from one address; five lock it for that address only */
+const accountLimit = 5;
+/** Failures of one account from anywhere, once the address is known: a guess spread over many addresses */
+const spreadLimit = 50;
+/** Failures of one address over any accounts */
+const clientLimit = 30;
+
+/** A visitor address is of use only if it tells visitors apart: unknown or loopback (a proxy on the same host) is left out */
+export function clientAddress(event: { getClientAddress(): string }) {
+	try {
+		const address = event.getClientAddress();
+		return /^(::ffff:)?127\.|^::1$/.test(address) ? '' : address;
+	} catch {
+		return '';
+	}
+}
+
+// Counters are read, changed and written back: two at once would lose a count, and a burst of
+// guesses would all pass before the first failure is written
+let counting: Promise<unknown> = Promise.resolve();
+const alone = <T>(task: () => Promise<T>): Promise<T> => {
+	const run = counting.then(task, task);
+	counting = run.catch(() => undefined);
+	return run;
+};
+
+/** Adds one failure to a key; the limit reached locks it for a while */
+async function addFailure(key: string, limit: number, now: Date) {
+	const row = await db().loginAttempt.findUnique({ where: { email: key } });
+	const recent =
+		row?.firstFailureAt !== null &&
+		row?.firstFailureAt !== undefined &&
+		now.getTime() - row.firstFailureAt.getTime() < windowMs;
+	const failures = (recent ? row!.failures : 0) + 1;
+	const data =
+		failures >= limit
+			? { failures: 0, firstFailureAt: null, lockedUntil: new Date(now.getTime() + lockDurationMs) }
+			: { failures, firstFailureAt: recent ? row!.firstFailureAt : now, lockedUntil: null };
+	await db().loginAttempt.upsert({
+		where: { email: key },
+		create: { email: key, ...data },
+		update: data
+	});
+}
+
+/** Failures that no longer count, and locks that ended, are not kept */
+const forgetOld = (now: Date) =>
+	db().loginAttempt.deleteMany({
+		where: {
+			OR: [
+				{ lockedUntil: { lt: now } },
+				{ lockedUntil: null, firstFailureAt: null },
+				{ lockedUntil: null, firstFailureAt: { lt: new Date(now.getTime() - windowMs) } }
+			]
+		}
+	});
+
+const refused = () => new BusinessError('Trop de tentatives. Réessayez dans quelques minutes.');
+
+/**
+ * Takes the attempt into account before the password is looked at, so that attempts made at the same
+ * moment are counted too; a right password gives it back.
+ */
+const reserve = (email: string, client: string, now: Date) =>
+	alone(async () => {
+		await forgetOld(now);
+		const keys = client
+			? [accountKey(email, client), emailKey(email), clientKey(client)]
+			: [emailKey(email)];
+		const locked = await db().loginAttempt.count({
+			where: { email: { in: keys }, lockedUntil: { gt: now } }
+		});
+		if (locked) throw refused();
+		if (client) await addFailure(accountKey(email, client), accountLimit, now);
+		await addFailure(emailKey(email), client ? spreadLimit : accountLimit, now);
+	});
+
+/** The failures of an account are forgotten: a new password, a changed address */
+export const forgetFailures = (email: string) =>
+	db().loginAttempt.deleteMany({
+		where: {
+			OR: [
+				{ email: emailKey(email.trim().toLowerCase()) },
+				{ email: { startsWith: `a:${hashed(email.trim().toLowerCase())}:` } }
+			]
+		}
+	});
+
+/**
+ * Counts the failures by account and address, so that nobody can lock an account for its owner from
+ * elsewhere. Without a known address the account alone is counted, as it was.
+ */
 export async function checkPassword(
 	email: string,
 	password: string,
-	refusal = 'Mot de passe incorrect.'
+	refusal = 'Mot de passe incorrect.',
+	client = ''
 ) {
 	const key = email.trim().toLowerCase();
-	const attempt = await db().loginAttempt.findUnique({ where: { email: key } });
-	if (attempt?.lockedUntil && attempt.lockedUntil > new Date()) {
-		throw new BusinessError('Trop de tentatives. Réessayez dans quelques minutes.');
-	}
+	const now = new Date();
+	await reserve(key, client, now);
 	const user = await db().user.findUnique({ where: { email: key } });
 	const absent = await absentPassword;
 	const stored = user?.passwordHash.includes(':') ? user.passwordHash : absent;
 	const correct = await verifyPassword(password, stored);
 	if (!user?.active || !correct || stored === absent) {
-		const failures = (attempt?.failures ?? 0) + 1;
-		const locked = failures >= maximumFailures;
-		const data = {
-			failures: locked ? 0 : failures,
-			lockedUntil: locked ? new Date(Date.now() + lockDurationMs) : null
-		};
-		await db().loginAttempt.upsert({
-			where: { email: key },
-			create: { email: key, ...data },
-			update: data
-		});
+		if (client) await alone(() => addFailure(clientKey(client), clientLimit, now));
 		throw new BusinessError(refusal);
 	}
-	await db().loginAttempt.deleteMany({ where: { email: key } });
+	await forgetFailures(key);
 	return user;
 }
 
-export async function login(email: string, password: string) {
-	const user = await checkPassword(email, password, 'Adresse e-mail ou mot de passe incorrect.');
+export async function login(email: string, password: string, client = '') {
+	const user = await checkPassword(
+		email,
+		password,
+		'Adresse e-mail ou mot de passe incorrect.',
+		client
+	);
 	const token = randomBytes(32).toString('hex');
 	await db().session.create({
 		data: {

@@ -1,6 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { serializeAccess } from '#lib/domain/permissions';
-import { accessOfAccount, digest as sessionDigest, hashPassword, verifyPassword } from '../auth';
+import {
+	accessOfAccount,
+	digest as sessionDigest,
+	forgetFailures,
+	hashPassword,
+	verifyPassword
+} from '../auth';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import { isMailConfigured, sendMail } from './mail';
@@ -130,7 +136,7 @@ export async function choosePassword(token: string, password: string) {
 		db().user.update({ where: { id: user.id }, data: { passwordHash } }),
 		db().userToken.deleteMany({ where: { userId: user.id } }),
 		db().session.deleteMany({ where: { userId: user.id } }),
-		db().loginAttempt.deleteMany({ where: { email: user.email } })
+		forgetFailures(user.email)
 	]);
 	return user;
 }
@@ -182,7 +188,7 @@ export async function updateProfile(
 		}
 		throw error;
 	}
-	if (email !== user.email) await db().loginAttempt.deleteMany({ where: { email: user.email } });
+	if (email !== user.email) await forgetFailures(user.email);
 }
 
 export async function changeOwnPassword(

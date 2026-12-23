@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { checkPassword } from '#lib/server/auth';
+import { checkPassword, clientAddress } from '#lib/server/auth';
 import { BusinessError } from '#lib/server/errors';
 import { action, parse } from '#lib/server/forms';
 import { canUpdateItself, startUpdate, updateRun } from '#lib/server/self-update';
@@ -20,12 +20,13 @@ export const load = async ({ url }) => ({
 });
 
 export const actions = {
-	start: action(async (data, { locals, url }) => {
+	start: action(async (data, event) => {
+		const { locals, url } = event;
 		const { password } = parse(
 			{ password: z.string().min(1, 'Saisissez votre mot de passe.') },
 			data
 		);
-		await checkPassword(locals.user!.email, password);
+		await checkPassword(locals.user!.email, password, undefined, clientAddress(event));
 		const release = await newerRelease();
 		if (!release) throw new BusinessError('Aucune nouvelle version à installer.');
 		startUpdate(release.version, url.origin);
