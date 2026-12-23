@@ -1742,7 +1742,7 @@ test('keeps the tax receipt of a gift', async () => {
 	await field('Libellé').fill('Don de Mme Exemple');
 	await field('Catégorie').selectOption({ label: 'Dons' });
 	await field('Moyen de paiement').selectOption({ label: 'Virement' });
-	await button('Enregistrer').click();
+	await button('Enregistrer la recette').click();
 	await expect(page.getByRole('status').first()).toContainText('Recette enregistrée');
 	await page.goto('/operations/recus');
 	await expect(page.getByText('Sans reçu')).toBeVisible();
@@ -1799,6 +1799,7 @@ test('enters several membership fees and income in a row, keeping the date and t
 	await field('Montant (€)').fill('12');
 	await field('Libellé').fill('Buvette');
 	await field('Moyen de paiement').selectOption({ label: 'Espèces' });
+	await field('Catégorie').selectOption({ label: 'Produits annexes' });
 	await button('Enregistrer et en ajouter une autre').click();
 	await expect(page.getByRole('status').first()).toContainText('en saisir une autre');
 	await expect(field('Date d’encaissement')).toHaveValue('2026-03-03');
@@ -1808,11 +1809,11 @@ test('enters several membership fees and income in a row, keeping the date and t
 
 test('presents an expense claim as already paid, and keeps the choice of the person', async () => {
 	await page.goto('/depenses/nouvelle');
-	await field(/^Une note de frais/).check();
+	await field(/Une note de frais/).check();
 	await expect(field('Oui, elle est payée')).toBeChecked();
 	await field('Non, elle reste à payer').check();
-	await field(/^Une facture d’un fournisseur/).check();
-	await field(/^Une note de frais/).check();
+	await field(/Une facture d’un fournisseur/).check();
+	await field(/Une note de frais/).check();
 	await expect(field('Non, elle reste à payer')).toBeChecked();
 });
 
@@ -2399,6 +2400,7 @@ test('asks on a page of its own before an action nobody can undo', async () => {
 	await field(/^Capital emprunté/).fill('1000');
 	await field(/^Date du contrat/).fill('2026-02-01');
 	await button('Enregistrer l’emprunt').click();
+	await expect(page.getByRole('status')).toContainText('Emprunt enregistré');
 	const loan = page.url();
 	await page.goto(`${loan}/modifier`);
 	await page.getByRole('link', { name: 'Supprimer l’emprunt…' }).click();
@@ -2413,8 +2415,13 @@ test('asks on a page of its own before an action nobody can undo', async () => {
 
 	// An expense: cancelling leaves it visible, marked as cancelled
 	await page.goto('/depenses');
-	await page.getByRole('link', { name: 'Seconde de la série' }).first().click();
-	const purchase = page.url();
+	await page
+		.getByRole('row', { name: /Seconde de la série/ })
+		.getByRole('link')
+		.first()
+		.click();
+	await expect(page).toHaveURL(/\/depenses\/\d+/);
+	const purchase = new URL(page.url()).pathname;
 	await page.goto(`${purchase}/modifier`);
 	await page.getByRole('link', { name: 'Annuler la dépense…' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annuler la dépense');
@@ -2521,17 +2528,16 @@ test('goes back to where it started from a cash movement, and opens the closing 
 
 test('lists the one-off imports apart from the regular ones', async () => {
 	await page.goto('/reglages');
-	await page.getByRole('link', { name: /^Démarrer ou reprendre l’existant/ }).click();
+	await page.getByRole('link', { name: 'Démarrer ou reprendre l’existant', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
 		'Démarrer ou reprendre l’existant'
 	);
 	await expect(page.getByRole('heading', { name: 'À faire une fois' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'À faire régulièrement' })).toBeVisible();
-	await expect(page.getByText('Soldes d’ouverture').first()).toBeVisible();
-	await expect(page.getByRole('link', { name: /^Importer un relevé/ })).toHaveAttribute(
-		'href',
-		'/banque/importer'
-	);
+	await expect(page.locator('strong', { hasText: 'Soldes d’ouverture' })).toBeVisible();
+	await expect(
+		page.getByRole('main').getByRole('link', { name: /^Importer un relevé/ })
+	).toHaveAttribute('href', '/banque/importer');
 	await accessible();
 });
 
