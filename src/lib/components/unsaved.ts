@@ -18,8 +18,12 @@ const marks = new WeakMap<HTMLFormElement, Mark>();
 
 export const hasUnsaved = () => dirty.size > 0;
 
-/** Svelte action: a form that someone has changed is unsaved until it is sent */
-export function track(form: HTMLFormElement) {
+/**
+ * Svelte action: a form that someone has changed is unsaved until it is sent.
+ * Not for a form that saves nothing (signing in, asking for a link): nothing is lost by leaving it.
+ */
+export function track(form: HTMLFormElement, enabled = true) {
+	if (!enabled) return {};
 	tracked.add(form);
 	let initial = signature(new FormData(form));
 	const update = () => {

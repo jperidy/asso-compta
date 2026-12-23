@@ -10,11 +10,19 @@
 	interface Props {
 		action?: string;
 		upload?: boolean;
+		/** Leaving the form with something typed asks first; false for one that saves nothing */
+		guarded?: boolean;
 		class?: string;
 		children: Snippet;
 	}
 
-	let { action, upload, class: classes = 'flex flex-col gap-4', children }: Props = $props();
+	let {
+		action,
+		upload,
+		guarded = true,
+		class: classes = 'flex flex-col gap-4',
+		children
+	}: Props = $props();
 	let busy = $state(false);
 </script>
 
@@ -24,7 +32,7 @@
 	enctype={upload ? 'multipart/form-data' : undefined}
 	class={classes}
 	aria-busy={busy}
-	use:track
+	use:track={guarded}
 	use:enhance={({ cancel, submitter, formElement }) => {
 		if (busy) return cancel();
 		busy = true;

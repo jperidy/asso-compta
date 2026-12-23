@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { signature } from '#lib/components/unsaved';
+import { describe, expect, it, vi } from 'vitest';
+import { hasUnsaved, signature, track } from '#lib/components/unsaved';
 
 const sign = (entries: [string, string | File][]) => {
 	const data = new FormData();
@@ -26,5 +26,15 @@ describe('signature', () => {
 
 	it('tells a checked box from an unchecked one', () => {
 		expect(sign([['ok', 'on']])).not.toBe(sign([]));
+	});
+});
+
+describe('a form that saves nothing', () => {
+	it('is not watched at all: leaving it never asks anything', () => {
+		const form = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+		const action = track(form as unknown as HTMLFormElement, false);
+		expect(form.addEventListener).not.toHaveBeenCalled();
+		expect(hasUnsaved()).toBe(false);
+		expect(action).toEqual({});
 	});
 });

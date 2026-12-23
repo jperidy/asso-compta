@@ -2648,6 +2648,9 @@ test('offers a password reset without revealing accounts', async () => {
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.getByRole('banner').locator('details').last().locator('summary').click();
 	await button('Se déconnecter').click();
+	// Typed once the page is alive: a value typed before it hydrates is taken as the form's start, so
+	// the test would pass or not by the speed of the runner. Leaving the form must ask nothing either way
+	await page.waitForLoadState('networkidle');
 	// What is typed can be read before sending it
 	await field(/^Mot de passe/).fill('un mot de passe');
 	await expect(field(/^Mot de passe/)).toHaveAttribute('type', 'password');
@@ -2656,6 +2659,7 @@ test('offers a password reset without revealing accounts', async () => {
 	await button('Masquer le mot de passe').click();
 	await expect(field(/^Mot de passe/)).toHaveAttribute('type', 'password');
 	await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
+	await expect(page).toHaveURL(/mot-de-passe-oublie/);
 	await accessible();
 	await field(/^Adresse e-mail/).fill('inconnu@example.org');
 	await button('Envoyer le lien').click();

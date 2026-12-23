@@ -11,7 +11,7 @@
 	description="Un lien pour en choisir un nouveau vous sera envoyé."
 />
 <Card>
-	<Form>
+	<Form guarded={false}>
 		<Field label="Adresse e-mail" name="email" type="email" autocomplete="username" required />
 		<Button>Envoyer le lien</Button>
 		<p class="text-center"><a href="/connexion">Retour à la connexion</a></p>
