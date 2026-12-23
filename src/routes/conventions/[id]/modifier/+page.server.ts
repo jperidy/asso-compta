@@ -4,11 +4,11 @@ import { readAgreement } from '#lib/server/agreement-form';
 import { agreementOr404 } from '#lib/server/agreement-page';
 import { deleteAgreement, setCancelled, updateAgreement } from '#lib/server/services/agreements';
 import { listFunders } from '#lib/server/services/budget';
-import { listContacts } from '#lib/server/services/directory';
+import { listAgreementContacts } from '#lib/server/services/directory';
 
 export const load = async ({ params }) => ({
 	agreement: await agreementOr404(params.id),
-	contacts: await listContacts(),
+	contacts: await listAgreementContacts(),
 	funders: await listFunders()
 });
 

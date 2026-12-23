@@ -498,7 +498,7 @@ export const manual: ManualChapter[] = [
 		sections: [
 			{
 				title: 'Contacts',
-				text: 'Clients, fournisseurs, adhérents, financeurs et prêteurs. Une même organisation n’est saisie qu’une fois : sa fiche affiche ses « Rôles » d’après ce qui est enregistré (dépenses, factures, cotisations, convention, financeur du budget, emprunt). « Ajouter un contact », ou créez-le au moment de saisir une dépense, une facture ou un emprunt.',
+				text: 'Clients, fournisseurs, adhérents, financeurs et prêteurs. Une même organisation n’est saisie qu’une fois : sa fiche affiche ses « Rôles » d’après ce qui est enregistré (dépenses, factures, cotisations, convention, financeur du budget, emprunt). « Ajouter un contact », ou créez-le au moment de saisir une dépense, une facture ou un emprunt. À l’enregistrement, un message prévient si un contact porte le même nom écrit autrement, ou le même SIRET : c’est peut-être la même organisation. Pour l’« Organisme » d’une convention, les contacts déjà financeurs ou prêteurs sont proposés en premier, avec la mention « financeur ».',
 				link: { href: '/contacts', label: 'Contacts' }
 			},
 			{
@@ -689,6 +689,14 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Mot de passe oublié',
 				text: 'Sur la page de connexion, « Mot de passe oublié ? », puis ouvrez le lien reçu par e-mail dans l’heure.'
+			},
+			{
+				title: 'Trop de tentatives',
+				text: 'Cinq mots de passe faux de suite depuis un même appareil bloquent la connexion 15 minutes, pour cet appareil seulement : la personne peut se connecter ailleurs. Attendez, ou choisissez un nouveau mot de passe avec « Mot de passe oublié ? », ce qui lève le blocage.'
+			},
+			{
+				title: 'Un justificatif ne s’ouvre pas (« Vous n’avez pas accès à ce fichier »)',
+				text: 'Un justificatif se lit avec l’accès à la partie où il est rangé : Dépenses pour une facture d’achat, Ventes pour une vente, Matériel pour une fiche d’inventaire, etc. Demandez cet accès à un administrateur.'
 			}
 		]
 	},

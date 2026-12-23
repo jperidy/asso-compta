@@ -12,10 +12,11 @@ export const actions = {
 		const contact = await saveContact(readContact(data));
 		const similar = findSimilar(
 			contact.name,
-			await db().contact.findMany({ select: { name: true } })
+			await db().contact.findMany({ select: { name: true, siret: true } }),
+			contact.siret
 		);
 		const warning = similar.length
-			? ` Attention : « ${similar[0]!.name} » existe déjà, écrit autrement : est-ce la même personne ?`
+			? ` Attention : « ${similar[0]!.name} » existe déjà (même nom écrit autrement ou même SIRET) : est-ce la même organisation ?`
 			: '';
 		if (data.get('again')) {
 			redirectWith(

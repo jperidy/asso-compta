@@ -251,7 +251,7 @@ avant le début et 60 jours après la fin de la convention.
 
 ## Traiter à la suite, verrouiller, archiver, répartir
 
-- **Traiter à la suite** : le menu affiche, pour Dépenses, Ventes, Caisse, Banque et Inventaire, le nombre d’éléments à traiter. Les boutons « Tout traiter à la suite » du accueil ouvrent le premier dossier d’une file (`/traiter/<file>`) ; un bandeau permet de passer à un autre dossier ou d’arrêter, et la file se termine sur le accueil.
+- **Traiter à la suite** : le menu affiche, pour Dépenses, Ventes, Caisse, Banque et Inventaire, le nombre d’éléments à traiter. Les boutons « Tout traiter à la suite » du accueil ouvrent le premier dossier d’une file (`/traiter/<file>`) ; un bandeau permet de passer à un autre dossier ou d’arrêter ; arrêter comme finir la file ramène à l’accueil, d’où elle est partie (cas 2 de l’audit U-30, rejoué en e2e).
 - **Verrouillage** (Réglages > Verrouillage) : jusqu’à la fin d’un mois contrôlé, plus aucune écriture ne se crée, ne se contre-passe ni ne se rapproche. Retirer ou reculer le verrou demande un motif, conservé dans le journal d’activité.
 - **Archives** (Réglages > Archives) : copie en lecture seule des opérations d’avant une date (banque, dépenses, ventes, règlements, caisse), consultable et exportable depuis le menu Archives.
 - **Découper une dépense** : une facture peut porter plusieurs lignes (catégorie, axe, période concernée). La somme des lignes doit égaler le total ; les écritures sont recomptabilisées. L’**axe d’analyse** (Réglages > Axe d’analyse) est un second regard facultatif (activité, projet, site) choisi par ligne.
@@ -288,7 +288,7 @@ Réglages > Démarrer ou reprendre l'existant (`/reglages/demarrer`) : les impor
 
 ## Un contact, plusieurs rôles
 
-Une organisation n'existe qu'une fois dans « Contacts ». Sa fiche indique ses rôles, calculés d'après ce qui est enregistré (`domain/contact-roles.ts`) : fournisseur (type ou dépenses), client (type ou ventes), adhérent (cotisations), financeur (convention où l'argent arrive, ou financeur du budget relié), prêteur (emprunt relié). Un financeur du budget et un emprunt peuvent désigner un contact (`Funder.contactId`, `Loan.contactId`) : le nom du contact remplace alors le texte saisi. L'avertissement de doublon à la création d'un contact (nom écrit autrement) reste en place.
+Une organisation n'existe qu'une fois dans « Contacts ». Sa fiche indique ses rôles, calculés d'après ce qui est enregistré (`domain/contact-roles.ts`) : fournisseur (type ou dépenses), client (type ou ventes), adhérent (cotisations), financeur (convention où l'argent arrive, ou financeur du budget relié), prêteur (emprunt relié). Un financeur du budget et un emprunt peuvent désigner un contact (`Funder.contactId`, `Loan.contactId`) : le nom du contact remplace alors le texte saisi. À la création d'un contact, un message prévient si un autre porte le même nom écrit autrement ou le même SIRET (chiffres seuls, `sameSiret`) : un avertissement, jamais un blocage. Le choix de l'« Organisme » d'une convention propose d'abord les contacts déjà financeurs (financeur du budget relié, convention où l'argent arrive, emprunt relié), suffixés « · financeur » (`listAgreementContacts`).
 
 ## Retrouver sa place dans une longue liste
 

@@ -280,6 +280,13 @@ test('turns a quote into a paid invoice', async () => {
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contrôlons le prix');
 	await expect(page.getByText('Le montant ne couvre même pas les coûts.')).toBeVisible();
 	await accessible();
+	// From a step, one click reaches the quote, and the browser's back button returns to the step
+	const stepUrl = page.url();
+	await page.getByRole('link', { name: 'Retour au devis' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('brouillon');
+	await page.goBack();
+	await expect(page).toHaveURL(stepUrl);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contrôlons le prix');
 	await button('Enregistrer et relire le devis').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('brouillon');
 	await accessible();
@@ -1447,6 +1454,12 @@ test('handles the bills to pay one after the other from the dashboard', async ()
 	const banner = page.getByRole('complementary', { name: 'Traitement à la suite' });
 	await expect(banner).toContainText('2 dossiers restants');
 	await accessible();
+	// Stopping the queue leads back to the dashboard it started from, and it can be started again
+	await banner.getByRole('link', { name: 'Arrêter' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accueil');
+	await expect(page).toHaveURL(/\/$/);
+	await page.getByRole('link', { name: 'Tout traiter à la suite' }).first().click();
+	await expect(banner).toContainText('2 dossiers restants');
 	await page.getByRole('link', { name: 'Enregistrer le paiement' }).click();
 	await button('Enregistrer le paiement').click();
 	await expect(banner).toContainText('dernier dossier');
@@ -2445,6 +2458,20 @@ test('lands back on the row after saving from a long list, and gives no filled f
 	await expect(page.locator(`#depense-${id}`)).toBeInViewport();
 	await page.setViewportSize({ width: 1280, height: 720 });
 
+	// A refused form keeps what was typed, the new supplier included
+	await page.goto('/depenses/nouvelle');
+	await page.getByText('Ajouter un nouveau fournisseur').click();
+	await field(/^Nom du nouveau fournisseur/).fill('Fournisseur refusé');
+	await field(/^Objet de la dépense/).fill('Dépense refusée');
+	await field(/^Montant total/).fill('0');
+	await choose(/^Catégorie\s\(obligatoire\)/, 'Carburant');
+	await field('Non, elle reste à payer').check();
+	await button('Enregistrer la dépense').click();
+	await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
+	await expect(field(/^Nom du nouveau fournisseur/)).toHaveValue('Fournisseur refusé');
+	await expect(field(/^Objet de la dépense/)).toHaveValue('Dépense refusée');
+	await accessible();
+
 	// Browser back after an entry: the empty form, never the one just sent
 	await page.goto('/depenses/nouvelle');
 	await page.getByText('Ajouter un nouveau fournisseur').click();
@@ -2470,9 +2497,42 @@ test('says what a new contact is close to, and enters several in a row', async (
 	await field(/Nom/).fill('SERIE Lucie');
 	await button('Enregistrer', { exact: true }).click();
 	await expect(
-		page.getByRole('status').filter({ hasText: 'existe déjà, écrit autrement' })
+		page
+			.getByRole('status')
+			.filter({ hasText: 'existe déjà (même nom écrit autrement ou même SIRET)' })
 	).toBeVisible();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('SERIE Lucie');
+
+	// The same registration number under another name is flagged too, spaces apart
+	await page.goto('/contacts/nouveau');
+	await field(/Nom/).fill('Association Siret Un');
+	await field('SIRET').fill('11122233344455');
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Association Siret Un');
+	await page.goto('/contacts/nouveau');
+	await field(/Nom/).fill('Siret Deux');
+	await field('SIRET').fill('111 222 333 44455');
+	await button('Enregistrer', { exact: true }).click();
+	await expect(
+		page.getByRole('status').filter({ hasText: '« Association Siret Un » existe déjà' })
+	).toBeVisible();
+
+	// An organisation that funds is offered first, marked, when choosing the organisation of an agreement
+	await page.goto('/conventions/nouvelle');
+	await field(/^Titre de la convention/).fill('Aide du mois');
+	await field(/^Montant prévu/).fill('100');
+	await field(/^Date de signature/).fill('2027-02-01');
+	await field(/^Début d’application/).fill('2027-02-01');
+	await field(/^Fin d’application/).fill('2027-02-28');
+	await choose(/^Organisme/, 'Association Siret Un');
+	await button('Enregistrer la convention').click();
+	await expect(page.getByRole('status')).toContainText('Convention enregistrée');
+	await page.goto('/conventions/nouvelle');
+	await page.waitForLoadState('networkidle');
+	await field(/^Organisme/).fill('Association Siret');
+	await expect(
+		page.getByRole('option', { name: 'Association Siret Un · financeur', exact: true })
+	).toBeVisible();
 });
 
 test('asks for a first line before a draft can be validated, and duplicates a document', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contactRoles, type RoleFacts } from '#lib/domain/contact-roles';
+import { contactRoles, fundersFirst, type RoleFacts } from '#lib/domain/contact-roles';
 
 const none: RoleFacts = {
 	kind: 'SUPPLIER',
@@ -29,5 +29,21 @@ describe('roles of a contact', () => {
 			'Fournisseur',
 			'Client'
 		]);
+	});
+});
+
+describe('fundersFirst', () => {
+	it('puts the known funders first, marked, and keeps the order inside each group', () => {
+		const contacts = [
+			{ id: 1, name: 'Alpha' },
+			{ id: 2, name: 'Bravo' },
+			{ id: 3, name: 'Charlie' }
+		];
+		expect(fundersFirst(contacts, new Set([3]))).toEqual([
+			{ id: 3, name: 'Charlie · financeur' },
+			{ id: 1, name: 'Alpha' },
+			{ id: 2, name: 'Bravo' }
+		]);
+		expect(fundersFirst(contacts, new Set())).toEqual(contacts);
 	});
 });

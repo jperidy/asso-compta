@@ -17,7 +17,7 @@ async function queueState(url: URL) {
 		title: queues[queue.id].title,
 		remaining: next.length,
 		skipHref: queueHref(queue.id, key ? [...queue.skipped, key] : queue.skipped),
-		stopHref: queues[queue.id].list
+		stopHref: '/'
 	};
 }
 

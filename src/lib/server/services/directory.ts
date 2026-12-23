@@ -1,3 +1,4 @@
+import { fundersFirst } from '#lib/domain/contact-roles';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import type { CategoryKind, ContactKind } from '../generated/prisma/client';
@@ -6,6 +7,22 @@ export const getOrganization = () => db().organization.findUniqueOrThrow({ where
 
 export const listContacts = () =>
 	db().contact.findMany({ orderBy: { name: 'asc' }, include: { defaultCategory: true } });
+
+/** Contacts for the « Organisme » of an agreement: those already funding or lending come first */
+export async function listAgreementContacts() {
+	const [contacts, funders, agreements, loans] = await Promise.all([
+		db().contact.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+		db().funder.findMany({ where: { contactId: { not: null } }, select: { contactId: true } }),
+		db().agreement.findMany({
+			where: { incoming: true, contactId: { not: null } },
+			select: { contactId: true }
+		}),
+		db().loan.findMany({ where: { contactId: { not: null } }, select: { contactId: true } })
+	]);
+	const known = new Set<number>();
+	for (const row of [...funders, ...agreements, ...loans]) known.add(row.contactId!);
+	return fundersFirst(contacts, known);
+}
 
 export interface ContactInput {
 	name: string;

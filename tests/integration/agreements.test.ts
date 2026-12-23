@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '#lib/server/db';
 import * as agreements from '#lib/server/services/agreements';
 import { attach } from '#lib/server/services/attachments';
-import { saveContact } from '#lib/server/services/directory';
+import { listAgreementContacts, saveContact } from '#lib/server/services/directory';
 import { integrityReport } from '#lib/server/services/integrity';
 import { freshDatabase } from './setup';
 
@@ -141,5 +141,27 @@ describe('agreements', () => {
 		await expect(agreements.settleAgreement(created.id, '2027-06-30', '')).rejects.toThrow(
 			'résiliée'
 		);
+	});
+
+	it('offers first, as organisation, the contacts that already fund', async () => {
+		await saveContact({
+			name: 'Aaa papeterie',
+			kind: 'SUPPLIER',
+			attention: '',
+			address: '',
+			zipCode: '',
+			city: '',
+			email: '',
+			phone: '',
+			siret: '',
+			iban: '',
+			notes: '',
+			defaultCategoryId: null
+		});
+		await agreements.createAgreement(input({ reference: 'CONV-ORG', incoming: true }));
+		const offered = await listAgreementContacts();
+		expect(offered[0]).toEqual({ id: contactId, name: 'Mairie · financeur' });
+		expect(offered.map((contact) => contact.name)).toContain('Aaa papeterie');
+		expect(offered.findIndex((contact) => contact.name === 'Aaa papeterie')).toBeGreaterThan(0);
 	});
 });

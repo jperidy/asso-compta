@@ -13,5 +13,19 @@ export const similarNames = (a: string, b: string) => {
 	return left !== '' && left === words(b);
 };
 
-export const findSimilar = <Contact extends { name: string }>(name: string, contacts: Contact[]) =>
-	contacts.filter((contact) => contact.name !== name && similarNames(contact.name, name));
+const digits = (value: string) => value.replace(/\D/g, '');
+
+/** The same registration number, whatever the spaces or dots; an empty one never matches */
+export const sameSiret = (a: string, b: string) => digits(a) !== '' && digits(a) === digits(b);
+
+/** Contacts that look like the one being entered: same words in another order, or the same SIRET */
+export const findSimilar = <Contact extends { name: string; siret?: string }>(
+	name: string,
+	contacts: Contact[],
+	siret = ''
+) =>
+	contacts.filter(
+		(contact) =>
+			contact.name !== name &&
+			(similarNames(contact.name, name) || sameSiret(contact.siret ?? '', siret))
+	);

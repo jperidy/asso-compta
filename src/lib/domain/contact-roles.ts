@@ -22,3 +22,16 @@ export function contactRoles(facts: RoleFacts) {
 	if (facts.loans) roles.push('Prêteur');
 	return roles;
 }
+
+/** For choosing a funder: the organisations already known as funders first, marked, then the others */
+export function fundersFirst<Contact extends { id: number; name: string }>(
+	contacts: Contact[],
+	funderIds: Set<number>
+) {
+	const known = contacts.filter((contact) => funderIds.has(contact.id));
+	const others = contacts.filter((contact) => !funderIds.has(contact.id));
+	return [
+		...known.map((contact) => ({ id: contact.id, name: `${contact.name} · financeur` })),
+		...others.map((contact) => ({ id: contact.id, name: contact.name }))
+	];
+}
