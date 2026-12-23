@@ -130,11 +130,33 @@ async function writeBackup(now: Date) {
 	await writeFile(join(folder(), name), content, { mode: 0o600 });
 	if (readConfig().storageDriver !== 'local') {
 		await storage().put(name, content, 'application/octet-stream');
+		// Past the 30 kept, as on the disk; a refusal of the storage must not lose the backup just made
+		await pruneRemoteBackups().catch((error) =>
+			console.error('Remote backups could not be pruned', error)
+		);
 	}
 	for (const old of (await listBackups()).slice(keptBackups)) {
 		await rm(join(folder(), old.name));
 	}
 	return name;
+}
+
+/**
+ * Removes the copies of backups beyond the newest `keep` from a remote storage, where nothing else
+ * would. Those are told from the files by their name; a file that a record points to is never one,
+ * whatever it is called.
+ */
+export async function pruneRemoteBackups(keep = keptBackups) {
+	if (readConfig().storageDriver === 'local') return 0;
+	const files = storage();
+	const referenced = new Set(
+		(await db().attachment.findMany({ select: { storageKey: true } })).map((a) => a.storageKey)
+	);
+	const copies = (await files.backups())
+		.filter(({ key }) => !referenced.has(key))
+		.sort((a, b) => b.at.getTime() - a.at.getTime());
+	for (const old of copies.slice(keep)) await files.remove(old.key);
+	return Math.max(0, copies.length - keep);
 }
 
 export async function listBackups() {

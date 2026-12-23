@@ -245,6 +245,12 @@ anciens domaines). Elles seront supprimées une fois tous les comptes convertis.
   `etat.json` et signalé par e-mail à chaque administrateur actif (au plus une fois par 24 heures, sans
   aucune valeur secrète dans le message). Limite : le mot de passe SMTP est scellé avec la même phrase, donc si l’échec vient de son absence et que le serveur SMTP exige un mot de passe, l’e-mail ne peut pas partir (le réglage et l’appel du soir le montrent encore). Le même appel prévient quand aucune sauvegarde n’a réussi depuis
   36 heures. Sans e-mail configuré, seuls les réglages le montrent.
+- Sur S3 ou Drive, chaque sauvegarde envoyée au stockage est suivie de la suppression des copies au-delà
+  des 30 plus récentes (`pruneRemoteBackups`), comme sur le disque. Sur S3 la copie est effacée ; sur Drive elle
+  est mise à la corbeille (30 jours avant effacement). Une copie se reconnaît à son nom (`.bak`) et à sa date, et
+  un fichier que pointe une fiche n’en est jamais une, quel que soit son nom. Un refus du stockage est journalisé
+  et ne fait pas échouer la sauvegarde. Avant ce changement, rien ne les effaçait : les anciennes copies sont
+  supprimées à la prochaine sauvegarde.
 - « Contrôler les fichiers » (`/reglages/controles/fichiers`, `services/files-check.ts`) compare le stockage
   (`Storage.list`) avec les fiches : fichiers perdus, orphelins, contenu différent de l’empreinte `sha256`.
   Sur le disque tous les contenus sont relus ; sur S3 ou Drive, 50 au hasard. Les sauvegardes envoyées au même

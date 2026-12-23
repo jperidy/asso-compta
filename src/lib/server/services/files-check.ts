@@ -33,8 +33,9 @@ export interface FilesReport {
 
 const isLocal = () => readConfig().storageDriver === 'local';
 
-/** A backup sent to the storage is not an attached file, though it lives beside them */
-const isBackup = (names: string[]) => names.some((name) => name.endsWith('.bak'));
+/** A backup sent to the storage is not an attached file, though it lives beside them: unless a record has it */
+const isBackup = (names: string[], referenced: Set<string>) =>
+	names.some((name) => name.endsWith('.bak')) && !names.some((name) => referenced.has(name));
 
 async function fingerprint(stream: ReadableStream<Uint8Array>) {
 	const hash = createHash('sha256');
@@ -63,9 +64,9 @@ export async function checkFiles({ sample = 50, verify = true } = {}): Promise<F
 		}),
 		storage().list()
 	]);
-	const files = held.filter((names) => !isBackup(names));
-	const present = new Set(files.flat());
 	const referenced = new Set(attachments.map((attachment) => attachment.storageKey));
+	const files = held.filter((names) => !isBackup(names, referenced));
+	const present = new Set(files.flat());
 	const found = attachments.filter((attachment) => present.has(attachment.storageKey));
 	const toRead = verify ? (isLocal() ? found : shuffled(found).slice(0, sample)) : [];
 	const corrupted: CheckedFile[] = [];

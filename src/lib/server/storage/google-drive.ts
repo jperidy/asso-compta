@@ -53,6 +53,29 @@ export function googleDrive(settings: Config['google'], request: typeof fetch = 
 		const found = await call(`https://www.googleapis.com/drive/v3/files?${query}`, { headers });
 		return ((await found.json()) as { files: { id: string }[] }).files[0]?.id ?? null;
 	};
+	const entries = async () => {
+		const found: { id: string; name: string; createdTime?: string }[] = [];
+		const folder = settings.folderId ? ` and '${settings.folderId}' in parents` : '';
+		let pageToken = '';
+		do {
+			const query = new URLSearchParams({
+				q: `trashed = false${folder}`,
+				fields: 'nextPageToken,files(id,name,createdTime)',
+				pageSize: '1000'
+			});
+			if (pageToken) query.set('pageToken', pageToken);
+			const response = await call(`https://www.googleapis.com/drive/v3/files?${query}`, {
+				headers: { authorization: await authorization() }
+			});
+			const answer = (await response.json()) as {
+				files: { id: string; name: string; createdTime?: string }[];
+				nextPageToken?: string;
+			};
+			found.push(...answer.files);
+			pageToken = answer.nextPageToken ?? '';
+		} while (pageToken);
+		return found;
+	};
 	return {
 		put: upload,
 		find,
@@ -64,28 +87,19 @@ export function googleDrive(settings: Config['google'], request: typeof fetch = 
 			);
 			return Buffer.from(await response.arrayBuffer());
 		},
-		async list() {
-			const found: string[][] = [];
-			const folder = settings.folderId ? ` and '${settings.folderId}' in parents` : '';
-			let pageToken = '';
-			do {
-				const query = new URLSearchParams({
-					q: `trashed = false${folder}`,
-					fields: 'nextPageToken,files(id,name)',
-					pageSize: '1000'
-				});
-				if (pageToken) query.set('pageToken', pageToken);
-				const response = await call(`https://www.googleapis.com/drive/v3/files?${query}`, {
-					headers: { authorization: await authorization() }
-				});
-				const answer = (await response.json()) as {
-					files: { id: string; name: string }[];
-					nextPageToken?: string;
-				};
-				for (const file of answer.files) found.push([file.id, file.name]);
-				pageToken = answer.nextPageToken ?? '';
-			} while (pageToken);
-			return found;
+		list: async () => (await entries()).map(({ id, name }) => [id, name]),
+		async backups() {
+			return (await entries())
+				.filter(({ name }) => /^sauvegarde-.+\.bak$/.test(name))
+				.map(({ id, createdTime }) => ({ key: id, at: new Date(createdTime ?? 0) }));
+		},
+		// The bin, not an erasure: Drive keeps what is in it for 30 days
+		async remove(key) {
+			await call(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(key)}`, {
+				method: 'PATCH',
+				headers: { authorization: await authorization(), 'content-type': 'application/json' },
+				body: JSON.stringify({ trashed: true })
+			});
 		},
 		async open(key) {
 			const response = await call(

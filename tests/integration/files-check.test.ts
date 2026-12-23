@@ -68,6 +68,19 @@ describe('checking the stored files, on the disk', () => {
 		await rm(path('stray.pdf'));
 	});
 
+	it('does not mistake a file named like a backup for one, when a record has it', async () => {
+		const notes = await attach(
+			{ purchaseId },
+			new File(['%PDF-1.4 notes'], 'notes.bak', { type: 'application/pdf' })
+		);
+		expect(notes.storageKey).toMatch(/\.bak$/);
+		const report = await checkFiles();
+		expect(report.missing).toEqual([]);
+		expect(report.verified).toBe(report.referenced);
+		await db().attachment.delete({ where: { id: notes.id } });
+		await rm(path(notes.storageKey));
+	});
+
 	it('sets aside the old files nobody refers to, and nothing else', async () => {
 		const kept = await add('kept');
 		writeFileSync(path('old-stray.pdf'), 'left behind long ago');

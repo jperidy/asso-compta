@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { readConfig } from '../config';
 import { googleDrive } from './google-drive';
@@ -14,6 +14,10 @@ export interface Storage {
 	open(key: string): Promise<ReadableStream<Uint8Array>>;
 	/** Every file held, each with all the names it is known by: its key, and for Drive its name too */
 	list(): Promise<string[][]>;
+	/** The backups kept here beside the files, with their date; those of the disk are kept apart */
+	backups(): Promise<{ key: string; at: Date }[]>;
+	/** Removes a file; one that is already gone is not an error */
+	remove(key: string): Promise<void>;
 	/** The key under which this file can be read here, null when the storage does not hold it */
 	find(key: string): Promise<string | null>;
 	/** Stores a file taken from a backup under its former key, or the nearest the storage allows */
@@ -52,6 +56,8 @@ export function localStorage(folder: string): Storage & { keys(): Promise<string
 			return key;
 		},
 		keys: () => readdir(folder).catch(() => []),
+		backups: async () => [],
+		remove: async (key) => rm(path(key), { force: true }),
 		async list() {
 			const names = await readdir(folder).catch(() => [] as string[]);
 			return names.filter((name) => storageKeyPattern.test(name)).map((name) => [name]);

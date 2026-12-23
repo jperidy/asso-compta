@@ -36,6 +36,27 @@ export function s3(config: S3Config, send?: typeof fetch): Storage {
 		if (!response.ok) throw new Error(`S3 upload failed: ${response.status}`);
 		return key;
 	};
+	/** Every object of the bucket, across the pages of the answer */
+	const entries = async () => {
+		const found: { key: string; at: Date }[] = [];
+		let token = '';
+		do {
+			const query = new URLSearchParams({ 'list-type': '2' });
+			if (token) query.set('continuation-token', token);
+			const response = await request(`${bucket}?${query}`);
+			if (!response.ok) throw new Error(`S3 listing failed: ${response.status}`);
+			const answer = await response.text();
+			for (const [, object] of answer.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+				const key = /<Key>([^<]*)<\/Key>/.exec(object!)?.[1];
+				const modified = /<LastModified>([^<]*)<\/LastModified>/.exec(object!)?.[1];
+				if (key) found.push({ key, at: new Date(modified ?? 0) });
+			}
+			token = answer.includes('<IsTruncated>true</IsTruncated>')
+				? (/<NextContinuationToken>([^<]*)</.exec(answer)?.[1] ?? '')
+				: '';
+		} while (token);
+		return found;
+	};
 	return {
 		async put(name, content, mimeType) {
 			const extension = /\.\w{1,8}$/.exec(name)?.[0].toLowerCase() ?? '';
@@ -53,21 +74,15 @@ export function s3(config: S3Config, send?: typeof fetch): Storage {
 			if (!response.ok) throw new Error(`S3 download failed: ${response.status}`);
 			return Buffer.from(await response.arrayBuffer());
 		},
-		async list() {
-			const found: string[][] = [];
-			let token = '';
-			do {
-				const query = new URLSearchParams({ 'list-type': '2' });
-				if (token) query.set('continuation-token', token);
-				const response = await request(`${bucket}?${query}`);
-				if (!response.ok) throw new Error(`S3 listing failed: ${response.status}`);
-				const answer = await response.text();
-				for (const [, key] of answer.matchAll(/<Key>([^<]*)<\/Key>/g)) found.push([key!]);
-				token = answer.includes('<IsTruncated>true</IsTruncated>')
-					? (/<NextContinuationToken>([^<]*)</.exec(answer)?.[1] ?? '')
-					: '';
-			} while (token);
-			return found;
+		list: async () => (await entries()).map(({ key }) => [key]),
+		async backups() {
+			return (await entries()).filter(({ key }) => key.endsWith('.bak'));
+		},
+		async remove(key) {
+			const response = await request(`${bucket}/${encodeURIComponent(key)}`, { method: 'DELETE' });
+			if (!response.ok && response.status !== 404) {
+				throw new Error(`S3 removal failed: ${response.status}`);
+			}
 		},
 		async open(key) {
 			const response = await request(`${bucket}/${encodeURIComponent(key)}`);

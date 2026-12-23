@@ -637,7 +637,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Sauvegardes',
 				points: [
-					'Automatique à la première visite quand la dernière a plus de 24 heures (ou par la tâche du soir) ; « Sauvegarder maintenant » avant une opération délicate. Un e-mail prévient les administrateurs si elle ne fonctionne plus.',
+					'Automatique à la première visite quand la dernière a plus de 24 heures (ou par la tâche du soir) ; « Sauvegarder maintenant » avant une opération délicate. Un e-mail prévient les administrateurs si elle ne fonctionne plus. Les 30 dernières sont gardées, sur le serveur comme sur S3 ou Drive (les plus anciennes vont à la corbeille de Drive, effacées par Google après 30 jours).',
 					'Le fichier téléchargé contient aussi les justificatifs et les photos : il suffit à tout reconstruire ailleurs.',
 					'La restauration ne redépose que les fichiers absents : aucun doublon. S’il en manque encore, la page de connexion le dit.',
 					'La phrase de chiffrement des sauvegardes se garde dans un lieu sûr : sans elle, elles sont illisibles.',
