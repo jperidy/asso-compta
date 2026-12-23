@@ -17,6 +17,10 @@
 	description="Vérifie que la comptabilité est cohérente : écritures équilibrées, paiements, numérotation."
 />
 
+<p class="flex flex-wrap gap-3">
+	<Button variant="secondary" href="/reglages/controles/fichiers">Contrôler les fichiers</Button>
+</p>
+
 {#if data.report.findings.length === 0}
 	<Card title="Tout est cohérent">
 		<p>Aucune anomalie détectée dans vos données.</p>

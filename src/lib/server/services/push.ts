@@ -1,4 +1,5 @@
 import {
+	createHash,
 	createPrivateKey,
 	generateKeyPairSync,
 	randomBytes,
@@ -10,6 +11,13 @@ import { seal, unseal } from '../secrets';
 import { employeesToRemind } from './worktime';
 
 const base64url = (value: Buffer | string) => Buffer.from(value).toString('base64url');
+
+// The secret of the scheduled call is kept as `v2:<digest>:<sealed>`: the digest checks a call without
+// the passphrase (a missing one must not stop the daily call that tells it), the sealed copy is for the
+// page that shows it. An earlier version kept it in clear, and it is converted when first read.
+const tokenDigest = (token: string) => createHash('sha256').update(token).digest('hex');
+const keepToken = (token: string) => `v2:${tokenDigest(token)}:${seal(token)}`;
+const isKept = (stored: string) => stored.startsWith('v2:');
 
 async function config() {
 	const found = await db().pushConfig.findUnique({ where: { id: 1 } });
@@ -28,7 +36,7 @@ async function config() {
 			id: 1,
 			publicKey: base64url(raw),
 			privateKey: seal(JSON.stringify(privateKey.export({ format: 'jwk' }))),
-			cronToken: randomBytes(24).toString('base64url')
+			cronToken: keepToken(randomBytes(24).toString('base64url'))
 		}
 	});
 }
@@ -37,12 +45,28 @@ async function config() {
 export const pushPublicKey = async () => (await config()).publicKey;
 
 /** The secret that the scheduled call presents; shown to the administrators only */
-export const reminderToken = async () => (await config()).cronToken;
+export async function reminderToken() {
+	const { cronToken } = await config();
+	if (isKept(cronToken)) return unseal(cronToken.split(':').slice(2).join(':'));
+	// Stored in clear by an earlier version: kept properly now, and still returned if that cannot be done
+	try {
+		await db().pushConfig.update({ where: { id: 1 }, data: { cronToken: keepToken(cronToken) } });
+	} catch (error) {
+		console.error('The secret of the scheduled call could not be sealed', error);
+	}
+	return cronToken;
+}
 
 export async function isReminderToken(candidate: string) {
-	const expected = Buffer.from((await config()).cronToken);
-	const given = Buffer.from(candidate);
-	return given.length === expected.length && timingSafeEqual(given, expected);
+	const found = await db().pushConfig.findUnique({ where: { id: 1 } });
+	if (!found) return false;
+	const [expected, given] = isKept(found.cronToken)
+		? [found.cronToken.split(':')[1]!, tokenDigest(candidate)]
+		: [found.cronToken, candidate];
+	return (
+		Buffer.byteLength(given) === Buffer.byteLength(expected) &&
+		timingSafeEqual(Buffer.from(given), Buffer.from(expected))
+	);
 }
 
 /** Authorisation header of a push request (RFC 8292); `contact` is a URL that identifies this server */

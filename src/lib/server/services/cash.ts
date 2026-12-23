@@ -93,6 +93,33 @@ export async function cashTransferSuggestions() {
 		}));
 }
 
+/**
+ * What the menu counts for the cash: movements waiting for their reason, and counts to explain.
+ * The same as `cashBook`, without reading every movement of the books on each page.
+ */
+export async function cashTodoCount() {
+	const [pending, counts] = await Promise.all([
+		db().journalEntry.count({
+			where: {
+				sourceType: 'OPERATION',
+				reversesId: null,
+				reversedBy: null,
+				AND: [
+					{ lines: { some: { accountCode: accounts.cash } } },
+					{ lines: { some: { accountCode: accounts.suspense } } }
+				]
+			}
+		}),
+		db().cashCount.findMany({
+			where: { cancelledAt: null },
+			select: { countedCents: true, expectedCents: true, note: true }
+		})
+	]);
+	return (
+		pending + counts.filter((c) => c.countedCents !== c.expectedCents && !c.note.trim()).length
+	);
+}
+
 export async function cashBook() {
 	const [entries, counts, balanceCents] = await Promise.all([
 		db().journalEntry.findMany({

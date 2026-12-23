@@ -7,6 +7,9 @@ import { dumpDatabase, loadDatabase, type Dump } from './database';
 import { decrypt, encrypt } from '../crypto';
 import { BusinessError } from '../errors';
 import { passphrase } from '../secrets';
+import { isMailConfigured, sendMail } from '../services/mail';
+import { listUsers } from '../services/users';
+import { isAdmin } from '#lib/domain/permissions';
 import { storage, storageKeyPattern } from '../storage';
 
 const folder = () => join(readConfig().dataDir, 'backups');
@@ -16,7 +19,13 @@ const hour = 3_600_000;
 export interface BackupStatus {
 	succeededAt?: string;
 	failedAt?: string;
+	/** When the administrators were last told that backups were not working */
+	alertedAt?: string;
 }
+
+/** Alerts are not repeated within this time, and none is sent for a backup younger than the other */
+const alertEveryHours = 24;
+const staleAfterHours = 36;
 
 const statusFile = () => join(folder(), 'etat.json');
 
@@ -42,22 +51,73 @@ export async function createBackup(now = new Date()) {
 	}
 }
 
-let running: Promise<void> | undefined;
+export type DueBackup = 'done' | 'recent' | 'failed';
+
+let running: Promise<DueBackup> | undefined;
 
 /**
- * Called on visits rather than by a scheduled task, which shared hosting would ask the association to
- * set up. Nothing changes without a visit, so nothing is lost in between.
+ * Called on visits, and by the scheduled call of the host: shared hosting would otherwise ask the
+ * association to set up a task of its own. Without either, nothing is made, and nothing changed since.
+ * A failure is told to the administrators, once a day.
  */
 export function backupIfDue(now = new Date()) {
 	const recent = (date: string | undefined, hours: number) =>
 		date !== undefined && now.getTime() - Date.parse(date) < hours * hour;
-	running ??= (async () => {
+	running ??= (async (): Promise<DueBackup> => {
 		const { succeededAt, failedAt } = await backupStatus();
-		if (!recent(succeededAt, 24) && !recent(failedAt, 1)) await createBackup(now);
+		if (recent(succeededAt, 24)) return 'recent';
+		if (recent(failedAt, 1)) return 'failed';
+		await createBackup(now);
+		return 'done';
 	})()
-		.catch((error) => console.error('Automatic backup failed', error))
+		.catch(async (error) => {
+			console.error('Automatic backup failed', error);
+			await alertAdministrators(now);
+			return 'failed' as const;
+		})
 		.finally(() => (running = undefined));
 	return running;
+}
+
+/** Tells the administrators when no backup succeeded for a day and a half, whatever the reason */
+export async function backupWatch(origin?: string, now = new Date()) {
+	const { succeededAt, failedAt } = await backupStatus();
+	// Nothing was ever attempted: a new installation, not a problem
+	if (!succeededAt && !failedAt) return;
+	if (succeededAt && now.getTime() - Date.parse(succeededAt) < staleAfterHours * hour) return;
+	await alertAdministrators(now, origin);
+}
+
+/** Never throws: a backup that failed must not fail again because the e-mail did */
+async function alertAdministrators(now: Date, origin = process.env.ORIGIN ?? '') {
+	try {
+		const { alertedAt, succeededAt } = await backupStatus();
+		if (alertedAt && now.getTime() - Date.parse(alertedAt) < alertEveryHours * hour) return;
+		if (!(await isMailConfigured())) return;
+		const administrators = (await listUsers()).filter(
+			(user) => user.active && !user.pending && isAdmin({ access: user.access })
+		);
+		if (!administrators.length) return;
+		const last = succeededAt
+			? `La dernière sauvegarde réussie date du ${succeededAt.slice(0, 10)}.`
+			: 'Aucune sauvegarde n’a encore réussi.';
+		const text = [
+			'Bonjour,',
+			'',
+			'La sauvegarde automatique des données ne fonctionne pas.',
+			last,
+			'',
+			`Voir l’état et la corriger : ${origin}/reglages/sauvegardes`,
+			'',
+			'Cause la plus fréquente : la phrase de chiffrement (BACKUP_PASSPHRASE) est absente ou trop courte, ou le stockage des fichiers ne répond plus.'
+		].join('\n');
+		for (const { email } of administrators) {
+			await sendMail(email, 'La sauvegarde ne fonctionne plus', text);
+		}
+		await writeStatus({ alertedAt: now.toISOString() });
+	} catch (error) {
+		console.error('Backup alert not sent', error);
+	}
 }
 
 async function writeBackup(now: Date) {

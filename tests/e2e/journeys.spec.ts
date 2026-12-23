@@ -2334,6 +2334,18 @@ test('the data check finds nothing wrong after the journeys', async () => {
 	await expect(page.getByRole('heading', { name: 'Cohérence des écritures' })).toHaveCount(0);
 });
 
+test('checks the stored files against the records', async () => {
+	await page.goto('/reglages/controles');
+	await page.getByRole('link', { name: 'Contrôler les fichiers' }).click();
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Contrôle des fichiers' })
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Contrôler les fichiers' }).click();
+	await expect(page.getByRole('heading', { name: 'Tout est en ordre' })).toBeVisible();
+	await expect(page.getByText(/fiche\(s\) pointent vers un fichier/)).toBeVisible();
+	await accessible();
+});
+
 test('keeps the menu up to date while several people work', async () => {
 	const bills = page.getByRole('link', { name: /^À faire/ });
 	const count = async () => Number((await bills.innerText()).match(/\d+/)?.[0] ?? 0);

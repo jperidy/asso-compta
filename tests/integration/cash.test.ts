@@ -101,6 +101,7 @@ describe('the cash book', () => {
 		let book = await cash.cashBook();
 		expect(book.balanceCents).toBe(5000);
 		expect(book.pending.map((m) => m.kind)).toEqual(['pendingIn']);
+		expect(await cash.cashTodoCount()).toBe(1);
 		const waiting = book.pending[0]!.sourceId;
 		await expect(cash.allocatePending(waiting, { type: 'purchase', id: 1 })).rejects.toThrow(
 			'facture client'
@@ -109,6 +110,7 @@ describe('the cash book', () => {
 		book = await cash.cashBook();
 		expect(book.balanceCents).toBe(5000);
 		expect(book.pending).toHaveLength(0);
+		expect(await cash.cashTodoCount()).toBe(0);
 		const paid = await db().invoicePayment.findMany({ where: { salesDocumentId: sale } });
 		expect(paid.map((p) => [p.amountCents, p.method])).toEqual([
 			[3000, 'CASH'],
@@ -152,8 +154,10 @@ describe('the cash book', () => {
 			gapCents: -300,
 			needsNote: true
 		});
+		expect(await cash.cashTodoCount()).toBe(1);
 		await cash.explainCount(short.id, 'Monnaie rendue en trop');
 		expect((await cash.cashBook()).counts.find((c) => c.id === short.id)?.needsNote).toBe(false);
+		expect(await cash.cashTodoCount()).toBe(0);
 
 		const over = await cash.countCash({ date: '2027-03-11', countedCents: 900, note: '' });
 		expect(await db().journalLine.count({ where: { accountCode: '758', creditCents: 200 } })).toBe(

@@ -29,19 +29,21 @@
 			// Offline: the next turn will tell
 		}
 	};
+	// The layout already brings them with every page: this is only for a page left open
 	$effect(() => {
-		const timer = setInterval(refreshCounters, 30_000);
-		return () => clearInterval(timer);
+		const timer = setInterval(refreshCounters, 60_000);
+		document.addEventListener('visibilitychange', refreshCounters);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', refreshCounters);
+		};
 	});
 	const closeMenus = () => {
 		if (appMenu) appMenu.open = false;
 		if (userMenu) userMenu.open = false;
 	};
 	trackPages();
-	afterNavigate(() => {
-		closeMenus();
-		void refreshCounters();
-	});
+	afterNavigate(closeMenus);
 
 	const apps = $derived(
 		appsOf(data.user, {

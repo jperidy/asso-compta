@@ -147,7 +147,10 @@ rien. Les documents du matériel ne font pas partie de l’archive destinée au 
 Un fichier se lit (`/pieces/[id]`) avec l’accès à l’application de la fiche qui le porte
 (`attachmentPath`, dans `domain/attachment-access.ts` : dépenses, ventes, inventaire, conventions,
 reçus, comptoir, exports comptables). Un fichier détaché de toute fiche n’est lisible que par les
-administrateurs. La page `/pieces` n’appartient à aucune application : sans ce contrôle, tout compte
+administrateurs. Un fichier est envoyé en flux (`Storage.open`), avec sa taille. Une photo porte un `ETag`
+(son empreinte) et `private, no-cache` : le navigateur la garde et redemande à chaque fois si elle a changé
+(304, après le contrôle d’accès) ; un document garde `no-store`. Le hook de sécurité ne force `no-store`
+que si la page n’a pas fixé elle-même `cache-control`. La page `/pieces` n’appartient à aucune application : sans ce contrôle, tout compte
 connecté aurait lu n’importe quelle pièce à partir de son numéro.
 
 ### Manuel utilisateur
@@ -226,6 +229,31 @@ anciens domaines). Elles seront supprimées une fois tous les comptes convertis.
   l’en-tête `Host`. `ORIGIN` est obligatoire sur un serveur.
 - `no-store`, `noindex`, `X-Frame-Options: DENY`, `nosniff`, et `Strict-Transport-Security` en HTTPS.
 - Sauvegardes et mot de passe SMTP chiffrés avec `BACKUP_PASSPHRASE`.
+- Une session dure 12 heures au plus et se termine après 4 heures sans usage (`Session.lastSeenAt`, écrit au
+  plus toutes les 5 minutes). La demande de compteurs d’un onglet resté ouvert n’est pas un usage. Les
+  sessions et liens périmés sont supprimés à la connexion suivante. Aucune session n’existe avant la
+  connexion : le jeton est tiré à la connexion, il n’y a donc pas de fixation de session.
+- Le jeton de la tâche planifiée (`PushConfig.cronToken`) est gardé sous la forme `v2:<empreinte>:<scellé>` :
+  l’empreinte permet de contrôler un appel sans la phrase de chiffrement (son absence est la première cause d’échec
+  des sauvegardes, et l’appel du soir doit pouvoir le dire), la copie scellée sert à l’afficher. Il ne se
+  présente que dans l’en-tête `Authorization`, jamais dans l’adresse.
+
+### Surveillance
+
+- La sauvegarde du jour se fait à la première visite, ou par l’appel quotidien de l’hébergement
+  (`/rappels/soir`) si personne ne vient. Un échec d’une sauvegarde automatique est écrit dans
+  `etat.json` et signalé par e-mail à chaque administrateur actif (au plus une fois par 24 heures, sans
+  aucune valeur secrète dans le message). Limite : le mot de passe SMTP est scellé avec la même phrase, donc si l’échec vient de son absence et que le serveur SMTP exige un mot de passe, l’e-mail ne peut pas partir (le réglage et l’appel du soir le montrent encore). Le même appel prévient quand aucune sauvegarde n’a réussi depuis
+  36 heures. Sans e-mail configuré, seuls les réglages le montrent.
+- « Contrôler les fichiers » (`/reglages/controles/fichiers`, `services/files-check.ts`) compare le stockage
+  (`Storage.list`) avec les fiches : fichiers perdus, orphelins, contenu différent de l’empreinte `sha256`.
+  Sur le disque tous les contenus sont relus ; sur S3 ou Drive, 50 au hasard. Les sauvegardes envoyées au même
+  stockage (`.bak`) ne comptent pas comme orphelines. Les orphelins du disque peuvent être déplacés dans
+  `orphans/` (jamais effacés, ceux de moins d’une heure restent). Le listage Drive n’a été essayé que sur des
+  réponses simulées.
+- Les compteurs du menu viennent du layout à chaque navigation ; une page laissée ouverte les redemande
+  toutes les 60 secondes et au retour sur l’onglet. Celui de la caisse se compte sans relire le livre
+  (`cashTodoCount`).
 
 ### Appels vers l’extérieur
 

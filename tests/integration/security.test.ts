@@ -338,7 +338,12 @@ describe('backups', () => {
 		const silenced = vi.spyOn(console, 'error').mockImplementation(() => {});
 		await backupIfDue(new Date(start + 3 * day));
 		await backupIfDue(new Date(start + 3 * day + 60_000));
-		expect(silenced).toHaveBeenCalledTimes(1);
+		// Once for the backup; the alert to the administrators fails too, as the SMTP password is
+		// sealed with the passphrase that is missing here
+		const failures = silenced.mock.calls.filter(([message]) =>
+			/Automatic backup failed/.test(message)
+		);
+		expect(failures).toHaveLength(1);
 		expect((await backupStatus()).failedAt).toBe(new Date(start + 3 * day).toISOString());
 		silenced.mockRestore();
 		vi.unstubAllEnvs();

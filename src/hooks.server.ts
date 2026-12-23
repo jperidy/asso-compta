@@ -15,8 +15,9 @@ import { runAs } from '#lib/server/actor';
 export const handle: Handle = async ({ event, resolve }) => {
 	if (building) return resolve(event);
 	const token = event.cookies.get(sessionCookie);
-	event.locals.user = token ? await sessionUser(token) : null;
 	const path = event.url.pathname;
+	// The counters are asked for by a tab nobody may be looking at: not a use of the session
+	event.locals.user = token ? await sessionUser(token, { touch: path !== '/compteurs' }) : null;
 	const access = requiredAccess(path, event.request.method);
 
 	if (access !== 'public') {
@@ -65,7 +66,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.url.protocol === 'https:') {
 		response.headers.set('strict-transport-security', 'max-age=15552000');
 	}
-	response.headers.set('cache-control', 'no-store');
+	// A page may decide otherwise, as the pictures of the till do
+	if (!response.headers.has('cache-control')) response.headers.set('cache-control', 'no-store');
 	// A private tool: no search engine should list it, PDF and downloads included
 	response.headers.set('x-robots-tag', 'noindex, nofollow');
 	return response;

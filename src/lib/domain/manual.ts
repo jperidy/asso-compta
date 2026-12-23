@@ -121,7 +121,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Vérifier les sauvegardes',
-				text: 'Une sauvegarde se fait toute seule à la première visite, quand la dernière a plus de 24 heures. Téléchargez-en une de temps en temps et gardez-la ailleurs que sur le serveur.',
+				text: 'Une sauvegarde se fait toute seule à la première visite, quand la dernière a plus de 24 heures, ou par la tâche planifiée du soir si personne ne vient. Si elle échoue, les administrateurs reçoivent un e-mail (une fois par jour au plus) quand l’envoi d’e-mails est réglé. Téléchargez-en une de temps en temps et gardez-la ailleurs que sur le serveur.',
 				link: { href: '/reglages/sauvegardes', label: 'Sauvegardes' }
 			}
 		]
@@ -387,7 +387,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Contrôler les données (administrateurs)',
-				text: 'L’accueil signale les anomalies. Réglages > Cohérence des écritures les explique et permet d’envoyer le rapport au mainteneur.',
+				text: 'L’accueil signale les anomalies. Réglages > Cohérence des écritures les explique et permet d’envoyer le rapport au mainteneur. « Contrôler les fichiers » cherche les justificatifs perdus, modifiés ou que plus rien ne réclame (sur un stockage distant, un échantillon de contenus est relu).',
 				link: { href: '/reglages/controles', label: 'Cohérence des écritures' }
 			},
 			{
@@ -576,7 +576,7 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'Application « Mes heures » : la page « Aujourd’hui » montre le prévu du jour ; tapez les heures faites (ou choisissez une absence) puis « Enregistrer ma journée ». Les onglets « Semaine » et « Mois » ouvrent le calendrier ; en vue mois, le sélecteur du haut change de mois (le détail de l’année se lit dans les chiffres sous le calendrier).',
 					'« Régler le rappel » : une notification du navigateur arrive en fin de journée si la journée n’est pas saisie. Elle ne part ni les jours de congé ou d’absence, ni les jours sans travail prévu, et chacun peut la désactiver. Cliquez « Activer les notifications » sur chaque appareil voulu (le navigateur demande son accord) ; « Envoyer un test » vérifie que tout fonctionne. Sur iPhone, ajoutez d’abord l’application à l’écran d’accueil.',
-					'Administrateurs : « Réglages » > « Rappels du soir » donne la commande à planifier chaque soir sur l’hébergement (Tâches Cron d’o2switch).',
+					'Administrateurs : « Réglages » > « Rappels du soir » donne la commande à planifier chaque soir sur l’hébergement (Tâches Cron d’o2switch). Cette même tâche déclenche la sauvegarde du jour quand personne n’a ouvert l’application.',
 					'Tapez directement dans la case du jour : des heures (7, 7h30 ou 7,5), ou une lettre : C congé, M maladie, F férié ou repos, A autre absence. En semaine et sur téléphone, la liste à côté de la case propose les absences.',
 					'« Enregistrer », en bas de l’écran. Tant que ce n’est pas fait, rien n’est compté.'
 				]
@@ -637,7 +637,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Sauvegardes',
 				points: [
-					'Automatique à la première visite quand la dernière a plus de 24 heures ; « Sauvegarder maintenant » avant une opération délicate.',
+					'Automatique à la première visite quand la dernière a plus de 24 heures (ou par la tâche du soir) ; « Sauvegarder maintenant » avant une opération délicate. Un e-mail prévient les administrateurs si elle ne fonctionne plus.',
 					'Le fichier téléchargé contient aussi les justificatifs et les photos : il suffit à tout reconstruire ailleurs.',
 					'La restauration ne redépose que les fichiers absents : aucun doublon. S’il en manque encore, la page de connexion le dit.',
 					'La phrase de chiffrement des sauvegardes se garde dans un lieu sûr : sans elle, elles sont illisibles.',

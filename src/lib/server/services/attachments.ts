@@ -61,6 +61,18 @@ export async function attach(
 	});
 }
 
+export const findAttachment = (id: number) => db().attachment.findUnique({ where: { id } });
+
+/** The stored file, null when the storage no longer holds it */
+export async function openAttachmentFile(attachment: { storageKey: string }) {
+	try {
+		return await storage().open(attachment.storageKey);
+	} catch (error) {
+		if (await storage().find(attachment.storageKey)) throw error;
+		return null;
+	}
+}
+
 export async function readAttachment(id: number) {
 	const attachment = await db().attachment.findUnique({ where: { id } });
 	if (!attachment) return null;

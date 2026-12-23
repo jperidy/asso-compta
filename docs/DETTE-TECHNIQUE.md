@@ -4,12 +4,12 @@ Chaque ligne dit ce qui sort de la liste. On retire la ligne quand c’est fait.
 
 ## Exploitation
 
-| Sujet                       | État                                                             | Sortie                                             |
-| --------------------------- | ---------------------------------------------------------------- | -------------------------------------------------- |
-| Mise à jour sur le serveur  | Jamais essayée                                                   | L’essayer sur o2switch et noter le résultat        |
-| Stockage S3 et Google Drive | Jamais essayés avec un vrai compte                               | Essai de bout en bout (sauvegarde et justificatif) |
-| Serveur Linux (VPS)         | Jamais essayé                                                    | Suivre le README sur un vrai serveur               |
-| Surveillance                | Aucune : un échec de sauvegarde ne se voit que dans les réglages | Notification par e-mail                            |
+| Sujet                       | État                                                                                                                              | Sortie                                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Mise à jour sur le serveur  | Jamais essayée                                                                                                                    | L’essayer sur o2switch et noter le résultat        |
+| Stockage S3 et Google Drive | Jamais essayés avec un vrai compte                                                                                                | Essai de bout en bout (sauvegarde et justificatif) |
+| Serveur Linux (VPS)         | Jamais essayé                                                                                                                     | Suivre le README sur un vrai serveur               |
+| Surveillance                | Échec de sauvegarde signalé par e-mail aux administrateurs si l’envoi est réglé ; aucune autre alerte (espace disque, base lente) | Étendre selon les besoins                          |
 
 ## Fonctions et comptabilité
 
@@ -26,10 +26,11 @@ Chaque ligne dit ce qui sort de la liste. On retire la ligne quand c’est fait.
 
 ## Technique
 
-| Sujet                 | État                                                                                                                                                 | Sortie                                                                            |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Accessibilité         | Contrôles automatiques seulement, PDF non balisés                                                                                                    | Audit RGAA ([accessibility.md](accessibility.md))                                 |
-| `npm audit`           | `mysql2` et `effect` (tirés par la ligne de commande Prisma) sont forcés par `overrides` vers les versions corrigées ; la CI refuse une alerte haute | Retirer les `overrides` à la montée vers Prisma 8                                 |
-| Fichiers retirés      | Le lien est supprimé, le fichier reste dans le stockage                                                                                              | Nettoyage des fichiers orphelins                                                  |
-| Mémoire par processus | Compteurs du menu gardés par processus ; l’hébergement vise une instance                                                                             | Vérifier avant de passer à plusieurs                                              |
-| Connexion             | Comptage par adresse en place ; ce que Passenger transmet comme adresse n’a pas été constaté sur l’hébergement                                       | Vérifier sur o2switch, et ajouter une double authentification des administrateurs |
+| Sujet                       | État                                                                                                                                                                            | Sortie                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Accessibilité               | Contrôles automatiques seulement, PDF non balisés                                                                                                                               | Audit RGAA ([accessibility.md](accessibility.md))                                 |
+| `npm audit`                 | `mysql2` et `effect` (tirés par la ligne de commande Prisma) sont forcés par `overrides` vers les versions corrigées ; la CI refuse une alerte haute                            | Retirer les `overrides` à la montée vers Prisma 8                                 |
+| Fichiers retirés            | Le lien est supprimé, le fichier reste ; le contrôle des fichiers les liste, et les met de côté sur le disque seulement                                                         | Mise de côté sur S3 et Drive ; contrôle planifié                                  |
+| Mémoire par processus       | Compteurs du menu gardés par processus ; l’hébergement vise une instance                                                                                                        | Vérifier avant de passer à plusieurs                                              |
+| Données personnelles (RGPD) | Pas de registre des traitements, de durée de conservation (adhérents, temps de travail), de journal des lectures de données de personnel, ni de chiffrement de la base au repos | À faire plus tard                                                                 |
+| Connexion                   | Comptage par adresse en place ; ce que Passenger transmet comme adresse n’a pas été constaté sur l’hébergement                                                                  | Vérifier sur o2switch, et ajouter une double authentification des administrateurs |

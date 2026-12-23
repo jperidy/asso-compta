@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { countOpen } from './bank';
-import { cashBook } from './cash';
+import { cashTodoCount } from './cash';
 import { countOpenReports, upcomingOperations } from './inventory';
 import { groupOperations } from '#lib/domain/inventory';
 import { canSee } from '#lib/domain/permissions';
@@ -12,7 +12,7 @@ export async function menuCounters() {
 		db().salesDocument.count({
 			where: { kind: 'INVOICE', status: 'ISSUED', externalSystem: '' }
 		}),
-		cashBook(),
+		cashTodoCount(),
 		countOpen(),
 		upcomingOperations(),
 		countOpenReports()
@@ -20,7 +20,7 @@ export async function menuCounters() {
 	return {
 		'/depenses': toPay,
 		'/ventes?type=factures': toCollect,
-		'/caisse': cash.pending.length + cash.counts.filter((count) => count.needsNote).length,
+		'/caisse': cash,
 		'/banque/operations?etat=a-traiter': bank,
 		'/inventaire': groupOperations(equipment).length + reports
 	} as Record<string, number>;

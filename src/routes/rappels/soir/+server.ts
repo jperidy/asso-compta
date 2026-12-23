@@ -1,13 +1,17 @@
 import { error, json } from '@sveltejs/kit';
 import { today } from '#lib/domain/dates';
+import { backupIfDue, backupWatch } from '#lib/server/backup';
 import { isReminderToken, sendEveningReminders } from '#lib/server/services/push';
 
 // Called each evening by a scheduled task of the host; the secret is in Réglages > Rappels du soir
 const run = async ({ request, url }: { request: Request; url: URL }) => {
-	const bearer = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-	const given = bearer ?? url.searchParams.get('jeton') ?? '';
+	// Never in the address: it would end up in the access logs of the host
+	const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
 	if (!given || !(await isReminderToken(given))) error(403, 'Jeton refusé.');
-	return json(await sendEveningReminders(today(), url.origin));
+	// The host calls this each day: the one moment where a backup is made even if nobody visits
+	const backup = await backupIfDue();
+	await backupWatch(url.origin);
+	return json({ ...(await sendEveningReminders(today(), url.origin)), backup });
 };
 
 export const GET = run;

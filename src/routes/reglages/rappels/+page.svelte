@@ -13,7 +13,7 @@
 
 <Card
 	title="Tâche planifiée à créer sur l’hébergement"
-	description="L’application n’a pas d’horloge : c’est l’hébergement qui l’appelle chaque soir. Sur o2switch : cPanel, « Tâches Cron », une fois par jour à l’heure voulue (par exemple 18 h 30), avec cette commande. Un deuxième appel le même jour n’envoie rien."
+	description="L’application n’a pas d’horloge : c’est l’hébergement qui l’appelle chaque soir. Sur o2switch : cPanel, « Tâches Cron », une fois par jour à l’heure voulue (par exemple 18 h 30), avec cette commande. Un deuxième appel le même jour n’envoie rien. Cet appel fait aussi la sauvegarde du jour si personne n’a utilisé l’application, et prévient les administrateurs par e-mail quand elle ne fonctionne plus."
 >
 	<p class="font-medium">Commande</p>
 	<pre

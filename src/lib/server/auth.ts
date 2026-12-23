@@ -11,6 +11,10 @@ const derive = promisify(scrypt) as (
 ) => Promise<Buffer>;
 
 export const sessionDurationMs = 12 * 60 * 60 * 1000;
+/** A session left alone this long ends, whatever time it has left */
+export const idleDurationMs = 4 * 60 * 60 * 1000;
+/** The last use is written at most this often: a write on every page would be a cost for nothing */
+const touchEveryMs = 5 * 60 * 1000;
 export const minimumPasswordLength = 12;
 const lockDurationMs = 15 * 60 * 1000;
 
@@ -166,11 +170,23 @@ export async function login(email: string, password: string, client = '') {
 		client
 	);
 	const token = randomBytes(32).toString('hex');
+	const now = new Date();
+	// Nothing else forgets them: the table would only grow
+	await db().session.deleteMany({
+		where: {
+			OR: [
+				{ expiresAt: { lt: now } },
+				{ lastSeenAt: { lt: new Date(now.getTime() - idleDurationMs) } }
+			]
+		}
+	});
+	await db().userToken.deleteMany({ where: { expiresAt: { lt: now } } });
 	await db().session.create({
 		data: {
 			tokenHash: digest(token),
 			userId: user.id,
-			expiresAt: new Date(Date.now() + sessionDurationMs)
+			expiresAt: new Date(now.getTime() + sessionDurationMs),
+			lastSeenAt: now
 		}
 	});
 	return token;
@@ -199,12 +215,23 @@ export async function accessOfAccount(user: {
 	return access;
 }
 
-export async function sessionUser(token: string) {
-	const session = await db().session.findUnique({
-		where: { tokenHash: digest(token) },
-		include: { user: true }
-	});
-	if (!session || session.expiresAt < new Date() || !session.user.active) return null;
+/**
+ * `touch` is false for a request that nobody made, such as the counters an open tab asks for by
+ * itself: it must not keep a forgotten session alive.
+ */
+export async function sessionUser(token: string, { touch = true } = {}) {
+	const tokenHash = digest(token);
+	const session = await db().session.findUnique({ where: { tokenHash }, include: { user: true } });
+	const now = Date.now();
+	if (!session || session.expiresAt.getTime() < now || !session.user.active) return null;
+	const lastSeen = session.lastSeenAt?.getTime() ?? session.expiresAt.getTime() - sessionDurationMs;
+	if (now - lastSeen > idleDurationMs) {
+		await db().session.deleteMany({ where: { tokenHash } });
+		return null;
+	}
+	if (touch && now - lastSeen > touchEveryMs) {
+		await db().session.updateMany({ where: { tokenHash }, data: { lastSeenAt: new Date(now) } });
+	}
 	const { id, email, name, timeAccess } = session.user;
 	return { id, email, name, access: await accessOfAccount(session.user), timeAccess };
 }

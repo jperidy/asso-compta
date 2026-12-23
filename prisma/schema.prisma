@@ -188,10 +188,12 @@ model UserToken {
 }
 
 model Session {
-  tokenHash String   @id
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
+  tokenHash  String    @id
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  /// Last time someone used it; empty for a session of an earlier version, which counts from its start
+  lastSeenAt DateTime?
 
   @@index([userId])
 }

@@ -63,6 +63,37 @@ export function googleDrive(settings: Config['google'], request: typeof fetch = 
 				{ headers: { authorization: await authorization() } }
 			);
 			return Buffer.from(await response.arrayBuffer());
+		},
+		async list() {
+			const found: string[][] = [];
+			const folder = settings.folderId ? ` and '${settings.folderId}' in parents` : '';
+			let pageToken = '';
+			do {
+				const query = new URLSearchParams({
+					q: `trashed = false${folder}`,
+					fields: 'nextPageToken,files(id,name)',
+					pageSize: '1000'
+				});
+				if (pageToken) query.set('pageToken', pageToken);
+				const response = await call(`https://www.googleapis.com/drive/v3/files?${query}`, {
+					headers: { authorization: await authorization() }
+				});
+				const answer = (await response.json()) as {
+					files: { id: string; name: string }[];
+					nextPageToken?: string;
+				};
+				for (const file of answer.files) found.push([file.id, file.name]);
+				pageToken = answer.nextPageToken ?? '';
+			} while (pageToken);
+			return found;
+		},
+		async open(key) {
+			const response = await call(
+				`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(key)}?alt=media`,
+				{ headers: { authorization: await authorization() } }
+			);
+			if (!response.body) throw new Error('Google Drive sent no content');
+			return response.body;
 		}
 	};
 }

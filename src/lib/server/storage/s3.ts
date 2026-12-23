@@ -52,6 +52,27 @@ export function s3(config: S3Config, send?: typeof fetch): Storage {
 			const response = await request(`${bucket}/${encodeURIComponent(key)}`);
 			if (!response.ok) throw new Error(`S3 download failed: ${response.status}`);
 			return Buffer.from(await response.arrayBuffer());
+		},
+		async list() {
+			const found: string[][] = [];
+			let token = '';
+			do {
+				const query = new URLSearchParams({ 'list-type': '2' });
+				if (token) query.set('continuation-token', token);
+				const response = await request(`${bucket}?${query}`);
+				if (!response.ok) throw new Error(`S3 listing failed: ${response.status}`);
+				const answer = await response.text();
+				for (const [, key] of answer.matchAll(/<Key>([^<]*)<\/Key>/g)) found.push([key!]);
+				token = answer.includes('<IsTruncated>true</IsTruncated>')
+					? (/<NextContinuationToken>([^<]*)</.exec(answer)?.[1] ?? '')
+					: '';
+			} while (token);
+			return found;
+		},
+		async open(key) {
+			const response = await request(`${bucket}/${encodeURIComponent(key)}`);
+			if (!response.ok || !response.body) throw new Error(`S3 download failed: ${response.status}`);
+			return response.body;
 		}
 	};
 }
