@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	duplicateInvoices,
+	modeTotals,
 	monthlyGaps,
+	setAside,
 	overduePayments,
 	type InvoiceFact,
 	type PaymentFact
@@ -106,5 +108,40 @@ describe('duplicate invoices', () => {
 			]
 		);
 		expect(pairs.map((pair) => [pair.external.id, pair.local.id])).toEqual([[1, 10]]);
+	});
+});
+
+describe('totals by mode', () => {
+	it('lists every mode and counts what no bank line explains, only where the bank can hold it', () => {
+		const totals = modeTotals(
+			[
+				payment(1, '2027-03-01', 1000, 'CARD', true),
+				payment(2, '2027-03-02', 500, 'CARD'),
+				payment(3, '2027-03-03', 300, 'CASH'),
+				payment(4, '2027-04-03', 700, 'HOLIDAY_VOUCHER'),
+				payment(5, '2026-12-03', 900, 'CHEQUE')
+			],
+			'2027'
+		);
+		expect(totals.map((total) => total.method)).toEqual(['CARD', 'HOLIDAY_VOUCHER', 'CASH']);
+		expect(totals[0]).toMatchObject({
+			count: 2,
+			paymentsCents: 1500,
+			missingCount: 1,
+			missingCents: 500
+		});
+		expect(totals[2]).toMatchObject({ traceable: false, missingCents: 0 });
+	});
+
+	it('sums what was set aside for one year', () => {
+		expect(
+			setAside(
+				[
+					{ date: '2027-01-01', amountCents: 100 },
+					{ date: '2026-12-31', amountCents: 900 }
+				],
+				'2027'
+			)
+		).toEqual({ count: 1, cents: 100 });
 	});
 });

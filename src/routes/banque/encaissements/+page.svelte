@@ -135,9 +135,45 @@
 <h2>Contrôles</h2>
 
 <Card
-	title="Écart mensuel entre les ventes et la banque"
-	description="Sert à repérer un oubli : pour les cartes et les chèques, ce que l’outil de vente a encaissé, ce que la banque a reçu, et l’écart cumulé depuis le début de l’année précédente. Un écart qui grandit mois après mois signale des paiements ou des remises manquants."
+	title="Cumul de l’année par mode de paiement"
+	description="Tous les modes encaissés dans l’outil de vente. Pour la carte, les chèques, les chèques-vacances et les virements, « Sans opération bancaire » est ce qu’aucune ligne du relevé n’explique encore. Les espèces se contrôlent dans Espèces et chèques ; les modes « Autre » et « Compte client » ne passent pas par la banque."
 >
+	<DataTable
+		caption="Cumul de l’année par mode de paiement"
+		columns={['Mode', 'Paiements', 'Montant', 'Sans opération bancaire']}
+		rows={data.checks.totals}
+		empty="Aucun paiement sur l’année."
+	>
+		{#snippet cells(row)}
+			<td>{receiptMethods[row.method]}</td>
+			<td class="text-right">{row.count}</td>
+			<td class="text-right"><Money cents={row.paymentsCents} /></td>
+			<td class="text-right">
+				{#if row.traceable}
+					<Money cents={row.missingCents} />
+					<span class="text-muted">({row.missingCount})</span>
+				{:else}
+					<span class="text-muted">sans objet</span>
+				{/if}
+			</td>
+		{/snippet}
+	</DataTable>
+</Card>
+
+<Card
+	title="Écart mensuel entre les ventes et la banque"
+	description="Sert à repérer un oubli : pour les cartes et les chèques, ce que l’outil de vente a encaissé, ce que la banque a reçu, et l’écart cumulé depuis le début de l’année précédente. Un écart qui grandit mois après mois signale des paiements ou des remises manquants. Une remise déposée à la fin d’un mois couvre souvent des paiements du mois précédent : l’écart d’un mois seul n’est pas une anomalie, c’est le cumul qui compte."
+>
+	{#if data.checks.ignoredRemittances.count || data.checks.batchPayments.count}
+		<p>
+			Dans ce tableau figurent toutes les remises et tous les paiements de l’année, y compris
+			{data.checks.ignoredRemittances.count} remises ignorées (<Money
+				cents={data.checks.ignoredRemittances.cents}
+			/>) et {data.checks.batchPayments.count} paiements rattachés par lot (<Money
+				cents={data.checks.batchPayments.cents}
+			/>).
+		</p>
+	{/if}
 	<DataTable
 		caption="Écart mensuel entre paiements et banque"
 		columns={['Mois', 'Mode', 'Paiements', 'Banque', 'Écart cumulé']}

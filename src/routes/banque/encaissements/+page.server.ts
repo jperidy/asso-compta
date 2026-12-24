@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { modeTotals, setAside } from '#lib/domain/collection-checks';
 import { today } from '#lib/domain/dates';
 import { BusinessError } from '#lib/server/errors';
 import { action, id, parse } from '#lib/server/forms';
@@ -16,12 +17,19 @@ export const load = async ({ url }) => {
 	].sort((a, b) => b.localeCompare(a));
 	const requested = url.searchParams.get('annee') ?? '';
 	const year = years.includes(requested) ? requested : years[0]!;
+	const { facts, ...rest } = checks;
 	return {
 		year,
 		years,
 		proposals: { ...all, unmatched: all.unmatched.filter((line) => line.date.startsWith(year)) },
 		unmatchedTotal: all.unmatched.length,
-		checks: { ...checks, gaps: checks.gaps.filter((gap) => gap.month.startsWith(year)) }
+		checks: {
+			...rest,
+			gaps: checks.gaps.filter((gap) => gap.month.startsWith(year)),
+			totals: modeTotals(facts, year),
+			ignoredRemittances: setAside(checks.ignoredRemittances, year),
+			batchPayments: setAside(checks.batchPayments, year)
+		}
 	};
 };
 

@@ -5,6 +5,7 @@ import {
 	type InvoiceFact,
 	type PaymentFact
 } from '#lib/domain/collection-checks';
+import { classifyCredit } from '#lib/domain/payment-matching';
 import { today } from '#lib/domain/dates';
 import type { ReceiptMethodCode } from '#lib/domain/sales-import';
 import { db } from '../db';
@@ -28,10 +29,9 @@ export async function collectionChecks(now = today()) {
 			where: {
 				date: { gte: since },
 				amountCents: { gt: 0 },
-				ignored: false,
 				account: { accountCode: '512' }
 			},
-			select: { id: true, date: true, amountCents: true, label: true }
+			select: { id: true, date: true, amountCents: true, label: true, ignored: true }
 		}),
 		db().salesDocument.findMany({
 			where: {
@@ -42,9 +42,6 @@ export async function collectionChecks(now = today()) {
 			include: { contact: true }
 		})
 	]);
-	const batched = new Set(
-		payments.filter((payment) => payment.linkSource === 'BATCH').map((payment) => payment.id)
-	);
 	const facts: (PaymentFact & { customer: string })[] = payments.map((payment) => ({
 		id: payment.id,
 		date: payment.date,
@@ -76,10 +73,19 @@ export async function collectionChecks(now = today()) {
 	});
 	const overdue = overduePayments(facts, now).sort((a, b) => a.date.localeCompare(b.date));
 	return {
-		gaps: monthlyGaps(
-			facts.filter((fact) => !batched.has(fact.id)),
-			lines
-		),
+		gaps: monthlyGaps(facts, lines),
+		facts: facts.map(({ date, amountCents, method, linked }) => ({
+			date,
+			amountCents,
+			method,
+			linked
+		})),
+		ignoredRemittances: lines
+			.filter((line) => line.ignored && classifyCredit(line.label))
+			.map(({ date, amountCents }) => ({ date, amountCents })),
+		batchPayments: payments
+			.filter((payment) => payment.linkSource === 'BATCH')
+			.map(({ date, amountCents }) => ({ date, amountCents })),
 		overdue: overdue.slice(0, 50),
 		overdueCount: overdue.length,
 		overdueCents: overdue.reduce((sum, payment) => sum + payment.amountCents, 0),

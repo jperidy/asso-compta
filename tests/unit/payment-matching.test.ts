@@ -189,4 +189,25 @@ describe('matching payments to the bank', () => {
 		);
 		expect(auto).toEqual([{ creditId: 10, paymentIds: [1] }]);
 	});
+
+	it('never takes an identical payment from after the bank line when an earlier one is missing', () => {
+		const { auto } = matchCredits(
+			[credit(10, '2027-03-10', 4000, 'REMISE CB 1 - NB0002/1')],
+			[payment(1, '2027-03-08', 2000), payment(2, '2027-07-01', 2000)]
+		);
+		expect(auto).toEqual([]);
+	});
+
+	it('takes, among identical payments, only those inside the dates of the bank line', () => {
+		const { auto } = matchCredits(
+			[credit(10, '2027-08-10', 4000, 'REMISE CB 1 - NB0002/1')],
+			[
+				payment(1, '2027-03-01', 2000),
+				payment(2, '2027-08-05', 2000),
+				payment(3, '2027-08-06', 2000),
+				payment(4, '2027-11-01', 2000)
+			]
+		);
+		expect(auto).toEqual([{ creditId: 10, paymentIds: [2, 3] }]);
+	});
 });

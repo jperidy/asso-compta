@@ -85,6 +85,56 @@ export function monthlyGaps(payments: PaymentFact[], credits: BankCredit[]): Mon
 	return gaps;
 }
 
+export interface ModeTotal {
+	method: ReceiptMethodCode;
+	count: number;
+	paymentsCents: number;
+	/** Whether the bank can hold this mode at all: cash and credits never reach a bank line one by one */
+	traceable: boolean;
+	missingCount: number;
+	missingCents: number;
+}
+
+const traceableMethods: ReceiptMethodCode[] = ['CARD', 'CHEQUE', 'HOLIDAY_VOUCHER', 'TRANSFER'];
+
+/** Over one year, every mode: what was taken and what no bank line explains yet */
+export function modeTotals(
+	payments: Pick<PaymentFact, 'date' | 'amountCents' | 'method' | 'linked'>[],
+	year: string
+): ModeTotal[] {
+	const totals = new Map<ReceiptMethodCode, ModeTotal>();
+	for (const payment of payments) {
+		if (!payment.date.startsWith(year)) continue;
+		const total = totals.get(payment.method) ?? {
+			method: payment.method,
+			count: 0,
+			paymentsCents: 0,
+			traceable: traceableMethods.includes(payment.method),
+			missingCount: 0,
+			missingCents: 0
+		};
+		total.count += 1;
+		total.paymentsCents += payment.amountCents;
+		if (total.traceable && !payment.linked) {
+			total.missingCount += 1;
+			total.missingCents += payment.amountCents;
+		}
+		totals.set(payment.method, total);
+	}
+	return [...totals.values()].sort((a, b) => b.paymentsCents - a.paymentsCents);
+}
+
+export interface SetAside {
+	count: number;
+	cents: number;
+}
+
+/** What the monthly gaps count whole but that a person had set aside: shown, never silently dropped */
+export function setAside(items: { date: string; amountCents: number }[], year: string): SetAside {
+	const kept = items.filter((item) => item.date.startsWith(year));
+	return { count: kept.length, cents: kept.reduce((sum, item) => sum + item.amountCents, 0) };
+}
+
 const dayNumber = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
 
 export function overduePayments<Payment extends PaymentFact>(payments: Payment[], today: string) {

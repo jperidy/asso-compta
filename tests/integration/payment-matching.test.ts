@@ -171,7 +171,7 @@ describe('matching payments to the bank', () => {
 			.catch(() => undefined);
 	});
 
-	it('leaves payments reconciled by batch out of the monthly gaps', async () => {
+	it('keeps batch payments and ignored remittances in the monthly gaps and reports them apart', async () => {
 		const before = await collectionChecks('2027-04-30');
 		const march = before.gaps.find((gap) => gap.method === 'CARD' && gap.month === '2027-03')!;
 		const unlinked = await db().salesPayment.findFirstOrThrow({
@@ -180,6 +180,11 @@ describe('matching payments to the bank', () => {
 		await db().salesPayment.update({ where: { id: unlinked.id }, data: { linkSource: 'BATCH' } });
 		const after = await collectionChecks('2027-04-30');
 		const marchAfter = after.gaps.find((gap) => gap.method === 'CARD' && gap.month === '2027-03')!;
-		expect(marchAfter.paymentsCents).toBe(march.paymentsCents - unlinked.amountCents);
+		expect(marchAfter.paymentsCents).toBe(march.paymentsCents);
+		expect(after.batchPayments).toContainEqual({
+			date: unlinked.date,
+			amountCents: unlinked.amountCents
+		});
+		expect(after.facts.length).toBeGreaterThan(0);
 	});
 });

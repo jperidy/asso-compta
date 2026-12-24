@@ -113,15 +113,14 @@ function kindsOf(payments: OpenPayment[]) {
 	return [...kinds.values()];
 }
 
-const ageOf = (choice: Choice, day: number) =>
-	choice.reduce(
-		(total, [kind, count]) => total + count * (day - dayNumber(kind.members[0]!.date)),
-		0
-	);
+type FirstOf = (kind: Kind) => OpenPayment;
+
+const ageOf = (choice: Choice, day: number, firstOf: FirstOf) =>
+	choice.reduce((total, [kind, count]) => total + count * (day - dayNumber(firstOf(kind).date)), 0);
 
 /** Among several groups, the one taken most recently is the likeliest */
-const nearestFirst = (choices: Choice[], day: number) =>
-	[...choices].sort((a, b) => ageOf(a, day) - ageOf(b, day));
+const nearestFirst = (choices: Choice[], day: number, firstOf: FirstOf) =>
+	[...choices].sort((a, b) => ageOf(a, day, firstOf) - ageOf(b, day, firstOf));
 
 function choicesFor(
 	pool: Kind[],
@@ -166,8 +165,19 @@ export function matchCredits(
 				item.remittance !== null && item.remittance.method !== 'HOLIDAY_VOUCHER'
 		);
 	const kinds = kindsOf(payments);
-	const used = new Map<string, number>();
-	const free = (kind: Kind) => kind.members.length - (used.get(kind.key) ?? 0);
+	// Payments of one kind are interchangeable only inside the dates the bank line can cover:
+	// a remittance never holds a payment taken after it, nor one older than the delay searched
+	const used = new Set<number>();
+	let reach = { from: -Infinity, to: Infinity };
+	const available = (kind: Kind) =>
+		kind.members.filter(
+			(payment) =>
+				!used.has(payment.id) &&
+				dayNumber(payment.date) >= reach.from &&
+				dayNumber(payment.date) <= reach.to
+		);
+	const free = (kind: Kind) => available(kind).length;
+	const firstOf: FirstOf = (kind) => available(kind)[0]!;
 
 	const optionsWithin = (
 		credit: BankCredit,
@@ -176,14 +186,10 @@ export function matchCredits(
 		anyCount = false
 	) => {
 		const day = dayNumber(credit.date);
-		const reachable = (kind: Kind) =>
-			kind.members.some(
-				(payment) =>
-					payment.method === remittance.method &&
-					dayNumber(payment.date) <= day + 1 &&
-					dayNumber(payment.date) >= day - daysBefore
-			);
-		const pool = kinds.filter(reachable);
+		reach = { from: day - daysBefore, to: day + 1 };
+		const pool = kinds.filter(
+			(kind) => kind.members[0]!.method === remittance.method && free(kind) > 0
+		);
 		if (remittance.method === 'TRANSFER') {
 			const label = normalise(credit.label);
 			const sameAmount = pool.filter((kind) => kind.amountCents === credit.amountCents);
@@ -206,11 +212,11 @@ export function matchCredits(
 	// The usual delay keeps the proposals tight; when it finds nothing, the whole year is searched
 	const options = (credit: BankCredit, remittance: Remittance, wide = true) => {
 		const usual = optionsWithin(credit, remittance, remittance.daysBefore);
-		if (usual.length || !wide) return nearestFirst(usual, dayNumber(credit.date));
+		if (usual.length || !wide) return nearestFirst(usual, dayNumber(credit.date), firstOf);
 		for (const anyCount of [false, true]) {
 			for (const days of [Math.max(remittance.daysBefore, 60), yearDays]) {
 				const found = optionsWithin(credit, remittance, days, anyCount);
-				if (found.length) return nearestFirst(found, dayNumber(credit.date));
+				if (found.length) return nearestFirst(found, dayNumber(credit.date), firstOf);
 			}
 		}
 		return [];
@@ -219,9 +225,11 @@ export function matchCredits(
 	const take = (choice: Choice) => {
 		const ids: number[] = [];
 		for (const [kind, count] of choice) {
-			const already = used.get(kind.key) ?? 0;
-			ids.push(...kind.members.slice(already, already + count).map((payment) => payment.id));
-			used.set(kind.key, already + count);
+			const taken = available(kind)
+				.slice(0, count)
+				.map((payment) => payment.id);
+			ids.push(...taken);
+			for (const id of taken) used.add(id);
 		}
 		return ids;
 	};
@@ -251,7 +259,10 @@ export function matchCredits(
 			const feasible = options(credit, remittance);
 			if (!feasible.length) continue;
 			const oldest = feasible.reduce((best, choice) =>
-				ageOf(choice, dayNumber(credit.date)) > ageOf(best, dayNumber(credit.date)) ? choice : best
+				ageOf(choice, dayNumber(credit.date), firstOf) >
+				ageOf(best, dayNumber(credit.date), firstOf)
+					? choice
+					: best
 			);
 			auto.push({ creditId: credit.id, paymentIds: take(oldest) });
 			done.add(credit.id);
@@ -268,15 +279,13 @@ export function matchCredits(
 		}
 		ambiguous.push({
 			creditId: credit.id,
-			options: feasible
-				.slice(0, shownOptions)
-				.map((choice) =>
-					choice.flatMap(([kind, count]) =>
-						kind.members
-							.slice(used.get(kind.key) ?? 0, (used.get(kind.key) ?? 0) + count)
-							.map((payment) => payment.id)
-					)
+			options: feasible.slice(0, shownOptions).map((choice) =>
+				choice.flatMap(([kind, count]) =>
+					available(kind)
+						.slice(0, count)
+						.map((payment) => payment.id)
 				)
+			)
 		});
 	}
 

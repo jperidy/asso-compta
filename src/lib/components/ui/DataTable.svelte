@@ -18,6 +18,14 @@
 			group.setAttribute('role', 'rowgroup');
 		for (const header of table.querySelectorAll('th')) header.setAttribute('role', 'columnheader');
 		for (const line of table.querySelectorAll('tr')) line.setAttribute('role', 'row');
+		// A column of amounts is right-aligned: its heading follows
+		const first = rows.length ? table.tBodies[0]!.rows[0] : undefined;
+		for (const [index, header] of [...table.querySelectorAll('th')].entries()) {
+			header.classList.toggle(
+				'text-right',
+				!!first?.cells[index]?.classList.contains('text-right')
+			);
+		}
 		for (const line of rows.length ? table.tBodies[0]!.rows : []) {
 			for (const [index, cell] of [...line.cells].entries()) {
 				cell.setAttribute('role', 'cell');
