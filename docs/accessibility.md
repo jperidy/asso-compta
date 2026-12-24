@@ -12,3 +12,9 @@ the chart, and Escape closes a tooltip. The tooltip itself cannot be hovered (WC
 this): the table is the accessible equivalent. The `HundredBars` and funding palettes were checked
 for colour blindness with the dataviz validator; the two lighter colours rely on the table for
 contrast.
+
+Communication and members: the message preview is an `iframe` with a title, a `sandbox` without
+scripts and the message as `srcdoc`. The message itself keeps real headings, text alternatives
+for images, links that name their target and a text version. Address lists are tables with a
+caption and one checkbox per row labelled with the address; the filters are a form, so they work
+without JavaScript.

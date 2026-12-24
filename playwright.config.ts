@@ -20,7 +20,9 @@ export default defineConfig({
 			BODY_SIZE_LIMIT: '15M',
 			BACKUP_PASSPHRASE: 'end-to-end-passphrase-value',
 			// The tests must not depend on GitHub
-			UPDATE_CHECK: 'off'
+			UPDATE_CHECK: 'off',
+			// E-mails stay in memory: nothing connects anywhere
+			MAIL_SINK: 'memory'
 		}
 	}
 });

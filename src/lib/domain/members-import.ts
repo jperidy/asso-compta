@@ -1,11 +1,10 @@
 import { parseCsv } from './csv';
 import { parseHundredths } from './money';
-import { assess, normalizeEmail, sharedByStrangers } from './mail-address';
+import { assess, normalizeEmail } from './mail-address';
 import {
 	classify,
 	isTitleProduct,
 	isoBirthDate,
-	nameWords,
 	personKey,
 	type ClassRule,
 	type TitleCategory,

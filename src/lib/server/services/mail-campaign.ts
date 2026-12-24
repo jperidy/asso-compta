@@ -1,6 +1,7 @@
 import { greeting, normalizeEmail } from '#lib/domain/mail-address';
 import { contentHash, renderMessage, type Brand } from '#lib/domain/mail-template';
 import { currentActor } from '../actor';
+import { checkPassword } from '../auth';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import type { MailAddress, MailCampaign, MailRecipient } from '../generated/prisma/client';
@@ -99,15 +100,16 @@ export interface MessageInput {
 export async function saveMessage(id: number, input: MessageInput) {
 	const campaign = await getCampaign(id);
 	editable(campaign);
-	if (input.subject.length > 200) throw new BusinessError('L’objet est trop long.');
+	const subject = input.subject.replace(/\s+/g, ' ').trim();
+	if (subject.length > 200) throw new BusinessError('L’objet est trop long.');
 	if (input.body.length > 100_000) throw new BusinessError('Le message est trop long.');
 	return db().mailCampaign.update({
 		where: { id },
 		data: {
-			subject: input.subject.trim(),
-			preview: input.preview.trim().slice(0, 200),
+			subject,
+			preview: input.preview.replace(/\s+/g, ' ').trim().slice(0, 200),
 			body: input.body,
-			signer: input.signer.trim().slice(0, 200)
+			signer: input.signer.replace(/\s+/g, ' ').trim().slice(0, 200)
 		}
 	});
 }
@@ -564,6 +566,24 @@ export async function blockers(campaign: MailCampaign) {
 	return { stops, warnings: rendered.problems.filter((p) => !/vide/.test(p)), counts };
 }
 
+/** Whether launching or resuming this message asks for the password again: a large public cannot be called back */
+export async function passwordRequired(campaignId: number) {
+	const org = await db().organization.findUniqueOrThrow({ where: { id: 1 } });
+	if (!org.mailPasswordAbove) return false;
+	return (await recipientCounts(campaignId)).kept > org.mailPasswordAbove;
+}
+
+export async function confirmSender(
+	campaignId: number,
+	email: string,
+	password: string,
+	client = ''
+) {
+	if (!(await passwordRequired(campaignId))) return;
+	if (!password) throw new BusinessError('Ressaisissez votre mot de passe pour lancer cet envoi.');
+	await checkPassword(email, password, 'Mot de passe incorrect : rien n’est parti.', client);
+}
+
 export async function startSending(id: number) {
 	const campaign = await getCampaign(id);
 	editable(campaign);
@@ -725,6 +745,12 @@ export async function processQueue(
 		});
 		while (Date.now() - started < budgetMs) {
 			if (sentHour >= org.mailMaxPerHour || sentDay >= org.mailMaxPerDay) break;
+			// A pause or a cancellation asked meanwhile is obeyed before the next message
+			const state = await db().mailCampaign.findUnique({
+				where: { id: campaign.id },
+				select: { state: true }
+			});
+			if (state?.state !== 'SENDING') break;
 			// Addresses never written to go first: the breaker then reacts before most of the public has left
 			const candidates = await db().mailRecipient.findMany({
 				where: {

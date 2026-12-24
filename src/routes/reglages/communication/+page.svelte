@@ -87,6 +87,13 @@
 			Exiger un test avant un envoi groupé
 		</label>
 		<Field
+			label="Redemander le mot de passe au-delà de (destinataires)"
+			name="mailPasswordAbove"
+			type="number"
+			value={s.mailPasswordAbove}
+			hint="Pour lancer ou reprendre un envoi à plus de personnes que ce nombre. 0 : jamais."
+		/>
+		<Field
 			label="Mots d’adresses de remplissage"
 			name="mailFillerWords"
 			multiline

@@ -53,11 +53,14 @@
 				{#each shown.problems as problem (problem)}<li>{problem}</li>{/each}
 			</ul>
 		{/if}
-		<iframe
-			title="Aperçu du message"
-			srcdoc={shown.html}
-			sandbox=""
-			class="border-line h-[36rem] w-full rounded-lg border bg-white"
-		></iframe>
+		{#key shown.html}
+			<!-- A new element each time: changing srcdoc in place would add a step to the history -->
+			<iframe
+				title="Aperçu du message"
+				srcdoc={shown.html}
+				sandbox=""
+				class="border-line h-[36rem] w-full rounded-lg border bg-white"
+			></iframe>
+		{/key}
 	</Card>
 </div>

@@ -128,6 +128,7 @@ export function legacyAccess({ role, permissions, timeAccess, hasEmployee }: Leg
 	for (const [app, level] of Object.entries(lowest))
 		if (level !== 'none') found[app] = levelNames[level];
 	if (role === 'ADMIN') found.administration = 'write';
+	if (role === 'ADMIN') found.communication = 'write';
 	if (role === 'ADMIN' || timeAccess === 'DIRECTOR') found.equipe = 'write';
 	else if (timeAccess === 'BOARD') found.equipe = 'read';
 	else if (role === 'STAFF' || hasEmployee) found.equipe = 'limited';

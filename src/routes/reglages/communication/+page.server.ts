@@ -32,6 +32,7 @@ export const actions = {
 				mailMaxPerHour: int,
 				mailMaxPerDay: int,
 				mailBreakerPercent: int,
+				mailPasswordAbove: int,
 				mailFillerWords: text
 			},
 			data

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { checkRule, describeRule, type ValidityRule } from '#lib/domain/members';
+import { type ValidityRule } from '#lib/domain/members';
 import { redirectWith } from '#lib/server/flash';
 import { action, checkbox, parse } from '#lib/server/forms';
 import { saveValidityRules, titleRules, validityRules } from '#lib/server/services/members';

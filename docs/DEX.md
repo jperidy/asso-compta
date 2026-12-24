@@ -132,6 +132,22 @@ suivent la documentation des fournisseurs, dont les menus peuvent changer. Sourc
 réinitialisation. Le serveur SMTP se configure dans l’application ; son mot de passe est chiffré
 avec `BACKUP_PASSPHRASE`, à ne donc pas changer sans le ressaisir.
 
+### Courriels en masse
+
+Les envois groupés partent par le profil SMTP de l’application, à la cadence réglée dans
+Réglages, Communication (valeurs prudentes par défaut : 150 messages par heure, 600 par jour ; à
+ajuster à la limite de l’hébergeur). L’envoi avance quand la page de suivi est ouverte, et
+sinon par une tâche planifiée qui appelle `/rappels/courriels` avec le jeton affiché dans ces
+réglages (le même que pour les rappels du soir), par exemple toutes les cinq minutes.
+
+| Variable         | Rôle                                                                                                                                                                              |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MAIL_SINK`      | Développement : `hôte:port` d’un récepteur SMTP (Mailpit, `mail:1025` dans `docker compose`). Tout part là, jamais dehors. Hors production, un envoi groupé est refusé sans elle. |
+| `MAIL_ONE_CLICK` | `on` annonce la désinscription en un clic (RFC 8058). À ne mettre que derrière un relais qui ajoute un en-tête `Origin` aux `POST /desinscription/<clé>`.                         |
+
+Côté domaine d’envoi, publiez SPF, DKIM et DMARC pour l’adresse d’expédition ; le test d’envoi
+sert aussi à voir si le message arrive en boîte principale.
+
 ## Publier une version
 
 Une seule fois, créer la paire de clés de signature :

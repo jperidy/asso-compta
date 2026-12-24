@@ -138,6 +138,23 @@ Le calendrier est un seul formulaire : chaque case part avec la valeur qu’elle
 seules les cases modifiées sont écrites (`enterDays`). Le navigateur recalcule l’atterrissage avec
 les mêmes règles pures que le serveur ; sans JavaScript, il se met à jour à l’enregistrement.
 
+### Adhérents et courriels
+
+Module `adherents` (Adhésions) et module `communication`. Les règles sont pures, dans
+[members.ts](../src/lib/domain/members.ts) (période de validité, état à une date, catégories par année),
+[members-import.ts](../src/lib/domain/members-import.ts) (lecture et plan d’import des trois exports OuiRésa),
+[mail-address.ts](../src/lib/domain/mail-address.ts) (forme, faute de frappe, adresse partagée),
+[mail-markdown.ts](../src/lib/domain/mail-markdown.ts) et [mail-template.ts](../src/lib/domain/mail-template.ts)
+(Markdown restreint sans dépendance, HTML en tableaux avec styles en ligne, version texte),
+[mail-audience.ts](../src/lib/domain/mail-audience.ts) (critères JSON).
+
+- `Person` : identité = mots du nom triés + date de naissance (`matchKey`), jamais l’e-mail. `Subscription` (un titre par année, nature et catégorie), `PersonOrder` (achats, pour les clients non adhérents), `TitleRule`, `Household` (foyer, `payerId`). Les champs corrigés à la main (`editedFields`) ne sont jamais écrasés par un import ; le réimport est idempotent (`dedupeKey`).
+- `MailAddress` : la désinscription appartient à l’adresse (clé aléatoire de 32 caractères hexadécimaux dans le lien). Une personne qui prend l’adresse d’une autre désinscrite en hérite (`inheritUnsubscription`).
+- `MailCampaign` → `MailRecipient` (une ligne par adresse, origine audience ou ajout, retrait à la main conservé au recalcul). `contentHash` détecte qu’un test est périmé.
+- File d’envoi : `processQueue` traite des paquets (durée, pause entre messages, plafonds par heure et par jour réglables), relit l’adresse avant chaque message, réessaie trois fois les erreurs temporaires, passe en erreur définitive sur un refus 5xx, et met l’envoi en pause si la part d’échecs dépasse le seuil. Elle est appelée par `/rappels/courriels` (jeton) et par la page de suivi.
+- Au-delà de `Organization.mailPasswordAbove` destinataires (20 par défaut, 0 : jamais), lancer ou reprendre un envoi redemande le mot de passe (`confirmSender`, qui compte les échecs comme une connexion).
+- Un seul profil SMTP (celui de l’application). Aucune vérification d’adresse payante, aucune sonde SMTP.
+
 ### Fichiers
 
 Les justificatifs, photos et images de produits sont des `Attachment` ; `isPhoto` désigne l’image

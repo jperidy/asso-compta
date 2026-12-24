@@ -3,6 +3,7 @@
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 
@@ -59,6 +60,16 @@
 	{/if}
 	{#if data.draft}
 		<Form>
+			{#if data.password}
+				<Field
+					label="Votre mot de passe"
+					name="password"
+					type="password"
+					autocomplete="current-password"
+					hint="Demandé au-delà de {data.threshold} destinataires : un envoi de masse ne se rattrape pas."
+					required
+				/>
+			{/if}
 			<div class={actions}>
 				<Button disabled={data.stops.length > 0}>Envoyer à {data.counts.kept} adresses</Button>
 				<Button variant="secondary" href="/communication/{data.id}">Retour au message</Button>

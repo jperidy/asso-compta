@@ -243,5 +243,34 @@ export const help: { section: string; items: { question: string; steps: string[]
 				]
 			}
 		]
+	},
+	{
+		section: 'Adhérents et courriels',
+		items: [
+			{
+				question: 'Je veux écrire à tous les adhérents à jour',
+				steps: [
+					'Application « Communication », « Nouveau message ».',
+					'« Choisir le public », cochez « Adhérents à jour », puis « Valider le public ».',
+					'« Vérifier les adresses », retirez ou ajoutez des personnes, puis « J’ai vérifié les adresses ».',
+					'« Modifier le message », « Envoyer un test » à votre adresse, puis « Envoyer… ».'
+				]
+			},
+			{
+				question: 'Quelqu’un demande à ne plus recevoir nos messages',
+				steps: [
+					'Communication, onglet « Adresses », « Enregistrer une désinscription ».',
+					'Indiquez l’adresse et comment la demande est arrivée : elle ne reçoit plus aucun message de masse.'
+				]
+			},
+			{
+				question: 'Je veux reprendre les adhérents d’OuiRésa',
+				steps: [
+					'Adhésions, « Adhérents », « Importer » (réservé aux administrateurs).',
+					'Déposez les trois exports, lisez l’analyse, classez les titres inconnus, puis « Importer ».',
+					'À refaire avec des exports récents : rien n’est créé en double.'
+				]
+			}
+		]
 	}
 ];

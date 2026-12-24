@@ -168,7 +168,7 @@ même une page pour ajouter ou modifier.
 - **Rapprocher les encaissements** : Banque > Encaissements : les paiements repris d’un outil externe
   et ceux de la vente au comptoir (cartes, chèques vacances, virements ; un ticket compte pour un paiement, négatif dans la liste interne) sont reliés aux crédits du relevé (automatique si une seule solution, sinon à choisir) ; la liste des rapprochements proposés est affichée avant de valider, et l'onglet « À traiter » signale ceux qui attendent ; la même
   page contrôle les écarts mensuels, les paiements absents de la banque et les factures en double.
-  La page montre une année à la fois (la courante par défaut, sélecteur « Année affichée ») ; les paiements rattachés « par lot » à des remises historiques ignorées (source BATCH) sortent du tableau d’écart. Annuler un lien : détail de l’opération > Annuler le rapprochement. Un virement de l’ANCV (« VIR DRFIP … BDR ») est rapproché des chèques-vacances importés, la commission retenue (2,5 %) étant comptabilisée en 6278.
+  La page montre une année à la fois (la courante par défaut, sélecteur « Année affichée ») ; le tableau d’écart compte toutes les remises (ignorées comprises) et tous les paiements (rattachés « par lot », source BATCH, compris) et indique au-dessus le nombre et le montant des remises ignorées et des paiements par lot ; un cumul de l’année par mode (carte, chèque, chèque-vacances, virement, espèces, autre) montre ce qu’aucune opération bancaire n’explique encore. Un paiement n’est rattaché qu’à une remise datée de moins d’un jour avant lui jusqu’à 10 jours après (60 jours puis un an pour les chèques et en dernier recours) : jamais à une remise antérieure. Les paiements de même mode et de même montant ne sont interchangeables qu’à l’intérieur de ces dates (voir [controle-encaissements.md](controle-encaissements.md)). Annuler un lien : détail de l’opération > Annuler le rapprochement. Un virement de l’ANCV (« VIR DRFIP … BDR ») est rapproché des chèques-vacances importés, la commission retenue (2,5 %) étant comptabilisée en 6278.
 - **Régularisations de clôture** : Exports > Régularisations de clôture : vérifier les propositions
   (produits constatés d’avance, bons cadeaux), enregistrer ; l’écriture est extournée le lendemain.
 - **Modules** : Réglages > Modules : désactiver Banque, Budget, Inventaire, Ventes d’un outil externe ou Régularisations ;
@@ -440,3 +440,11 @@ Sous la semaine, le reste de l’équipe : la direction y saisit, le bureau cons
 
 Si le fait et le prévu dépassent le forfait, « Ajuster le reste » réduit les journées à venir après
 avoir montré l’effet mois par mois. La direction et le bureau déclarent les heures supplémentaires.
+
+## Adhérents
+
+Registre par année : une personne a des titres (cotisation, licence) qui donnent un état à une date (à jour, à venir, expiré, aucun) selon les règles de validité de l’association, et une catégorie par année (navigant à l’année ou saisonnier, bienfaiteur·rice à la main, structure, client non adhérent). Importer depuis OuiRésa se fait en deux temps (analyse puis import) et ne crée aucun doublon au réimport. Une fiche affiche, ses modifications ont leur page : « Modifier », « Ajouter un titre », « Regrouper en foyer ».
+
+## Envoyer un courriel à plusieurs personnes
+
+Public (audiences) → vérification des adresses (retirer, ajouter, mettre de côté) → message → test à une adresse de son choix → envoi par paquets, avec suivi, pause, reprise et annulation. Chaque message porte un lien de désinscription qui vaut pour l’adresse. Rien n’est modifié dans l’audience par les retraits et ajouts d’un message.

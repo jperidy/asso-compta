@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { statement } from '../fixtures/ofx';
 import { ouiresaDetails, ouiresaOrders, ouiresaPayments } from '../fixtures/ouiresa';
+import { clientsCsv, ordersCsv, titlesCsv } from '../fixtures/members';
 import { starterCsv } from '../fixtures/starter';
 
 test.describe.configure({ mode: 'serial' });
@@ -2656,6 +2657,86 @@ test('invites only once e-mail is configured', async () => {
 	await page.getByRole('checkbox', { name: /Accueil/ }).check();
 	await expect(page.getByLabel('Vente au comptoir', { exact: true })).toHaveValue('limited');
 	await accessible();
+});
+
+test('imports members, writes a message, tests it and sends it', async () => {
+	test.setTimeout(180_000);
+	await page.goto('/adherents/importer');
+	// The year of the fixtures follows the clock: the audiences are those of the current year
+	const year = String(new Date().getFullYear());
+	const csv = (name: string, content: string) => ({
+		name,
+		mimeType: 'text/csv',
+		buffer: Buffer.from(content.replaceAll('2026', year))
+	});
+	await field('Liste des clients').setInputFiles(csv('clients.csv', clientsCsv));
+	await field(/^Titres achetés/).setInputFiles(csv('titres.csv', titlesCsv));
+	await field('Commandes d’une année').setInputFiles(csv('commandes.csv', ordersCsv));
+	await button('Analyser').click();
+	await expect(page.getByRole('heading', { name: 'Vérifier puis importer' })).toBeVisible();
+	await accessible();
+	await button('Importer').click();
+	await expect(page.getByText('Import terminé')).toBeVisible();
+
+	await page.goto('/adherents');
+	await expect(page.getByRole('link', { name: /Alice/ }).first()).toBeVisible();
+	await accessible();
+
+	await page.goto('/reglages/modules');
+	await field('Communication par e-mail').check();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toContainText('enregistr');
+
+	await page.goto('/communication');
+	await accessible();
+	await button('Nouveau message').click();
+	await page.getByRole('link', { name: 'Modifier le message' }).click();
+	await field('Objet').fill('Rentrée au club');
+	await field('Message (Markdown)').fill(
+		'## Bonjour\n\nLa reprise a lieu **samedi**.\n\n[[Voir le programme|https://exemple.test/programme]]'
+	);
+	await field('Signé par').fill('Le bureau');
+	await button('Prévisualiser').click();
+	await expect(page.locator('iframe[title="Aperçu du message"]')).toBeVisible();
+	await accessible();
+	await button('Enregistrer').click();
+
+	await page.getByRole('link', { name: 'Choisir le public' }).click();
+	await accessible();
+	await page
+		.getByRole('checkbox', { name: new RegExp(`^Adhérents navigants à l’année ${year}`) })
+		.check();
+	await button('Valider le public').click();
+	await expect(page.getByRole('heading', { name: 'Vérifier les adresses' })).toBeVisible();
+	await accessible();
+	await button('J’ai vérifié les adresses').click();
+
+	await page.getByRole('link', { name: 'Envoyer un test' }).click();
+	await accessible();
+	await button('Envoyer le test').click();
+	await expect(page.getByText(/Test envoyé/)).toBeVisible();
+
+	await page.getByRole('link', { name: 'Retour au message' }).click();
+	await page.getByRole('link', { name: 'Envoyer…' }).click();
+	await accessible();
+	await button(/^Envoyer à \d+ adresses?$/).click();
+	await expect(page.getByRole('heading', { name: 'Suivi de l’envoi' })).toBeVisible();
+	await accessible();
+
+	for (const path of [
+		'/communication/audiences',
+		'/communication/audiences/nouvelle',
+		'/communication/groupes/nouveau',
+		'/communication/adresses',
+		'/communication/adresses/marquer',
+		'/communication/adresses/desinscrire',
+		'/adherents/nouveau',
+		'/adherents/regles',
+		'/reglages/communication'
+	]) {
+		await page.goto(path);
+		await accessible();
+	}
 });
 
 test('offers a password reset without revealing accounts', async () => {

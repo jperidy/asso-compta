@@ -323,6 +323,7 @@ export const manual: ManualChapter[] = [
 					'« Virements entre comptes » : un débit et un crédit identiques entre vos comptes.',
 					'Échéance d’emprunt : répartissez entre capital et intérêts.',
 					'« Encaissements » : relie aux crédits du relevé les paiements d’un outil externe et ceux de la vente au comptoir (cartes, chèques vacances, virements). La page liste d’abord chaque rapprochement proposé (opération et paiements) : relisez-la avant « Rapprocher automatiquement ». L’onglet « À traiter » vous y renvoie quand il y en a.',
+					'Plus bas, « Contrôles » : un cumul de l’année pour chaque mode de paiement (ce qu’aucune opération bancaire n’explique encore), puis l’écart mois par mois pour les cartes et les chèques. Ce tableau compte toutes les remises, même ignorées, et tous les paiements, même rattachés par lot : il l’indique au-dessus. Une remise déposée en début de mois couvre souvent le mois précédent ; c’est le cumul qui doit rester proche de zéro.',
 					'La pastille de l’onglet « À traiter » compte les opérations qui attendent un traitement.',
 					'Chèques reçus : voir « Les espèces et les chèques ».'
 				]
@@ -540,6 +541,68 @@ export const manual: ManualChapter[] = [
 				title: 'Suivre les emprunts',
 				text: 'La page « Emprunts » donne le capital restant dû, les échéances des cinq prochaines années (capital et intérêts) et ce qui restera dû à la fin de chaque année. Un prêt qui n’est pas encore versé en entier a des échéances provisoires.',
 				link: { href: '/emprunts', label: 'Emprunts' }
+			}
+		]
+	},
+	{
+		slug: 'adherents-courriels',
+		title: 'Adhérents et courriels',
+		about: 'Le registre des adhérents et clients, et les courriels envoyés à plusieurs personnes.',
+		sections: [
+			{
+				title: 'Les adhérents',
+				text: 'Le registre réunit les personnes de l’association et les clients de la billetterie. Une personne est reconnue par son nom et sa date de naissance, jamais par son adresse : une famille peut partager une adresse sans que ses membres soient confondus. Tout fonctionne par année : on regarde qui a pris une cotisation ou une licence pour une année donnée.',
+				points: [
+					'Catégories : adhérent navigant à l’année, adhérent navigant saisonnier, bienfaiteur·rice (à poser à la main sur la fiche), structure, client non adhérent. Choisissez l’année dans la liste : une personne peut changer de catégorie d’une année à l’autre.',
+					'« À jour » dépend des règles de validité (« Règles de validité ») : début et fin de la cotisation et de la licence (par exemple jusqu’au 31 décembre), et un délai de grâce, à zéro par défaut.',
+					'« Ajouter une personne » ou « Modifier » sur la fiche : une structure (école, entreprise) se saisit avec sa personne référente ; ses courriels vont à cette personne.',
+					'« Regrouper en foyer » relie les personnes qui partagent une adresse : leur facturation et leurs messages passent par la même personne payeuse.',
+					'Un titre ajouté à la main (« Ajouter un titre ») n’est jamais écrasé par un import.'
+				],
+				link: { href: '/adherents', label: 'Adhérents' }
+			},
+			{
+				title: 'Importer depuis OuiRésa',
+				steps: [
+					'« Importer » (administrateurs) : déposez la liste des clients, les titres achetés (cotisations et licences) et les commandes d’une année.',
+					'Lisez l’analyse : personnes et titres nouveaux, titres à classer (cotisation, licence ou autre, annuelle ou saisonnière), lignes à vérifier ou exclues. Rien n’est enregistré à ce stade.',
+					'« Importer » enregistre. Refaire l’import avec les mêmes fichiers ne crée aucun doublon, n’écrase pas ce que vous avez corrigé à la main et ne touche jamais aux désinscriptions.',
+					'Remontez année par année : 2024, 2025, puis chaque nouvelle année.'
+				],
+				link: { href: '/adherents/importer', label: 'Importer', write: true }
+			},
+			{
+				title: 'Envoyer un courriel à plusieurs personnes',
+				text: 'Application « Communication », onglet « Envois ». Chaque message se prépare en trois étapes : le public, le message, l’envoi. Toute personne qui a l’accès complet à l’application peut envoyer (les profils en lecture seule consultent les envois sans pouvoir écrire).',
+				steps: [
+					'« Nouveau message », puis « Choisir le public » : cochez une ou plusieurs audiences (par exemple « Adhérents à jour » ou « Licenciés de l’année »). Une adresse partagée par une famille ne reçoit qu’un message.',
+					'« Vérifier les adresses » : parcourez la liste. Retirez à la main celles qu’il ne faut pas, ajoutez une personne ou une adresse, mettez de côté une adresse douteuse avec son motif. Cela ne change pas l’audience. Terminez par « J’ai vérifié les adresses ».',
+					'« Modifier le message » : objet, texte d’aperçu et texte en Markdown (titres avec ##, **gras**, listes, liens, un bouton avec [[Texte|adresse]], un encadré avec > [!info]). Le HTML n’est pas accepté. « Prévisualiser » montre le rendu.',
+					'« Envoyer un test » : à votre adresse ou à une autre de votre choix, avant tout envoi. Le test ne désinscrit personne et ne compte pas dans les envois.',
+					'« Envoyer… » : la page liste ce qui manque encore. Au-delà de 20 destinataires (réglable, 0 pour ne jamais le demander), la page demande de ressaisir votre mot de passe : un envoi de masse ne se rattrape pas. L’envoi se fait par petits paquets, à un rythme réglé pour ne pas être pris pour du courrier indésirable.'
+				],
+				points: [
+					'Le prénom n’est mis dans « Bonjour » que pour un adulte seul sur l’adresse ; sinon le message dit simplement « Bonjour ».',
+					'Un message envoyé ne se modifie plus : « Dupliquer » en prépare un nouveau.',
+					'Pendant l’envoi, « Suspendre », « Reprendre » ou « Annuler ». Si trop de messages reviennent en erreur, l’envoi se met en pause tout seul.',
+					'Chaque message porte un lien de désinscription. La désinscription appartient à l’adresse : elle vaut pour toutes les personnes qui la partagent, et seule l’équipe, avec un motif écrit, peut réinscrire.'
+				],
+				link: { href: '/communication', label: 'Communication' }
+			},
+			{
+				title: 'Audiences, groupes et adresses',
+				points: [
+					'Une audience est une règle (années, catégories, cotisation ou licence à jour, achat d’un produit, groupes, utilisateurs) recalculée à chaque envoi. Les audiences prédéfinies suivent l’année en cours et ne se modifient pas ; dupliquez-les sous un autre nom pour les adapter.',
+					'Un groupe est une liste de personnes choisies à la main (le bureau, les bénévoles) ; il sert de critère dans une audience.',
+					'« Adresses » liste les adresses qui ne reçoivent rien : mises de côté, douteuses, en erreur, désinscrites. « Déclarer bonne » remet une adresse en service ; « Enregistrer une désinscription » note une demande reçue par téléphone.',
+					'Une adresse est vérifiée gratuitement : forme, faute de frappe probable, adresse de club, domaine sans messagerie. Les doutes sont affichés, jamais cachés.'
+				],
+				link: { href: '/communication/audiences', label: 'Audiences' }
+			},
+			{
+				title: 'Réglages du courriel',
+				text: 'Réglages, Communication : couleurs et signature du message, adresse de réponse, cadence d’envoi (durée d’un paquet, pause entre deux messages, plafond par heure et par jour selon l’hébergeur), seuil d’erreurs qui met l’envoi en pause, test obligatoire avant envoi, nombre de destinataires au-delà duquel le mot de passe est redemandé (au lancement et à la reprise d’un envoi suspendu). La page donne aussi l’adresse à programmer dans la tâche planifiée de l’hébergeur pour que l’envoi continue sans que personne ne garde la page ouverte.',
+				link: { href: '/reglages/communication', label: 'Réglages Communication', write: true }
 			}
 		]
 	},

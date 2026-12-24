@@ -8,7 +8,7 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 
-	let { data } = $props();
+	let { data, form } = $props();
 	const addresses = $derived([{ id: 0, email: data.own, label: 'mon compte' }, ...data.saved]);
 </script>
 
@@ -16,6 +16,10 @@
 	back={[`/communication/${data.id}`, data.subject || 'Message']}
 	title="Envoyer un test"
 />
+
+{#if form && 'sent' in form}
+	<p role="status" class="rounded-lg bg-green-100 p-3 text-green-900">{form.sent}</p>
+{/if}
 
 <Card
 	description="Le message part tel que les destinataires le recevront, avec « [TEST] » dans l’objet. Le lien de désinscription ne désinscrit personne. Un test ne change aucun état et ne compte pas dans les envois, même vers une adresse désinscrite."

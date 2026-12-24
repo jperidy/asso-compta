@@ -48,7 +48,7 @@ export const actions = {
 		const { plan } = await previewImport(given, {});
 		return {
 			preview: {
-				...contents,
+				contents,
 				fileNames,
 				persons: plan.persons.length,
 				newPersons: plan.persons.filter((p) => p.isNew).length,

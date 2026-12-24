@@ -16,6 +16,7 @@ export interface CommunicationSettings {
 	mailMaxPerHour: number;
 	mailMaxPerDay: number;
 	mailBreakerPercent: number;
+	mailPasswordAbove: number;
 	mailFillerWords: string;
 }
 
@@ -34,6 +35,7 @@ export const communicationSettings = async (): Promise<CommunicationSettings> =>
 		mailMaxPerHour: o.mailMaxPerHour,
 		mailMaxPerDay: o.mailMaxPerDay,
 		mailBreakerPercent: o.mailBreakerPercent,
+		mailPasswordAbove: o.mailPasswordAbove,
 		mailFillerWords: o.mailFillerWords
 	};
 };
@@ -60,6 +62,7 @@ export async function saveCommunicationSettings(input: CommunicationSettings) {
 	within(input.mailMaxPerHour, 1, 100_000, 'Plafond par heure');
 	within(input.mailMaxPerDay, 1, 1_000_000, 'Plafond par jour');
 	within(input.mailBreakerPercent, 0, 100, 'Seuil du disjoncteur (%)');
+	within(input.mailPasswordAbove, 0, 100000, 'Seuil du mot de passe');
 	await db().$transaction(async (tx) => {
 		await tx.organization.update({ where: { id: 1 }, data: input });
 		await recordActivity(tx, {

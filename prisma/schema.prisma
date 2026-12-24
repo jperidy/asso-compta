@@ -179,6 +179,8 @@ model Organization {
   mailMaxPerDay         Int       @default(600)
   /// Share of refused messages, in per cent, above which a sending pauses by itself
   mailBreakerPercent    Int       @default(5)
+  /// A sending to more addresses than this asks for the password again (0: never)
+  mailPasswordAbove     Int       @default(20)
   /// Words that make an address a filler (before the @), and domains that are throwaway
   mailFillerWords       String    @default("test, xxx, aaa, none, na, inconnu, sansemail, noemail, exemple, example, pasdemail")
 }

@@ -37,9 +37,10 @@
 		<a
 			href="?filtre={value}"
 			aria-current={data.filter === value ? 'true' : undefined}
-			class="rounded-full border px-3 py-2 {data.filter === value
-				? 'bg-brand text-white'
-				: 'bg-white'}"
+			class="inline-flex min-h-11 items-center rounded-full border px-4 py-2 font-medium {data.filter ===
+			value
+				? 'border-primary bg-primary text-white'
+				: 'border-slate-300 bg-white text-primary-dark hover:bg-primary-soft'}"
 		>
 			{label} ({n})
 		</a>

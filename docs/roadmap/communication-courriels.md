@@ -1,6 +1,6 @@
 # Communication par e-mail (envois groupés)
 
-**Statut : Proposition (2026-12-24), rien n'est décidé ni développé.**
+**Statut : En développement (2026-12-24), questions tranchées par le propriétaire (section 8) ; construit en 0.1.38, en revue. Reste : lecture des retours, mentions légales (question 7 gardée ouverte).**
 
 **Dépend de** [adherents-ouiresa.md](adherents-ouiresa.md) (adhérents, catégories, cotisation et licence).
 Recoupe : [notifications](../notifications.md) (même transport et même file d'envoi), Adhésions et Partenaires

@@ -74,7 +74,10 @@ async function loadFacts(): Promise<Facts[]> {
 async function userAddresses(kind: 'all' | 'admin') {
 	const users = await db().user.findMany({ where: { active: true } });
 	return users
-		.filter((u) => kind === 'all' || (u.access === null ? u.role === 'ADMIN' : isAdmin({ access: u.access })))
+		.filter(
+			(u) =>
+				kind === 'all' || (u.access === null ? u.role === 'ADMIN' : isAdmin({ access: u.access }))
+		)
 		.map((u) => ({
 			email: normalizeEmail(u.email),
 			person: {

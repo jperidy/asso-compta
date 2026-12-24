@@ -1,8 +1,11 @@
 import { redirectWith } from '#lib/server/flash';
+import { clientAddress } from '#lib/server/auth';
 import { action } from '#lib/server/forms';
 import {
 	blockers,
+	confirmSender,
 	getCampaign,
+	passwordRequired,
 	startSending,
 	processQueue
 } from '#lib/server/services/mail-campaign';
@@ -24,6 +27,8 @@ export const load = async ({ params }) => {
 		stops: check.stops,
 		warnings: check.warnings,
 		first: previous === 0,
+		password: await passwordRequired(campaign.id),
+		threshold: org.mailPasswordAbove,
 		minutes,
 		replyTo: org.mailReplyTo || org.email,
 		from: org.smtpFrom
@@ -31,7 +36,14 @@ export const load = async ({ params }) => {
 };
 
 export const actions = {
-	default: action(async (_d, { cookies, params }) => {
+	default: action(async (data, event) => {
+		const { cookies, params, locals } = event;
+		await confirmSender(
+			Number(params.id),
+			locals.user!.email,
+			String(data.get('password') ?? ''),
+			clientAddress(event)
+		);
 		await startSending(Number(params.id));
 		// The first messages leave at once; the scheduled task (or the follow-up page) does the rest
 		await processQueue({ seconds: 8 });

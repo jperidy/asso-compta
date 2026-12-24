@@ -22,7 +22,7 @@ const settings = () =>
 export const mailSink = () => process.env.MAIL_SINK?.trim() || '';
 
 export async function isMailConfigured() {
-	if (mailSink()) return true;
+	if (mailSink() && mailSink() !== 'memory') return true;
 	const { smtpHost, smtpFrom } = await settings();
 	return Boolean(smtpHost && smtpFrom);
 }
@@ -64,7 +64,7 @@ export interface SentMail {
 export const memoryMail = {
 	sent: [] as SentMail[],
 	/** Makes a message fail: return an SMTP code and a text for the addresses to refuse */
-	reject: (_to: string): { code: number; message: string } | null => null
+	reject: (() => null) as (to: string) => { code: number; message: string } | null
 };
 
 async function transport() {

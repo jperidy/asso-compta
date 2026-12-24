@@ -64,9 +64,9 @@
 		</ul>
 
 		<Form action="?/confirm">
-			<input type="hidden" name="clients" value={preview.clients} />
-			<input type="hidden" name="titles" value={preview.titles} />
-			<input type="hidden" name="orders" value={preview.orders} />
+			<input type="hidden" name="clients" value={preview.contents.clients} />
+			<input type="hidden" name="titles" value={preview.contents.titles} />
+			<input type="hidden" name="orders" value={preview.contents.orders} />
 			<input type="hidden" name="fileNames" value={preview.fileNames} />
 
 			{#if preview.toClassify.length}

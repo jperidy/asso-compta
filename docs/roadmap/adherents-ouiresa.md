@@ -1,6 +1,6 @@
 # Adhérents : import OuiRésa, catégories, cotisation et licence
 
-**Statut : Proposition (2026-12-24), rien n'est décidé ni développé.** Préalable de
+**Statut : En développement (2026-12-24), questions tranchées par le propriétaire (section 8) ; construit en 0.1.38, en revue.** Préalable de
 [communication-courriels.md](communication-courriels.md) (le public d'un envoi vient d'ici). Recoupe : Adhésions
 (application existante : cotisations saisies à la main, reçus fiscaux), [Ventes externes](../journeys.md) (import
 OuiRésa des commandes et paiements), Partenaires (contacts comptables).

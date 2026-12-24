@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { redirectWith } from '#lib/server/flash';
+import { clientAddress } from '#lib/server/auth';
 import { action } from '#lib/server/forms';
 import { BusinessError } from '#lib/server/errors';
 import { db } from '#lib/server/db';
@@ -13,6 +14,8 @@ import {
 	pauseSending,
 	processQueue,
 	recipientCounts,
+	confirmSender,
+	passwordRequired,
 	resumeSending,
 	sendingErrors,
 	sendingStats,
@@ -43,12 +46,13 @@ export const load = async ({ params }) => {
 			renderedText: undefined,
 			bodyLength: campaign.body.length,
 			firstLine: campaign.body
-				.replace(/[#>*_\[\]]/g, '')
+				.replace(/[#>*_[\]]/g, '')
 				.trim()
 				.slice(0, 120)
 		},
 		audiences: audiences.filter((a) => chosen.includes(a.id)).map((a) => a.name),
 		counts: await recipientCounts(id),
+		password: campaign.state === 'PAUSED' && (await passwordRequired(id)),
 		test: await testStatus(campaign),
 		check: draft ? await blockers(campaign) : null,
 		stats: draft ? null : await sendingStats(id),
@@ -83,7 +87,14 @@ export const actions = {
 		await pauseSending(Number(params.id));
 		redirectWith(cookies, `/communication/${params.id}`, 'Envoi suspendu.');
 	}),
-	resume: action(async (_d, { cookies, params }) => {
+	resume: action(async (data, event) => {
+		const { cookies, params, locals } = event;
+		await confirmSender(
+			Number(params.id),
+			locals.user!.email,
+			String(data.get('password') ?? ''),
+			clientAddress(event)
+		);
 		await resumeSending(Number(params.id));
 		redirectWith(cookies, `/communication/${params.id}`, 'Envoi repris.');
 	}),

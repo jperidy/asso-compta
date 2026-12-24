@@ -9,7 +9,7 @@ import {
 	unsubscribeByKey,
 	unsubscribeByStaff
 } from '#lib/server/services/mail-address';
-import { listAudiences, saveAudience, syncPredefined } from '#lib/server/services/mail-audience';
+import { listAudiences, saveAudience } from '#lib/server/services/mail-audience';
 import {
 	addRecipient,
 	cancelSending,
@@ -30,8 +30,11 @@ import {
 	setAudiences,
 	startSending,
 	testStatus,
-	blockers
+	blockers,
+	confirmSender,
+	passwordRequired
 } from '#lib/server/services/mail-campaign';
+import { hashPassword } from '#lib/server/auth';
 import { applyImport, savePerson, type PersonInput } from '#lib/server/services/members';
 import { clientsCsv, ordersCsv, titlesCsv } from '../fixtures/members';
 import { freshDatabase } from './setup';
@@ -330,6 +333,29 @@ describe('sending', () => {
 		expect(
 			(await db().mailAddress.findUniqueOrThrow({ where: { email: 'lent@exemple.test' } })).status
 		).toBe('ACTIVE');
+	});
+});
+
+describe('the password asked for a large sending', () => {
+	it('asks again above the threshold, refuses a wrong one and never above zero', async () => {
+		const password = 'a long enough password';
+		const user = await db().user.update({
+			where: { id: userId },
+			data: { passwordHash: await hashPassword(password), active: true }
+		});
+		const id = (await createCampaign(userId)).id;
+		for (const email of ['a1@exemple.test', 'a2@exemple.test', 'a3@exemple.test'])
+			await addRecipient(id, { email });
+		await db().organization.update({ where: { id: 1 }, data: { mailPasswordAbove: 2 } });
+		expect(await passwordRequired(id)).toBe(true);
+		await expect(confirmSender(id, user.email, '')).rejects.toThrow('Ressaisissez');
+		await expect(confirmSender(id, user.email, 'not the password')).rejects.toThrow('incorrect');
+		await expect(confirmSender(id, user.email, password)).resolves.toBeUndefined();
+		await db().organization.update({ where: { id: 1 }, data: { mailPasswordAbove: 3 } });
+		expect(await passwordRequired(id)).toBe(false);
+		await db().organization.update({ where: { id: 1 }, data: { mailPasswordAbove: 0 } });
+		expect(await passwordRequired(id)).toBe(false);
+		await expect(confirmSender(id, user.email, '')).resolves.toBeUndefined();
 	});
 });
 

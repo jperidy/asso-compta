@@ -16,6 +16,7 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
   immobilisations et amortissements indicatifs, maintenances planifiées et rappelées 30 jours avant
 - Conventions (subventions, partenariats) : documents, échéancier, versements rattachés à la banque
 - Emprunts : échéancier calculé d’après le contrat, déblocages successifs, perspective à cinq ans
+- Adhérents par année (cotisations, licences, catégories, foyers) avec reprise des exports OuiRésa, et courriels envoyés à plusieurs personnes (audiences, vérification des adresses, test, désinscription, cadence réglable)
 - Temps de travail (module facultatif) : contrats, prévisionnel annuel, calendrier de saisie (année, mois, semaine) avec atterrissage en direct, heures
   supplémentaires, contrôles de la convention du sport
 - Modules activables selon les besoins
@@ -70,7 +71,7 @@ recharge à chaque modification du code.
 | Console S3 (AIStor, profil `s3` seulement) | http://localhost:9001 |
 
 - Pour tester les e-mails : dans l’application, Réglages, E-mail, serveur `mail`, port `1025`, sans
-  identifiant.
+  identifiant. Les envois groupés (Communication) partent toujours vers Mailpit (`MAIL_SINK`), jamais dehors.
 - Port 8080 déjà pris : `APP_PORT=8090 docker compose up`.
 - Après l’ajout d’une migration de base : `docker compose restart app`.
 - Arrêter : `docker compose down`. **Effacer aussi la base et les fichiers** :

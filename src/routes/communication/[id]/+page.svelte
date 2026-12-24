@@ -4,6 +4,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { campaignState } from '#lib/domain/mail-labels';
@@ -154,7 +155,14 @@
 				{#if c.state === 'SENDING'}<Form action="?/pause" class="contents">
 						<Button variant="secondary">Suspendre</Button>
 					</Form>{/if}
-				{#if c.state === 'PAUSED'}<Form action="?/resume" class="contents">
+				{#if c.state === 'PAUSED'}<Form action="?/resume" class="flex flex-wrap items-end gap-3">
+						{#if data.password}<Field
+								label="Votre mot de passe"
+								name="password"
+								type="password"
+								autocomplete="current-password"
+								required
+							/>{/if}
 						<Button>Reprendre</Button>
 					</Form>{/if}
 				<Confirm

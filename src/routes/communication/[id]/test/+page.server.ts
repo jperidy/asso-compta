@@ -38,7 +38,7 @@ export const load = async ({ params, locals }) => {
 };
 
 export const actions = {
-	send: action(async (data, { params, locals, cookies }) => {
+	send: action(async (data, { params, locals }) => {
 		const chosen = data.getAll('to').map(String);
 		const other = String(data.get('other') ?? '')
 			.split(/[,;\s]+/)
@@ -48,13 +48,11 @@ export const actions = {
 			for (const email of other) await saveTestAddress(locals.user!.id, email, '');
 		}
 		const failed = results.filter((r) => !r.ok);
-		redirectWith(
-			cookies,
-			`/communication/${params.id}/test`,
-			failed.length
+		return {
+			sent: failed.length
 				? `Test envoyé, sauf à ${failed.map((f) => f.email).join(', ')}.`
 				: `Test envoyé à ${results.length} adresse${results.length > 1 ? 's' : ''}.`
-		);
+		};
 	}),
 	forget: action(async (data, { locals, cookies, params }) => {
 		const id = Number(z.string().parse(data.get('id')));
