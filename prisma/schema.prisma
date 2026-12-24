@@ -151,6 +151,36 @@ model Organization {
   smtpUser              String    @default("")
   smtpPassword          String    @default("")
   smtpFrom              String    @default("")
+  /// When a membership or a licence of a year is valid: start and end of the period, end in the next year, days of grace
+  membershipStartMonth  Int       @default(1)
+  membershipStartDay    Int       @default(1)
+  membershipEndMonth    Int       @default(12)
+  membershipEndDay      Int       @default(31)
+  membershipEndNextYear Boolean   @default(false)
+  membershipGraceDays   Int       @default(0)
+  licenceStartMonth     Int       @default(1)
+  licenceStartDay       Int       @default(1)
+  licenceEndMonth       Int       @default(12)
+  licenceEndDay         Int       @default(31)
+  licenceEndNextYear    Boolean   @default(false)
+  licenceGraceDays      Int       @default(0)
+  /// Communication: the colours of the messages, what they say, and how fast they leave
+  mailBrandColor        String    @default("#03797e")
+  mailAccentColor       String    @default("#d29e00")
+  mailSignature         String    @default("")
+  mailFooter            String    @default("")
+  mailReplyTo           String    @default("")
+  mailSiteUrl           String    @default("")
+  mailTestRequired      Boolean   @default(true)
+  /// Seconds of sending per call of the scheduled task, milliseconds between two messages, limits per hour and per day
+  mailBatchSeconds      Int       @default(50)
+  mailDelayMs           Int       @default(2000)
+  mailMaxPerHour        Int       @default(150)
+  mailMaxPerDay         Int       @default(600)
+  /// Share of refused messages, in per cent, above which a sending pauses by itself
+  mailBreakerPercent    Int       @default(5)
+  /// Words that make an address a filler (before the @), and domains that are throwaway
+  mailFillerWords       String    @default("test, xxx, aaa, none, na, inconnu, sansemail, noemail, exemple, example, pasdemail")
 }
 
 model StaffRate {
@@ -177,6 +207,8 @@ model User {
   active       Boolean     @default(true)
   sessions     Session[]
   tokens       UserToken[]
+  campaigns    MailCampaign[]
+  testAddresses MailTestAddress[]
 }
 
 model UserToken {
@@ -304,6 +336,7 @@ model Contact {
   aliases           SupplierAlias[]
   funders           Funder[]
   loans             Loan[]
+  persons           Person[]
 }
 
 model Purchase {
@@ -431,8 +464,12 @@ model ImportBatch {
   documentCount Int
   paymentCount  Int
   totalCents    Int
+  /// SALES or MEMBERS
+  kind          String          @default("SALES")
   documents     SalesDocument[]
   payments      SalesPayment[]
+  titles        Subscription[]
+  orders        PersonOrder[]
 }
 
 /// The account of this application that stands for a code of an outside tool's chart
@@ -1304,4 +1341,285 @@ model ExternalAsset {
   assetLine   AssetLine? @relation(fields: [assetLineId], references: [id], onDelete: SetNull)
 
   @@index([assetLineId])
+}
+
+enum PersonKind {
+  INDIVIDUAL
+  ORGANISATION
+}
+
+enum PersonSource {
+  OUIRESA
+  STANDARD
+  MANUAL
+}
+
+enum TitleNature {
+  MEMBERSHIP
+  LICENCE
+  OTHER
+}
+
+enum TitleCategory {
+  ANNUAL
+  SEASONAL
+}
+
+/// People of a same family, shown together; each keeps their own titles and categories
+model Household {
+  id      Int      @id @default(autoincrement())
+  name    String
+  persons Person[]
+}
+
+/// A person or a structure the association knows: imported from an outside tool or entered by hand
+model Person {
+  id               Int            @id @default(autoincrement())
+  kind             PersonKind     @default(INDIVIDUAL)
+  organisationType String         @default("")
+  organisationName String         @default("")
+  lastName         String         @default("")
+  firstName        String         @default("")
+  /// `YYYY-MM-DD`, empty when unknown
+  birthDate        String         @default("")
+  email            String         @default("")
+  mobile           String         @default("")
+  phone            String         @default("")
+  address          String         @default("")
+  zipCode          String         @default("")
+  city             String         @default("")
+  country          String         @default("")
+  passportNumber   String         @default("")
+  note             String         @default("")
+  /// Marked by hand
+  benefactor       Boolean        @default(false)
+  /// Normalised name and birth date: finds the person again at the next import; never the e-mail address
+  matchKey         String         @unique
+  /// Fields corrected by hand, which an import never overwrites (names separated by commas)
+  editedFields     String         @default("")
+  source           PersonSource
+  active           Boolean        @default(true)
+  contactId        Int?
+  contact          Contact?       @relation(fields: [contactId], references: [id])
+  /// Who pays for the person and whose address is used when they have none
+  payerId          Int?
+  payer            Person?        @relation("PersonPayer", fields: [payerId], references: [id])
+  payees           Person[]       @relation("PersonPayer")
+  householdId      Int?
+  household        Household?     @relation(fields: [householdId], references: [id])
+  createdAt        DateTime       @default(now())
+  titles           Subscription[]
+  orders           PersonOrder[]
+  groups           MailGroupMember[]
+
+  @@index([lastName])
+  @@index([householdId])
+  @@index([contactId])
+}
+
+/// A title bought or entered for a year: a membership, a licence
+model Subscription {
+  id          Int            @id @default(autoincrement())
+  personId    Int
+  person      Person         @relation(fields: [personId], references: [id])
+  year        Int
+  sourceType  String         @default("")
+  sourceTitle String         @default("")
+  nature      TitleNature
+  category    TitleCategory?
+  purchasedAt String         @default("")
+  number      String         @default("")
+  amountCents Int            @default(0)
+  payer       String         @default("")
+  externalRef String         @default("")
+  /// What makes a title the same one at the next import: its number, else person, year, type and title
+  dedupeKey   String
+  manual      Boolean        @default(false)
+  batchId     Int?
+  batch       ImportBatch?   @relation(fields: [batchId], references: [id])
+
+  @@unique([personId, dedupeKey])
+  @@index([year])
+}
+
+/// What a person bought in a year (an order line): tells the clients who are not members
+model PersonOrder {
+  id          Int          @id @default(autoincrement())
+  personId    Int
+  person      Person       @relation(fields: [personId], references: [id])
+  year        Int
+  reference   String
+  orderedAt   String       @default("")
+  productName String       @default("")
+  productType String       @default("")
+  startDate   String       @default("")
+  batchId     Int?
+  batch       ImportBatch? @relation(fields: [batchId], references: [id])
+
+  @@unique([personId, reference, productName])
+  @@index([year])
+}
+
+/// How the type and title of a title read in an import become a nature and a category
+model TitleRule {
+  id           Int            @id @default(autoincrement())
+  position     Int
+  typePattern  String         @default("")
+  titlePattern String         @default("")
+  nature       TitleNature
+  category     TitleCategory?
+}
+
+enum MailAddressStatus {
+  ACTIVE
+  UNSUBSCRIBED
+  BOUNCED
+  COMPLAINED
+}
+
+enum MailQuality {
+  VALID
+  UNPROVEN
+  SUSPECT
+  INVALID
+}
+
+enum MailCampaignState {
+  DRAFT
+  SENDING
+  PAUSED
+  SENT
+  CANCELLED
+}
+
+enum MailRecipientState {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// One row per address written to: the unsubscription belongs to the address, no import touches it
+model MailAddress {
+  id              Int               @id @default(autoincrement())
+  email           String            @unique
+  /// Random, in the unsubscription link
+  key             String            @unique
+  status          MailAddressStatus @default(ACTIVE)
+  statusReason    String            @default("")
+  statusAt        DateTime?
+  statusBy        String            @default("")
+  /// The address this one inherited its unsubscription from
+  inheritedFrom   String            @default("")
+  quality         MailQuality       @default(UNPROVEN)
+  qualityReason   String            @default("")
+  checkedAt       DateTime?
+  lastDeliveredAt DateTime?
+  heldAt          DateTime?
+  heldBy          String            @default("")
+  heldReason      String            @default("")
+  heldNote        String            @default("")
+  confirmedAt     DateTime?
+  confirmedBy     String            @default("")
+  createdAt       DateTime          @default(now())
+  recipients      MailRecipient[]
+}
+
+model MailGroup {
+  id      Int               @id @default(autoincrement())
+  name    String            @unique
+  members MailGroupMember[]
+}
+
+model MailGroupMember {
+  id       Int       @id @default(autoincrement())
+  groupId  Int
+  group    MailGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  personId Int
+  person   Person    @relation(fields: [personId], references: [id])
+
+  @@unique([groupId, personId])
+}
+
+model MailAudience {
+  id         Int      @id @default(autoincrement())
+  name       String   @unique
+  /// The criteria, as JSON checked by the domain
+  criteria   String
+  predefined Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model MailCampaign {
+  id                   Int                @id @default(autoincrement())
+  subject              String             @default("")
+  preview              String             @default("")
+  body                 String             @default("")
+  signer               String             @default("")
+  authorId             Int
+  author               User               @relation(fields: [authorId], references: [id])
+  state                MailCampaignState  @default(DRAFT)
+  /// Ids of the audiences kept, separated by commas
+  audienceIds          String             @default("")
+  addressesReviewedAt  DateTime?
+  addressesReviewedBy  String             @default("")
+  createdAt            DateTime           @default(now())
+  startedAt            DateTime?
+  finishedAt           DateTime?
+  pausedReason         String             @default("")
+  /// What was sent, to read exactly what left
+  renderedHtml         String             @default("")
+  renderedText         String             @default("")
+  recipients           MailRecipient[]
+  tests                MailTestSend[]
+}
+
+model MailRecipient {
+  id          Int                @id @default(autoincrement())
+  campaignId  Int
+  campaign    MailCampaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  addressId   Int
+  address     MailAddress        @relation(fields: [addressId], references: [id])
+  /// The people the address stands for, as JSON [{id, name, adult}]
+  people      String             @default("[]")
+  /// AUDIENCE or ADDED by hand
+  origin      String             @default("AUDIENCE")
+  removed     Boolean            @default(false)
+  removedBy   String             @default("")
+  removedAt   DateTime?
+  state       MailRecipientState @default(PENDING)
+  reason      String             @default("")
+  messageId   String             @default("")
+  sentAt      DateTime?
+  attempts    Int                @default(0)
+  lockedAt    DateTime?
+  nextTryAt   DateTime?
+
+  @@unique([campaignId, addressId])
+  @@index([campaignId, state])
+}
+
+model MailTestAddress {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id])
+  email  String
+  label  String @default("")
+
+  @@unique([userId, email])
+}
+
+model MailTestSend {
+  id          Int          @id @default(autoincrement())
+  campaignId  Int
+  campaign    MailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  email       String
+  userId      Int
+  sentAt      DateTime     @default(now())
+  contentHash String
+  ok          Boolean
+  error       String       @default("")
+
+  @@index([campaignId])
 }

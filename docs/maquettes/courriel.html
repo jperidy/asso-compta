@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Maquette - Message reçu et désinscription</title>
+		<link rel="stylesheet" href="style.css" />
+		<style>
+			.stage {
+				max-width: 46rem;
+				margin: 1.5rem auto;
+				padding: 0 1rem;
+			}
+			.inbox {
+				background: #fff;
+				border: 1px solid var(--line);
+				border-radius: 0.8rem;
+				padding: 0.75rem 1rem;
+				margin-bottom: 1rem;
+				font-size: 0.9rem;
+			}
+			.inbox b {
+				font-size: 1rem;
+			}
+			.inbox .pre {
+				color: var(--muted);
+			}
+			.views {
+				display: flex;
+				gap: 0.5rem;
+				flex-wrap: wrap;
+				margin-bottom: 1rem;
+			}
+			/* Le message lui-même : tableaux et styles en ligne comme dans un vrai e-mail */
+			.mail {
+				margin: 0 auto;
+				width: 100%;
+				max-width: 600px;
+				background: #ffffff;
+				font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+				color: #1f2937;
+			}
+			.mail td {
+				border: 0;
+			}
+			.mail table[width] {
+				width: 100%;
+			}
+			.mail table:not([width]) {
+				width: auto;
+			}
+			.mail.dark {
+				background: #111827;
+				color: #e5e7eb;
+			}
+			.text {
+				background: #fff;
+				border: 1px solid var(--line);
+				padding: 1rem;
+				font-family: ui-monospace, monospace;
+				font-size: 0.85rem;
+				white-space: pre-wrap;
+			}
+			.unsub {
+				max-width: 30rem;
+				margin: 3rem auto;
+				background: #fff;
+				border: 1px solid var(--line);
+				border-radius: 1rem;
+				padding: 1.5rem;
+				text-align: center;
+			}
+			.unsub .brand2 {
+				font-weight: 700;
+				color: #03797e;
+			}
+			.unsub .btn.big {
+				justify-content: center;
+				width: 100%;
+			}
+			.hdrs {
+				font-family: ui-monospace, monospace;
+				font-size: 0.8rem;
+				background: #0f172a;
+				color: #e2e8f0;
+				border-radius: 0.8rem;
+				padding: 0.75rem 1rem;
+				white-space: pre-wrap;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="root"></div>
+		<script src="app.js"></script>
+		<script>
+			const vue = params.get('vue') || 'html';
+			const dark = params.get('mode') === 'sombre';
+			const narrow = params.get('w') ? `style="max-width:${+params.get('w')}px"` : '';
+			const link = (v, extra = '') =>
+				'courriel.html?' +
+				new URLSearchParams({
+					...(params.get('as') ? { as: params.get('as') } : {}),
+					vue: v,
+					...extra
+				}).toString();
+			const brand = '#03797e',
+				bg = dark ? '#111827' : '#ffffff',
+				fg = dark ? '#e5e7eb' : '#1f2937',
+				soft = dark ? '#1f2937' : '#f1f5f9';
+			const views = `<div class="views"><a class="btn" href="${link('html')}" ${vue === 'html' ? 'aria-current="page"' : ''}>Message</a><a class="btn" href="${link('html', { mode: 'sombre' })}">Mode sombre</a><a class="btn" href="${link('html', { w: 390 })}">Téléphone</a><a class="btn" href="${link('texte')}">Version texte</a><a class="btn" href="${link('entetes')}">En-têtes</a><a class="btn" href="${link('desinscription')}">Page de désinscription</a><a class="btn" href="${link('desinscrit')}">Après désinscription</a></div>`;
+			const inbox = `<div class="inbox"><b>Ouverture de la saison 2027</b><br><span class="pre">Inscriptions aux stages de l’été dès le 9 janvier</span><br>De : Centre nautique Exemple &lt;contact@exemple.test&gt; · À : camille@exemple.test</div>`;
+
+			const html = `
+<div class="mail ${dark ? 'dark' : ''}" ${narrow}>
+ <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${brand}">
+  <tr><td style="padding:20px 24px">
+   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+    <td style="width:56px;padding-right:14px"><div style="width:52px;height:52px;border-radius:12px;background:#fff;color:${brand};font:700 22px/52px Arial,sans-serif;text-align:center" aria-hidden="true">CN</div></td>
+    <td><div style="font:700 21px/1.2 Arial,sans-serif;color:#fff">Centre nautique Exemple</div>
+     <div style="font:14px/1.4 Arial,sans-serif;color:#d1f4f5">Voile · Kayak · Stages et cours · Roscoff-sur-mer</div></td></tr></table>
+  </td></tr>
+  <tr><td style="height:5px;background:#d29e00;font-size:0;line-height:0">&nbsp;</td></tr>
+ </table>
+ <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${bg}"><tr><td style="padding:28px 24px 8px;font:16px/1.6 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:${fg}">
+  <h1 style="margin:0 0 16px;font:700 24px/1.25 Arial,sans-serif;color:${dark ? '#5eead4' : '#02585c'}">La saison 2027 s’ouvre</h1>
+  <p style="margin:0 0 16px">Bonjour,</p>
+  <p style="margin:0 0 16px">Les inscriptions aux <b>stages de l’été</b> ouvrent le samedi 9 janvier. Voici ce qui change :</p>
+  <ul style="margin:0 0 16px;padding-left:22px"><li>un nouveau stage de planche à voile pour les 8-12 ans</li><li>les tarifs adhérents restent inchangés</li><li>la billetterie se fait en ligne</li></ul>
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td style="background:${brand};border-radius:8px"><a href="#" style="display:inline-block;padding:14px 26px;font:700 16px Arial,sans-serif;color:#fff;text-decoration:none">Réserver un stage</a></td></tr></table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td style="background:${soft};border-left:4px solid #d29e00;padding:12px 16px;font:15px/1.5 Arial,sans-serif;color:${fg}"><b>Bon à savoir.</b> Le centre est fermé du 24 décembre au 3 janvier.</td></tr></table>
+  <p style="margin:0 0 4px">À très bientôt sur l’eau,</p>
+  <p style="margin:0 0 24px"><b>Camille</b><br><span style="color:${dark ? '#9ca3af' : '#6b7280'}">pour le centre nautique</span></p>
+ </td></tr></table>
+ <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${soft}"><tr><td style="padding:20px 24px;font:13px/1.55 Arial,sans-serif;color:${dark ? '#9ca3af' : '#4b5563'}">
+  <b style="color:${fg}">Centre nautique Exemple</b><br>1 quai Exemple · 29000 Exemple-sur-mer · 02 00 00 00 00<br><a href="#" style="color:${dark ? '#5eead4' : '#02585c'}">exemple.test</a> · <a href="#" style="color:${dark ? '#5eead4' : '#02585c'}">contact@exemple.test</a>
+  <hr style="border:0;border-top:1px solid ${dark ? '#374151' : '#d1d5db'};margin:14px 0">
+  Vous recevez ce message parce que vous êtes adhérent ou client du centre nautique.<br>
+  <a href="${link('desinscription')}" style="color:${dark ? '#5eead4' : '#02585c'}">Se désinscrire de toutes nos communications</a> · <a href="#" style="color:${dark ? '#5eead4' : '#02585c'}">Politique de confidentialité</a>
+ </td></tr></table>
+</div>`;
+
+			const texte = `CENTRE NAUTIQUE EXEMPLE
+Voile · Kayak · Stages et cours
+=================================
+
+LA SAISON 2027 S’OUVRE
+
+Bonjour,
+
+Les inscriptions aux stages de l’été ouvrent le samedi 9 janvier.
+Voici ce qui change :
+
+  - un nouveau stage de planche à voile pour les 8-12 ans
+  - les tarifs adhérents restent inchangés
+  - la billetterie se fait en ligne
+
+Réserver un stage : https://exemple.test/reservation
+
+BON À SAVOIR. Le centre est fermé du 24 décembre au 3 janvier.
+
+À très bientôt sur l’eau,
+Camille, pour le centre nautique
+
+---------------------------------
+Centre nautique Exemple
+1 quai Exemple, 29000 Exemple-sur-mer · 02 00 00 00 00
+https://exemple.test · contact@exemple.test
+
+Vous recevez ce message parce que vous êtes adhérent ou client du centre nautique.
+Se désinscrire de toutes nos communications :
+https://app.exemple.test/desinscription/Xk3...
+Politique de confidentialité : https://exemple.test/confidentialite`;
+
+			const entetes = `From: Centre nautique Exemple <contact@exemple.test>
+Reply-To: contact@exemple.test
+To: camille@exemple.test
+Subject: Ouverture de la saison 2027
+Date: Tue, 5 Jan 2027 09:30:04 +0100
+Message-ID: <7f3c…@app.exemple.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative            (texte brut + HTML)
+List-Unsubscribe: <https://app.exemple.test/desinscription/Xk3…>
+List-Unsubscribe-Post: List-Unsubscribe=One-Click
+Precedence: bulk
+Auto-Submitted: auto-generated
+X-Mailer: (aucun nom de logiciel)
+
+Signature DKIM : d=exemple.test (o2switch)      SPF : pass      DMARC : pass
+Un message par destinataire, pas de copie cachée, pas de pixel de suivi, pas de lien redirigé.`;
+
+			const page = (inner) =>
+				`<div class="unsub"><p class="brand2">Centre nautique Exemple</p>${inner}</div>`;
+			const desinscription =
+				page(`<h1 style="font-size:1.3rem">Se désinscrire de nos communications ?</h1>
+  <p class="muted">L’adresse <b>c*****@exemple.test</b> ne recevra plus aucun de nos messages d’information, ni les nouvelles de la saison. Vous continuerez à recevoir les messages liés à vos réservations et à votre compte.</p>
+  <form onsubmit="location.href='${link('desinscrit')}';return false"><button class="btn primary big">Me désinscrire de toutes les communications</button></form>
+  <p class="muted" style="font-size:.85rem;margin-bottom:0">Ce bouton est nécessaire : ouvrir ce lien ne vous désinscrit pas (les antivirus ouvrent les liens sans vous demander).</p>`);
+			const desinscrit = page(`<h1 style="font-size:1.3rem">C’est fait</h1>
+  <p>L’adresse <b>c*****@exemple.test</b> est désinscrite de toutes nos communications. Cela prend effet immédiatement.</p>
+  <p><a href="${link('desinscription')}">Je me suis trompé : me réinscrire</a></p>
+  <p class="muted" style="font-size:.85rem;margin-bottom:0">Une question ? Écrivez-nous à contact@exemple.test.</p>`);
+
+			const body = {
+				html: `<div class="stage">${views}${inbox}<div style="${params.get('w') ? 'border:8px solid #0f172a;border-radius:1.5rem;overflow:hidden;max-width:' + (+params.get('w') + 16) + 'px;margin:0 auto' : ''}">${html}</div>
+<p class="note" style="margin-top:1rem"><b>Un seul gabarit.</b> Le nom du centre est écrit en toutes lettres (les images sont souvent bloquées) ; couleurs de la marque en réglage ; version texte jointe ; pied de page non modifiable avec la désinscription. Le gabarit réel est en tableaux et styles en ligne, comme ici. Nom, adresse et logo viennent des réglages de l’association (valeurs fictives ici).</p></div>`,
+				texte: `<div class="stage">${views}${inbox}<div class="text">${texte.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div><p class="note" style="margin-top:1rem">La version texte est générée à partir du même Markdown ; les clients qui n’affichent pas le HTML la montrent, et les filtres anti-spam la comparent au HTML.</p></div>`,
+				entetes: `<div class="stage">${views}<div class="hdrs">${entetes.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div><p class="note" style="margin-top:1rem">En-têtes qui comptent pour la délivrabilité. La désinscription en un clic (RFC 8058) fait apparaître « Se désinscrire » dans Gmail, Yahoo et Apple Mail ; une plainte « courrier indésirable » est ainsi évitée.</p></div>`,
+				desinscription: `<div class="stage">${views}</div>${desinscription}`,
+				desinscrit: `<div class="stage">${views}</div>${desinscrit}`
+			}[vue];
+			document.getElementById('root').innerHTML = mockBar() + body;
+		</script>
+	</body>
+</html>

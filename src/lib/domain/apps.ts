@@ -67,10 +67,11 @@ export const platformApps: PlatformApp[] = [
 		id: 'adhesions',
 		limited: 'Ajouter et corriger, sans supprimer',
 		label: 'Adhésions',
-		description: 'Cotisations et reçus fiscaux',
+		description: 'Adhérents, cotisations et reçus fiscaux',
 		icon: 'card',
-		owns: ['/operations/cotisations', '/operations/recus'],
+		owns: ['/adherents', '/operations/cotisations', '/operations/recus'],
 		tabs: [
+			{ href: '/adherents', label: 'Adhérents' },
 			{ href: '/operations/cotisations', label: 'Cotisations' },
 			{ href: '/operations/recus', label: 'Reçus fiscaux' }
 		]

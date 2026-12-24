@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Maquette - Adhérents</title>
+		<link rel="stylesheet" href="style.css" />
+		<style>
+			.cat {
+				display: inline-block;
+				border-radius: 0.4rem;
+				padding: 0.05rem 0.5rem;
+				font-size: 0.8rem;
+				font-weight: 700;
+				background: #ccf3f4;
+				color: #02585c;
+				margin-right: 0.2rem;
+			}
+			.cat.s {
+				background: #fef3c7;
+				color: #92400e;
+			}
+			.cat.b {
+				background: #fae8ff;
+				color: #86198f;
+			}
+			.cat.o {
+				background: #e2e8f0;
+				color: #334155;
+			}
+			.state small {
+				display: block;
+				color: var(--muted);
+			}
+			.sentence {
+				background: var(--primary-soft);
+				border-radius: 0.8rem;
+				padding: 0.7rem 1rem;
+			}
+			.dates {
+				display: flex;
+				gap: 0.5rem;
+				align-items: center;
+				flex-wrap: wrap;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="root"></div>
+		<script src="app.js"></script>
+		<script>
+			const a = app('adhesions'),
+				lvl = levelOf(who(), 'adhesions');
+			const vue = params.get('vue') || '';
+			const TODAY = '2026-12-24';
+			const au = params.get('au') || TODAY;
+			const href = (v, extra = '') =>
+				keep('adherents.html?' + (v ? 'vue=' + v : '') + extra, false);
+			const btn = (t, h, c = '') => `<a class="btn ${c}" href="${h}">${t}</a>`;
+			const dfr = (d) => d.split('-').reverse().join('/');
+
+			/* Règle de validité (réglage), modifiable sur la page « regles » */
+			const RULE = {
+				m: { sd: 1, sm: 1, ed: 31, em: 12, next: 0 },
+				l: { sd: 1, sm: 1, ed: 31, em: 12, next: 0 }
+			};
+			const pad = (n) => String(n).padStart(2, '0');
+			const period = (y, r) => [
+				`${y}-${pad(r.sm)}-${pad(r.sd)}`,
+				`${y + r.next}-${pad(r.em)}-${pad(r.ed)}`
+			];
+
+			/* Personnes fictives : [nom, type, catégorie manuelle, adresse e-mail ?, titres] ; titre = [année, nature, libellé, catégorie] */
+			const M_A = ['Carte membre annuelle', 'a'],
+				M_S = ['Carte membre estival', 's'];
+			const PEOPLE = [
+				[
+					'Camille Exemple',
+					'p',
+					'',
+					2,
+					[
+						[2026, 'm', ...M_A],
+						[2026, 'l', 'Licence FFV + 18 ans']
+					],
+					[],
+					''
+				],
+				[
+					'Alex Exemple',
+					'p',
+					'',
+					2,
+					[
+						[2026, 'm', ...M_S],
+						[2026, 'l', 'Passeport voile']
+					],
+					[],
+					''
+				],
+				['Sacha Exemple', 'p', '', 1, [[2026, 'm', ...M_S]], [], ''],
+				[
+					'Noa Exemple (mineur)',
+					'p',
+					'',
+					2,
+					[
+						[2026, 'm', ...M_S],
+						[2026, 'l', 'Licence FFV - 18 ans']
+					],
+					[],
+					''
+				],
+				[
+					'Lou Exemple',
+					'p',
+					'',
+					4,
+					[
+						[2025, 'm', ...M_A],
+						[2025, 'l', 'Licence FFV + 18 ans']
+					],
+					[],
+					''
+				],
+				[
+					'Maé Exemple',
+					'p',
+					'',
+					1,
+					[
+						[2025, 'm', ...M_A],
+						[2026, 'm', ...M_A],
+						[2027, 'm', ...M_A],
+						[2026, 'l', 'Passeport voile']
+					],
+					[],
+					''
+				],
+				['Jules Exemple', 'p', 'b', 1, [[2026, 'm', ...M_A]], [], ''],
+				[
+					'Inès Exemple',
+					'p',
+					'',
+					0,
+					[
+						[2026, 'm', ...M_S],
+						[2026, 'l', 'Passeport voile']
+					],
+					[],
+					''
+				],
+				[
+					'Robin Exemple',
+					'p',
+					'b',
+					1,
+					[
+						[2026, 'm', ...M_A],
+						[2026, 'l', 'Licence FFV + 18 ans']
+					],
+					[],
+					''
+				],
+				['Yanis Exemple', 'p', '', 1, [[2026, 'm', ...M_A]], [], 'manuel'],
+				['Louise Exemple', 'p', '', 1, [], [2025, 2026], ''],
+				['Hugo Exemple', 'p', '', 3, [], [2026], ''],
+				['Zoé Exemple', 'p', '', 5, [[2025, 'm', ...M_S]], [2025, 2026], ''],
+				['École de voile Exemple', 'o', '', 1, [], [2026], '']
+			];
+			const standing = (subs, nat, d) => {
+				const r = RULE[nat],
+					ls = subs.filter((s) => s[1] === nat).map((s) => ({ s, p: period(s[0], r) }));
+				const ok = ls.filter((x) => x.p[0] <= d && d <= x.p[1]);
+				if (ok.length)
+					return {
+						st: 'ok',
+						until: ok
+							.map((x) => x.p[1])
+							.sort()
+							.pop(),
+						s: ok[0].s
+					};
+				const fut = ls.filter((x) => x.p[0] > d);
+				if (fut.length) return { st: 'soon', from: fut.map((x) => x.p[0]).sort()[0], s: fut[0].s };
+				if (ls.length)
+					return {
+						st: 'exp',
+						until: ls
+							.map((x) => x.p[1])
+							.sort()
+							.pop(),
+						s: ls[0].s
+					};
+				return { st: 'none' };
+			};
+			const stateHtml = (x, nat) =>
+				({
+					ok: `<span class="badge ok">À jour</span><small>jusqu’au ${x.until && dfr(x.until)}</small>`,
+					soon: `<span class="badge warn">À venir</span><small>dès le ${x.from && dfr(x.from)}</small>`,
+					exp: `<span class="badge bad">Expirée</span><small>depuis le ${x.until && dfr(x.until)}</small>`,
+					none: `<span class="badge">Aucune</span>`
+				})[x.st].replace('Expirée', nat === 'l' ? 'Expirée' : 'Expirée');
+			const mailHtml = (k) =>
+				[
+					'<span class="badge warn">Sans adresse</span>',
+					'<span class="badge ok">Acceptés</span>',
+					'<span class="badge ok">Acceptés</span><small class="muted" style="display:block">adresse partagée</small>',
+					'<span class="badge warn">Adresse douteuse</span>',
+					'<span class="badge bad">Désinscrit</span>',
+					'<span class="badge bad">À vérifier</span>'
+				][k];
+			const catsOf = (p, d) => {
+				const m = standing(p[4], 'm', d),
+					out = [];
+				if (p[1] === 'o') out.push('<span class="cat o">École</span>');
+				if (m.st === 'ok')
+					out.push(
+						m.s[3] === 'a'
+							? '<span class="cat">Navigant à l’année</span>'
+							: '<span class="cat s">Navigant saisonnier</span>'
+					);
+				if (p[2] === 'b') out.push('<span class="cat b">Bienfaiteur·rice</span>');
+				if (!out.length)
+					out.push(
+						m.st === 'exp'
+							? '<span class="cat o">Ancien adhérent</span>'
+							: p[5].length
+								? '<span class="cat o">Client non adhérent</span>'
+								: '<span class="cat o">Client sans achat connu</span>'
+					);
+				return out.join('');
+			};
+			const rows = (d) =>
+				PEOPLE.map((p, i) => {
+					const m = standing(p[4], 'm', d),
+						l = standing(p[4], 'l', d);
+					return {
+						i,
+						p,
+						m,
+						l,
+						html: `<tr data-y="${[...new Set([...p[4].map((x) => x[0]), ...p[5]])].join(' ')}" data-nm="${p[5].filter((y) => !p[4].some((x) => x[0] === y && x[1] === 'm')).join(' ')}" data-m="${m.st}" data-l="${l.st}" data-c="${catsOf(p, d).replace(/<[^>]+>/g, ' ')}"><td><a href="${href('fiche', '&p=' + i)}"><b>${p[0]}</b></a></td><td data-l="Catégorie">${catsOf(p, d)}</td><td class="state" data-l="Cotisation">${stateHtml(m, 'm')}</td><td class="state" data-l="Licence">${stateHtml(l, 'l')}${l.s ? `<small>${l.s[2]}</small>` : ''}</td><td data-l="Courriels">${mailHtml(p[3])}</td></tr>`
+					};
+				});
+
+			const dateBar = `<form class="dates" onsubmit="return false"><label>Situation au <select id="au" aria-label="Situation au">
+    <option value="${TODAY}" ${au === TODAY ? 'selected' : ''}>aujourd’hui (24/12/2026)</option><option value="2027-01-02" ${au === '2027-01-02' ? 'selected' : ''}>2 janvier 2027</option><option value="2027-07-15" ${au === '2027-07-15' ? 'selected' : ''}>15 juillet 2027</option></select></label>
+    <span class="muted">L’état est calculé à cette date, d’après les titres et la règle de validité.</span></form>`;
+
+			const stat = (t, n, s = '') =>
+				`<div class="card stat"><span class="muted">${t}</span><b>${n}</b><span class="muted">${s}</span></div>`;
+			const liste = () => {
+				const rs = rows(au);
+				const n = (f) => rs.filter(f).length;
+				return `
+  <div class="stats">
+   ${stat(
+			'Cotisation à jour',
+			n((r) => r.m.st === 'ok'),
+			'sur ' + rs.length + ' personnes'
+		)}
+   ${stat(
+			'Navigants à l’année',
+			n((r) => r.m.st === 'ok' && r.m.s[3] === 'a')
+		)}
+   ${stat(
+			'Navigants saisonniers',
+			n((r) => r.m.st === 'ok' && r.m.s[3] === 's')
+		)}
+   ${stat(
+			'Bienfaiteurs·rices',
+			n((r) => r.p[2] === 'b')
+		)}
+   ${stat(
+			'Cotisation expirée',
+			n((r) => r.m.st === 'exp'),
+			'à relancer'
+		)}
+   ${stat(
+			'Licence expirée ou absente',
+			n((r) => r.m.st === 'ok' && r.l.st !== 'ok'),
+			'parmi les cotisations à jour'
+		)}
+   ${stat(
+			'Clients non adhérents',
+			n((r) => r.m.st !== 'ok' && r.p[5].length),
+			'ont acheté, sans cotisation'
+		)}
+  </div>
+  <div class="card"><div class="head" style="margin-bottom:.75rem">${dateBar}</div>
+   <form class="filters" onsubmit="return false">
+    <label class="field">Chercher<input type="search" id="q" placeholder="Nom"></label>
+    <label class="field">Année (titres ou achats)<select id="fy"><option value="">Toutes</option><option>2025</option><option>2026</option><option>2027</option></select></label>
+    <label class="field">Catégorie<select id="fc"><option value="">Toutes</option><option>Navigant à l’année</option><option>Navigant saisonnier</option><option>Bienfaiteur</option><option>École</option><option>Ancien adhérent</option><option>Client non adhérent</option></select></label>
+    <label class="field">Cotisation<select id="fm"><option value="">Toutes</option><option value="ok">À jour</option><option value="soon">À venir</option><option value="exp">Expirée</option><option value="none">Aucune</option></select></label>
+    <label class="field">Licence<select id="fl"><option value="">Toutes</option><option value="ok">À jour</option><option value="exp">Expirée</option><option value="none">Aucune</option></select></label>
+   </form>
+   <div style="overflow-x:auto;margin-top:.75rem"><table class="cards"><thead><tr><th>Nom</th><th>Catégorie</th><th>Cotisation</th><th>Licence</th><th>Courriels</th></tr></thead><tbody id="tb">${rs.map((r) => r.html).join('')}</tbody></table></div>
+   <p class="muted" style="margin-bottom:0">Extrait de ${rs.length} sur plus de mille personnes. <b>Yanis</b> a été créé à la main : il compte comme les autres. Un clic sur une ligne ouvre la fiche. <b>Données fictives.</b></p></div>
+  <p class="note"><b>Essayez</b> « 2 janvier 2027 » : les cartes 2026 sont expirées, la carte 2027 de Maé (achetée en décembre) devient « à jour » ; « 15 juillet 2027 » montre un adhérent saisonnier sans renouvellement. Choisissez l’année <b>2025</b> et la catégorie <b>Client non adhérent</b> pour la liste « non adhérents 2025 ». Rien n’est stocké : seul le calcul change.</p>`;
+			};
+
+			const fiche = () => {
+				const p = PEOPLE[+params.get('p') || 0],
+					m = standing(p[4], 'm', au),
+					l = standing(p[4], 'l', au);
+				return `
+  <div class="cols"><section class="card"><h2>${p[0]}</h2>
+   <p>${catsOf(p, au)} ${p[2] === 'b' ? '<span class="muted">(marque posée à la main)</span>' : ''}</p>
+   <div class="stats" style="margin-bottom:1rem">
+    <div class="card stat"><span class="muted">Cotisation</span><span class="state">${stateHtml(m, 'm')}</span></div>
+    <div class="card stat"><span class="muted">Licence</span><span class="state">${stateHtml(l, 'l')}</span></div></div>
+   <h3 style="font-size:1rem">Titres achetés</h3>
+   ${
+			p[4].length
+				? `<div style="overflow-x:auto"><table><thead><tr><th>Année</th><th>Titre</th><th>Nature</th><th>Valable</th></tr></thead><tbody>${p[4]
+						.map((s) => {
+							const pr = period(s[0], RULE[s[1]]);
+							return `<tr><td>${s[0]}</td><td>${s[2]}</td><td>${s[1] === 'm' ? 'Cotisation' : 'Licence'}</td><td>du ${dfr(pr[0])} au ${dfr(pr[1])}</td></tr>`;
+						})
+						.join('')}</tbody></table></div>`
+				: '<p class="muted">Aucun titre. ' +
+					(p[5].length ? 'Achats en ' + p[5].join(', ') + ' (commandes OuiRésa).' : '') +
+					'</p>'
+		}
+   <p class="muted">La période vient de la règle de validité (<a href="${href('regles')}">Administration > Adhésions</a>), pas du fichier OuiRésa.</p></section>
+   <aside class="card" style="align-self:start"><h2>Coordonnées</h2>
+    <p style="margin:0">${p[3] ? 'prenom.nom@exemple.test' : '<span class="badge warn">Adresse e-mail manquante</span>'}<br>06 00 00 00 00<br>1 rue Exemple, 29000 Exemple-sur-mer</p>
+    <p class="muted">Né·e le ••/••/•••• <br>${p[6] === 'manuel' ? 'Créé à la main le 12 déc. 2026' : 'Importé d’OuiRésa le 20 déc. 2026'}<br>Courriels : ${mailHtml(p[3])}</p>
+    ${p[3] === 2 ? '<p class="muted" style="font-size:.9rem">Adresse partagée avec 2 autres personnes de la famille. Un seul message leur est envoyé ; une désinscription les écarte toutes.</p>' : ''}${p[3] === 4 ? '<p class="muted" style="font-size:.9rem">Désinscrit·e le 3 oct. 2026 par le lien. <b>Aucun import ne change cet état.</b></p>' : ''}${p[3] === 5 ? '<p class="muted" style="font-size:.9rem">Adresse mise de côté à la main le 20 déc. : <b>plus aucun message</b> tant qu’elle n’est pas déclarée bonne.</p>' : ''}${p[3] === 3 ? '<p class="muted" style="font-size:.9rem">Adresse portée par 4 noms de famille différents : écartée des envois tant qu’elle n’est pas corrigée.</p>' : ''}
+    ${lvl !== 'r' && lvl !== 'n' ? `<p style="display:flex;flex-direction:column;gap:.5rem;margin:0">${btn('Modifier la fiche', '#')}${btn(p[2] === 'b' ? 'Retirer la marque bienfaiteur·rice' : 'Marquer bienfaiteur·rice', '#')}${btn('Enregistrer un titre à la main', '#')}${p[3] === 3 || p[3] === 5 ? btn('Marquer l’adresse bonne', '#') : p[3] === 1 || p[3] === 2 ? btn('Marquer l’adresse à vérifier', '#') : ''}</p>` : ''}</aside></div>`;
+			};
+
+			const importer = `<div class="card"><h2>Importer depuis OuiRésa</h2>
+  <ol class="muted" style="margin-top:0"><li>Dans OuiRésa, <b>Clients > Liste des clients</b> : exportez le fichier.</li><li><b>Clients > Cotisations > Licences achetées</b> : exportez le fichier.</li><li>Déposez-les ici sans les ouvrir ni les enregistrer de nouveau (encodage d’origine).</li></ol>
+  <form onsubmit="return false" style="display:flex;flex-direction:column;gap:1rem;max-width:36rem">
+   <label class="field">Liste des clients (CSV)<input type="file" accept=".csv"><small>Colonnes lues : Type, Nom, Prénom, Date de naissance, Email, Mobile, adresse…</small></label>
+   <label class="field">Licences et cotisations achetées (CSV)<input type="file" accept=".csv"><small>Colonnes lues : Nom, Date naissance, Année, Type, Titre, Numéro, Montant, Payeur…</small></label>
+   <p class="muted" style="margin:0">Rien n’est écrit à cette étape : vous verrez d’abord un contrôle.</p>
+   <div style="display:flex;gap:.5rem">${btn('Contrôler les fichiers', href('controle'), 'primary')}${btn('Annuler', href(''))}</div></form>
+  <p class="muted">Dernier import : 20 décembre 2026 (il y a 4 jours), 1 357 clients et 1 179 titres.</p></div>`;
+
+			const controle = `
+  <div class="note"><b>Contrôle terminé, rien n’est encore enregistré.</b> Résultat sur les fichiers déposés (données fictives).</div>
+  <div class="stats">${stat('Personnes nouvelles', 31)}${stat('Mises à jour', 112)}${stat('Inchangées', 1214)}${stat('Titres nouveaux', 46)}</div>
+  <section class="card"><h2>À classer <span class="badge bad">1</span></h2>
+   <p class="muted" style="margin-top:0">Un titre inconnu n’est jamais ignoré : rangez-le pour continuer.</p>
+   <table><thead><tr><th>Type</th><th>Titre</th><th class="r">Lignes</th><th>Nature et catégorie</th></tr></thead><tbody>
+   <tr><td>Cotisation club</td><td>Carte bienfaiteur 2027</td><td class="r">2</td><td><select class="sel" aria-label="Classement"><option>Choisir…</option><option>Cotisation · Bienfaiteur·rice</option><option>Cotisation · Navigant à l’année</option><option>Cotisation · Navigant saisonnier</option><option>Licence</option><option>Autre (ignorer)</option></select></td></tr></tbody></table></section>
+  <section class="card"><h2>À vérifier <span class="badge warn">9</span></h2><div style="overflow-x:auto"><table><thead><tr><th>Personne</th><th>Problème</th></tr></thead><tbody>
+   <tr><td>Sacha Exemple</td><td>Adresse e-mail partagée avec 2 autres personnes (fratrie probable) : gardée, signalée</td></tr>
+   <tr><td>Lou Exemple</td><td>Adresse de remplissage (<code>test@…</code>) : ignorée</td></tr>
+   <tr><td>Titre de « Noa Exemple »</td><td>Aucun client de même nom et date de naissance : relié par l’adresse e-mail</td></tr>
+   <tr><td>Maé Exemple</td><td>Deux clients de même nom et même date de naissance : à fusionner à la main</td></tr>
+   <tr><td>Hugo Exemple</td><td>Adresse portée par 4 noms de famille différents : traitée comme douteuse, exclue des envois</td></tr>
+   <tr><td>Lou Exemple</td><td>Adresse modifiée dans OuiRésa : la <b>désinscription est conservée</b> sur la nouvelle adresse</td></tr>
+   <tr><td colspan="2" class="muted">… 3 autres</td></tr></tbody></table></div></section>
+  <section class="card"><h2>Ce que cela donne</h2><p class="muted" style="margin:0">Navigants à l’année 78 · navigants saisonniers 551 · bienfaiteurs·rices 0 (voir la question) · structures 22 · titres de licence 550. (Chiffres fictifs.)</p></section>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap">${btn('Appliquer l’import', href('') + '&fait=1', 'primary big')}${btn('Annuler', href(''))}</div>
+  <p class="note">Un second import du même fichier est refusé. Ce que vous avez corrigé à la main sur une fiche n’est jamais écrasé.</p>`;
+
+			const regles = `
+  <div class="card"><h2>Validité de la cotisation et de la licence</h2>
+   <p class="muted" style="margin-top:0">Une personne est « à jour » à une date si un de ses titres est valable ce jour-là. La période se calcule à partir de l’<b>année du titre</b> (colonne « Année » d’OuiRésa).</p>
+   <form onsubmit="return false" id="vf" style="display:grid;gap:1.25rem;grid-template-columns:repeat(auto-fit,minmax(22rem,1fr))">
+   ${['m', 'l']
+			.map(
+				(
+					k
+				) => `<fieldset class="card" style="display:flex;flex-direction:column;gap:.75rem"><legend><b>${k === 'm' ? 'Cotisation' : 'Licence'}</b></legend>
+    <div class="dates">La période commence le <input class="num" type="text" inputmode="numeric" size="2" value="1" data-k="${k}" data-f="sd" aria-label="Jour de début"> <select class="sel" data-k="${k}" data-f="sm" aria-label="Mois de début">${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'].map((n, i) => `<option value="${i + 1}" ${i === 0 ? 'selected' : ''}>${n}</option>`).join('')}</select> de l’année du titre</div>
+    <div class="dates">Elle se termine le <input class="num" type="text" inputmode="numeric" size="2" value="31" data-k="${k}" data-f="ed" aria-label="Jour de fin"> <select class="sel" data-k="${k}" data-f="em" aria-label="Mois de fin">${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'].map((n, i) => `<option value="${i + 1}" ${i === 11 ? 'selected' : ''}>${n}</option>`).join('')}</select> de <select class="sel" data-k="${k}" data-f="next" aria-label="Année de fin"><option value="0">l’année du titre</option><option value="1">l’année suivante</option></select></div>
+    <p class="sentence" id="s-${k}" aria-live="polite"></p></fieldset>`
+			)
+			.join('')}
+   </form>
+   <label class="field" style="max-width:20rem;margin-top:1rem">Délai de grâce après la fin (jours)<input type="text" inputmode="numeric" value="0" class="num"><small>0 : « expiré » dès le lendemain. Utile si l’on renouvelle souvent la semaine suivante.</small></label>
+   <div style="display:flex;gap:.5rem;margin-top:1rem">${btn('Enregistrer', href(''), 'primary')}${btn('Annuler', href(''))}</div></div>
+  <section class="card"><h2>Titres reconnus</h2><p class="muted" style="margin-top:0">Comment un titre d’OuiRésa devient une nature et une catégorie. Un titre qui n’est pas dans cette liste est présenté « à classer » à l’import.</p>
+   <div style="overflow-x:auto"><table><thead><tr><th>Type contient</th><th>Titre contient</th><th>Nature</th><th>Catégorie</th><th></th></tr></thead><tbody>
+   <tr><td>Cotisation club</td><td>annuelle</td><td>Cotisation</td><td><span class="cat">Navigant à l’année</span></td><td class="r">${btn('Modifier', '#')}</td></tr>
+   <tr><td>Cotisation club</td><td>estival</td><td>Cotisation</td><td><span class="cat s">Navigant saisonnier</span></td><td class="r">${btn('Modifier', '#')}</td></tr>
+   <tr><td>Passeport Voile</td><td>—</td><td>Licence</td><td>—</td><td class="r">${btn('Modifier', '#')}</td></tr>
+   <tr><td>Licence Club FFVoile</td><td>—</td><td>Licence</td><td>—</td><td class="r">${btn('Modifier', '#')}</td></tr></tbody></table></div>
+   <p style="margin-bottom:0">${btn('Ajouter une règle', '#')}</p></section>
+  <p class="note">Cette page se trouve dans Administration > Adhésions. Pour ce centre nautique : du 1er janvier au 31 décembre de l’année du titre, pour la cotisation et la licence. Pour une saison de septembre à août : début le 1er septembre, fin le 31 août de l’année suivante.</p>`;
+
+			const titles = {
+				'': 'Adhérents',
+				fiche: 'Fiche',
+				import: 'Importer depuis OuiRésa',
+				controle: 'Contrôle de l’import',
+				regles: 'Validité et titres reconnus'
+			};
+			const views = {
+				'': liste,
+				fiche,
+				import: () => importer,
+				controle: () => controle,
+				regles: () => regles
+			};
+			const done = params.get('fait')
+				? `<div class="note" role="status"><b>Import appliqué.</b> 31 personnes et 46 titres ajoutés, 112 fiches mises à jour.</div>`
+				: '';
+			const blocked = `<div class="card"><h2>Cette application n’est pas dans vos accès</h2></div>`;
+			const deep = vue !== '';
+			const actions =
+				!deep && lvl === 'w'
+					? btn(ic('plus') + ' Importer depuis OuiRésa', href('import'), 'primary') +
+						btn('Ajouter un adhérent', '#') +
+						btn('Exporter (CSV)', '#')
+					: '';
+			document.getElementById('root').innerHTML =
+				mockBar() +
+				topbar('adhesions', false, 0) +
+				`<main>
+  <nav class="crumb" aria-label="Fil d’Ariane"><a href="${keep('index.html')}">Accueil</a> › ${deep ? `<a href="${href('')}">Adhésions › Adhérents</a> › ${titles[vue]}` : 'Adhésions › Adhérents'}</nav>
+  ${done}
+  <div class="head"><h1>${deep ? titles[vue] : 'Adhésions'}</h1><span class="spacer"></span>${actions}${lvl === 'r' ? '<span class="badge">Lecture seule</span>' : ''}${lvl === 'c' ? '<span class="badge">Saisie limitée</span>' : ''}</div>
+  ${lvl === 'n' ? blocked : (views[vue] || liste)()}
+</main>`;
+
+			/* Interactions */
+			const sel = document.getElementById('au');
+			if (sel)
+				sel.onchange = () => {
+					const u = new URL(location.href);
+					u.searchParams.set('au', sel.value);
+					location.href = u;
+				};
+			const tb = document.getElementById('tb');
+			if (tb) {
+				const f = () => {
+					const q = document.getElementById('q').value.toLowerCase(),
+						c = document.getElementById('fc').value,
+						m = document.getElementById('fm').value,
+						l = document.getElementById('fl').value,
+						y = document.getElementById('fy').value;
+					tb.querySelectorAll('tr').forEach((r) => {
+						r.hidden = !(
+							r.textContent.toLowerCase().includes(q) &&
+							(!c || r.dataset.c.includes(c)) &&
+							(!m || r.dataset.m === m) &&
+							(!l || r.dataset.l === l) &&
+							(!y ||
+								(c === 'Client non adhérent' ? r.dataset.nm.includes(y) : r.dataset.y.includes(y)))
+						);
+					});
+				};
+				document.querySelector('.filters').addEventListener('input', f);
+			}
+			const vf = document.getElementById('vf');
+			if (vf) {
+				const MN = [
+					'janvier',
+					'février',
+					'mars',
+					'avril',
+					'mai',
+					'juin',
+					'juillet',
+					'août',
+					'septembre',
+					'octobre',
+					'novembre',
+					'décembre'
+				];
+				const draw = () => {
+					['m', 'l'].forEach((k) => {
+						const v = (f) => vf.querySelector(`[data-k=${k}][data-f=${f}]`).value;
+						const nxt = +v('next');
+						document.getElementById('s-' + k).textContent =
+							`Un titre de l’année 2026 est valable du ${v('sd')} ${MN[v('sm') - 1]} 2026 au ${v('ed')} ${MN[v('em') - 1]} ${2026 + nxt}.`;
+					});
+				};
+				vf.addEventListener('input', draw);
+				draw();
+			}
+		</script>
+	</body>
+</html>

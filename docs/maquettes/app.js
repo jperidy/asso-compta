@@ -34,6 +34,7 @@ const P = {
 		'M12 17h.01'
 	],
 	home: ['M4 11l8-7 8 7', 'M6 10v10h12V10'],
+	mail: ['M3 6h18v12H3z', 'M3 7l9 6 9-6'],
 	plus: ['M12 5v14', 'M5 12h14'],
 	down: ['M6 9l6 6 6-6'],
 	logout: ['M10 4H5v16h5', 'M15 8l4 4-4 4', 'M19 12H9']
@@ -87,7 +88,8 @@ const APPS = [
 		c: '#a21caf',
 		s: '#fae8ff',
 		d: 'Adhérents, cotisations, reçus fiscaux',
-		file: 'application.html?app=adhesions',
+		file: 'adherents.html',
+		tabHref: (i) => (i === 0 ? 'adherents.html' : 'application.html?app=adhesions&tab=' + i),
 		tabs: ['Adhérents', 'Cotisations', 'Reçus fiscaux']
 	},
 	{
@@ -169,6 +171,18 @@ const APPS = [
 		tabs: ['Contacts', 'Conventions']
 	},
 	{
+		id: 'communication',
+		name: 'Communication',
+		icon: 'mail',
+		c: '#03797e',
+		s: '#ccf3f4',
+		d: 'Écrire aux adhérents, choisir le public, suivre les envois',
+		file: 'communication.html',
+		tabHref: (i) => 'communication.html?tab=' + i,
+		tabs: ['Envois', 'Audiences', 'Adresses'],
+		cTabs: 1
+	},
+	{
 		id: 'admin',
 		name: 'Administration',
 		icon: 'sliders',
@@ -200,6 +214,7 @@ const PROFILES = {
 			materiel: 'w',
 			equipe: 'w',
 			partenaires: 'w',
+			communication: 'w',
 			admin: 'w'
 		}
 	},
@@ -217,6 +232,7 @@ const PROFILES = {
 			materiel: 'w',
 			equipe: 'w',
 			partenaires: 'w',
+			communication: 'w',
 			admin: 'n'
 		}
 	},
@@ -234,6 +250,7 @@ const PROFILES = {
 			materiel: 'r',
 			equipe: 'r',
 			partenaires: 'w',
+			communication: 'r',
 			admin: 'n'
 		}
 	},
@@ -251,6 +268,7 @@ const PROFILES = {
 			materiel: 'w',
 			equipe: 'w',
 			partenaires: 'r',
+			communication: 'c',
 			admin: 'n'
 		}
 	},
@@ -268,6 +286,7 @@ const PROFILES = {
 			materiel: 'r',
 			equipe: 'c',
 			partenaires: 'c',
+			communication: 'c',
 			admin: 'n'
 		}
 	},
@@ -285,6 +304,7 @@ const PROFILES = {
 			materiel: 'c',
 			equipe: 'c',
 			partenaires: 'n',
+			communication: 'n',
 			admin: 'n'
 		}
 	},
@@ -302,6 +322,7 @@ const PROFILES = {
 			materiel: 'n',
 			equipe: 'n',
 			partenaires: 'n',
+			communication: 'n',
 			admin: 'n'
 		}
 	},
@@ -319,6 +340,7 @@ const PROFILES = {
 			materiel: 'r',
 			equipe: 'n',
 			partenaires: 'r',
+			communication: 'r',
 			admin: 'n'
 		}
 	}
@@ -448,7 +470,7 @@ function mockBar(extra = '') {
 		)
 		.join('');
 	return `<div class="mock"><b>Maquette</b><label>Voir comme : <select onchange="const u=new URL(location.href);u.searchParams.set('as',this.value);location.href=u">${opts}</select></label>
-  <a href="index.html">Accueil</a><a href="${keep('application.html?app=depenses')}">Application</a><a href="${keep('application.html?app=depenses&switcher=1')}">Sélecteur ouvert</a><a href="${keep('application.html?app=banque&tab=3&as=directeur')}">Trésorerie : espèces</a><a href="application.html?app=caisse&as=accueil">Caisse : accueil</a><a href="application.html?app=budget&as=chef">Budget : responsable</a><a href="application.html?app=materiel&as=salarie">Matériel : salariée</a><a href="application.html?app=depenses&as=tresorier&search=voile">Recherche</a><a href="application.html?app=depenses&as=tresorier&year=2025">Exercice passé</a><a href="acces.html">Accès</a><a href="mobile.html">Téléphone</a>${extra}</div>`;
+  <a href="index.html">Accueil</a><a href="${keep('application.html?app=depenses')}">Application</a><a href="${keep('application.html?app=depenses&switcher=1')}">Sélecteur ouvert</a><a href="${keep('application.html?app=banque&tab=3&as=directeur')}">Trésorerie : espèces</a><a href="application.html?app=caisse&as=accueil">Caisse : accueil</a><a href="application.html?app=budget&as=chef">Budget : responsable</a><a href="application.html?app=materiel&as=salarie">Matériel : salariée</a><a href="application.html?app=depenses&as=tresorier&search=voile">Recherche</a><a href="application.html?app=depenses&as=tresorier&year=2025">Exercice passé</a><a href="adherents.html?as=directeur">Adhérents</a><a href="communication.html?as=directeur">Communication</a><a href="courriel.html">Message reçu</a><a href="acces.html">Accès</a><a href="mobile.html">Téléphone</a>${extra}</div>`;
 }
 
 const YEAR_APPS = ['depenses', 'ventes', 'adhesions', 'banque', 'budget', 'compta'];
@@ -492,7 +514,7 @@ function topbar(current, openSwitcher, tab) {
 					.slice(0, levelOf(who(), cur.id) === 'c' ? cur.cTabs || cur.tabs.length : undefined)
 					.map(
 						(t, i) =>
-							`<a href="${keep('application.html?app=' + cur.id + '&tab=' + i, true)}" ${i === (tab ?? (+params.get('tab') || 0)) ? 'aria-current="page"' : ''}>${t}</a>`
+							`<a href="${keep(cur.tabHref ? cur.tabHref(i) : 'application.html?app=' + cur.id + '&tab=' + i, true)}" ${i === (tab ?? (+params.get('tab') || 0)) ? 'aria-current="page"' : ''}>${t}</a>`
 					)
 					.join('')}</nav>`
 			: ''

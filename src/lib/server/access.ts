@@ -32,6 +32,7 @@ const formPages = [
 	/^\/exports\/validation$/,
 	/^\/emprunts\/(nouveau|\d+\/(modifier|supprimer|echeances|deblocages))$/,
 	/^\/contacts\/\d+\/modifier$/,
+	/^\/adherents\/(nouveau|regles|\d+\/(modifier|titre|foyer))$/,
 	/^\/budget\/(investissements|financeurs|hypotheses)\/(nouveau|\d+)$/,
 	/^\/budget\/hypotheses\/calculs\/nouveau$/,
 	/^\/budget\/versions\/valider$/,
@@ -58,7 +59,9 @@ const limitedWrites: LimitedRule[] = [
 	{ path: /^\/inventaire\/signalements$/ },
 	{ path: /^\/inventaire\/\d+\/journal\/\d+\/faite$/ },
 	{ path: /^\/operations\/cotisations\/nouvelle$/ },
-	{ path: /^\/contacts\/(nouveau|\d+\/modifier)$/ }
+	{ path: /^\/contacts\/(nouveau|\d+\/modifier)$/ },
+	{ path: /^\/adherents\/(nouveau|\d+\/(modifier|titre|foyer))$/ },
+	{ path: /^\/adherents\/\d+$/, actions: ['benefactor', 'leave'] }
 ];
 
 /** The action of a form post: `?/name` in the address, `default` otherwise */
@@ -83,6 +86,7 @@ export function requiredAccess(path: string, method: string): Access {
 	if (/^\/(temps|mes-heures)(\/|$)/.test(path)) return 'read';
 	// Taking sales over writes the books in bulk
 	if (path === '/ventes/import') return 'admin';
+	if (path === '/adherents/importer') return 'admin';
 	if (path === '/inventaire/import') return 'admin';
 	if (path === '/budget/historique/importer') return 'admin';
 	if (formPages.some((page) => page.test(path))) return 'write';

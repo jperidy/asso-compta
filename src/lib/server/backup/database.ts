@@ -76,14 +76,28 @@ export const models = [
 	'pastAmount',
 	'activityAccount',
 	'activityBudget',
-	'landingAdjustment'
+	'landingAdjustment',
+	'household',
+	'person',
+	'subscription',
+	'personOrder',
+	'titleRule',
+	'mailAddress',
+	'mailGroup',
+	'mailGroupMember',
+	'mailAudience',
+	'mailCampaign',
+	'mailRecipient',
+	'mailTestAddress',
+	'mailTestSend'
 ] as const;
 
 // Rows may reference an earlier row of their own table
 const selfReferencing: Partial<Record<(typeof models)[number], string>> = {
 	salesDocument: 'sourceId',
 	journalEntry: 'reversesId',
-	assembly: 'parentId'
+	assembly: 'parentId',
+	person: 'payerId'
 };
 
 interface Table {

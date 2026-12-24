@@ -14,7 +14,10 @@ const long = {
 		bankDetails: 'VarChar(1000)',
 		quoteConditions: 'VarChar(2000)',
 		smtpPassword: 'VarChar(1000)',
-		cashWords: 'VarChar(1000)'
+		cashWords: 'VarChar(1000)',
+		mailSignature: 'VarChar(1000)',
+		mailFooter: 'VarChar(1000)',
+		mailFillerWords: 'VarChar(1000)'
 	},
 	User: { passwordHash: 'VarChar(500)', permissions: 'VarChar(500)', access: 'VarChar(500)' },
 	Category: { explanation: 'VarChar(2000)', keywords: 'VarChar(2000)' },
@@ -54,7 +57,32 @@ const long = {
 	PushConfig: { privateKey: 'VarChar(1000)' },
 	PushSubscription: { endpoint: 'VarChar(500)' },
 	LandingAdjustment: { note: 'VarChar(1000)' },
-	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' }
+	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' },
+	Person: {
+		address: 'VarChar(500)',
+		note: 'VarChar(2000)',
+		matchKey: 'VarChar(255)',
+		organisationName: 'VarChar(500)'
+	},
+	Subscription: { sourceTitle: 'VarChar(500)', dedupeKey: 'VarChar(500)' },
+	PersonOrder: { productName: 'VarChar(500)' },
+	MailAddress: {
+		statusReason: 'VarChar(500)',
+		qualityReason: 'VarChar(500)',
+		heldReason: 'VarChar(500)',
+		heldNote: 'VarChar(1000)'
+	},
+	MailCampaign: {
+		subject: 'VarChar(500)',
+		preview: 'VarChar(500)',
+		body: 'MediumText',
+		renderedHtml: 'MediumText',
+		renderedText: 'MediumText',
+		audienceIds: 'VarChar(1000)'
+	},
+	MailAudience: { criteria: 'VarChar(4000)' },
+	MailRecipient: { people: 'VarChar(2000)', reason: 'VarChar(500)' },
+	MailTestSend: { error: 'VarChar(500)' }
 };
 
 export function mysqlSchema(source) {
