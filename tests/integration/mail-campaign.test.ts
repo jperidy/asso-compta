@@ -1,0 +1,391 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { db } from '#lib/server/db';
+import { memoryMail } from '#lib/server/services/mail';
+import {
+	confirmAddress,
+	holdAddress,
+	inheritUnsubscription,
+	resubscribeByStaff,
+	unsubscribeByKey,
+	unsubscribeByStaff
+} from '#lib/server/services/mail-address';
+import { listAudiences, saveAudience, syncPredefined } from '#lib/server/services/mail-audience';
+import {
+	addRecipient,
+	cancelSending,
+	createCampaign,
+	getCampaign,
+	listRecipients,
+	markAddressesReviewed,
+	pauseSending,
+	processQueue,
+	recalculate,
+	recipientCounts,
+	removeRecipients,
+	resumeSending,
+	restoreRecipients,
+	saveMessage,
+	sendTest,
+	sendingStats,
+	setAudiences,
+	startSending,
+	testStatus,
+	blockers
+} from '#lib/server/services/mail-campaign';
+import { applyImport, savePerson, type PersonInput } from '#lib/server/services/members';
+import { clientsCsv, ordersCsv, titlesCsv } from '../fixtures/members';
+import { freshDatabase } from './setup';
+
+let context: Awaited<ReturnType<typeof freshDatabase>>;
+let userId: number;
+
+beforeAll(async () => {
+	process.env.MAIL_SINK = 'memory';
+	context = await freshDatabase();
+	await applyImport(
+		{ clients: clientsCsv, titles: titlesCsv, orders: ordersCsv },
+		{ 'Soutien|Don de soutien': { nature: 'OTHER', category: null } },
+		['x']
+	);
+	await db().organization.update({
+		where: { id: 1 },
+		data: { mailDelayMs: 0, mailBreakerPercent: 5 }
+	});
+	userId = (await db().user.findFirstOrThrow()).id;
+});
+afterAll(async () => {
+	delete process.env.MAIL_SINK;
+	await context.dispose();
+});
+beforeEach(() => {
+	memoryMail.sent.length = 0;
+	memoryMail.reject = () => null;
+});
+
+const audienceByName = async (name: string) =>
+	(await db().mailAudience.findFirstOrThrow({ where: { name } })).id;
+let campaignId: number;
+
+describe('audiences', () => {
+	it('offers one audience per year, with the number of addresses', async () => {
+		const list = await listAudiences();
+		const names = list.map((a) => a.name);
+		expect(names).toContain('Non adhérents 2025');
+		expect(names).toContain('Adhérents navigants à l’année 2026');
+		const annual = list.find((a) => a.name === 'Adhérents navigants à l’année 2026')!;
+		// Alice and Bob share one address
+		expect(annual.count).toBe(1);
+		expect(list.find((a) => a.name === 'Adhérents navigants saisonniers 2026')!.count).toBe(2);
+	});
+	it('saves an audience of its own and refuses to edit a predefined one', async () => {
+		await saveAudience('Licence expirée', {
+			years: [],
+			categories: ['ANNUAL'],
+			membership: [],
+			licence: ['EXPIRED'],
+			membershipTaken: null,
+			licenceTaken: null,
+			groups: [],
+			users: '',
+			bought: ''
+		});
+		const predefined = await audienceByName('Non adhérents 2026');
+		await expect(
+			saveAudience(
+				'Autre',
+				{
+					years: [],
+					categories: [],
+					membership: [],
+					licence: [],
+					membershipTaken: null,
+					licenceTaken: null,
+					groups: [],
+					users: '',
+					bought: ''
+				},
+				predefined
+			)
+		).rejects.toThrow(/prédéfinie/);
+	});
+});
+
+describe('the public of a message', () => {
+	it('groups people by address and sets the doubtful ones aside', async () => {
+		campaignId = (await createCampaign(userId)).id;
+		await setAudiences(campaignId, [
+			await audienceByName('Adhérents navigants à l’année 2026'),
+			await audienceByName('Adhérents navigants saisonniers 2026')
+		]);
+		const rows = await listRecipients(campaignId);
+		expect(rows.map((r) => r.address.email).sort()).toEqual([
+			'famille@exemple.test',
+			'test@exemple.test',
+			'zoe@exemple.test'
+		]);
+		const family = rows.find((r) => r.address.email === 'famille@exemple.test')!;
+		expect(family.peopleList.map((p) => p.firstName).sort()).toEqual(['Alice', 'Bob']);
+		expect(rows.find((r) => r.address.email === 'test@exemple.test')!.state).toBe('SKIPPED');
+		expect((await recipientCounts(campaignId)).kept).toBe(2);
+	});
+	it('removes and adds for this message only, never touching the audience', async () => {
+		const before = (await listAudiences()).map((a) => a.count);
+		const zoe = (await listRecipients(campaignId)).find(
+			(r) => r.address.email === 'zoe@exemple.test'
+		)!;
+		await removeRecipients(campaignId, [zoe.id]);
+		expect((await recipientCounts(campaignId)).kept).toBe(1);
+		await addRecipient(campaignId, { email: 'invite@exemple.test', name: 'Invité Exemple' });
+		expect((await listRecipients(campaignId, 'added')).map((r) => r.address.email)).toEqual([
+			'invite@exemple.test'
+		]);
+		await recalculate(campaignId);
+		expect((await listRecipients(campaignId, 'removed')).map((r) => r.address.email)).toEqual([
+			'zoe@exemple.test'
+		]);
+		expect(await listRecipients(campaignId, 'added')).toHaveLength(1);
+		expect((await listAudiences()).map((a) => a.count)).toEqual(before);
+		await restoreRecipients(campaignId, [zoe.id]);
+		expect((await recipientCounts(campaignId)).kept).toBe(3);
+	});
+	it('refuses an address typed by hand that is wrong or unsubscribed', async () => {
+		await expect(addRecipient(campaignId, { email: 'pas une adresse' })).rejects.toThrow();
+		const row = await db().mailAddress.findUniqueOrThrow({
+			where: { email: 'invite@exemple.test' }
+		});
+		await unsubscribeByKey(row.key);
+		await expect(addRecipient(campaignId, { email: 'invite@exemple.test' })).rejects.toThrow(
+			/désinscrit/
+		);
+		await resubscribeByStaff(row.id, 'Demandé par téléphone');
+	});
+	it('puts an address aside by hand until it is declared good, and it wins over a prepared message', async () => {
+		const held = await holdAddress('zoe@exemple.test', 'Faute de frappe probable', 'à confirmer');
+		expect((await listRecipients(campaignId, 'held')).map((r) => r.address.email)).toContain(
+			'zoe@exemple.test'
+		);
+		await recalculate(campaignId);
+		expect((await recipientCounts(campaignId)).kept).toBe(2);
+		await confirmAddress(held);
+		await recalculate(campaignId);
+		expect((await recipientCounts(campaignId)).kept).toBe(3);
+	});
+});
+
+describe('the test and the checks before sending', () => {
+	it('refuses to send until addresses are checked and a test has been sent', async () => {
+		await saveMessage(campaignId, {
+			subject: 'Ouverture de la saison',
+			preview: 'Les inscriptions',
+			body: '## Bonjour\n\nLes stages ouvrent.',
+			signer: 'Robin'
+		});
+		const campaign = await getCampaign(campaignId);
+		const { stops } = await blockers(campaign);
+		expect(stops.join('\n')).toMatch(/vérifiées/);
+		expect(stops.join('\n')).toMatch(/Aucun test/);
+		await expect(startSending(campaignId)).rejects.toThrow();
+	});
+	it('sends a test to any address, even an unsubscribed one, without changing a state', async () => {
+		const jean = await db().mailAddress.create({
+			data: { email: 'moi@exemple.test', key: 'a'.repeat(32), status: 'UNSUBSCRIBED' }
+		});
+		const results = await sendTest(campaignId, userId, ['moi@exemple.test', 'autre@exemple.test']);
+		expect(results.map((r) => r.ok)).toEqual([true, true]);
+		const mail = memoryMail.sent[0]!;
+		expect(mail.subject).toBe('[TEST] Ouverture de la saison');
+		expect(mail.html).toContain('ne désinscrit personne');
+		expect((await db().mailAddress.findUniqueOrThrow({ where: { id: jean.id } })).status).toBe(
+			'UNSUBSCRIBED'
+		);
+		expect(await db().mailRecipient.count({ where: { state: 'SENT' } })).toBe(0);
+		expect((await testStatus(await getCampaign(campaignId))).state).toBe('fresh');
+	});
+	it('asks for a new test when the message changed, and refuses more than five addresses', async () => {
+		await saveMessage(campaignId, {
+			subject: 'Ouverture de la saison 2027',
+			preview: '',
+			body: 'Texte',
+			signer: ''
+		});
+		expect((await testStatus(await getCampaign(campaignId))).state).toBe('stale');
+		await expect(
+			sendTest(campaignId, userId, [
+				'a@exemple.test',
+				'b@exemple.test',
+				'c@exemple.test',
+				'd@exemple.test',
+				'e@exemple.test',
+				'f@exemple.test'
+			])
+		).rejects.toThrow(/Au plus 5/);
+		await sendTest(campaignId, userId, ['moi@exemple.test']);
+		expect((await testStatus(await getCampaign(campaignId))).state).toBe('fresh');
+	});
+});
+
+describe('sending', () => {
+	it('writes one message per address with the unsubscription link and headers', async () => {
+		await markAddressesReviewed(campaignId);
+		memoryMail.sent.length = 0;
+		await startSending(campaignId);
+		const summary = await processQueue({ seconds: 20 });
+		expect(summary.sent).toBe(3);
+		expect(memoryMail.sent.map((m) => m.to).sort()).toEqual([
+			'famille@exemple.test',
+			'invite@exemple.test',
+			'zoe@exemple.test'
+		]);
+		const family = memoryMail.sent.find((m) => m.to === 'famille@exemple.test')!;
+		expect(family.html).toContain('Bonjour Alice et Bob,');
+		const key = (
+			await db().mailAddress.findUniqueOrThrow({ where: { email: 'famille@exemple.test' } })
+		).key;
+		expect(family.headers!['List-Unsubscribe']).toBe(
+			`<http://localhost:3000/desinscription/${key}>`
+		);
+		expect(family.headers!['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+		expect((await getCampaign(campaignId)).state).toBe('SENT');
+		expect((await sendingStats(campaignId)).sent).toBe(3);
+	});
+	it('does not send twice', async () => {
+		memoryMail.sent.length = 0;
+		await processQueue({ seconds: 5 });
+		expect(memoryMail.sent).toEqual([]);
+	});
+	it('obeys an unsubscription made while the message is leaving', async () => {
+		const id = (await createCampaign(userId)).id;
+		await saveMessage(id, { subject: 'Rappel', preview: '', body: 'Texte', signer: '' });
+		await addRecipient(id, { email: 'un@exemple.test' });
+		await addRecipient(id, { email: 'deux@exemple.test' });
+		await markAddressesReviewed(id);
+		await sendTest(id, userId, ['moi@exemple.test']);
+		await startSending(id);
+		const deux = await db().mailAddress.findUniqueOrThrow({
+			where: { email: 'deux@exemple.test' }
+		});
+		await unsubscribeByKey(deux.key);
+		memoryMail.sent.length = 0;
+		await processQueue({ seconds: 5 });
+		expect(memoryMail.sent.map((m) => m.to)).toEqual(['un@exemple.test']);
+		const skipped = await db().mailRecipient.findFirstOrThrow({
+			where: { campaignId: id, state: 'SKIPPED' }
+		});
+		expect(skipped.reason).toMatch(/Désinscrite|désinscrite/);
+	});
+	it('can be paused, resumed and cancelled', async () => {
+		const id = (await createCampaign(userId)).id;
+		await saveMessage(id, { subject: 'Pause', preview: '', body: 'Texte', signer: '' });
+		await addRecipient(id, { email: 'pause@exemple.test' });
+		await markAddressesReviewed(id);
+		await sendTest(id, userId, ['moi@exemple.test']);
+		await startSending(id);
+		await pauseSending(id);
+		memoryMail.sent.length = 0;
+		await processQueue({ seconds: 5 });
+		expect(memoryMail.sent).toEqual([]);
+		await resumeSending(id);
+		await cancelSending(id);
+		expect((await getCampaign(id)).state).toBe('CANCELLED');
+		await processQueue({ seconds: 5 });
+		expect(memoryMail.sent).toEqual([]);
+	});
+	it('pauses by itself when too many messages are refused', async () => {
+		const id = (await createCampaign(userId)).id;
+		await saveMessage(id, { subject: 'Disjoncteur', preview: '', body: 'Texte', signer: '' });
+		for (let i = 0; i < 30; i++) await addRecipient(id, { email: `faux${i}@exemple.test` });
+		await markAddressesReviewed(id);
+		await sendTest(id, userId, ['moi@exemple.test']);
+		memoryMail.reject = (to) =>
+			to.startsWith('faux') ? { code: 550, message: '550 5.1.1 Boîte inexistante' } : null;
+		await startSending(id);
+		const summary = await processQueue({ seconds: 20 });
+		expect(summary.paused).toMatch(/refusés/);
+		const campaign = await getCampaign(id);
+		expect(campaign.state).toBe('PAUSED');
+		expect(summary.failed).toBeGreaterThanOrEqual(20);
+		expect(summary.failed).toBeLessThan(30);
+		const bounced = await db().mailAddress.findUniqueOrThrow({
+			where: { email: 'faux0@exemple.test' }
+		});
+		expect(bounced.status).toBe('BOUNCED');
+	});
+	it('retries a temporary error later and gives up after three tries', async () => {
+		const id = (await createCampaign(userId)).id;
+		await saveMessage(id, { subject: 'Temporaire', preview: '', body: 'Texte', signer: '' });
+		await addRecipient(id, { email: 'lent@exemple.test' });
+		await markAddressesReviewed(id);
+		await sendTest(id, userId, ['moi@exemple.test']);
+		memoryMail.reject = (to) =>
+			to.startsWith('lent') ? { code: 451, message: '451 réessayez plus tard' } : null;
+		await startSending(id);
+		let clock = Date.now();
+		for (let i = 0; i < 3; i++) {
+			await processQueue({ seconds: 5, now: () => new Date(clock) });
+			clock += 4 * 3_600_000;
+		}
+		const row = await db().mailRecipient.findFirstOrThrow({ where: { campaignId: id } });
+		expect(row.state).toBe('FAILED');
+		expect(row.attempts).toBe(3);
+		expect(
+			(await db().mailAddress.findUniqueOrThrow({ where: { email: 'lent@exemple.test' } })).status
+		).toBe('ACTIVE');
+	});
+});
+
+describe('unsubscription', () => {
+	it('is inherited by a new address of the same person, and only the staff can undo it', async () => {
+		await unsubscribeByStaff('ancienne@exemple.test', 'Demandé par téléphone');
+		await inheritUnsubscription('ancienne@exemple.test', 'nouvelle@exemple.test');
+		const heir = await db().mailAddress.findUniqueOrThrow({
+			where: { email: 'nouvelle@exemple.test' }
+		});
+		expect(heir.status).toBe('UNSUBSCRIBED');
+		expect(heir.inheritedFrom).toBe('ancienne@exemple.test');
+		await expect(resubscribeByStaff(heir.id, '  ')).rejects.toThrow(/raison/);
+	});
+	it('is inherited when a person is corrected in the register', async () => {
+		const input = {
+			kind: 'INDIVIDUAL',
+			organisationType: '',
+			organisationName: '',
+			lastName: 'Exemple',
+			firstName: 'Lou',
+			birthDate: '1999-01-01',
+			email: 'lou@exemple.test',
+			mobile: '',
+			phone: '',
+			address: '',
+			zipCode: '',
+			city: '',
+			country: '',
+			passportNumber: '',
+			note: ''
+		} satisfies PersonInput;
+		const person = await savePerson(input);
+		const old = await db().mailAddress.findUniqueOrThrow({ where: { email: 'lou@exemple.test' } });
+		await unsubscribeByKey(old.key);
+		await savePerson({ ...input, email: 'lou.nouveau@exemple.test' }, person.id);
+		expect(
+			(await db().mailAddress.findUniqueOrThrow({ where: { email: 'lou.nouveau@exemple.test' } }))
+				.status
+		).toBe('UNSUBSCRIBED');
+	});
+	it('refuses a bad key', async () => {
+		await expect(unsubscribeByKey('nope')).rejects.toThrow(/pas valable/);
+	});
+});
+
+describe('safety in development', () => {
+	it('refuses a group sending outside production without the local sink', async () => {
+		const { bulkRefusal } = await import('#lib/server/services/mail');
+		expect(bulkRefusal('http://localhost:3000')).toBeNull();
+		delete process.env.MAIL_SINK;
+		try {
+			expect(bulkRefusal('http://localhost:3000')).toMatch(/MAIL_SINK/);
+			expect(bulkRefusal('https://compta.exemple.org')).toBeNull();
+		} finally {
+			process.env.MAIL_SINK = 'memory';
+		}
+	});
+});
