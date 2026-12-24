@@ -146,7 +146,7 @@
 									<span class="block text-sm">
 										{#each line.targets as target, index (target.href)}
 											{#if index},
-											{/if}<a href={carry(target.href)}>{target.name}</a>
+											{/if}<a href={withOrigin(target.href, here())}>{target.name}</a>
 										{/each}
 									</span>
 								{/if}
@@ -163,6 +163,11 @@
 									<Badge text="Facultatif" />
 								{:else}
 									<Badge text="À rattacher" />
+								{/if}
+								{#if editable && line.status === 'done' && line.editHref}
+									<Button href={withOrigin(line.editHref, here())} variant="secondary">
+										Modifier
+									</Button>
 								{/if}
 								{#if editable && line.status !== 'done'}
 									<Button

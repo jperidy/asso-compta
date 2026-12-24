@@ -29,6 +29,8 @@ export interface AllocationInput {
 	mode: SpreadMode;
 	/** Amounts typed for each record, when the spread is free */
 	typed?: Map<number, number>;
+	/** The records of a free selection, when its spread is not typed */
+	picked?: number[];
 }
 
 type Source = { purchaseId: number | null; transactionId: number | null; categoryId: number };
@@ -100,14 +102,15 @@ const targetLabels = async (tx: Tx | ReturnType<typeof db>) => {
 		ASSEMBLY: map(assemblies),
 		FLEET: map(fleets),
 		CATEGORY: map(categories)
-	} satisfies Record<AllocationKind, Map<number, string>>;
+	} satisfies Record<Exclude<AllocationKind, 'SELECTION'>, Map<number, string>>;
 };
 
 /** The records a target holds today, those which left the park aside */
-async function members(kind: AllocationKind, id: number) {
+async function members(kind: AllocationKind, id: number, wanted: number[] = []) {
 	const items = await listEquipment();
 	let picked: typeof items;
-	if (kind === 'EQUIPMENT') picked = items.filter((item) => item.id === id);
+	if (kind === 'SELECTION') picked = items.filter((item) => wanted.includes(item.id));
+	else if (kind === 'EQUIPMENT') picked = items.filter((item) => item.id === id);
 	else if (kind === 'FLEET') picked = items.filter((item) => item.fleetId === id);
 	else if (kind === 'CATEGORY') picked = items.filter((item) => item.categoryId === id);
 	else {
@@ -119,11 +122,12 @@ async function members(kind: AllocationKind, id: number) {
 		picked = items.filter((item) => item.assemblyId !== null && family.includes(item.assemblyId));
 	}
 	return picked
-		.filter((item) => item.state !== 'DISPOSED' || kind === 'EQUIPMENT')
+		.filter((item) => item.state !== 'DISPOSED' || kind === 'EQUIPMENT' || kind === 'SELECTION')
 		.map((item) => ({ id: item.id, name: item.name, valueCents: item.valueCents }));
 }
 
 async function theTarget(kind: AllocationKind, id: number) {
+	if (kind === 'SELECTION') return 'Sélection';
 	const labels = await targetLabels(db());
 	const name = labels[kind].get(id);
 	if (!name) throw new BusinessError('La cible choisie n’existe plus.');
@@ -132,16 +136,33 @@ async function theTarget(kind: AllocationKind, id: number) {
 
 /** The records of the target and the amount each takes, checked */
 export async function plan(
-	input: Pick<AllocationInput, 'amountCents' | 'targetKind' | 'targetId' | 'mode' | 'typed'>
+	input: Pick<
+		AllocationInput,
+		'amountCents' | 'targetKind' | 'targetId' | 'mode' | 'typed' | 'picked'
+	>
 ) {
 	await theTarget(input.targetKind, input.targetId);
-	const found = await members(input.targetKind, input.targetId);
+	const selection = input.targetKind === 'SELECTION';
+	if (!selection && input.picked?.length) {
+		throw new BusinessError(
+			'Vous avez coché des matériels mais choisi une autre cible : choisissez « Sélection » ou décochez-les.'
+		);
+	}
+	const wanted = selection ? [...new Set(input.picked ?? [...(input.typed?.keys() ?? [])])] : [];
+	const found = await members(input.targetKind, input.targetId, wanted);
 	if (found.length === 0) {
-		throw new BusinessError('Il n’y a aucun matériel dans cette cible : rien à répartir.');
+		throw new BusinessError(
+			selection
+				? 'Cochez au moins un matériel.'
+				: 'Il n’y a aucun matériel dans cette cible : rien à répartir.'
+		);
 	}
 	let shares: Map<number, number>;
 	if (input.mode === 'free') {
 		shares = new Map(found.map((member) => [member.id, input.typed?.get(member.id) ?? 0]));
+		// In a selection, a part left at zero takes the record out of it
+		if (selection) for (const [id, cents] of shares) if (cents === 0) shares.delete(id);
+		if (shares.size === 0) throw new BusinessError('Gardez au moins un matériel avec une part.');
 		const problem = spreadProblem(input.amountCents, shares);
 		if (problem) throw new BusinessError(problem);
 	} else {
@@ -250,7 +271,12 @@ async function present(rows: Awaited<ReturnType<typeof raw>>) {
 	const labels = await targetLabels(db());
 	const out = [];
 	for (const row of rows) {
-		const there = labels[row.targetKind].get(row.targetId);
+		const there =
+			row.targetKind === 'SELECTION'
+				? row.shares.length === 1
+					? row.shares[0]!.equipment.name
+					: `${row.shares.length} matériels`
+				: labels[row.targetKind].get(row.targetId);
 		out.push({
 			id: row.id,
 			amountCents: row.amountCents,
@@ -470,7 +496,7 @@ export async function groupChoices() {
 		}
 		return ids;
 	};
-	const held = (kind: AllocationKind, id: number) =>
+	const held = (kind: Exclude<AllocationKind, 'SELECTION'>, id: number) =>
 		items
 			.filter((item) =>
 				kind === 'FLEET'
@@ -501,7 +527,7 @@ export const equipmentCategories = () =>
 
 export const allocationTargets = async () => {
 	const labels = await targetLabels(db());
-	return (Object.keys(labels) as AllocationKind[]).map((kind) => ({
+	return (Object.keys(labels) as Exclude<AllocationKind, 'SELECTION'>[]).map((kind) => ({
 		kind,
 		items: [...labels[kind]]
 			.map(([id, name]) => ({ id, name }))
@@ -752,4 +778,44 @@ export async function costReport(year: number) {
 		accounts,
 		years: [...years].filter(Boolean).sort((a, b) => b - a)
 	};
+}
+
+/** What each of these expenses is attached to: allocations, values and journal lines, by the names of their targets */
+export async function purchaseLinks(purchaseIds: number[]) {
+	const links = new Map<number, string[]>();
+	if (!purchaseIds.length) return links;
+	const add = (id: number | null, names: string[]) => {
+		if (id === null) return;
+		const held = links.get(id) ?? [];
+		for (const name of names) if (!held.includes(name)) held.push(name);
+		links.set(id, held);
+	};
+	const [rows, values, events] = await Promise.all([
+		raw({ purchaseId: { in: purchaseIds } }),
+		db().assetLine.findMany({
+			where: { purchaseId: { in: purchaseIds } },
+			select: {
+				purchaseId: true,
+				shares: { select: { equipment: { select: { name: true } } } }
+			}
+		}),
+		db().equipmentEvent.findMany({
+			where: { purchaseId: { in: purchaseIds } },
+			select: { purchaseId: true, equipment: { select: { name: true } } }
+		})
+	]);
+	for (const row of await present(rows)) {
+		add(
+			row.purchase?.id ?? null,
+			row.targetKind === 'SELECTION' ? row.shares.map((share) => share.name) : [row.targetName]
+		);
+	}
+	for (const value of values) {
+		add(
+			value.purchaseId,
+			value.shares.map((share) => share.equipment.name)
+		);
+	}
+	for (const event of events) add(event.purchaseId, [event.equipment.name]);
+	return links;
 }

@@ -28,6 +28,7 @@ enum AllocationTarget {
   ASSEMBLY
   FLEET
   CATEGORY
+  SELECTION
 }
 
 enum EquipmentReportState {

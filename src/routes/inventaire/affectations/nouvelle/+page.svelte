@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
+	import EquipmentPicker from '#lib/components/EquipmentPicker.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
@@ -10,11 +11,15 @@
 	import { carry, origin } from '#lib/components/origin';
 	import { originLabel, withOrigin } from '#lib/domain/navigation';
 	import { formatDate } from '#lib/domain/dates';
+	import { useMounted } from '#lib/components/ui/mounted.svelte';
 	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { toDecimalString } from '#lib/domain/money';
 
 	let { data } = $props();
+	const mounted = useMounted();
+	// svelte-ignore state_referenced_locally
+	let chosen = $state(data.target);
 	const back = $derived(origin() ?? '/inventaire/affectations');
 	// Back from the creation of an equipment, this page opens with it chosen
 	const newEquipmentHref = $derived.by(() => {
@@ -102,9 +107,10 @@
 					name="target"
 					options={[
 						['', 'Choisir un équipement, un ensemble, un parc ou une famille…'],
+						['s0', 'Sélection : plusieurs matériels, à cocher ci-dessous'],
 						...data.targetOptions
 					]}
-					value={data.target}
+					bind:value={chosen}
 					required
 				/>
 				<p class="text-sm">
@@ -112,6 +118,15 @@
 					<a href={newEquipmentHref}>Créer un équipement</a>
 					(vous revenez ici avec lui choisi).
 				</p>
+				{#if !mounted.current || chosen === 's0'}
+					<EquipmentPicker
+						equipment={data.equipment}
+						selected={[]}
+						groups={data.groups}
+						legend="Matériels de la sélection"
+						hint="Utilisé seulement si vous choisissez « Sélection » ci-dessus : le montant est réparti entre les matériels cochés."
+					/>
+				{/if}
 				<Field
 					label="Montant à rattacher (€)"
 					name="amount"

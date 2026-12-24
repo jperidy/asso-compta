@@ -14,8 +14,16 @@ export function withOrigin(href: string, origin: string | null) {
 export const originLabel = (origin: string) =>
 	origin === '/'
 		? 'Accueil'
-		: origin.startsWith('/depenses')
-			? 'Dépenses'
-			: origin.startsWith('/inventaire/graphe')
-				? 'Graphe'
-				: 'Liste';
+		: /^\/depenses\/\d/.test(origin)
+			? 'Dépense'
+			: origin.startsWith('/depenses')
+				? 'Dépenses'
+				: /^\/inventaire\/affectations\/\d/.test(origin)
+					? 'Coût rattaché'
+					: origin.startsWith('/inventaire/affectations')
+						? 'Coûts rattachés'
+						: origin.startsWith('/inventaire/graphe')
+							? 'Graphe'
+							: /^\/inventaire\/\d/.test(origin)
+								? 'Fiche'
+								: 'Liste';

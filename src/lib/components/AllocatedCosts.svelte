@@ -3,7 +3,8 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
-	import { carry } from '#lib/components/origin';
+	import { here } from '#lib/components/origin';
+	import { withOrigin } from '#lib/domain/navigation';
 	import { kindNames, type AllocationKind } from '#lib/domain/allocation';
 
 	interface Props {
@@ -36,7 +37,7 @@
 			{#each costs.allocations as row (row.id)}
 				<li class="flex flex-wrap items-baseline justify-between gap-2 py-2">
 					<span>
-						<a href={carry(`/inventaire/affectations/${row.id}`)}>
+						<a href={withOrigin(`/inventaire/affectations/${row.id}`, here())}>
 							{row.purchase?.label ?? row.transaction?.label}
 						</a>
 						<span class="text-muted block text-xs">
@@ -55,7 +56,10 @@
 	{/if}
 	{#if access.write && target}
 		<div>
-			<Button href={carry(`/inventaire/affectations/nouvelle?cible=${target}`)} variant="secondary">
+			<Button
+				href={withOrigin(`/inventaire/affectations/nouvelle?cible=${target}`, here())}
+				variant="secondary"
+			>
 				Rattacher une dépense
 			</Button>
 		</div>

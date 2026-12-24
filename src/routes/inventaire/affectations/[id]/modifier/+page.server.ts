@@ -8,8 +8,10 @@ import {
 	allocationTargets,
 	deleteAllocation,
 	getAllocation,
+	groupChoices,
 	updateAllocation
 } from '#lib/server/services/allocations';
+import { formChoices } from '#lib/server/services/inventory';
 
 export const load = async ({ params }) => {
 	const allocation = await getAllocation(Number(params.id));
@@ -17,7 +19,9 @@ export const load = async ({ params }) => {
 	return {
 		allocation,
 		target: targetKey(allocation.targetKind, allocation.targetId),
-		targets: await allocationTargets()
+		targets: await allocationTargets(),
+		equipment: (await formChoices()).equipment.filter((item) => item.state !== 'DISPOSED'),
+		groups: await groupChoices()
 	};
 };
 
@@ -40,7 +44,8 @@ export const actions = {
 			label: input.label,
 			targetKind: target.kind,
 			targetId: target.id,
-			mode: input.mode
+			mode: input.mode,
+			picked: data.getAll('equipment').map(Number)
 		});
 		redirectWith(
 			cookies,
@@ -50,6 +55,6 @@ export const actions = {
 	}),
 	remove: action(async (data, { params, cookies }) => {
 		await deleteAllocation(Number(params.id));
-		redirectWith(cookies, '/inventaire/affectations', 'Rattachement supprimé.');
+		redirectWith(cookies, cameFrom(data, '/inventaire/affectations'), 'Rattachement supprimé.');
 	})
 };

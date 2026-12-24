@@ -1,13 +1,14 @@
 import { splitByWeights, splitCents } from './inventory';
 
-export type AllocationKind = 'EQUIPMENT' | 'ASSEMBLY' | 'FLEET' | 'CATEGORY';
+export type AllocationKind = 'EQUIPMENT' | 'ASSEMBLY' | 'FLEET' | 'CATEGORY' | 'SELECTION';
 export type SpreadMode = 'equal' | 'value' | 'free';
 
 export const kindNames: Record<AllocationKind, string> = {
 	EQUIPMENT: 'Matériel',
 	ASSEMBLY: 'Ensemble',
 	FLEET: 'Parc',
-	CATEGORY: 'Famille'
+	CATEGORY: 'Famille',
+	SELECTION: 'Sélection'
 };
 
 /** What is left of the lines of a nature once the allocations are taken out; the sign is the lines' */
@@ -62,10 +63,11 @@ const prefixes: Record<AllocationKind, string> = {
 	EQUIPMENT: 'e',
 	ASSEMBLY: 'a',
 	FLEET: 'f',
-	CATEGORY: 'c'
+	CATEGORY: 'c',
+	SELECTION: 's'
 };
 
-/** `e12` a record, `a3` an ensemble, `f1` a fleet, `c2` a family */
+/** `e12` a record, `a3` an ensemble, `f1` a fleet, `c2` a family, `s0` a free selection of records */
 export const targetKey = (kind: AllocationKind, id: number) => `${prefixes[kind]}${id}`;
 
 export function readTarget(key: string) {

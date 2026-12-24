@@ -33,6 +33,10 @@ describe('origin of a task', () => {
 		expect(originLabel('/')).toBe('Accueil');
 		expect(originLabel('/depenses?a-payer=on')).toBe('Dépenses');
 		expect(originLabel('/ventes?type=devis')).toBe('Liste');
+		expect(originLabel('/depenses/12')).toBe('Dépense');
+		expect(originLabel('/inventaire/affectations/4')).toBe('Coût rattaché');
+		expect(originLabel('/inventaire/affectations')).toBe('Coûts rattachés');
+		expect(originLabel('/inventaire/7')).toBe('Fiche');
 	});
 });
 

@@ -12,8 +12,10 @@
 	import { formatDate } from '#lib/domain/dates';
 	import { here } from '#lib/components/origin';
 	import { withOrigin } from '#lib/domain/navigation';
+	import { isEnabled } from '#lib/domain/modules';
 
 	let { data } = $props();
+	const inventory = $derived(isEnabled('/inventaire', data.disabledModules));
 </script>
 
 <PageHeader
@@ -32,7 +34,7 @@
 	<YearFilter years={data.years} selected={data.selected}>
 		<SearchField
 			label="Rechercher"
-			placeholder="Fournisseur, objet, numéro de pièce…"
+			placeholder="Fournisseur, objet, pièce, matériel…"
 			value={data.search}
 		/>
 		<FilterSelect
@@ -47,7 +49,15 @@
 	</YearFilter>
 	<DataTable
 		caption="Liste des dépenses"
-		columns={['Pièce', 'Date', 'Fournisseur et objet', 'Catégorie', 'Montant', 'Statut']}
+		columns={[
+			'Pièce',
+			'Date',
+			'Fournisseur et objet',
+			'Catégorie',
+			...(inventory ? ['Rattachée à'] : []),
+			'Montant',
+			'Statut'
+		]}
 		rows={data.pages.items}
 		empty="Aucune dépense ne correspond."
 	>
@@ -64,6 +74,18 @@
 					{#if index}<br />{/if}{label}
 				{/each}
 			</td>
+			{#if inventory}
+				{@const names = data.links[p.id] ?? []}
+				<td class="text-sm">
+					{#if names.length}
+						{names.slice(0, 3).join(', ')}{names.length > 3
+							? ` et ${names.length - 3} autre${names.length > 4 ? 's' : ''}`
+							: ''}
+					{:else}
+						<span class="text-muted">-</span>
+					{/if}
+				</td>
+			{/if}
 			<td class="text-right"><Money cents={p.amountCents} /></td>
 			<td>
 				{#if p.cancelledAt}

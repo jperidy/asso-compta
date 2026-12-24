@@ -107,7 +107,7 @@ sans dépense (`transactionId`). Le reste à affecter est la somme des lignes de
 affectations ; une nouvelle ventilation qui descendrait en dessous de ce qui est affecté est refusée.
 Seules les catégories `Category.onEquipment` sont concernées (carburant, petit équipement, entretien,
 réparation…) ; les immobilisations gardent le circuit `AssetLine` / `AssetShare`. La cible (`targetKind` :
-matériel, ensemble, parc, famille) est répartie une fois entre ses équipements d'alors dans
+matériel, ensemble, parc, famille, ou `SELECTION` : une liste libre de matériels, sans `targetId`, dont les équipements ne sont que dans les parts ; une part à 0 en retire un) est répartie une fois entre ses équipements d'alors dans
 `CostAllocationShare`, puis figée : si la cible change de contenu, les montants ne bougent pas ; on les répartit de nouveau en modifiant l'affectation. Pas de double compte, au niveau de la part et non de la dépense : seules les lignes des natures `onEquipment` s'affectent (une part immobilisée reste dans `AssetLine`) ; le reste affectable est ce que ces lignes valent moins les affectations, les coûts déjà notés au journal (`EquipmentEvent.costCents`) et, pour un débit sans dépense, les valeurs rattachées (`services/allocation-room.ts`). `costReport` date un coût du début de service de ses lignes (`serviceStart`), à défaut de la facture, et le range dans l'exercice. Rattacher ensuite un coût de journal au-delà de ce reste est refusé. Une dépense annulée n'est plus comptée.
 
 Une maintenance planifiée est une ligne de journal (`EquipmentEvent`) marquée `planned`, à une date à

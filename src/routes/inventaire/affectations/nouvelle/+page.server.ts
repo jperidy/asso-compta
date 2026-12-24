@@ -11,8 +11,10 @@ import {
 	candidates,
 	createAllocation,
 	equipmentCategories,
+	groupChoices,
 	sourceInfo
 } from '#lib/server/services/allocations';
+import { formChoices } from '#lib/server/services/inventory';
 
 export const load = async ({ url }) => {
 	const number = (name: string) => Number(url.searchParams.get(name)) || null;
@@ -51,6 +53,7 @@ export const load = async ({ url }) => {
 		}
 	}
 	const targets = await allocationTargets();
+	const { equipment } = await formChoices();
 	return {
 		step: 'form' as const,
 		source,
@@ -66,6 +69,8 @@ export const load = async ({ url }) => {
 			])
 		),
 		target,
+		equipment: equipment.filter((item) => item.state !== 'DISPOSED'),
+		groups: await groupChoices(),
 		categories: source.transactionId ? categories.map((c) => ({ id: c.id, label: c.label })) : []
 	};
 };
@@ -94,7 +99,8 @@ export const actions = {
 			label: input.label,
 			targetKind: target.kind,
 			targetId: target.id,
-			mode: input.mode
+			mode: input.mode,
+			picked: data.getAll('equipment').map(Number)
 		});
 		redirectWith(
 			cookies,

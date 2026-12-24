@@ -6,7 +6,7 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { origin } from '#lib/components/origin';
+	import { carry, origin } from '#lib/components/origin';
 	import { toDecimalString } from '#lib/domain/money';
 	import { originLabel } from '#lib/domain/navigation';
 
@@ -25,6 +25,9 @@
 	<p>
 		Montant à répartir : <strong><Money cents={row.amountCents} /></strong>. Les parts doivent faire
 		ce total.
+		{#if row.targetKind === 'SELECTION'}
+			Une part à 0 retire le matériel du rattachement.
+		{/if}
 	</p>
 	<Form>
 		{#key row.id}
@@ -42,6 +45,12 @@
 		{/key}
 		<div class={actions}>
 			<Button>Enregistrer la répartition</Button>
+			<Button
+				href={carry(`/inventaire/affectations/${row.id}/repartition/ajouter`)}
+				variant="secondary"
+			>
+				Ajouter du matériel
+			</Button>
 			<Button href={back} variant="secondary">Annuler</Button>
 		</div>
 	</Form>

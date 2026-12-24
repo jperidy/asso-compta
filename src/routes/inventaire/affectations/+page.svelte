@@ -5,7 +5,8 @@
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { carry } from '#lib/components/origin';
+	import { carry, here } from '#lib/components/origin';
+	import { withOrigin } from '#lib/domain/navigation';
 	import { formatDate } from '#lib/domain/dates';
 	import { kindNames } from '#lib/domain/allocation';
 
@@ -18,7 +19,9 @@
 >
 	<Button href={carry('/inventaire/couts')} variant="secondary">Coûts par exercice</Button>
 	{#if access.write}
-		<Button href={carry('/inventaire/affectations/nouvelle')}>Rattacher une dépense</Button>
+		<Button href={withOrigin('/inventaire/affectations/nouvelle', here())}>
+			Rattacher une dépense
+		</Button>
 	{/if}
 </PageHeader>
 
@@ -31,7 +34,7 @@
 	>
 		{#snippet cells(row)}
 			<td class="px-3 py-2">
-				<a href={carry(`/inventaire/affectations/${row.id}`)}>
+				<a href={withOrigin(`/inventaire/affectations/${row.id}`, here())}>
 					{row.purchase?.label ?? row.transaction?.label}
 				</a>
 				<span class="text-muted block text-xs">

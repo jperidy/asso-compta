@@ -44,7 +44,9 @@
 			le débit bancaire « {row.transaction.label} » du {formatDate(row.transaction.date)}
 		{/if}
 		, rattachés à
-		{#if row.targetName !== 'Cible supprimée'}
+		{#if row.targetKind === 'SELECTION'}
+			une sélection de {row.shares.length} matériel{row.shares.length > 1 ? 's' : ''}.
+		{:else if row.targetName !== 'Cible supprimée'}
 			{kindNames[row.targetKind].toLowerCase()} <a href={targetLink}>{row.targetName}</a>.
 		{:else}
 			une cible supprimée.

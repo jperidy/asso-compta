@@ -1,17 +1,22 @@
 <script lang="ts">
 	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
+	import EquipmentPicker from '#lib/components/EquipmentPicker.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Confirm from '#lib/components/ui/Confirm.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { useMounted } from '#lib/components/ui/mounted.svelte';
 	import { origin } from '#lib/components/origin';
 	import { kindNames, targetKey } from '#lib/domain/allocation';
 	import { toDecimalString } from '#lib/domain/money';
 	import { originLabel } from '#lib/domain/navigation';
 
 	let { data } = $props();
+	const mounted = useMounted();
+	// svelte-ignore state_referenced_locally
+	let chosen = $state(data.target);
 	const row = $derived(data.allocation);
 	const back = $derived(origin() ?? `/inventaire/affectations/${row.id}`);
 </script>
@@ -34,7 +39,16 @@
 			/>
 			<div class="flex flex-col gap-1.5">
 				<label for="target" class="text-sm font-medium">Rattacher à</label>
-				<select id="target" name="target" class="border-line rounded-md border px-3 py-2" required>
+				<select
+					id="target"
+					name="target"
+					bind:value={chosen}
+					class="border-line rounded-md border px-3 py-2"
+					required
+				>
+					<option value="s0" selected={data.target === 's0'}>
+						Sélection : plusieurs matériels, à cocher ci-dessous
+					</option>
 					{#each data.targets as group (group.kind)}
 						<optgroup label={kindNames[group.kind]}>
 							{#each group.items as item (item.id)}
@@ -45,6 +59,17 @@
 					{/each}
 				</select>
 			</div>
+			{#if !mounted.current || chosen === 's0'}
+				<EquipmentPicker
+					equipment={data.equipment}
+					selected={row.targetKind === 'SELECTION'
+						? row.shares.map((share) => share.equipmentId)
+						: []}
+					groups={data.groups}
+					legend="Matériels de la sélection"
+					hint="Utilisé seulement si la cible est « Sélection » : le montant est réparti entre les matériels cochés."
+				/>
+			{/if}
 			<Field
 				label="Répartition entre les équipements"
 				name="mode"

@@ -378,6 +378,8 @@ describe('cost allocations', () => {
 			['Accastillage', 'charge', 'partial', 3000]
 		]);
 		expect(work.lines[0]!.targets.map((target) => target.name)).toEqual(['Voiles neuves']);
+		expect(work.lines[0]!.editHref).toMatch(/^\/inventaire\/valeurs\/\d+$/);
+		expect(work.lines[1]!.targets.map((target) => target.name)).toHaveLength(1);
 		expect(work.treated).toBe(1);
 		expect((await nextTodo(mixed, 1))!.position).toBe(2);
 		// A value of another amount is shown apart, and leaves the line to do
@@ -443,5 +445,133 @@ describe('cost allocations', () => {
 		expect(before).toBeGreaterThan(0);
 		await restoreBackup(await readBackup(await createBackup()));
 		expect(await db().costAllocationShare.count()).toBe(before);
+	});
+
+	it('shows each line the allocation of its own amount, and the odd one on the line left', async () => {
+		const fuel = await category('Carburant');
+		const line = (label: string, amountCents: number) => ({
+			label,
+			amountCents,
+			categoryId: fuel.id,
+			axisValueId: null,
+			serviceStart: '',
+			serviceEnd: ''
+		});
+		const id = (
+			await createPurchase({
+				contactId: null,
+				claimantName: 'Camille',
+				label: 'Trois lignes',
+				supplierRef: '',
+				invoiceDate: '2026-05-03',
+				dueDate: null,
+				amountCents: 10_000,
+				categoryId: fuel.id,
+				lines: [line('A', 3000), line('B', 2000), line('C', 5000)]
+			} as never)
+		).id;
+		for (const [amountCents, targetId] of [
+			[1500, motor],
+			[3000, boat],
+			[2000, sail]
+		] as const) {
+			await allocations.createAllocation(
+				input({ purchaseId: id, categoryId: fuel.id, amountCents, targetId })
+			);
+		}
+		const work = (await lineWorklist(id))!;
+		expect(work.lines.map((entry) => [entry.label, entry.status, entry.targets.length])).toEqual([
+			['A', 'done', 1],
+			['B', 'done', 1],
+			['C', 'partial', 1]
+		]);
+		expect(work.lines[0]!.targets[0]!.name).toBe('Bateau');
+		expect(work.lines[1]!.targets[0]!.name).toBe('Voile');
+	});
+
+	it('allocates to a free selection of records, adjusts it, adds to it and takes one out', async () => {
+		const fuel = await category('Carburant');
+		const id = (
+			await createPurchase({
+				contactId: null,
+				claimantName: 'Camille',
+				label: 'Radios',
+				supplierRef: '',
+				invoiceDate: '2026-05-04',
+				dueDate: null,
+				amountCents: 9000,
+				categoryId: fuel.id,
+				lines: [
+					{
+						label: 'Radios',
+						amountCents: 9000,
+						categoryId: fuel.id,
+						axisValueId: null,
+						serviceStart: '',
+						serviceEnd: ''
+					}
+				]
+			} as never)
+		).id;
+		await expect(
+			allocations.createAllocation(
+				input({
+					purchaseId: id,
+					categoryId: fuel.id,
+					amountCents: 9000,
+					targetKind: 'SELECTION',
+					targetId: 0,
+					picked: []
+				})
+			)
+		).rejects.toThrow('Cochez au moins un matériel');
+		const made = await allocations.createAllocation(
+			input({
+				purchaseId: id,
+				categoryId: fuel.id,
+				amountCents: 6000,
+				targetKind: 'SELECTION',
+				targetId: 0,
+				picked: [boat, sail]
+			})
+		);
+		let row = (await allocations.getAllocation(made))!;
+		expect(row).toMatchObject({ targetKind: 'SELECTION', targetName: '2 matériels' });
+		expect(row.shares.map((share) => share.amountCents)).toEqual([3000, 3000]);
+		await allocations.updateAllocation(made, {
+			amountCents: 6000,
+			label: '',
+			targetKind: 'SELECTION',
+			targetId: 0,
+			mode: 'equal',
+			picked: [boat, sail, motor]
+		});
+		row = (await allocations.getAllocation(made))!;
+		expect(row.shares.map((share) => share.amountCents)).toEqual([2000, 2000, 2000]);
+		await allocations.updateAllocation(made, {
+			amountCents: 6000,
+			label: '',
+			targetKind: 'SELECTION',
+			targetId: 0,
+			mode: 'free',
+			typed: new Map([
+				[boat, 4000],
+				[sail, 2000],
+				[motor, 0]
+			])
+		});
+		row = (await allocations.getAllocation(made))!;
+		expect(row.shares.map((share) => share.equipmentId).sort()).toEqual([boat, sail].sort());
+		expect((await lineWorklist(id))!.lines[0]).toMatchObject({
+			status: 'partial',
+			doneCents: 6000
+		});
+	});
+
+	it('names what each expense is attached to, for the list of expenses', async () => {
+		const links = await allocations.purchaseLinks([purchaseId, 999_999]);
+		expect(links.get(purchaseId)?.length).toBeGreaterThan(0);
+		expect(links.has(999_999)).toBe(false);
+		expect((await allocations.purchaseLinks([])).size).toBe(0);
 	});
 });

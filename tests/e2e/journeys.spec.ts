@@ -2227,6 +2227,22 @@ test('puts part of an expense on equipment and adjusts the spread', async () => 
 	await accessible();
 	await button('Enregistrer la répartition').click();
 	await expect(page.getByRole('status')).toContainText('Répartition enregistrée');
+	// Saved from the expense, so back on the expense
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+
+	// Equipment is added to an allocation from its adjusting page, which turns it into a selection
+	await page.getByRole('link', { name: 'Sécurité' }).click();
+	await page.getByRole('link', { name: 'Ajuster la répartition' }).click();
+	await page.getByRole('link', { name: 'Ajouter du matériel' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ajouter du matériel');
+	await accessible();
+	await page.getByRole('checkbox', { name: /Zodiac de course/ }).check();
+	await button('Ajouter', { exact: true }).click();
+	await expect(page.getByRole('status')).toContainText('Matériel ajouté');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ajuster la répartition');
+	await button('Enregistrer la répartition').click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');
+	await expect(page.getByRole('link', { name: 'Zodiac de course' }).first()).toBeVisible();
 
 	await page.goto('/inventaire/affectations');
 	await expect(page.getByRole('table', { name: 'Coûts rattachés' })).toContainText(

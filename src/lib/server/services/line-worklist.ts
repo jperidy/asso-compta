@@ -14,6 +14,8 @@ export interface WorkLine {
 	doneCents: number;
 	/** Where it went, to show and to open */
 	targets: { name: string; href: string }[];
+	/** The page which edits what is attached, for a value; a cost is edited from the page of each part */
+	editHref: string | null;
 }
 
 /**
@@ -51,7 +53,11 @@ export async function lineWorklist(purchaseId: number) {
 			include: { shares: { include: { equipment: { select: { id: true, name: true } } } } },
 			orderBy: { id: 'asc' }
 		}),
-		db().costAllocation.findMany({ where: { purchaseId }, orderBy: { id: 'asc' } })
+		db().costAllocation.findMany({
+			where: { purchaseId },
+			include: { shares: { include: { equipment: { select: { name: true } } } } },
+			orderBy: { id: 'asc' }
+		})
 	]);
 	const unused = [...values];
 	const pool = new Map<number, number>();
@@ -62,6 +68,24 @@ export async function lineWorklist(purchaseId: number) {
 		);
 	}
 	const labels = await targetNames(allocations);
+	/** What each allocation still has to give to the next lines of its nature, in order */
+	const rest = new Map(allocations.map((allocation) => [allocation.id, allocation.amountCents]));
+	/** An allocation of exactly the amount of a line is that line's; the others fill the rest in order */
+	const claimed = new Map<number, (typeof allocations)[number]>();
+	for (const line of lines) {
+		const { category } = line;
+		if (category.isAsset || !(category.onEquipment && category.kind === 'EXPENSE')) continue;
+		const exact = allocations.find(
+			(allocation) =>
+				allocation.categoryId === category.id &&
+				allocation.amountCents === line.amountCents &&
+				![...claimed.values()].includes(allocation)
+		);
+		if (exact) {
+			claimed.set(line.position, exact);
+			rest.set(exact.id, 0);
+		}
+	}
 	const work: WorkLine[] = [];
 	for (const line of lines) {
 		const { category } = line;
@@ -81,6 +105,7 @@ export async function lineWorklist(purchaseId: number) {
 				kind: 'asset',
 				status: value ? 'done' : 'todo',
 				doneCents: value ? value.amountCents : 0,
+				editHref: value ? `/inventaire/valeurs/${value.id}` : null,
 				targets: value
 					? value.shares.length
 						? value.shares.map((share) => ({
@@ -98,19 +123,31 @@ export async function lineWorklist(purchaseId: number) {
 				? Math.sign(left) * Math.min(Math.abs(left), Math.abs(line.amountCents))
 				: 0;
 		pool.set(category.id, left - taken);
+		// Only the allocations which cover this line, not every one of the same nature
+		const used: typeof allocations = [];
+		const own = claimed.get(line.position);
+		if (own) used.push(own);
+		let wanted = own ? 0 : taken;
+		for (const allocation of allocations) {
+			if (wanted === 0) break;
+			if (allocation.categoryId !== category.id) continue;
+			const have = rest.get(allocation.id) ?? 0;
+			if (have === 0 || Math.sign(have) !== Math.sign(wanted)) continue;
+			const part = Math.sign(have) * Math.min(Math.abs(have), Math.abs(wanted));
+			rest.set(allocation.id, have - part);
+			wanted -= part;
+			used.push(allocation);
+		}
 		work.push({
 			...base,
 			kind: 'charge',
 			status: taken === 0 ? 'todo' : taken === line.amountCents ? 'done' : 'partial',
 			doneCents: taken,
-			targets: taken
-				? allocations
-						.filter((allocation) => allocation.categoryId === category.id)
-						.map((allocation) => ({
-							name: labels.get(allocation.id) ?? 'Rattachement',
-							href: `/inventaire/affectations/${allocation.id}`
-						}))
-				: []
+			editHref: used.length === 1 ? `/inventaire/affectations/${used[0]!.id}/modifier` : null,
+			targets: used.map((allocation) => ({
+				name: labels.get(allocation.id) ?? 'Rattachement',
+				href: `/inventaire/affectations/${allocation.id}`
+			}))
 		});
 	}
 	return {
@@ -125,7 +162,14 @@ export async function lineWorklist(purchaseId: number) {
 	};
 }
 
-async function targetNames(allocations: { id: number; targetKind: string; targetId: number }[]) {
+async function targetNames(
+	allocations: {
+		id: number;
+		targetKind: string;
+		targetId: number;
+		shares: { equipment: { name: string } }[];
+	}[]
+) {
 	const names = new Map<number, string>();
 	if (!allocations.length) return names;
 	const [equipment, assemblies, fleets, families] = await Promise.all([
@@ -143,7 +187,9 @@ async function targetNames(allocations: { id: number; targetKind: string; target
 	for (const allocation of allocations) {
 		names.set(
 			allocation.id,
-			by[allocation.targetKind]?.get(allocation.targetId) ?? 'Cible supprimée'
+			allocation.targetKind === 'SELECTION'
+				? allocation.shares.map((share) => share.equipment.name).join(', ')
+				: (by[allocation.targetKind]?.get(allocation.targetId) ?? 'Cible supprimée')
 		);
 	}
 	return names;
