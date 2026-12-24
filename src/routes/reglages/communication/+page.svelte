@@ -1,0 +1,123 @@
+<script lang="ts">
+	import { actions } from '#lib/components/ui/styles';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
+	import Field from '#lib/components/ui/Field.svelte';
+	import Form from '#lib/components/ui/Form.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+
+	let { data } = $props();
+	const s = $derived(data.settings);
+</script>
+
+<PageHeader back={['/reglages', 'Réglages']} title="Communication" />
+
+{#if data.local}
+	<p class="rounded-lg bg-amber-100 p-3 text-amber-900" role="status">
+		Ici, tous les messages arrivent dans Mailpit (MAIL_SINK) : rien ne part vers de vraies adresses.
+	</p>
+{/if}
+
+<Form>
+	<Card title="Aspect des messages" description="Le serveur d’envoi est celui des réglages E-mail.">
+		<div class="grid gap-4 sm:grid-cols-2">
+			<Field
+				label="Couleur principale"
+				name="mailBrandColor"
+				value={s.mailBrandColor}
+				hint="Bandeau du haut et liens. Le texte blanc dessus doit rester lisible."
+			/>
+			<Field label="Couleur d’accent" name="mailAccentColor" value={s.mailAccentColor} />
+			<Field
+				label="Adresse de réponse"
+				name="mailReplyTo"
+				type="email"
+				value={s.mailReplyTo}
+				hint="Vide : l’adresse e-mail de l’association."
+			/>
+			<Field label="Site de l’association" name="mailSiteUrl" type="url" value={s.mailSiteUrl} />
+		</div>
+		<Field
+			label="Signature"
+			name="mailSignature"
+			multiline
+			value={s.mailSignature}
+			hint="Sous le nom de la personne qui écrit."
+		/>
+		<Field label="Pied de page" name="mailFooter" multiline value={s.mailFooter} />
+	</Card>
+
+	<Card
+		title="Cadence des envois"
+		description="L’hébergeur peut limiter le nombre de messages par heure : réglez ici ce qu’il accepte."
+	>
+		<div class="grid gap-4 sm:grid-cols-2">
+			<Field
+				label="Durée d’un lot (secondes)"
+				name="mailBatchSeconds"
+				type="number"
+				value={s.mailBatchSeconds}
+			/>
+			<Field
+				label="Pause entre deux messages (millisecondes)"
+				name="mailDelayMs"
+				type="number"
+				value={s.mailDelayMs}
+			/>
+			<Field
+				label="Plafond par heure"
+				name="mailMaxPerHour"
+				type="number"
+				value={s.mailMaxPerHour}
+			/>
+			<Field label="Plafond par jour" name="mailMaxPerDay" type="number" value={s.mailMaxPerDay} />
+			<Field
+				label="Seuil du disjoncteur (%)"
+				name="mailBreakerPercent"
+				type="number"
+				value={s.mailBreakerPercent}
+				hint="Un envoi se suspend de lui-même quand plus de ce pourcentage de messages est refusé. 0 : jamais."
+			/>
+		</div>
+	</Card>
+
+	<Card title="Sécurité">
+		<label class="flex items-center gap-2">
+			<input type="checkbox" name="mailTestRequired" checked={s.mailTestRequired} />
+			Exiger un test avant un envoi groupé
+		</label>
+		<Field
+			label="Mots d’adresses de remplissage"
+			name="mailFillerWords"
+			multiline
+			value={s.mailFillerWords}
+			hint="Une adresse dont le début est l’un de ces mots (test, xxx…) n’est pas utilisée. Séparés par des virgules."
+		/>
+	</Card>
+
+	<div class={actions}>
+		<Button>Enregistrer</Button>
+		<Button variant="secondary" href="/reglages">Annuler</Button>
+	</div>
+</Form>
+
+<Card
+	title="Tâche planifiée de l’hébergeur"
+	description="Pour que les messages partent même quand personne n’est connecté : appelez cette adresse toutes les 5 minutes."
+>
+	<dl class="grid gap-2">
+		<div>
+			<dt class="text-muted text-sm">Adresse</dt>
+			<dd class="font-mono break-all">{data.address}</dd>
+		</div>
+		<div>
+			<dt class="text-muted text-sm">En-tête</dt>
+			<dd class="font-mono break-all">Authorization: Bearer {data.token}</dd>
+		</div>
+	</dl>
+	<p class="text-sm">
+		C’est le même secret que pour les rappels du soir (<a href="/reglages/rappels">
+			Réglages, Rappels
+		</a>). Sans tâche planifiée, l’envoi avance quand quelqu’un ouvre la page de suivi du message.
+	</p>
+</Card>

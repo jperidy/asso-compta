@@ -244,7 +244,7 @@ describe('sending', () => {
 		expect(family.headers!['List-Unsubscribe']).toBe(
 			`<http://localhost:3000/desinscription/${key}>`
 		);
-		expect(family.headers!['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+		expect(family.headers!['List-Unsubscribe-Post']).toBeUndefined();
 		expect((await getCampaign(campaignId)).state).toBe('SENT');
 		expect((await sendingStats(campaignId)).sent).toBe(3);
 	});

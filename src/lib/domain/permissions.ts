@@ -109,6 +109,7 @@ export const accessTemplates: AccessTemplate[] = [
 			depenses: 'write',
 			ventes: 'write',
 			adhesions: 'write',
+			communication: 'read',
 			tresorerie: 'write',
 			budget: 'read',
 			comptabilite: 'write',
@@ -125,6 +126,7 @@ export const accessTemplates: AccessTemplate[] = [
 			depenses: 'limited',
 			ventes: 'read',
 			budget: 'write',
+			communication: 'read',
 			materiel: 'write',
 			equipe: 'write',
 			partenaires: 'read'
@@ -138,6 +140,7 @@ export const accessTemplates: AccessTemplate[] = [
 			caisse: 'limited',
 			ventes: 'read',
 			adhesions: 'limited',
+			communication: 'read',
 			materiel: 'read',
 			equipe: 'limited',
 			partenaires: 'limited'

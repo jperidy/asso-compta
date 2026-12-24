@@ -60,6 +60,13 @@ export const modules: AppModule[] = [
 		paths: ['/comptoir']
 	},
 	{
+		id: 'communication',
+		label: 'Communication par e-mail',
+		description:
+			'Messages groupés aux adhérents et aux clients, audiences, adresses à surveiller, désinscription.',
+		paths: ['/communication']
+	},
+	{
 		id: 'regularisations',
 		label: 'Régularisations de clôture',
 		description: 'Produits constatés d’avance et bons cadeaux non utilisés.',

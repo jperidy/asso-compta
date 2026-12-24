@@ -33,6 +33,7 @@ const formPages = [
 	/^\/emprunts\/(nouveau|\d+\/(modifier|supprimer|echeances|deblocages))$/,
 	/^\/contacts\/\d+\/modifier$/,
 	/^\/adherents\/(nouveau|regles|\d+\/(modifier|titre|foyer))$/,
+	/^\/communication\/(audiences\/(nouvelle|\d+\/modifier)|groupes\/(nouveau|\d+\/(membres|modifier))|adresses\/(marquer|desinscrire|\d+\/reinscrire)|\d+\/(public|message|test|ajout|envoyer))$/,
 	/^\/budget\/(investissements|financeurs|hypotheses)\/(nouveau|\d+)$/,
 	/^\/budget\/hypotheses\/calculs\/nouveau$/,
 	/^\/budget\/versions\/valider$/,
@@ -80,7 +81,9 @@ export function requiredAccess(path: string, method: string): Access {
 	// The page behind the QR code of an item: anyone who holds the label may report a problem
 	if (/^\/m\/[\w-]{8}$/.test(path)) return 'public';
 	// A scheduled task of the host, which has no session: it presents its own secret
-	if (path === '/rappels/soir') return 'public';
+	if (path === '/rappels/soir' || path === '/rappels/courriels') return 'public';
+	// The link of a message, opened by anyone who received it, and the logo it shows
+	if (/^\/desinscription\/[\w-]+$/.test(path) || path === '/communication/logo') return 'public';
 	if (path.startsWith('/reglages') || path === '/bienvenue') return 'admin';
 	// Who may change what is decided per employee, by the working time service
 	if (/^\/(temps|mes-heures)(\/|$)/.test(path)) return 'read';

@@ -165,6 +165,18 @@ export const platformApps: PlatformApp[] = [
 		]
 	},
 	{
+		id: 'communication',
+		label: 'Communication',
+		description: 'Écrire aux adhérents et aux clients, choisir à qui, suivre les envois',
+		icon: 'mail',
+		owns: ['/communication'],
+		tabs: [
+			{ href: '/communication', label: 'Envois' },
+			{ href: '/communication/audiences', label: 'Audiences' },
+			{ href: '/communication/adresses', label: 'Adresses' }
+		]
+	},
+	{
 		id: 'partenaires',
 		limited: 'Ajouter et corriger un contact, sans supprimer',
 		label: 'Partenaires',

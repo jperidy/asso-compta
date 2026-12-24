@@ -1,0 +1,98 @@
+import { error } from '@sveltejs/kit';
+import { redirectWith } from '#lib/server/flash';
+import { action } from '#lib/server/forms';
+import { BusinessError } from '#lib/server/errors';
+import { db } from '#lib/server/db';
+import {
+	blockers,
+	cancelSending,
+	deleteDraft,
+	duplicateCampaign,
+	getCampaign,
+	hashOf,
+	pauseSending,
+	processQueue,
+	recipientCounts,
+	resumeSending,
+	sendingErrors,
+	sendingStats,
+	testStatus
+} from '#lib/server/services/mail-campaign';
+import { listAudiences } from '#lib/server/services/mail-audience';
+
+export const load = async ({ params }) => {
+	const id = Number(params.id);
+	let campaign = await getCampaign(id).catch((e) => {
+		if (e instanceof BusinessError) error(404, e.message);
+		throw e;
+	});
+	// Without the scheduled task of the host, someone looking at the follow-up moves the sending on
+	if (campaign.state === 'SENDING') {
+		await processQueue({ seconds: 8 });
+		campaign = await getCampaign(id);
+	}
+	const audiences = await listAudiences();
+	const chosen = campaign.audienceIds.split(',').map(Number).filter(Boolean);
+	const draft = campaign.state === 'DRAFT';
+	return {
+		campaign: {
+			...campaign,
+			hash: hashOf(campaign),
+			body: undefined,
+			renderedHtml: undefined,
+			renderedText: undefined,
+			bodyLength: campaign.body.length,
+			firstLine: campaign.body
+				.replace(/[#>*_\[\]]/g, '')
+				.trim()
+				.slice(0, 120)
+		},
+		audiences: audiences.filter((a) => chosen.includes(a.id)).map((a) => a.name),
+		counts: await recipientCounts(id),
+		test: await testStatus(campaign),
+		check: draft ? await blockers(campaign) : null,
+		stats: draft ? null : await sendingStats(id),
+		errors:
+			campaign.state === 'DRAFT'
+				? []
+				: (await sendingErrors(id)).map((r) => ({
+						id: r.id,
+						email: r.address.email,
+						reason: r.reason
+					})),
+		cron:
+			(
+				await db().mailRecipient.findFirst({
+					where: { campaignId: id, state: 'SENT' },
+					orderBy: { id: 'desc' }
+				})
+			)?.sentAt ?? null
+	};
+};
+
+export const actions = {
+	remove: action(async (_d, { cookies, params }) => {
+		await deleteDraft(Number(params.id));
+		redirectWith(cookies, '/communication', 'Brouillon supprimé.');
+	}),
+	duplicate: action(async (_d, { cookies, params, locals }) => {
+		const copy = await duplicateCampaign(Number(params.id), locals.user!.id);
+		redirectWith(cookies, `/communication/${copy.id}`, 'Message dupliqué en brouillon.');
+	}),
+	pause: action(async (_d, { cookies, params }) => {
+		await pauseSending(Number(params.id));
+		redirectWith(cookies, `/communication/${params.id}`, 'Envoi suspendu.');
+	}),
+	resume: action(async (_d, { cookies, params }) => {
+		await resumeSending(Number(params.id));
+		redirectWith(cookies, `/communication/${params.id}`, 'Envoi repris.');
+	}),
+	cancel: action(async (_d, { cookies, params }) => {
+		await cancelSending(Number(params.id));
+		redirectWith(
+			cookies,
+			`/communication/${params.id}`,
+			'Envoi annulé : les messages non partis ne partiront pas.'
+		);
+	})
+};

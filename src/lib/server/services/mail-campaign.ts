@@ -816,7 +816,9 @@ async function sendOne(
 		replyTo: org.mailReplyTo || org.email || undefined,
 		headers: {
 			'List-Unsubscribe': `<${unsubscribeUrl}>`,
-			'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+			...(process.env.MAIL_ONE_CLICK === 'on'
+				? { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+				: {}),
 			'X-Campaign-Id': String(campaign.id)
 		}
 	});

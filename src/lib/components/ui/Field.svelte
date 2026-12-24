@@ -15,6 +15,7 @@
 		hint?: string;
 		options?: [value: string | number, label: string][];
 		multiline?: boolean;
+		rows?: number;
 		format?: FormatName;
 		children?: Snippet;
 	}
@@ -25,6 +26,7 @@
 		hint,
 		options,
 		multiline,
+		rows = 3,
 		format,
 		value = $bindable(''),
 		children,
@@ -83,7 +85,7 @@
 			id={uid}
 			{name}
 			class={fullControl}
-			rows="3"
+			{rows}
 			placeholder={hint_}
 			aria-invalid={error ? true : undefined}
 			aria-describedby={describedBy}>{current}</textarea

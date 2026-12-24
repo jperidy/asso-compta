@@ -8,7 +8,12 @@ export const settingsGroups = [
 				label: 'Utilisateurs',
 				about: 'Inviter, donner des droits'
 			},
-			{ href: '/reglages/email', label: 'E-mail', about: 'Envoi des invitations' }
+			{ href: '/reglages/email', label: 'E-mail', about: 'Envoi des invitations' },
+			{
+				href: '/reglages/communication',
+				label: 'Communication',
+				about: 'Couleurs, signature, cadence des envois'
+			}
 		]
 	},
 	{
