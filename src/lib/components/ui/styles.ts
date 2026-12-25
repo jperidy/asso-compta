@@ -19,3 +19,7 @@ export const actions = 'flex flex-col gap-2 sm:flex-row sm:flex-wrap';
 /** Label, control and help of neighbouring fields share the same rows inside a grid */
 export const field =
 	'row-span-3 grid min-w-0 grid-rows-subgrid content-start gap-y-1.5 [&>label]:self-end';
+
+/** A square icon button of a formatting bar */
+export const toolbarButton =
+	'inline-flex size-10 cursor-pointer items-center justify-center rounded-md text-slate-700 transition hover:bg-slate-200 hover:text-slate-950';

@@ -447,4 +447,4 @@ Registre par année : une personne a des titres (cotisation, licence) qui donnen
 
 ## Envoyer un courriel à plusieurs personnes
 
-Public (audiences) → vérification des adresses (retirer, ajouter, mettre de côté) → message → test à une adresse de son choix → envoi par paquets, avec suivi, pause, reprise et annulation. Chaque message porte un lien de désinscription qui vaut pour l’adresse. Rien n’est modifié dans l’audience par les retraits et ajouts d’un message.
+Réglages (une fois) : adresses d’expédition, puis « Contrôler le domaine d’envoi » (SPF, DKIM, DMARC) pour savoir quoi corriger chez l’hébergeur. Puis : public (audiences) → vérification des adresses (retirer, ajouter, mettre de côté) → message (expéditeur au choix, éditeur visuel ou Markdown, aperçu en direct) → test à une adresse de son choix → envoi par paquets, avec suivi, pause, reprise et annulation. Chaque message porte un lien de désinscription qui vaut pour l’adresse. Rien n’est modifié dans l’audience par les retraits et ajouts d’un message.

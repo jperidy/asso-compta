@@ -7,6 +7,9 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 
+	import { page } from '$app/state';
+	import { isAdmin } from '#lib/domain/permissions';
+
 	let { data } = $props();
 </script>
 
@@ -28,7 +31,14 @@
 		</div>
 		<div>
 			<dt class="text-muted text-sm">Expéditeur</dt>
-			<dd class="font-medium">{data.from}</dd>
+			<dd class="font-medium">
+				{data.from}
+				{#if isAdmin(page.data.user)}
+					<a class="text-sm font-normal" href="/reglages/communication/domaine">
+						Contrôler le domaine
+					</a>
+				{/if}
+			</dd>
 		</div>
 		<div>
 			<dt class="text-muted text-sm">Réponses à</dt>

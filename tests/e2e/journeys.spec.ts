@@ -2660,7 +2660,7 @@ test('invites only once e-mail is configured', async () => {
 });
 
 test('imports members, writes a message, tests it and sends it', async () => {
-	test.setTimeout(180_000);
+	test.setTimeout(300_000);
 	await page.goto('/adherents/importer');
 	// The year of the fixtures follows the clock: the audiences are those of the current year
 	const year = String(new Date().getFullYear());
@@ -2699,6 +2699,11 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await field('Adresse de réponse').fill('moniteurs@exemple.test');
 	await button('Enregistrer').click();
 	await expect(page.getByRole('cell', { name: 'stages@exemple.test' })).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: 'Contrôler le domaine d’envoi' }).click();
+	await accessible();
+	await button('Lancer le contrôle').click();
+	await expect(page.getByRole('heading', { name: 'exemple.test' })).toBeVisible();
 	await accessible();
 	await page.goto('/communication');
 	await accessible();

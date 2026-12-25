@@ -150,7 +150,12 @@
 			</td>
 		{/snippet}
 	</DataTable>
-	<div><Button href="/reglages/communication/expediteurs/nouveau">Ajouter une adresse</Button></div>
+	<div class="flex flex-wrap gap-2">
+		<Button href="/reglages/communication/expediteurs/nouveau">Ajouter une adresse</Button>
+		<Button variant="secondary" href="/reglages/communication/domaine">
+			Contrôler le domaine d’envoi
+		</Button>
+	</div>
 </Card>
 
 <Card

@@ -25,7 +25,16 @@
 		grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
 		card: 'M3 6h18v12H3zM3 10h18M7 15h4',
 		mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
-		search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4'
+		search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',
+		bold: 'M7 4h6a4 4 0 010 8H7zM7 12h7a4 4 0 010 8H7z',
+		italic: 'M10 4h8M6 20h8M15 4L9 20',
+		heading: 'M6 4v16M18 4v16M6 12h12',
+		listBullets: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+		listNumbers: 'M10 6h10M10 12h10M10 18h10M4 4.5l1.5-1V9M3.5 13.5h3l-3 4h3',
+		link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+		buttonBlock: 'M3 8h18v8H3zM8 12h8',
+		callout: 'M3 5h18v14H3zM3 5v14M8 10h9M8 14h6',
+		blockquote: 'M5 6v12M9 9h10M9 13h8'
 	};
 	export type IconName = keyof typeof paths;
 </script>

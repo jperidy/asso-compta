@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { flushSync } from 'svelte';
-	import { actions, field, fullControl } from '#lib/components/ui/styles';
+	import { actions, fullControl, toolbarButton } from '#lib/components/ui/styles';
+	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -117,17 +118,17 @@
 			return { text, select: [url, url + 8] };
 		});
 
-	const markdownTools: [string, () => void][] = [
-		['Titre', lines('## ', 'Titre')],
-		['Gras', wrap('**', 'texte en gras')],
-		['Italique', wrap('*', 'texte en italique')],
-		['Liste', lines('- ', 'élément')],
-		['Liste numérotée', lines('1. ', 'élément')],
-		['Lien', markdownLink],
-		['Bouton', markdownButton],
-		['Encadré', lines('> [!info] ', 'Texte de l’encadré')],
-		['Citation', lines('> ', 'Texte cité')]
-	];
+	const markdownTools: Record<string, () => void> = {
+		Titre: lines('## ', 'Titre'),
+		Gras: wrap('**', 'texte en gras'),
+		Italique: wrap('*', 'texte en italique'),
+		Liste: lines('- ', 'élément'),
+		'Liste numérotée': lines('1. ', 'élément'),
+		Lien: markdownLink,
+		Bouton: markdownButton,
+		Encadré: lines('> [!info] ', 'Texte de l’encadré'),
+		Citation: lines('> ', 'Texte cité')
+	};
 
 	// ---- Visual mode: an editable document that is written back as Markdown
 
@@ -248,27 +249,44 @@
 	const toggleBlock = (tag: string) => () =>
 		command('formatBlock', currentTag() === tag.toUpperCase() ? '<p>' : `<${tag}>`);
 
-	const visualTools: [string, () => void][] = [
-		['Titre', toggleBlock('h2')],
-		['Gras', () => command('bold')],
-		['Italique', () => command('italic')],
-		['Liste', () => command('insertUnorderedList')],
-		['Liste numérotée', () => command('insertOrderedList')],
-		['Lien', openLink],
-		['Bouton', () => openButton()],
+	const visualTools: Record<string, () => void> = {
+		Titre: toggleBlock('h2'),
+		Gras: () => command('bold'),
+		Italique: () => command('italic'),
+		Liste: () => command('insertUnorderedList'),
+		'Liste numérotée': () => command('insertOrderedList'),
+		Lien: openLink,
+		Bouton: () => openButton(),
+		Encadré: () => {
+			restore();
+			if (editor) turnInto(editor, 'aside');
+			sync();
+			remember();
+		},
+		Citation: toggleBlock('blockquote')
+	};
+
+	const groups: [string, IconName][][] = [
 		[
-			'Encadré',
-			() => {
-				restore();
-				if (editor) turnInto(editor, 'aside');
-				sync();
-				remember();
-			}
+			['Gras', 'bold'],
+			['Italique', 'italic']
 		],
-		['Citation', toggleBlock('blockquote')]
+		[
+			['Titre', 'heading'],
+			['Citation', 'blockquote']
+		],
+		[
+			['Liste', 'listBullets'],
+			['Liste numérotée', 'listNumbers']
+		],
+		[
+			['Lien', 'link'],
+			['Bouton', 'buttonBlock'],
+			['Encadré', 'callout']
+		]
 	];
 
-	const tools = $derived(visual ? visualTools : markdownTools);
+	const run = $derived(visual ? visualTools : markdownTools);
 
 	function onPaste(event: ClipboardEvent) {
 		event.preventDefault();
@@ -331,108 +349,106 @@
 				bind:value={preview}
 				hint="La ligne grise sous l’objet dans la boîte de réception."
 			/>
-			<div class={field}>
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<label for="body" id="body-label" class="text-sm font-medium">Message</label>
+			<div class="flex min-w-0 flex-col gap-1.5">
+				<label for="body" id="body-label" class="text-sm font-medium">Message</label>
+				<div
+					class="border-slate-500/80 flex flex-col rounded-lg border bg-white focus-within:border-primary"
+				>
 					{#if mounted.current}
-						<div class="flex gap-1" role="group" aria-label="Façon d’écrire">
-							<Button
+						<div
+							class="flex flex-wrap items-center gap-x-1 gap-y-0.5 rounded-t-lg border-b border-slate-300 bg-slate-50 p-1"
+							role="toolbar"
+							aria-label="Mise en forme"
+						>
+							{#each groups as group, index (index)}
+								{#if index}<span class="mx-1 h-6 w-px bg-slate-300" aria-hidden="true"></span>{/if}
+								{#each group as [label, icon] (label)}
+									<button
+										type="button"
+										class={toolbarButton}
+										title={label}
+										aria-label={label}
+										onmousedown={(event) => event.preventDefault()}
+										onclick={run[label]}
+									>
+										<Icon name={icon} />
+									</button>
+								{/each}
+							{/each}
+							<button
 								type="button"
-								variant="secondary"
-								aria-pressed={visual}
-								onclick={() => switchTo('visual')}
+								class="text-primary-dark ml-auto min-h-10 cursor-pointer rounded-md px-3 text-sm font-medium hover:bg-slate-200"
+								onclick={() => switchTo(visual ? 'markdown' : 'visual')}
 							>
-								Visuel
-							</Button>
-							<Button
-								type="button"
-								variant="secondary"
-								aria-pressed={!visual}
-								onclick={() => switchTo('markdown')}
-							>
-								Markdown
-							</Button>
+								{visual ? 'Passer en Markdown' : 'Passer à l’éditeur visuel'}
+							</button>
 						</div>
 					{/if}
-				</div>
-				{#if mounted.current}
-					<div class="flex flex-wrap gap-1" role="toolbar" aria-label="Mise en forme">
-						{#each tools as [label, run] (label)}
-							<Button
-								type="button"
-								variant="secondary"
-								onmousedown={(event) => event.preventDefault()}
-								onclick={run}
-							>
-								{label}
-							</Button>
-						{/each}
-					</div>
-				{/if}
-				<p class="text-sm text-amber-900" role="status">{notice}</p>
-				{#if panel}
-					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-					<div
-						class="border-line flex flex-col gap-2 rounded-lg border bg-slate-50 p-3"
-						role="group"
-						aria-label={panel.kind === 'link' ? 'Lien' : 'Bouton'}
-						{@attach focusFirst}
-						onkeydown={(event) => {
-							if (event.key === 'Enter') {
-								event.preventDefault();
-								applyPanel();
-							} else if (event.key === 'Escape') closePanel();
-						}}
-					>
-						{#if panel.kind === 'button'}
-							<label class="flex flex-col gap-1 text-sm font-medium">
-								Texte du bouton
-								<input class={fullControl} bind:value={panel.label} />
-							</label>
-						{/if}
-						<label class="flex flex-col gap-1 text-sm font-medium">
-							Adresse (https://…)
-							<input class={fullControl} type="url" bind:value={panel.url} />
-						</label>
-						{#if panel.error}<p class="text-sm font-medium text-red-800" role="alert">
-								{panel.error}
-							</p>{/if}
-						<div class={actions}>
-							<Button type="button" onclick={applyPanel}>Appliquer</Button>
-							<Button type="button" variant="secondary" onclick={closePanel}>Fermer</Button>
-							{#if panel.kind === 'button' || panel.anchor}
-								<Button type="button" variant="danger" onclick={removeFromPanel}>
-									{panel.kind === 'button' ? 'Supprimer le bouton' : 'Retirer le lien'}
-								</Button>
+					<p class="px-3 pt-2 text-sm text-amber-900 empty:hidden" role="status">{notice}</p>
+					{#if panel}
+						<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+						<div
+							class="m-2 flex flex-col gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3"
+							role="group"
+							aria-label={panel.kind === 'link' ? 'Lien' : 'Bouton'}
+							{@attach focusFirst}
+							onkeydown={(event) => {
+								if (event.key === 'Enter') {
+									event.preventDefault();
+									applyPanel();
+								} else if (event.key === 'Escape') closePanel();
+							}}
+						>
+							{#if panel.kind === 'button'}
+								<label class="flex flex-col gap-1 text-sm font-medium">
+									Texte du bouton
+									<input class={fullControl} bind:value={panel.label} />
+								</label>
 							{/if}
+							<label class="flex flex-col gap-1 text-sm font-medium">
+								Adresse (https://…)
+								<input class={fullControl} type="url" bind:value={panel.url} />
+							</label>
+							{#if panel.error}<p class="text-sm font-medium text-red-800" role="alert">
+									{panel.error}
+								</p>{/if}
+							<div class={actions}>
+								<Button type="button" onclick={applyPanel}>Appliquer</Button>
+								<Button type="button" variant="secondary" onclick={closePanel}>Fermer</Button>
+								{#if panel.kind === 'button' || panel.anchor}
+									<Button type="button" variant="danger" onclick={removeFromPanel}>
+										{panel.kind === 'button' ? 'Supprimer le bouton' : 'Retirer le lien'}
+									</Button>
+								{/if}
+							</div>
 						</div>
-					</div>
-				{/if}
-				{#if visual}
-					<div
-						role="textbox"
-						tabindex="0"
-						aria-multiline="true"
-						aria-labelledby="body-label"
-						aria-describedby="body-hint"
-						contenteditable="true"
-						class="{fullControl} min-h-72 overflow-auto [&_a]:text-primary-dark [&_a]:underline [&_aside]:mb-3 [&_aside]:border-l-4 [&_aside]:border-primary [&_aside]:bg-primary-soft [&_aside]:p-3 [&_blockquote]:mb-3 [&_blockquote]:border-l-4 [&_blockquote]:border-amber-500 [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-primary-dark [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-bold [&_hr]:my-4 [&_li]:mb-1 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_[data-button]]:my-3 [&_[data-button]]:cursor-pointer"
-						{@attach mount}
-						oninput={sync}
-						onpaste={onPaste}
-						ondrop={(event) => event.preventDefault()}
-						onclick={onClick}
-						onkeydown={onKey}
-					></div>
-				{/if}
-				<textarea
-					id="body"
-					name="body"
-					rows="16"
-					class={visual ? 'hidden' : fullControl}
-					bind:value={body}
-					bind:this={textarea}
-					aria-describedby="body-hint"></textarea>
+					{/if}
+					{#if visual}
+						<div
+							role="textbox"
+							tabindex="0"
+							aria-multiline="true"
+							aria-labelledby="body-label"
+							aria-describedby="body-hint"
+							contenteditable="true"
+							class="min-h-72 overflow-auto px-3 py-2 outline-offset-[-3px] [&_a]:text-primary-dark [&_a]:underline [&_aside]:mb-3 [&_aside]:border-l-4 [&_aside]:border-primary [&_aside]:bg-primary-soft [&_aside]:p-3 [&_blockquote]:mb-3 [&_blockquote]:border-l-4 [&_blockquote]:border-amber-500 [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-primary-dark [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-bold [&_hr]:my-4 [&_li]:mb-1 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_[data-button]]:my-3 [&_[data-button]]:cursor-pointer"
+							{@attach mount}
+							oninput={sync}
+							onpaste={onPaste}
+							ondrop={(event) => event.preventDefault()}
+							onclick={onClick}
+							onkeydown={onKey}
+						></div>
+					{/if}
+					<textarea
+						id="body"
+						name="body"
+						rows="16"
+						class={visual ? 'hidden' : 'min-h-72 w-full px-3 py-2 outline-offset-[-3px]'}
+						bind:value={body}
+						bind:this={textarea}
+						aria-describedby="body-hint"></textarea>
+				</div>
 				<p id="body-hint" class="text-muted text-sm">
 					{#if visual}
 						Sélectionnez du texte puis choisissez une mise en forme. Un clic sur un bouton permet de

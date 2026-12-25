@@ -149,6 +149,9 @@ L’adresse d’expédition se choisit message par message parmi celles de Régl
 (`MailSender`, une par défaut ; la première reprend l’adresse des réglages E-mail à la mise à jour).
 Toutes passent par le même serveur SMTP : il doit accepter d’écrire en leur nom.
 
+Réglages, Communication, « Contrôler le domaine d’envoi » interroge le DNS public (SPF, DKIM avec les sélecteurs usuels, DMARC, MX) pour chaque domaine d’expédition et dit quoi corriger ; les règles sont dans
+[mail-domain.ts](../src/lib/domain/mail-domain.ts). Un DKIM à sélecteur inhabituel n’est pas détectable.
+
 Côté domaine d’envoi, publiez SPF, DKIM et DMARC pour chaque adresse d’expédition ; le test d’envoi
 sert aussi à voir si le message arrive en boîte principale.
 

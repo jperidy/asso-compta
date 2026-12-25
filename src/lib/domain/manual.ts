@@ -601,7 +601,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Réglages du courriel',
-				text: 'Réglages, Communication : couleurs et signature du message, adresse de réponse, adresses d’expédition (plusieurs, une par défaut ; le serveur d’envoi doit accepter d’écrire en leur nom), cadence d’envoi (durée d’un paquet, pause entre deux messages, plafond par heure et par jour selon l’hébergeur), seuil d’erreurs qui met l’envoi en pause, test obligatoire avant envoi, nombre de destinataires au-delà duquel le mot de passe est redemandé (au lancement et à la reprise d’un envoi suspendu). La page donne aussi l’adresse à programmer dans la tâche planifiée de l’hébergeur pour que l’envoi continue sans que personne ne garde la page ouverte.',
+				text: 'Réglages, Communication : couleurs et signature du message, adresse de réponse, adresses d’expédition (plusieurs, une par défaut ; le serveur d’envoi doit accepter d’écrire en leur nom) et « Contrôler le domaine d’envoi » (vérifie dans le DNS le SPF, le DKIM, le DMARC et la réception des réponses, et dit quoi corriger), cadence d’envoi (durée d’un paquet, pause entre deux messages, plafond par heure et par jour selon l’hébergeur), seuil d’erreurs qui met l’envoi en pause, test obligatoire avant envoi, nombre de destinataires au-delà duquel le mot de passe est redemandé (au lancement et à la reprise d’un envoi suspendu). La page donne aussi l’adresse à programmer dans la tâche planifiée de l’hébergeur pour que l’envoi continue sans que personne ne garde la page ouverte.',
 				link: { href: '/reglages/communication', label: 'Réglages Communication', write: true }
 			}
 		]
