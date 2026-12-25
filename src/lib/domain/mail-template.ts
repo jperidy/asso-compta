@@ -93,7 +93,7 @@ function blockHtml(block: Block, brand: Brand): string {
 		case 'callout':
 			return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr><td style="background:#f0f7f7;border-left:4px solid ${brand.color};padding:12px 16px;font-size:16px;line-height:1.6;color:${text}">${inlineHtml(block.children, brand)}</td></tr></table>`;
 		case 'button':
-			return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td style="background:${brand.color};border-radius:6px"><a href="${escapeHtml(block.href)}" style="display:inline-block;padding:14px 24px;min-height:44px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">${escapeHtml(block.label)}</a></td></tr></table>`;
+			return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td align="center" style="background:${brand.color};border-radius:6px"><a href="${escapeHtml(block.href)}" style="display:inline-block;padding:12px 24px;line-height:20px;text-align:center;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">${escapeHtml(block.label)}</a></td></tr></table>`;
 		case 'image':
 			return `<p style="margin:0 0 16px"><img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt)}" width="520" style="max-width:100%;height:auto;border:0;display:block"></p>`;
 		case 'hr':
@@ -175,7 +175,7 @@ ${body}
 		if (/^http:\/\//i.test(link.href))
 			problems.push(`Ce lien n’est pas sécurisé (http) : ${link.href}`);
 	}
-	if (Buffer.byteLength(html) > 100_000)
+	if (new TextEncoder().encode(html).length > 100_000)
 		problems.push('Le message dépasse 100 Ko : Gmail le couperait.');
 	return { html, text: plain, problems, subject };
 }

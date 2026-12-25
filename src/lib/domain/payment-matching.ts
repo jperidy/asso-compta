@@ -209,15 +209,22 @@ export function matchCredits(
 		return counts.flatMap((count) => choicesFor(pool, free, count, credit.amountCents));
 	};
 
-	// The usual delay keeps the proposals tight; when it finds nothing, the whole year is searched
-	const options = (credit: BankCredit, remittance: Remittance, wide = true) => {
-		const usual = optionsWithin(credit, remittance, remittance.daysBefore);
-		if (usual.length || !wide) return nearestFirst(usual, dayNumber(credit.date), firstOf);
-		for (const anyCount of [false, true]) {
-			for (const days of [Math.max(remittance.daysBefore, 60), yearDays]) {
-				const found = optionsWithin(credit, remittance, days, anyCount);
-				if (found.length) return nearestFirst(found, dayNumber(credit.date), firstOf);
-			}
+	// Three levels, from the strictest: the usual delay and the stated number of payments, then
+	// the longer delays with that number, then any number. A level is only searched when the ones
+	// before it found nothing for this bank line.
+	const lastLevel = 2;
+	const optionsAt = (credit: BankCredit, remittance: Remittance, level: number) => {
+		if (level === 0) return optionsWithin(credit, remittance, remittance.daysBefore);
+		for (const days of [Math.max(remittance.daysBefore, 60), yearDays]) {
+			const found = optionsWithin(credit, remittance, days, level === 2);
+			if (found.length) return found;
+		}
+		return [];
+	};
+	const options = (credit: BankCredit, remittance: Remittance, upTo = lastLevel) => {
+		for (let level = 0; level <= upTo; level++) {
+			const found = optionsAt(credit, remittance, level);
+			if (found.length) return nearestFirst(found, dayNumber(credit.date), firstOf);
 		}
 		return [];
 	};
@@ -236,27 +243,28 @@ export function matchCredits(
 
 	const auto: Matching['auto'] = [];
 	const done = new Set<number>();
-	for (const wide of [false, true]) {
+	const chronological = [...queue].sort(
+		(a, b) => a.credit.date.localeCompare(b.credit.date) || a.credit.id - b.credit.id
+	);
+	// Everything that is certain at one level is settled before a looser level is allowed to take anything
+	const settleUnique = (level: number) => {
 		let progress = true;
 		while (progress) {
 			progress = false;
 			for (const { credit, remittance } of queue) {
 				if (done.has(credit.id)) continue;
-				const feasible = options(credit, remittance, wide);
+				const feasible = options(credit, remittance, level);
 				if (feasible.length !== 1) continue;
 				auto.push({ creditId: credit.id, paymentIds: take(feasible[0]!) });
 				done.add(credit.id);
 				progress = true;
 			}
 		}
-	}
-	if (oldestFirst) {
-		const chronological = [...queue].sort(
-			(a, b) => a.credit.date.localeCompare(b.credit.date) || a.credit.id - b.credit.id
-		);
+	};
+	const settleOldest = (level: number) => {
 		for (const { credit, remittance } of chronological) {
 			if (done.has(credit.id)) continue;
-			const feasible = options(credit, remittance);
+			const feasible = options(credit, remittance, level);
 			if (!feasible.length) continue;
 			const oldest = feasible.reduce((best, choice) =>
 				ageOf(choice, dayNumber(credit.date), firstOf) >
@@ -266,7 +274,12 @@ export function matchCredits(
 			);
 			auto.push({ creditId: credit.id, paymentIds: take(oldest) });
 			done.add(credit.id);
+			settleUnique(level);
 		}
+	};
+	for (let level = 0; level <= lastLevel; level++) {
+		settleUnique(level);
+		if (oldestFirst) settleOldest(level);
 	}
 	const ambiguous: Matching['ambiguous'] = [];
 	const unmatched: number[] = [];

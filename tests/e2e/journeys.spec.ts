@@ -2692,12 +2692,23 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await button('Nouveau message').click();
 	await page.getByRole('link', { name: 'Modifier le message' }).click();
 	await field('Objet').fill('Rentrée au club');
-	await field('Message (Markdown)').fill(
+	await field('Message').fill(
 		'## Bonjour\n\nLa reprise a lieu **samedi**.\n\n[[Voir le programme|https://exemple.test/programme]]'
 	);
 	await field('Signé par').fill('Le bureau');
-	await button('Prévisualiser').click();
-	await expect(page.locator('iframe[title="Aperçu du message"]')).toBeVisible();
+	const shown = page.frameLocator('iframe[title="Aperçu du message"]');
+	await expect(shown.getByText('La reprise a lieu')).toBeVisible();
+	await expect(shown.locator('strong', { hasText: 'samedi' })).toBeVisible();
+	await field('Message').fill('> [!info] Un\n> [!info] Deux');
+	await expect(shown.getByText('Deux')).toBeVisible();
+	await field('Message').fill(
+		'## Bonjour\n\nLa reprise a lieu **samedi**.\n\n[[Voir le programme|https://exemple.test/programme]]'
+	);
+	await button('Gras').click();
+	await expect(field('Message')).toHaveValue(/\*\*texte en gras\*\*$/);
+	await field('Message').fill(
+		'## Bonjour\n\nLa reprise a lieu **samedi**.\n\n[[Voir le programme|https://exemple.test/programme]]'
+	);
 	await accessible();
 	await button('Enregistrer').click();
 

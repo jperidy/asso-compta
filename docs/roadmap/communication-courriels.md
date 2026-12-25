@@ -150,7 +150,7 @@ projet). Parcours :
      (« Recalculer le public ») : les retraits et ajouts manuels sont conservés, les arrivées et départs de
      l'audience sont appliqués.
 4. **Écrire le message** : objet, texte d'aperçu (la ligne grise dans la boîte de réception), corps en Markdown avec
-   l'aperçu à côté (onglets Écrire / Aperçu sur téléphone ; sans JavaScript, un bouton « Prévisualiser »). Une aide
+   l'aperçu à côté (mis à jour pendant la saisie, avec une barre de mise en forme au-dessus du texte ; sans JavaScript, l'aperçu montre le dernier enregistrement). Une aide
    rappelle la syntaxe permise.
 5. **Envoyer un test** (avant tout envoi groupé) : le message complet part **à une ou plusieurs adresses au choix**.
    - Par défaut l'adresse du compte de la personne connectée ; on peut en saisir une autre, et **enregistrer ses

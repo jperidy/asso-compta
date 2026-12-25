@@ -61,7 +61,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.request.method !== 'GET') forgetMenuCounters();
 	response.headers.set('x-content-type-options', 'nosniff');
 	response.headers.set('referrer-policy', 'same-origin');
-	response.headers.set('x-frame-options', 'DENY');
+	response.headers.set('x-frame-options', 'SAMEORIGIN');
 	response.headers.set('permissions-policy', 'geolocation=(), microphone=(), payment=()');
 	if (event.url.protocol === 'https:') {
 		response.headers.set('strict-transport-security', 'max-age=15552000');

@@ -47,6 +47,10 @@ describe('markdown', () => {
 		]);
 		expect(blocks[5]).toMatchObject({ type: 'callout', kind: 'info' });
 	});
+	it('reads every box, even when written right after another line of a quote', () => {
+		const blocks = parseMarkdown('> une info\n>[!info] première\n\n>[!info] seconde');
+		expect(blocks.map((b) => b.type)).toEqual(['quote', 'callout', 'callout']);
+	});
 	it('keeps only safe links and never reads raw html', () => {
 		expect(safeUrl('javascript:alert(1)')).toBeNull();
 		expect(safeUrl('https://exemple.test/a?b=1')).toBe('https://exemple.test/a?b=1');
@@ -75,6 +79,9 @@ describe('markdown', () => {
 describe('the message', () => {
 	it('names the centre, greets, signs and carries the unsubscription', () => {
 		const { html, text, problems } = renderMessage(brand, base);
+		expect(renderMessage(brand, { ...base, body: '[[Go|https://exemple.test]]' }).html).not.toMatch(
+			/min-height/
+		);
 		expect(html).toContain('Centre nautique Exemple');
 		expect(html).toContain('lang="fr"');
 		expect(html).toContain('Bonjour,');

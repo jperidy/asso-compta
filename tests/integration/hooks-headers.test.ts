@@ -30,7 +30,7 @@ describe('headers of every answer', () => {
 
 	it('always keep the others', async () => {
 		const { headers } = await through(new Response('x'));
-		expect(headers.get('x-frame-options')).toBe('DENY');
+		expect(headers.get('x-frame-options')).toBe('SAMEORIGIN');
 		expect(headers.get('x-content-type-options')).toBe('nosniff');
 		expect(headers.get('x-robots-tag')).toBe('noindex, nofollow');
 	});

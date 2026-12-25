@@ -93,15 +93,23 @@ export function parseMarkdown(source: string): Block[] {
 				items: lines.map((line) => parseInline(line.replace(/^\s*\d+[.)]\s+/, '')))
 			});
 		} else if (lines.every((line) => /^>/.test(line))) {
-			const inner = lines.map((line) => line.replace(/^>\s?/, '')).join('\n');
-			const box = /^\[!(\w+)\]\s*/.exec(inner);
-			if (box) {
-				blocks.push({
-					type: 'callout',
-					kind: box[1]!.toLowerCase(),
-					children: parseInline(inner.slice(box[0].length))
-				});
-			} else blocks.push({ type: 'quote', children: parseInline(inner) });
+			const groups: string[][] = [];
+			for (const line of lines) {
+				const content = line.replace(/^>\s?/, '');
+				if (!groups.length || /^\s*\[!\w+\]/.test(content)) groups.push([content]);
+				else groups.at(-1)!.push(content);
+			}
+			for (const group of groups) {
+				const inner = group.join('\n');
+				const box = /^\s*\[!(\w+)\]\s*/.exec(inner);
+				if (box) {
+					blocks.push({
+						type: 'callout',
+						kind: box[1]!.toLowerCase(),
+						children: parseInline(inner.slice(box[0].length))
+					});
+				} else blocks.push({ type: 'quote', children: parseInline(inner) });
+			}
 		} else if (/^!\[[^\]]*\]\([^)\s]+\)$/.test(chunk)) {
 			const inline = parseInline(chunk)[0];
 			if (inline?.type === 'image')

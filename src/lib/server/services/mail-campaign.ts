@@ -18,7 +18,8 @@ const origin = () => (process.env.ORIGIN ?? '').replace(/\/$/, '') || 'http://lo
 export const hashOf = (c: Pick<MailCampaign, 'subject' | 'preview' | 'body' | 'signer'>) =>
 	contentHash([c.subject, c.preview, c.body, c.signer]);
 
-export async function brandOf(client: Client = db()): Promise<Brand> {
+/** `onScreen`: the logo is read from this very site, whatever address the site is served on */
+export async function brandOf(client: Client = db(), onScreen = false): Promise<Brand> {
 	const org = await client.organization.findUniqueOrThrow({ where: { id: 1 } });
 	return {
 		name: org.name,
@@ -26,7 +27,7 @@ export async function brandOf(client: Client = db()): Promise<Brand> {
 		phone: org.phone,
 		email: org.mailReplyTo || org.email,
 		siteUrl: org.mailSiteUrl,
-		logoUrl: org.logoMimeType ? `${origin()}/communication/logo` : '',
+		logoUrl: org.logoMimeType ? `${onScreen ? '' : origin()}/communication/logo` : '',
 		color: org.mailBrandColor,
 		accent: org.mailAccentColor,
 		signature: org.mailSignature,

@@ -244,7 +244,7 @@ anciens domaines). Elles seront supprimées une fois tous les comptes convertis.
 - Une tentative dure autant qu’un compte existe ou non (un hachage factice est vérifié sinon).
 - Les liens envoyés par e-mail sont construits depuis `ORIGIN` : sans lui, l’adaptateur croit
   l’en-tête `Host`. `ORIGIN` est obligatoire sur un serveur.
-- `no-store`, `noindex`, `X-Frame-Options: DENY`, `nosniff`, et `Strict-Transport-Security` en HTTPS.
+- `no-store`, `noindex`, `X-Frame-Options: SAMEORIGIN (l’application peut afficher ses propres pièces dans un cadre, aucun autre site ne le peut)`, `nosniff`, et `Strict-Transport-Security` en HTTPS.
 - Sauvegardes et mot de passe SMTP chiffrés avec `BACKUP_PASSPHRASE`.
 - Une session dure 12 heures au plus et se termine après 4 heures sans usage (`Session.lastSeenAt`, écrit au
   plus toutes les 5 minutes). La demande de compteurs d’un onglet resté ouvert n’est pas un usage. Les

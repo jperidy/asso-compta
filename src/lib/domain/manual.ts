@@ -577,7 +577,7 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'« Nouveau message », puis « Choisir le public » : cochez une ou plusieurs audiences (par exemple « Adhérents à jour » ou « Licenciés de l’année »). Une adresse partagée par une famille ne reçoit qu’un message.',
 					'« Vérifier les adresses » : parcourez la liste. Retirez à la main celles qu’il ne faut pas, ajoutez une personne ou une adresse, mettez de côté une adresse douteuse avec son motif. Cela ne change pas l’audience. Terminez par « J’ai vérifié les adresses ».',
-					'« Modifier le message » : objet, texte d’aperçu et texte en Markdown (titres avec ##, **gras**, listes, liens, un bouton avec [[Texte|adresse]], un encadré avec > [!info]). Le HTML n’est pas accepté. « Prévisualiser » montre le rendu.',
+					'« Modifier le message » : objet, texte d’aperçu et texte en Markdown (titres avec ##, **gras**, listes, liens, un bouton avec [[Texte|adresse]], un encadré avec > [!info]). Le HTML n’est pas accepté. Une barre de mise en forme (Titre, Gras, Italique, Liste, Lien, Bouton, Encadré, Citation) met en forme le texte sélectionné, et l’aperçu se met à jour pendant la saisie.',
 					'« Envoyer un test » : à votre adresse ou à une autre de votre choix, avant tout envoi. Le test ne désinscrit personne et ne compte pas dans les envois.',
 					'« Envoyer… » : la page liste ce qui manque encore. Au-delà de 20 destinataires (réglable, 0 pour ne jamais le demander), la page demande de ressaisir votre mot de passe : un envoi de masse ne se rattrape pas. L’envoi se fait par petits paquets, à un rythme réglé pour ne pas être pris pour du courrier indésirable.'
 				],
