@@ -1,8 +1,14 @@
 import { accounts, transfer } from '#lib/domain/accounting';
-import { matchCredits, type BankCredit, type OpenPayment } from '#lib/domain/payment-matching';
+import {
+	bookedTwice,
+	matchCredits,
+	type BankCredit,
+	type OpenPayment
+} from '#lib/domain/payment-matching';
 import type { ReceiptMethodCode } from '#lib/domain/sales-import';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
+import { undoIn } from './bank';
 import { post } from './ledger';
 
 const matchable = ['CARD', 'CHEQUE', 'TRANSFER', 'HOLIDAY_VOUCHER'] as const;
@@ -43,6 +49,7 @@ async function load(tx: Tx, oldestFirst = false) {
 			method: payment.method,
 			amountCents: payment.amountCents,
 			invoiceRef: payment.salesDocument?.number ?? '',
+			methodDetail: '',
 			document: { externalRef: null, contact: { name: payment.salesDocument?.contact.name ?? '' } }
 		}))
 	];
@@ -57,7 +64,8 @@ async function load(tx: Tx, oldestFirst = false) {
 		date: payment.date,
 		amountCents: payment.amountCents,
 		method: payment.method as ReceiptMethodCode,
-		invoiceRef: payment.invoiceRef
+		invoiceRef: payment.invoiceRef,
+		channel: payment.methodDetail
 	}));
 	return { lines, payments, credits, open, matching: matchCredits(credits, open, oldestFirst) };
 }
@@ -222,4 +230,52 @@ export const linkChosen = (transactionId: number, paymentIds: number[]) =>
 			);
 		}
 		await link(tx, transactionId, paymentIds, 'MANUAL');
+	});
+
+const bookedCredit = {
+	NOT: { amountCents: 0 },
+	OR: [{ posted: true }, { ignored: true }],
+	matches: { none: {} },
+	payments: { none: {} },
+	account: { accountCode: '512' }
+};
+
+/** Transfers booked or ignored on the statement while the sales tool records the same payment */
+export async function bookedTwiceList() {
+	const [lines, payments] = await Promise.all([
+		db().bankTransaction.findMany({ where: bookedCredit, orderBy: { date: 'asc' } }),
+		db().salesPayment.findMany({
+			where: { transactionId: null, method: 'TRANSFER', NOT: { amountCents: 0 } },
+			include: { document: { select: { contact: { select: { name: true } } } } }
+		})
+	]);
+	return bookedTwice(
+		lines.map(({ id, date, amountCents, label, reference, posted }) => ({
+			id,
+			date,
+			amountCents,
+			label,
+			reference,
+			posted
+		})),
+		payments.map((payment) => ({
+			id: payment.id,
+			date: payment.date,
+			amountCents: payment.amountCents,
+			method: payment.method as ReceiptMethodCode,
+			invoiceRef: payment.invoiceRef,
+			customer: payment.document?.contact.name ?? ''
+		}))
+	);
+}
+
+/** Cancels the entry made from the statement if any (reversed, never deleted), then links the payment, which already booked the cash */
+export const replaceBookedByLink = (transactionId: number, paymentId: number) =>
+	db().$transaction(async (tx) => {
+		const pair = (await bookedTwiceList()).find(
+			(item) => item.credit.id === transactionId && item.payment.id === paymentId
+		);
+		if (!pair) throw new BusinessError('Ce rapprochement n’est plus proposé.');
+		await undoIn(tx, transactionId);
+		await link(tx, transactionId, [paymentId], 'MANUAL');
 	});

@@ -29,7 +29,9 @@ export async function brandOf(client: Client = db(), onScreen = false): Promise<
 		phone: org.phone,
 		email: org.mailReplyTo || org.email,
 		siteUrl: org.mailSiteUrl,
-		logoUrl: org.logoMimeType ? `${onScreen ? '' : origin()}/communication/logo` : '',
+		logoUrl: org.logoMimeType
+			? `${onScreen ? '' : origin()}/communication/logo?v=${org.logo?.length ?? 0}${org.mailLogoWhite ? 'w' : ''}`
+			: '',
 		color: org.mailBrandColor,
 		accent: org.mailAccentColor,
 		signature: org.mailSignature,

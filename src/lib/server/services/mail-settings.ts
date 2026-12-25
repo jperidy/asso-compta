@@ -17,6 +17,7 @@ export interface CommunicationSettings {
 	mailMaxPerDay: number;
 	mailBreakerPercent: number;
 	mailPasswordAbove: number;
+	mailLogoWhite: boolean;
 	mailFillerWords: string;
 }
 
@@ -36,6 +37,7 @@ export const communicationSettings = async (): Promise<CommunicationSettings> =>
 		mailMaxPerDay: o.mailMaxPerDay,
 		mailBreakerPercent: o.mailBreakerPercent,
 		mailPasswordAbove: o.mailPasswordAbove,
+		mailLogoWhite: o.mailLogoWhite,
 		mailFillerWords: o.mailFillerWords
 	};
 };

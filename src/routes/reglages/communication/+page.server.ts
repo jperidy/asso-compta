@@ -43,6 +43,7 @@ export const actions = {
 				mailMaxPerDay: int,
 				mailBreakerPercent: int,
 				mailPasswordAbove: int,
+				mailLogoWhite: checkbox,
 				mailFillerWords: text
 			},
 			data

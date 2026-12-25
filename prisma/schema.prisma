@@ -181,6 +181,8 @@ model Organization {
   mailBreakerPercent    Int       @default(5)
   /// A sending to more addresses than this asks for the password again (0: never)
   mailPasswordAbove     Int       @default(20)
+  /// The logo of the message header is drawn in white (dark strokes become white, light areas transparent)
+  mailLogoWhite         Boolean   @default(true)
   /// Words that make an address a filler (before the @), and domains that are throwaway
   mailFillerWords       String    @default("test, xxx, aaa, none, na, inconnu, sansemail, noemail, exemple, example, pasdemail")
 }

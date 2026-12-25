@@ -48,6 +48,15 @@
 			hint="Sous le nom de la personne qui écrit."
 		/>
 		<Field label="Pied de page" name="mailFooter" multiline value={s.mailFooter} />
+		<label class="flex items-center gap-2">
+			<input type="checkbox" name="mailLogoWhite" checked={s.mailLogoWhite} />
+			Logo en blanc sur le bandeau
+		</label>
+		<p class="text-muted -mt-2 text-sm">
+			Les traits foncés du logo deviennent blancs et les zones claires transparentes, pour qu’il se
+			lise sur la couleur du bandeau (PNG seulement ; décochez pour un logo déjà clair ou en
+			couleurs).
+		</p>
 	</Card>
 
 	<Card

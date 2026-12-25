@@ -1,0 +1,1 @@
+ALTER TABLE "Organization" ADD COLUMN "mailLogoWhite" BOOLEAN NOT NULL DEFAULT true;
