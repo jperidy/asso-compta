@@ -78,6 +78,9 @@
 		<li>
 			<Card title="2. Message">
 				<p><strong>{c.subject || 'Pas encore d’objet'}</strong></p>
+				<p class="text-muted text-sm">
+					De : {data.sender.name}{data.sender.email ? ` <${data.sender.email}>` : ''}
+				</p>
 				<p class="text-muted text-sm">{c.firstLine ? `« ${c.firstLine}… »` : 'Message vide.'}</p>
 				{#if access.write}
 					<Button variant="secondary" href="/communication/{c.id}/message">

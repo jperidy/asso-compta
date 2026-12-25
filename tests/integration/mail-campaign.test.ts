@@ -34,6 +34,14 @@ import {
 	confirmSender,
 	passwordRequired
 } from '#lib/server/services/mail-campaign';
+import {
+	createSender,
+	deleteSender,
+	listSenders,
+	makeDefaultSender,
+	senderOf,
+	updateSender
+} from '#lib/server/services/mail-sender';
 import { hashPassword } from '#lib/server/auth';
 import { applyImport, savePerson, type PersonInput } from '#lib/server/services/members';
 import { clientsCsv, ordersCsv, titlesCsv } from '../fixtures/members';
@@ -333,6 +341,76 @@ describe('sending', () => {
 		expect(
 			(await db().mailAddress.findUniqueOrThrow({ where: { email: 'lent@exemple.test' } })).status
 		).toBe('ACTIVE');
+	});
+});
+
+describe('the address messages leave from', () => {
+	it('keeps several, one by default, and the message chooses', async () => {
+		await db().organization.update({
+			where: { id: 1 },
+			data: { smtpFrom: 'compta@exemple.test', mailReplyTo: 'reponses@exemple.test' }
+		});
+		expect((await senderOf(null)).email).toBe('compta@exemple.test');
+		const first = await createSender({
+			name: 'Secrétariat',
+			email: 'Secretariat@Exemple.test',
+			replyTo: ''
+		});
+		const second = await createSender({
+			name: 'Stages',
+			email: 'stages@exemple.test',
+			replyTo: 'moniteurs@exemple.test'
+		});
+		expect(first.isDefault).toBe(true);
+		expect(second.isDefault).toBe(false);
+		expect(first.email).toBe('secretariat@exemple.test');
+		await expect(
+			createSender({ name: 'Doublon', email: 'stages@exemple.test', replyTo: '' })
+		).rejects.toThrow(/existe déjà/);
+		await expect(
+			createSender({ name: 'x', email: 'pas une adresse', replyTo: '' })
+		).rejects.toThrow(/valide/);
+
+		const id = (await createCampaign(userId)).id;
+		await saveMessage(id, { subject: 'Stage', preview: '', body: 'Texte', signer: 'Le bureau' });
+		await sendTest(id, userId, ['moi@exemple.test']);
+		expect(memoryMail.sent.at(-1)).toMatchObject({
+			from: { name: 'Secrétariat', address: 'secretariat@exemple.test' },
+			replyTo: 'reponses@exemple.test'
+		});
+		const before = (await testStatus(await getCampaign(id))).state;
+		expect(before).toBe('fresh');
+
+		await saveMessage(id, {
+			subject: 'Stage',
+			preview: '',
+			body: 'Texte',
+			signer: 'Le bureau',
+			senderId: second.id
+		});
+		expect((await testStatus(await getCampaign(id))).state).toBe('stale');
+		await sendTest(id, userId, ['moi@exemple.test']);
+		expect(memoryMail.sent.at(-1)).toMatchObject({
+			from: { name: 'Stages', address: 'stages@exemple.test' },
+			replyTo: 'moniteurs@exemple.test'
+		});
+		await expect(
+			saveMessage(id, { subject: 'Stage', preview: '', body: 'Texte', signer: '', senderId: 99999 })
+		).rejects.toThrow(/introuvable/);
+	});
+	it('refuses to remove the default one while others exist, and falls back to it', async () => {
+		const [first, second] = await listSenders();
+		await expect(deleteSender(first!.id)).rejects.toThrow(/par défaut/);
+		await updateSender(second!.id, {
+			name: 'Stages et sorties',
+			email: second!.email,
+			replyTo: ''
+		});
+		const id = (await db().mailCampaign.findFirstOrThrow({ where: { senderId: second!.id } })).id;
+		await deleteSender(second!.id);
+		expect((await getCampaign(id)).senderId).toBeNull();
+		expect((await senderOf((await getCampaign(id)).senderId)).email).toBe(first!.email);
+		await makeDefaultSender(first!.id);
 	});
 });
 

@@ -22,6 +22,7 @@ import {
 	testStatus
 } from '#lib/server/services/mail-campaign';
 import { listAudiences } from '#lib/server/services/mail-audience';
+import { senderOf } from '#lib/server/services/mail-sender';
 
 export const load = async ({ params }) => {
 	const id = Number(params.id);
@@ -50,6 +51,7 @@ export const load = async ({ params }) => {
 				.trim()
 				.slice(0, 120)
 		},
+		sender: await senderOf(campaign.senderId),
 		audiences: audiences.filter((a) => chosen.includes(a.id)).map((a) => a.name),
 		counts: await recipientCounts(id),
 		password: campaign.state === 'PAUSED' && (await passwordRequired(id)),

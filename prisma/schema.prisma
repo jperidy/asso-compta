@@ -1570,6 +1570,8 @@ model MailCampaign {
   startedAt            DateTime?
   finishedAt           DateTime?
   pausedReason         String             @default("")
+  senderId             Int?
+  sender               MailSender?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
   /// What was sent, to read exactly what left
   renderedHtml         String             @default("")
   renderedText         String             @default("")
@@ -1600,6 +1602,18 @@ model MailRecipient {
 
   @@unique([campaignId, addressId])
   @@index([campaignId, state])
+}
+
+/// An address messages can be sent from; they all go through the one SMTP server of the settings
+model MailSender {
+  id        Int            @id @default(autoincrement())
+  /// Shown as the name of the sender
+  name      String
+  email     String         @unique
+  /// Empty: the reply address of the communication settings
+  replyTo   String         @default("")
+  isDefault Boolean        @default(false)
+  campaigns MailCampaign[]
 }
 
 model MailTestAddress {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { flushSync } from 'svelte';
 	import { actions, field, fullControl } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -6,6 +8,8 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { useMounted } from '#lib/components/ui/mounted.svelte';
+	import { blockAt, fill, insertButton, isSafe, read, turnInto } from '#lib/components/mail-editor';
+	import { blocksToMarkdown, parseMarkdown } from '#lib/domain/mail-markdown';
 	import { renderMessage } from '#lib/domain/mail-template';
 
 	let { data } = $props();
@@ -19,7 +23,13 @@
 	let body = $state(data.input.body);
 	// svelte-ignore state_referenced_locally
 	let signer = $state(data.input.signer);
-	let editor = $state<HTMLTextAreaElement>();
+
+	let mode = $state<'visual' | 'markdown'>('visual');
+	const visual = $derived(mounted.current && mode === 'visual');
+	let editor: HTMLElement | undefined;
+	let textarea = $state<HTMLTextAreaElement>();
+	let lastRange: Range | undefined;
+	let notice = $state('');
 
 	// svelte-ignore state_referenced_locally
 	let settled = $state({ subject, preview, body, signer });
@@ -57,20 +67,25 @@
 		else frame.addEventListener('load', write, { once: true });
 	};
 
+	// ---- Markdown mode: the toolbar writes the signs around the selection
+
 	function edit(
 		change: (selected: string, before: string) => { text: string; select?: [number, number] }
 	) {
-		if (!editor) return;
-		const { selectionStart: start, selectionEnd: end } = editor;
+		if (!textarea) return;
+		const { selectionStart: start, selectionEnd: end } = textarea;
 		const result = change(body.slice(start, end), body.slice(0, start));
 		body = body.slice(0, start) + result.text + body.slice(end);
 		const from = start + (result.select?.[0] ?? result.text.length);
 		const to = start + (result.select?.[1] ?? result.text.length);
 		queueMicrotask(() => {
-			editor!.focus();
-			editor!.setSelectionRange(from, to);
+			textarea!.focus();
+			textarea!.setSelectionRange(from, to);
 		});
 	}
+
+	const gapBefore = (before: string) =>
+		before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
 
 	const wrap = (mark: string, sample: string) => () =>
 		edit((selected) => {
@@ -78,49 +93,231 @@
 			return { text: `${mark}${inner}${mark}`, select: [mark.length, mark.length + inner.length] };
 		});
 
-	const block = (lead: string, sample: string) => () =>
+	const lines = (lead: string, sample: string) => () =>
 		edit((selected, before) => {
-			const gap = before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
-			const inner = selected || sample;
-			const lines = inner.split('\n').map((line) => `${lead}${line}`);
-			const text = `${gap}${lines.join('\n')}\n\n`;
+			const gap = gapBefore(before);
+			const inner = (selected || sample).split('\n').map((line) => `${lead}${line}`);
+			const text = `${gap}${inner.join('\n')}\n\n`;
 			return { text, select: [gap.length + lead.length, text.length - 2] };
 		});
 
-	const link = () =>
+	const markdownLink = () =>
 		edit((selected) => {
 			const label = selected || 'texte du lien';
-			const url = 'https://';
-			const text = `[${label}](${url})`;
-			return { text, select: [label.length + 3, label.length + 3 + url.length] };
+			const text = `[${label}](https://)`;
+			return { text, select: [label.length + 3, label.length + 11] };
 		});
 
-	const button = () =>
+	const markdownButton = () =>
 		edit((selected, before) => {
-			const gap = before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
+			const gap = gapBefore(before);
 			const label = selected || 'Texte du bouton';
 			const text = `${gap}[[${label}|https://]]\n\n`;
 			const url = gap.length + 2 + label.length + 1;
 			return { text, select: [url, url + 8] };
 		});
 
-	const tools: [string, string, () => void][] = [
-		['Titre', 'Titre', block('## ', 'Titre')],
-		['Gras', 'Gras', wrap('**', 'texte en gras')],
-		['Italique', 'Italique', wrap('*', 'texte en italique')],
-		['Liste', 'Liste', block('- ', 'élément')],
-		['Lien', 'Lien', link],
-		['Bouton', 'Bouton', button],
-		['Encadré', 'Encadré', block('> [!info] ', 'Texte de l’encadré')],
-		['Citation', 'Citation', block('> ', 'Texte cité')]
+	const markdownTools: [string, () => void][] = [
+		['Titre', lines('## ', 'Titre')],
+		['Gras', wrap('**', 'texte en gras')],
+		['Italique', wrap('*', 'texte en italique')],
+		['Liste', lines('- ', 'élément')],
+		['Liste numérotée', lines('1. ', 'élément')],
+		['Lien', markdownLink],
+		['Bouton', markdownButton],
+		['Encadré', lines('> [!info] ', 'Texte de l’encadré')],
+		['Citation', lines('> ', 'Texte cité')]
 	];
+
+	// ---- Visual mode: an editable document that is written back as Markdown
+
+	const sync = () => {
+		if (!editor) return;
+		body = blocksToMarkdown(read(editor));
+		flushSync();
+	};
+
+	const mount = (root: HTMLElement) => {
+		editor = root;
+		fill(root, parseMarkdown(untrack(() => body)));
+		document.execCommand('defaultParagraphSeparator', false, 'p');
+		return () => (editor = undefined);
+	};
+
+	const remember = () => {
+		const selection = getSelection();
+		if (editor && selection?.rangeCount && editor.contains(selection.anchorNode))
+			lastRange = selection.getRangeAt(0).cloneRange();
+	};
+
+	const restore = () => {
+		editor?.focus();
+		if (lastRange) {
+			const selection = getSelection();
+			selection?.removeAllRanges();
+			selection?.addRange(lastRange);
+		}
+	};
+
+	const command = (name: string, value?: string) => {
+		restore();
+		document.execCommand(name, false, value);
+		sync();
+		remember();
+	};
+
+	const currentTag = () => blockAt(editor!, getSelection()?.anchorNode ?? null)?.tagName;
+
+	type Panel =
+		| { kind: 'link'; url: string; anchor?: HTMLAnchorElement; error: string }
+		| { kind: 'button'; label: string; url: string; node: HTMLElement; error: string };
+	let panel = $state<Panel | null>(null);
+
+	const anchorAtCaret = () => {
+		const node = getSelection()?.anchorNode;
+		const element = node instanceof Element ? node : node?.parentElement;
+		return element?.closest('a') ?? undefined;
+	};
+
+	function openLink() {
+		restore();
+		const anchor = anchorAtCaret();
+		const selection = getSelection();
+		if (!anchor && (!selection || selection.isCollapsed)) {
+			notice = 'Sélectionnez d’abord le texte à transformer en lien.';
+			return;
+		}
+		notice = '';
+		panel = { kind: 'link', url: anchor?.getAttribute('href') ?? '', anchor, error: '' };
+	}
+
+	function openButton(node?: HTMLElement) {
+		restore();
+		const target = node ?? insertButton(editor!, 'Texte du bouton');
+		panel = {
+			kind: 'button',
+			label: target.textContent?.trim() ?? '',
+			url: target.getAttribute('data-href') ?? '',
+			node: target,
+			error: ''
+		};
+		if (!node) sync();
+	}
+
+	function applyPanel() {
+		if (!panel) return;
+		if (!isSafe(panel.url.trim())) {
+			panel.error = 'L’adresse doit commencer par https:// (ou mailto: pour une adresse e-mail).';
+			return;
+		}
+		const url = panel.url.trim();
+		if (panel.kind === 'link') {
+			if (panel.anchor) panel.anchor.setAttribute('href', url);
+			else {
+				restore();
+				document.execCommand('createLink', false, url);
+			}
+		} else {
+			if (!panel.label.trim()) {
+				panel.error = 'Donnez un texte au bouton.';
+				return;
+			}
+			panel.node.setAttribute('data-href', url);
+			panel.node.querySelector('span')!.textContent = panel.label.trim();
+		}
+		closePanel();
+		sync();
+	}
+
+	function removeFromPanel() {
+		if (!panel) return;
+		if (panel.kind === 'button') panel.node.remove();
+		else if (panel.anchor) {
+			panel.anchor.replaceWith(...panel.anchor.childNodes);
+		}
+		closePanel();
+		if (editor && !editor.childNodes.length) fill(editor, []);
+		sync();
+	}
+
+	function closePanel() {
+		panel = null;
+		restore();
+	}
+
+	const toggleBlock = (tag: string) => () =>
+		command('formatBlock', currentTag() === tag.toUpperCase() ? '<p>' : `<${tag}>`);
+
+	const visualTools: [string, () => void][] = [
+		['Titre', toggleBlock('h2')],
+		['Gras', () => command('bold')],
+		['Italique', () => command('italic')],
+		['Liste', () => command('insertUnorderedList')],
+		['Liste numérotée', () => command('insertOrderedList')],
+		['Lien', openLink],
+		['Bouton', () => openButton()],
+		[
+			'Encadré',
+			() => {
+				restore();
+				if (editor) turnInto(editor, 'aside');
+				sync();
+				remember();
+			}
+		],
+		['Citation', toggleBlock('blockquote')]
+	];
+
+	const tools = $derived(visual ? visualTools : markdownTools);
+
+	function onPaste(event: ClipboardEvent) {
+		event.preventDefault();
+		const text = event.clipboardData?.getData('text/plain') ?? '';
+		if (text) document.execCommand('insertText', false, text);
+	}
+
+	function onClick(event: MouseEvent) {
+		const node = (event.target as HTMLElement).closest<HTMLElement>('[data-button]');
+		if (node) openButton(node);
+	}
+
+	function onKey(event: KeyboardEvent) {
+		const node = (event.target as HTMLElement).closest<HTMLElement>('[data-button]');
+		if (node && (event.key === 'Enter' || event.key === ' ')) {
+			event.preventDefault();
+			openButton(node);
+		}
+	}
+
+	function switchTo(next: 'visual' | 'markdown') {
+		if (next === mode) return;
+		if (visual) sync();
+		panel = null;
+		notice = '';
+		mode = next;
+	}
+
+	const focusFirst = (node: HTMLElement) => node.querySelector('input')?.focus();
 </script>
+
+<svelte:document onselectionchange={remember} />
 
 <PageHeader back={[`/communication/${data.id}`, 'Message']} title="Écrire le message" />
 
 <div class="grid gap-4 xl:grid-cols-2">
 	<Card>
 		<Form>
+			{#if data.senders.length}
+				<Field
+					label="Expéditeur"
+					name="senderId"
+					value={data.senderId}
+					options={data.senders.map((s) => [s.id, `${s.name} <${s.email}>`])}
+					hint={data.senders.length > 1
+						? 'L’adresse qui apparaît comme expéditeur. À ajouter dans Réglages, Communication.'
+						: 'Une seule adresse est configurée (Réglages, Communication).'}
+				/>
+			{/if}
 			<Field
 				label="Objet"
 				name="subject"
@@ -135,29 +332,119 @@
 				hint="La ligne grise sous l’objet dans la boîte de réception."
 			/>
 			<div class={field}>
-				<label for="body" class="text-sm font-medium">Message</label>
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<label for="body" id="body-label" class="text-sm font-medium">Message</label>
+					{#if mounted.current}
+						<div class="flex gap-1" role="group" aria-label="Façon d’écrire">
+							<Button
+								type="button"
+								variant="secondary"
+								aria-pressed={visual}
+								onclick={() => switchTo('visual')}
+							>
+								Visuel
+							</Button>
+							<Button
+								type="button"
+								variant="secondary"
+								aria-pressed={!visual}
+								onclick={() => switchTo('markdown')}
+							>
+								Markdown
+							</Button>
+						</div>
+					{/if}
+				</div>
 				{#if mounted.current}
 					<div class="flex flex-wrap gap-1" role="toolbar" aria-label="Mise en forme">
-						{#each tools as [label, title, run] (label)}
-							<Button type="button" variant="secondary" onclick={run} {title}>{label}</Button>
+						{#each tools as [label, run] (label)}
+							<Button
+								type="button"
+								variant="secondary"
+								onmousedown={(event) => event.preventDefault()}
+								onclick={run}
+							>
+								{label}
+							</Button>
 						{/each}
 					</div>
+				{/if}
+				<p class="text-sm text-amber-900" role="status">{notice}</p>
+				{#if panel}
+					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+					<div
+						class="border-line flex flex-col gap-2 rounded-lg border bg-slate-50 p-3"
+						role="group"
+						aria-label={panel.kind === 'link' ? 'Lien' : 'Bouton'}
+						{@attach focusFirst}
+						onkeydown={(event) => {
+							if (event.key === 'Enter') {
+								event.preventDefault();
+								applyPanel();
+							} else if (event.key === 'Escape') closePanel();
+						}}
+					>
+						{#if panel.kind === 'button'}
+							<label class="flex flex-col gap-1 text-sm font-medium">
+								Texte du bouton
+								<input class={fullControl} bind:value={panel.label} />
+							</label>
+						{/if}
+						<label class="flex flex-col gap-1 text-sm font-medium">
+							Adresse (https://…)
+							<input class={fullControl} type="url" bind:value={panel.url} />
+						</label>
+						{#if panel.error}<p class="text-sm font-medium text-red-800" role="alert">
+								{panel.error}
+							</p>{/if}
+						<div class={actions}>
+							<Button type="button" onclick={applyPanel}>Appliquer</Button>
+							<Button type="button" variant="secondary" onclick={closePanel}>Fermer</Button>
+							{#if panel.kind === 'button' || panel.anchor}
+								<Button type="button" variant="danger" onclick={removeFromPanel}>
+									{panel.kind === 'button' ? 'Supprimer le bouton' : 'Retirer le lien'}
+								</Button>
+							{/if}
+						</div>
+					</div>
+				{/if}
+				{#if visual}
+					<div
+						role="textbox"
+						tabindex="0"
+						aria-multiline="true"
+						aria-labelledby="body-label"
+						aria-describedby="body-hint"
+						contenteditable="true"
+						class="{fullControl} min-h-72 overflow-auto [&_a]:text-primary-dark [&_a]:underline [&_aside]:mb-3 [&_aside]:border-l-4 [&_aside]:border-primary [&_aside]:bg-primary-soft [&_aside]:p-3 [&_blockquote]:mb-3 [&_blockquote]:border-l-4 [&_blockquote]:border-amber-500 [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-primary-dark [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-bold [&_hr]:my-4 [&_li]:mb-1 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_[data-button]]:my-3 [&_[data-button]]:cursor-pointer"
+						{@attach mount}
+						oninput={sync}
+						onpaste={onPaste}
+						ondrop={(event) => event.preventDefault()}
+						onclick={onClick}
+						onkeydown={onKey}
+					></div>
 				{/if}
 				<textarea
 					id="body"
 					name="body"
 					rows="16"
-					class={fullControl}
+					class={visual ? 'hidden' : fullControl}
 					bind:value={body}
-					bind:this={editor}
+					bind:this={textarea}
 					aria-describedby="body-hint"></textarea>
 				<p id="body-hint" class="text-muted text-sm">
-					Sélectionnez du texte puis choisissez une mise en forme, ou écrivez en Markdown :
-					<code>## Titre</code>, <code>**gras**</code>, <code>*italique*</code>,
-					<code>- liste</code>,
-					<code>[texte](https://…)</code>, <code>[[Bouton|https://…]]</code>,
-					<code>&gt; [!info] Encadré</code>. Le HTML n’est pas accepté. L’aperçu se met à jour
-					pendant la saisie.
+					{#if visual}
+						Sélectionnez du texte puis choisissez une mise en forme. Un clic sur un bouton permet de
+						changer son texte et son adresse. Le texte collé est collé sans sa mise en forme.
+					{:else}
+						Sélectionnez du texte puis choisissez une mise en forme, ou écrivez en Markdown :
+						<code>## Titre</code>, <code>**gras**</code>, <code>*italique*</code>,
+						<code>- liste</code>, <code>[texte](https://…)</code>,
+						<code>[[Bouton|https://…]]</code>, <code>&gt; [!info] Encadré</code>. Le HTML n’est pas
+						accepté.
+					{/if}
+					L’aperçu se met à jour pendant la saisie.
 				</p>
 			</div>
 			<Field label="Signé par" name="signer" bind:value={signer} />

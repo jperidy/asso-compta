@@ -10,10 +10,12 @@ import {
 	processQueue
 } from '#lib/server/services/mail-campaign';
 import { db } from '#lib/server/db';
+import { senderOf } from '#lib/server/services/mail-sender';
 
 export const load = async ({ params }) => {
 	const campaign = await getCampaign(Number(params.id));
 	const org = await db().organization.findUniqueOrThrow({ where: { id: 1 } });
+	const sender = await senderOf(campaign.senderId);
 	const check = await blockers(campaign);
 	const previous = await db().mailCampaign.count({
 		where: { state: { in: ['SENT', 'SENDING', 'PAUSED'] } }
@@ -30,8 +32,8 @@ export const load = async ({ params }) => {
 		password: await passwordRequired(campaign.id),
 		threshold: org.mailPasswordAbove,
 		minutes,
-		replyTo: org.mailReplyTo || org.email,
-		from: org.smtpFrom
+		replyTo: sender.replyTo,
+		from: `${sender.name} <${sender.email}>`
 	};
 };
 

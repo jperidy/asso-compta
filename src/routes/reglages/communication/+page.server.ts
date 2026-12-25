@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { redirectWith } from '#lib/server/flash';
+import { deleteSender, listSenders, makeDefaultSender } from '#lib/server/services/mail-sender';
 import { action, checkbox, parse, text } from '#lib/server/forms';
 import { reminderToken } from '#lib/server/services/push';
 import {
@@ -9,6 +10,7 @@ import {
 
 export const load = async ({ url }) => ({
 	settings: await communicationSettings(),
+	senders: await listSenders(),
 	address: `${url.origin}/rappels/courriels`,
 	token: await reminderToken(),
 	local: Boolean(process.env.MAIL_SINK)
@@ -17,7 +19,15 @@ export const load = async ({ url }) => ({
 const int = z.coerce.number();
 
 export const actions = {
-	default: action(async (data, { cookies }) => {
+	deleteSender: action(async (data, { cookies }) => {
+		await deleteSender(Number(data.get('id')));
+		redirectWith(cookies, '/reglages/communication', 'Adresse d’expédition supprimée.');
+	}),
+	defaultSender: action(async (data, { cookies }) => {
+		await makeDefaultSender(Number(data.get('id')));
+		redirectWith(cookies, '/reglages/communication', 'Adresse par défaut changée.');
+	}),
+	save: action(async (data, { cookies }) => {
 		const input = parse(
 			{
 				mailBrandColor: text,

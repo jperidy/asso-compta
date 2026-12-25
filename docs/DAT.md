@@ -145,7 +145,8 @@ Module `adherents` (Adhésions) et module `communication`. Les règles sont pure
 [members-import.ts](../src/lib/domain/members-import.ts) (lecture et plan d’import des trois exports OuiRésa),
 [mail-address.ts](../src/lib/domain/mail-address.ts) (forme, faute de frappe, adresse partagée),
 [mail-markdown.ts](../src/lib/domain/mail-markdown.ts) et [mail-template.ts](../src/lib/domain/mail-template.ts)
-(Markdown restreint sans dépendance, HTML en tableaux avec styles en ligne, version texte),
+(Markdown restreint sans dépendance, avec échappements pour que l’éditeur visuel écrive un texte relu à l’identique ; HTML en tableaux avec styles en ligne, version texte),
+[mail-editor.ts](../src/lib/components/mail-editor.ts) (éditeur visuel : lit et écrit les mêmes blocs ; `MailSender` : adresses d’expédition choisies par message),
 [mail-audience.ts](../src/lib/domain/mail-audience.ts) (critères JSON).
 
 - `Person` : identité = mots du nom triés + date de naissance (`matchKey`), jamais l’e-mail. `Subscription` (un titre par année, nature et catégorie), `PersonOrder` (achats, pour les clients non adhérents), `TitleRule`, `Household` (foyer, `payerId`). Les champs corrigés à la main (`editedFields`) ne sont jamais écrasés par un import ; le réimport est idempotent (`dedupeKey`).

@@ -133,6 +133,7 @@ export interface Outgoing {
 	html: string;
 	headers: Record<string, string>;
 	replyTo?: string;
+	from?: { name: string; address: string };
 }
 
 export interface DeliveryError {
@@ -150,7 +151,7 @@ export async function deliver(out: Outgoing): Promise<{ messageId: string } | De
 		return { permanent: false, message: (error as Error).message };
 	}
 	try {
-		const info = await sender.mailer.sendMail({ from: sender.from, ...out });
+		const info = await sender.mailer.sendMail({ ...out, from: out.from ?? sender.from });
 		return { messageId: String(info.messageId ?? '') };
 	} catch (error) {
 		const e = error as { responseCode?: number; message?: string };

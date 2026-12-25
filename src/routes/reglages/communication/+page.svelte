@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { actions } from '#lib/components/ui/styles';
 	import Button from '#lib/components/ui/Button.svelte';
+	import Badge from '#lib/components/ui/Badge.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import Confirm from '#lib/components/ui/Confirm.svelte';
+	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -18,7 +21,7 @@
 	</p>
 {/if}
 
-<Form>
+<Form action="?/save">
 	<Card title="Aspect des messages" description="Le serveur d’envoi est celui des réglages E-mail.">
 		<div class="grid gap-4 sm:grid-cols-2">
 			<Field
@@ -107,6 +110,48 @@
 		<Button variant="secondary" href="/reglages">Annuler</Button>
 	</div>
 </Form>
+
+<Card
+	title="Adresses d’expédition"
+	description="Les messages partent tous par le serveur d’envoi des réglages E-mail ; on choisit l’adresse affichée comme expéditeur pour chaque message. Le serveur doit accepter d’envoyer au nom de ces adresses."
+>
+	<DataTable
+		caption="Adresses d’expédition"
+		columns={['Nom affiché', 'Adresse', 'Réponses à', '']}
+		rows={data.senders}
+		empty="Aucune adresse : l’adresse des réglages E-mail est utilisée."
+	>
+		{#snippet cells(sender)}
+			<td>
+				<a href="/reglages/communication/expediteurs/{sender.id}">{sender.name}</a>
+				{#if sender.isDefault}<Badge text="Par défaut" />{/if}
+			</td>
+			<td>{sender.email}</td>
+			<td>{sender.replyTo || 'Adresse de réponse des réglages'}</td>
+			<td class="flex flex-wrap gap-2">
+				{#if !sender.isDefault}
+					<Form action="?/defaultSender">
+						<input type="hidden" name="id" value={sender.id} />
+						<Button variant="secondary">
+							Choisir par défaut<span class="sr-only"> : {sender.name}</span>
+						</Button>
+					</Form>
+				{/if}
+				{#if !sender.isDefault || data.senders.length === 1}
+					<Confirm
+						label="Supprimer"
+						context={sender.name}
+						explanation="Les messages qui l’utilisaient prendront l’adresse par défaut."
+						action="?/deleteSender"
+					>
+						<input type="hidden" name="id" value={sender.id} />
+					</Confirm>
+				{/if}
+			</td>
+		{/snippet}
+	</DataTable>
+	<div><Button href="/reglages/communication/expediteurs/nouveau">Ajouter une adresse</Button></div>
+</Card>
 
 <Card
 	title="Tâche planifiée de l’hébergeur"

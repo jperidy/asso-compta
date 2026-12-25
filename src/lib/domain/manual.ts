@@ -323,7 +323,7 @@ export const manual: ManualChapter[] = [
 					'« Virements entre comptes » : un débit et un crédit identiques entre vos comptes.',
 					'Échéance d’emprunt : répartissez entre capital et intérêts.',
 					'« Encaissements » : relie aux crédits du relevé les paiements d’un outil externe et ceux de la vente au comptoir (cartes, chèques vacances, virements). La page liste d’abord chaque rapprochement proposé (opération et paiements) : relisez-la avant « Rapprocher automatiquement ». L’onglet « À traiter » vous y renvoie quand il y en a.',
-					'Plus bas, « Contrôles » : un cumul de l’année pour chaque mode de paiement (ce qu’aucune opération bancaire n’explique encore), puis l’écart mois par mois pour les cartes et les chèques. Ce tableau compte toutes les remises, même ignorées, et tous les paiements, même rattachés par lot : il l’indique au-dessus. Une remise déposée en début de mois couvre souvent le mois précédent ; c’est le cumul qui doit rester proche de zéro.',
+					'« Virements déjà traités, à rapprocher » : un virement (recette ou remboursement) comptabilisé ou ignoré à partir du relevé et que l’outil de vente a aussi enregistré (même montant, même nom). S’il était comptabilisé, « Annuler l’écriture du relevé et rapprocher » garde l’écriture de la vente ; s’il était ignoré, « Rapprocher » suffit. Plus bas, « Contrôles » : un cumul de l’année pour chaque mode de paiement (ce qu’aucune opération bancaire n’explique encore), puis l’écart mois par mois pour les cartes et les chèques. Ce tableau compte toutes les remises, même ignorées, et tous les paiements, même rattachés par lot : il l’indique au-dessus. Une remise déposée en début de mois couvre souvent le mois précédent ; c’est le cumul qui doit rester proche de zéro.',
 					'La pastille de l’onglet « À traiter » compte les opérations qui attendent un traitement.',
 					'Chèques reçus : voir « Les espèces et les chèques ».'
 				]
@@ -577,7 +577,7 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'« Nouveau message », puis « Choisir le public » : cochez une ou plusieurs audiences (par exemple « Adhérents à jour » ou « Licenciés de l’année »). Une adresse partagée par une famille ne reçoit qu’un message.',
 					'« Vérifier les adresses » : parcourez la liste. Retirez à la main celles qu’il ne faut pas, ajoutez une personne ou une adresse, mettez de côté une adresse douteuse avec son motif. Cela ne change pas l’audience. Terminez par « J’ai vérifié les adresses ».',
-					'« Modifier le message » : objet, texte d’aperçu et texte en Markdown (titres avec ##, **gras**, listes, liens, un bouton avec [[Texte|adresse]], un encadré avec > [!info]). Le HTML n’est pas accepté. Une barre de mise en forme (Titre, Gras, Italique, Liste, Lien, Bouton, Encadré, Citation) met en forme le texte sélectionné, et l’aperçu se met à jour pendant la saisie.',
+					'« Modifier le message » : l’expéditeur (l’adresse affichée, à choisir parmi celles des réglages), l’objet, le texte d’aperçu et le message. Le message s’écrit directement avec sa mise en forme (mode « Visuel » : sélectionnez du texte puis Titre, Gras, Italique, Liste, Lien, Bouton, Encadré ou Citation ; un clic sur un bouton change son texte et son adresse) ou en Markdown (mode « Markdown », pour qui préfère). Les deux modes écrivent le même texte, le HTML n’est pas accepté, et l’aperçu se met à jour pendant la saisie. Sans JavaScript, seul le mode Markdown est proposé.',
 					'« Envoyer un test » : à votre adresse ou à une autre de votre choix, avant tout envoi. Le test ne désinscrit personne et ne compte pas dans les envois.',
 					'« Envoyer… » : la page liste ce qui manque encore. Au-delà de 20 destinataires (réglable, 0 pour ne jamais le demander), la page demande de ressaisir votre mot de passe : un envoi de masse ne se rattrape pas. L’envoi se fait par petits paquets, à un rythme réglé pour ne pas être pris pour du courrier indésirable.'
 				],
@@ -601,7 +601,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Réglages du courriel',
-				text: 'Réglages, Communication : couleurs et signature du message, adresse de réponse, cadence d’envoi (durée d’un paquet, pause entre deux messages, plafond par heure et par jour selon l’hébergeur), seuil d’erreurs qui met l’envoi en pause, test obligatoire avant envoi, nombre de destinataires au-delà duquel le mot de passe est redemandé (au lancement et à la reprise d’un envoi suspendu). La page donne aussi l’adresse à programmer dans la tâche planifiée de l’hébergeur pour que l’envoi continue sans que personne ne garde la page ouverte.',
+				text: 'Réglages, Communication : couleurs et signature du message, adresse de réponse, adresses d’expédition (plusieurs, une par défaut ; le serveur d’envoi doit accepter d’écrire en leur nom), cadence d’envoi (durée d’un paquet, pause entre deux messages, plafond par heure et par jour selon l’hébergeur), seuil d’erreurs qui met l’envoi en pause, test obligatoire avant envoi, nombre de destinataires au-delà duquel le mot de passe est redemandé (au lancement et à la reprise d’un envoi suspendu). La page donne aussi l’adresse à programmer dans la tâche planifiée de l’hébergeur pour que l’envoi continue sans que personne ne garde la page ouverte.',
 				link: { href: '/reglages/communication', label: 'Réglages Communication', write: true }
 			}
 		]

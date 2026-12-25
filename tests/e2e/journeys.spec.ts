@@ -2687,28 +2687,58 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await button('Enregistrer').click();
 	await expect(page.getByRole('status')).toContainText('enregistr');
 
+	await page.goto('/reglages/communication');
+	await page.getByRole('link', { name: 'Ajouter une adresse' }).click();
+	await accessible();
+	await field('Nom affiché').fill('Secrétariat du club');
+	await field('Adresse d’expédition').fill('secretariat@exemple.test');
+	await button('Enregistrer').click();
+	await page.getByRole('link', { name: 'Ajouter une adresse' }).click();
+	await field('Nom affiché').fill('Stages');
+	await field('Adresse d’expédition').fill('stages@exemple.test');
+	await field('Adresse de réponse').fill('moniteurs@exemple.test');
+	await button('Enregistrer').click();
+	await expect(page.getByRole('cell', { name: 'stages@exemple.test' })).toBeVisible();
+	await accessible();
 	await page.goto('/communication');
 	await accessible();
 	await button('Nouveau message').click();
 	await page.getByRole('link', { name: 'Modifier le message' }).click();
+	await field('Expéditeur').selectOption({ label: 'Stages <stages@exemple.test>' });
 	await field('Objet').fill('Rentrée au club');
-	await field('Message').fill(
-		'## Bonjour\n\nLa reprise a lieu **samedi**.\n\n[[Voir le programme|https://exemple.test/programme]]'
-	);
 	await field('Signé par').fill('Le bureau');
 	const shown = page.frameLocator('iframe[title="Aperçu du message"]');
-	await expect(shown.getByText('La reprise a lieu')).toBeVisible();
+	const editor = page.getByRole('textbox', { name: 'Message' });
+	await editor.click();
+	await editor.pressSequentially('Bonjour à tous');
+	await page.keyboard.press('Enter');
+	await editor.pressSequentially('La reprise a lieu ');
+	await button('Gras').click();
+	await editor.pressSequentially('samedi');
+	await button('Gras').click();
 	await expect(shown.locator('strong', { hasText: 'samedi' })).toBeVisible();
+	await button('Bouton').click();
+	await page.getByLabel('Texte du bouton').fill('Voir le programme');
+	await page.getByLabel(/^Adresse/).fill('pas une adresse');
+	await button('Appliquer').click();
+	await expect(page.getByText('doit commencer par https://')).toBeVisible();
+	await page.getByLabel(/^Adresse/).fill('https://exemple.test/programme');
+	await button('Appliquer').click();
+	await expect(shown.getByRole('link', { name: 'Voir le programme' })).toBeVisible();
+	await button('Markdown').click();
+	await expect(field('Message')).toHaveValue(
+		/Bonjour à tous\n\nLa reprise a lieu \*\*samedi\*\*\n\n\[\[Voir le programme\|https:\/\/exemple\.test\/programme\]\]/
+	);
 	await field('Message').fill('> [!info] Un\n> [!info] Deux');
 	await expect(shown.getByText('Deux')).toBeVisible();
+	await button('Visuel').click();
+	await expect(page.locator('[contenteditable] aside')).toHaveCount(2);
+	await button('Markdown').click();
 	await field('Message').fill(
 		'## Bonjour\n\nLa reprise a lieu **samedi**.\n\n[[Voir le programme|https://exemple.test/programme]]'
 	);
-	await button('Gras').click();
-	await expect(field('Message')).toHaveValue(/\*\*texte en gras\*\*$/);
-	await field('Message').fill(
-		'## Bonjour\n\nLa reprise a lieu **samedi**.\n\n[[Voir le programme|https://exemple.test/programme]]'
-	);
+	await button('Visuel').click();
+	await expect(page.locator('[contenteditable] h2')).toHaveText('Bonjour');
 	await accessible();
 	await button('Enregistrer').click();
 

@@ -86,6 +86,7 @@ export const models = [
 	'mailGroup',
 	'mailGroupMember',
 	'mailAudience',
+	'mailSender',
 	'mailCampaign',
 	'mailRecipient',
 	'mailTestAddress',

@@ -28,7 +28,7 @@ export const safeUrl = (value: string) => {
 };
 
 const INLINE =
-	/!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|(?<![\w_])_(?!\s)(.+?)(?<!\s)_(?![\w_])|\n/s;
+	/\\([\\*_[\]#>.)-])|!\[([^\]]*)\]\(([^)\s]+)\)|\[((?:\\.|[^\]\\])+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|(?<![\w_])_(?!\s)(.+?)(?<!\s)_(?![\w_])|\n/s;
 
 export function parseInline(source: string): Inline[] {
 	const out: Inline[] = [];
@@ -41,8 +41,9 @@ export function parseInline(source: string): Inline[] {
 		}
 		if (match.index) out.push({ type: 'text', text: rest.slice(0, match.index) });
 		rest = rest.slice(match.index + match[0].length);
-		const [whole, alt, src, label, href, strong, em1, em2] = match;
-		if (whole === '\n') out.push({ type: 'br' });
+		const [whole, escaped, alt, src, label, href, strong, em1, em2] = match;
+		if (escaped !== undefined) out.push({ type: 'text', text: escaped });
+		else if (whole === '\n') out.push({ type: 'br' });
 		else if (src !== undefined) {
 			const safe = safeUrl(src);
 			out.push(
@@ -199,4 +200,139 @@ export function linksOf(blocks: Block[]) {
 		else if (block.type === 'image') found.push({ href: block.src, image: true, alt: block.alt });
 	}
 	return found;
+}
+
+const word = /[A-Za-z0-9]/;
+
+function escapeText(text: string) {
+	let out = '';
+	for (let i = 0; i < text.length; i++) {
+		const char = text[i]!;
+		if (char === '\\' || char === '*' || char === '[' || char === ']') out += `\\${char}`;
+		else if (char === '_' && !(word.test(text[i - 1] ?? '') && word.test(text[i + 1] ?? '')))
+			out += '\\_';
+		else out += char;
+	}
+	return out;
+}
+
+function inlineMarkdown(nodes: Inline[], underscore = false, inLine = false): string {
+	const merged: Inline[] = [];
+	for (const node of nodes) {
+		const last = merged.at(-1);
+		if (node.type === 'text' && last?.type === 'text') last.text += node.text;
+		else merged.push(node.type === 'text' ? { ...node } : node);
+	}
+	const hasStrong = (list: Inline[]): boolean =>
+		list.some((n) => n.type === 'strong' || ('children' in n && hasStrong(n.children)));
+	return merged
+		.map((node) => {
+			switch (node.type) {
+				case 'text':
+					return escapeText(node.text.replace(/\u00a0/g, ' '));
+				case 'br':
+					return inLine ? ' ' : '\n';
+				case 'image':
+					return `![${node.alt.replace(/[[\]]/g, '')}](${node.src})`;
+				case 'link': {
+					const label = inlineMarkdown(node.children, underscore, inLine);
+					const href = safeUrl(node.href);
+					return href && label.trim() ? `[${label}](${href.replace(/\)/g, '%29')})` : label;
+				}
+				case 'strong':
+				case 'em': {
+					const useUnderscore = node.type === 'em' && (underscore || hasStrong(node.children));
+					const mark = node.type === 'strong' ? '**' : useUnderscore ? '_' : '*';
+					const inner = inlineMarkdown(node.children, underscore || node.type === 'strong', inLine);
+					const lead = /^\s*/.exec(inner)![0];
+					const core = inner.trim();
+					if (!core) return inner;
+					const tail = inner.slice(lead.length + core.length);
+					return `${lead}${mark}${core}${mark}${tail}`;
+				}
+			}
+		})
+		.join('');
+}
+
+/** At the start of a line, characters that would otherwise begin a title, a list or a quote */
+const guardLines = (text: string) =>
+	text
+		.replace(/\n{2,}/g, '\n')
+		.split('\n')
+		.map((line) =>
+			line
+				.trim()
+				.replace(/^([#>-])/, '\\$1')
+				.replace(/^(\d+)([.)])/, '$1\\$2')
+		)
+		.filter(Boolean)
+		.join('\n');
+
+const oneLine = (nodes: Inline[]) => guardLines(inlineMarkdown(nodes, false, true));
+
+/** The Markdown that reads back as these blocks (what the visual editor stores) */
+export function blocksToMarkdown(blocks: Block[]): string {
+	const out: string[] = [];
+	for (const block of blocks) {
+		switch (block.type) {
+			case 'h2':
+			case 'h3': {
+				const text = oneLine(block.children);
+				if (text) out.push(`${block.type === 'h2' ? '##' : '###'} ${text}`);
+				break;
+			}
+			case 'p': {
+				const text = guardLines(inlineMarkdown(block.children));
+				if (text) out.push(text);
+				break;
+			}
+			case 'ul':
+			case 'ol': {
+				const items = block.items.map(oneLine).filter(Boolean);
+				if (items.length)
+					out.push(
+						items
+							.map((item, i) => (block.type === 'ul' ? `- ${item}` : `${i + 1}. ${item}`))
+							.join('\n')
+					);
+				break;
+			}
+			case 'quote': {
+				const text = guardLines(inlineMarkdown(block.children));
+				if (text)
+					out.push(
+						text
+							.split('\n')
+							.map((line) => `> ${line}`)
+							.join('\n')
+					);
+				break;
+			}
+			case 'callout': {
+				const [first, ...more] = guardLines(inlineMarkdown(block.children)).split('\n');
+				const kind = block.kind.replace(/\W/g, '') || 'info';
+				out.push(
+					[`> [!${kind}] ${first ?? ''}`.trimEnd(), ...more.map((l) => `> ${l}`)].join('\n')
+				);
+				break;
+			}
+			case 'button': {
+				const label = block.label.replace(/[\]|[\n]/g, ' ').trim();
+				const href = safeUrl(block.href)?.replace(/]/g, '%5D');
+				if (!label) break;
+				out.push(href ? `[[${label}|${href}]]` : escapeText(label));
+				break;
+			}
+			case 'image': {
+				const src = safeUrl(block.src);
+				if (src) out.push(`![${block.alt.replace(/[[\]]/g, '')}](${src})`);
+				break;
+			}
+			case 'hr':
+				out.push('---');
+				break;
+		}
+	}
+	return out.join('\n\n');
 }

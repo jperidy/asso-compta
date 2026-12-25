@@ -145,7 +145,11 @@ réglages (le même que pour les rappels du soir), par exemple toutes les cinq m
 | `MAIL_SINK`      | Développement : `hôte:port` d’un récepteur SMTP (Mailpit, `mail:1025` dans `docker compose`). Tout part là, jamais dehors. Hors production, un envoi groupé est refusé sans elle. |
 | `MAIL_ONE_CLICK` | `on` annonce la désinscription en un clic (RFC 8058). À ne mettre que derrière un relais qui ajoute un en-tête `Origin` aux `POST /desinscription/<clé>`.                         |
 
-Côté domaine d’envoi, publiez SPF, DKIM et DMARC pour l’adresse d’expédition ; le test d’envoi
+L’adresse d’expédition se choisit message par message parmi celles de Réglages, Communication
+(`MailSender`, une par défaut ; la première reprend l’adresse des réglages E-mail à la mise à jour).
+Toutes passent par le même serveur SMTP : il doit accepter d’écrire en leur nom.
+
+Côté domaine d’envoi, publiez SPF, DKIM et DMARC pour chaque adresse d’expédition ; le test d’envoi
 sert aussi à voir si le message arrive en boîte principale.
 
 ## Publier une version

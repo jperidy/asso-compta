@@ -8,6 +8,7 @@ import type { MailAddress, MailCampaign, MailRecipient } from '../generated/pris
 import { recordActivity } from './activity';
 import { bulkRefusal, deliver } from './mail';
 import { blockReason, ensureAddress, requireAddress } from './mail-address';
+import { getSender, senderOf } from './mail-sender';
 import { resolveAudiences, type AddressPerson } from './mail-audience';
 
 type Client = Tx | ReturnType<typeof db>;
@@ -15,8 +16,9 @@ type Client = Tx | ReturnType<typeof db>;
 const actorName = () => currentActor()?.name ?? '';
 const origin = () => (process.env.ORIGIN ?? '').replace(/\/$/, '') || 'http://localhost:3000';
 
-export const hashOf = (c: Pick<MailCampaign, 'subject' | 'preview' | 'body' | 'signer'>) =>
-	contentHash([c.subject, c.preview, c.body, c.signer]);
+export const hashOf = (
+	c: Pick<MailCampaign, 'subject' | 'preview' | 'body' | 'signer' | 'senderId'>
+) => contentHash([c.subject, c.preview, c.body, c.signer, String(c.senderId ?? '')]);
 
 /** `onScreen`: the logo is read from this very site, whatever address the site is served on */
 export async function brandOf(client: Client = db(), onScreen = false): Promise<Brand> {
@@ -96,6 +98,7 @@ export interface MessageInput {
 	preview: string;
 	body: string;
 	signer: string;
+	senderId?: number | null;
 }
 
 export async function saveMessage(id: number, input: MessageInput) {
@@ -104,9 +107,12 @@ export async function saveMessage(id: number, input: MessageInput) {
 	const subject = input.subject.replace(/\s+/g, ' ').trim();
 	if (subject.length > 200) throw new BusinessError('L’objet est trop long.');
 	if (input.body.length > 100_000) throw new BusinessError('Le message est trop long.');
+	const senderId = input.senderId ?? null;
+	if (senderId) await getSender(senderId);
 	return db().mailCampaign.update({
 		where: { id },
 		data: {
+			senderId,
 			subject,
 			preview: input.preview.replace(/\s+/g, ' ').trim().slice(0, 200),
 			body: input.body,
@@ -466,6 +472,7 @@ export async function sendTest(
 		throw new BusinessError(`Au plus ${MAX_TEST_ADDRESSES} adresses par test.`);
 	if (!campaign.subject.trim()) throw new BusinessError('Donnez d’abord un objet au message.');
 	const brand = await brandOf();
+	const sender = await senderOf(campaign.senderId);
 	const hash = hashOf(campaign);
 	const results: TestResult[] = [];
 	for (const email of targets) {
@@ -481,6 +488,8 @@ export async function sendTest(
 		});
 		const outcome = await deliver({
 			to: email,
+			from: { name: sender.name, address: sender.email },
+			replyTo: sender.replyTo || undefined,
 			subject: rendered.subject,
 			text: rendered.text,
 			html: rendered.html,
@@ -834,13 +843,14 @@ async function sendOne(
 		unsubscribeUrl,
 		privacyUrl: ''
 	});
-	const org = await db().organization.findUniqueOrThrow({ where: { id: 1 } });
+	const sender = await senderOf(campaign.senderId);
 	const outcome = await deliver({
 		to: address.email,
 		subject: rendered.subject,
 		text: rendered.text,
 		html: rendered.html,
-		replyTo: org.mailReplyTo || org.email || undefined,
+		from: { name: sender.name, address: sender.email },
+		replyTo: sender.replyTo || undefined,
 		headers: {
 			'List-Unsubscribe': `<${unsubscribeUrl}>`,
 			...(process.env.MAIL_ONE_CLICK === 'on'

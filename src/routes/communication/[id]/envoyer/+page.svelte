@@ -27,6 +27,10 @@
 			</dd>
 		</div>
 		<div>
+			<dt class="text-muted text-sm">Expéditeur</dt>
+			<dd class="font-medium">{data.from}</dd>
+		</div>
+		<div>
 			<dt class="text-muted text-sm">Réponses à</dt>
 			<dd class="font-medium">{data.replyTo || 'à renseigner'}</dd>
 		</div>
