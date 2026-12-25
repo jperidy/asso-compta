@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { flushSync } from 'svelte';
-	import { actions, fullControl, toolbarButton } from '#lib/components/ui/styles';
+	import { actions, button, fullControl, toolbarButton } from '#lib/components/ui/styles';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -11,7 +11,7 @@
 	import { useMounted } from '#lib/components/ui/mounted.svelte';
 	import { blockAt, fill, insertButton, isSafe, read, turnInto } from '#lib/components/mail-editor';
 	import { blocksToMarkdown, parseMarkdown } from '#lib/domain/mail-markdown';
-	import { renderMessage } from '#lib/domain/mail-template';
+	import { DARK_MEDIA, renderMessage } from '#lib/domain/mail-template';
 
 	let { data } = $props();
 	const mounted = useMounted();
@@ -50,7 +50,13 @@
 				})
 			: undefined
 	);
-	const html = $derived(rendered?.html ?? data.html);
+	let scheme = $state<'light' | 'dark'>('light');
+	const html = $derived(
+		(rendered?.html ?? data.html).replace(
+			DARK_MEDIA,
+			scheme === 'dark' ? '@media all' : '@media not all'
+		)
+	);
 	const problems = $derived(rendered?.problems ?? []);
 
 	// Written into the same document each time: a new srcdoc would add a step to the browser history
@@ -472,8 +478,24 @@
 	</Card>
 	<Card
 		title="Aperçu"
-		description="Tel que la personne le verra (le prénom et le lien de désinscription changent pour chacun)."
+		description="Tel que la personne le verra (le prénom et le lien de désinscription changent pour chacun). Le mode sombre montre les messageries qui adaptent les couleurs : Gmail les inverse lui-même, Apple Mail et Outlook suivent le style du message."
 	>
+		{#if mounted.current}
+			<div role="group" aria-label="Affichage de l’aperçu" class="flex gap-2">
+				{#each [['light', 'Mode clair'], ['dark', 'Mode sombre']] as const as [value, label] (value)}
+					<button
+						type="button"
+						class="{button} min-h-11 px-3 py-1 text-sm {scheme === value
+							? 'border-slate-900 bg-slate-900 text-white'
+							: 'bg-white'}"
+						aria-pressed={scheme === value}
+						onclick={() => (scheme = value)}
+					>
+						{label}
+					</button>
+				{/each}
+			</div>
+		{/if}
 		<div aria-live="polite">
 			{#if problems.length}
 				<ul class="list-disc pl-5 text-amber-900">

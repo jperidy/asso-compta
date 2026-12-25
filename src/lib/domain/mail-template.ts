@@ -59,6 +59,9 @@ export function colorProblem(color: string, label = 'La couleur') {
 const text = '#1f2933';
 const muted = '#52606d';
 
+export const DARK_MEDIA = '@media (prefers-color-scheme: dark)';
+const darkStyle = `<style>${DARK_MEDIA}{.page{background:#10151a!important}.card{background:#1b232b!important}.tx{color:#e4e7eb!important}.mu{color:#9aa5b1!important}.lk{color:#8fd3d3!important}.ln{border-color:#3e4c59!important}.cb{background:#22343a!important}.bt{background:#e4e7eb!important}.bta{color:#102a43!important}}</style>`;
+
 function inlineHtml(nodes: Inline[], brand: Brand): string {
 	return nodes
 		.map((node) => {
@@ -69,7 +72,7 @@ function inlineHtml(nodes: Inline[], brand: Brand): string {
 			if (node.type === 'image') {
 				return `<img src="${escapeHtml(node.src)}" alt="${escapeHtml(node.alt)}" width="520" style="max-width:100%;height:auto;border:0;display:block">`;
 			}
-			return `<a href="${escapeHtml(node.href)}" style="color:${brand.color};text-decoration:underline">${inlineHtml(node.children, brand)}</a>`;
+			return `<a class="lk" href="${escapeHtml(node.href)}" style="color:${brand.color};text-decoration:underline">${inlineHtml(node.children, brand)}</a>`;
 		})
 		.join('');
 }
@@ -78,26 +81,26 @@ function blockHtml(block: Block, brand: Brand): string {
 	const p = `margin:0 0 16px;font-size:16px;line-height:1.6;color:${text}`;
 	switch (block.type) {
 		case 'h2':
-			return `<h2 style="margin:24px 0 12px;font-size:22px;line-height:1.3;color:${brand.color}">${inlineHtml(block.children, brand)}</h2>`;
+			return `<h2 class="lk" style="margin:24px 0 12px;font-size:22px;line-height:1.3;color:${brand.color}">${inlineHtml(block.children, brand)}</h2>`;
 		case 'h3':
-			return `<h3 style="margin:20px 0 8px;font-size:18px;line-height:1.3;color:${text}">${inlineHtml(block.children, brand)}</h3>`;
+			return `<h3 class="tx" style="margin:20px 0 8px;font-size:18px;line-height:1.3;color:${text}">${inlineHtml(block.children, brand)}</h3>`;
 		case 'p':
-			return `<p style="${p}">${inlineHtml(block.children, brand)}</p>`;
+			return `<p class="tx" style="${p}">${inlineHtml(block.children, brand)}</p>`;
 		case 'ul':
 		case 'ol':
-			return `<${block.type} style="${p};padding-left:24px">${block.items
+			return `<${block.type} class="tx" style="${p};padding-left:24px">${block.items
 				.map((item) => `<li style="margin:0 0 6px">${inlineHtml(item, brand)}</li>`)
 				.join('')}</${block.type}>`;
 		case 'quote':
-			return `<blockquote style="margin:0 0 16px;padding:4px 16px;border-left:4px solid ${brand.accent};color:${muted};font-size:16px;line-height:1.6">${inlineHtml(block.children, brand)}</blockquote>`;
+			return `<blockquote class="mu" style="margin:0 0 16px;padding:4px 16px;border-left:4px solid ${brand.accent};color:${muted};font-size:16px;line-height:1.6">${inlineHtml(block.children, brand)}</blockquote>`;
 		case 'callout':
-			return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr><td style="background:#f0f7f7;border-left:4px solid ${brand.color};padding:12px 16px;font-size:16px;line-height:1.6;color:${text}">${inlineHtml(block.children, brand)}</td></tr></table>`;
+			return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr><td class="cb tx" style="background:#f0f7f7;border-left:4px solid ${brand.color};padding:12px 16px;font-size:16px;line-height:1.6;color:${text}">${inlineHtml(block.children, brand)}</td></tr></table>`;
 		case 'button':
-			return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td align="center" style="background:${brand.color};border-radius:6px"><a href="${escapeHtml(block.href)}" style="display:inline-block;padding:12px 24px;line-height:20px;text-align:center;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">${escapeHtml(block.label)}</a></td></tr></table>`;
+			return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td class="bt" align="center" style="background:${brand.color};border-radius:6px"><a class="bta" href="${escapeHtml(block.href)}" style="display:inline-block;padding:12px 24px;line-height:20px;text-align:center;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">${escapeHtml(block.label)}</a></td></tr></table>`;
 		case 'image':
 			return `<p style="margin:0 0 16px"><img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt)}" width="520" style="max-width:100%;height:auto;border:0;display:block"></p>`;
 		case 'hr':
-			return `<hr style="border:0;border-top:1px solid #d9e2ec;margin:24px 0">`;
+			return `<hr class="ln" style="border:0;border-top:1px solid #d9e2ec;margin:24px 0">`;
 	}
 }
 
@@ -128,22 +131,22 @@ export function renderMessage(brand: Brand, input: MessageInput): Rendered {
 		: `Vous recevez ce message car vous êtes adhérent ou client de ${brand.name}.`;
 	const body = blocks.map((block) => blockHtml(block, brand)).join('\n');
 	const html = `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title></head>
-<body style="margin:0;padding:0;background:#f0f4f8;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(subject)}</title>${darkStyle}</head>
+<body class="page" style="margin:0;padding:0;background:#f0f4f8;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(input.preview)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0f4f8"><tr><td align="center" style="padding:16px 8px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:8px">
+<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0f4f8"><tr><td align="center" style="padding:16px 8px">
+<table class="card" role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:8px">
 <tr><td style="background:${brand.color};padding:20px 24px;border-radius:8px 8px 0 0;color:#ffffff;font-size:22px;font-weight:bold">${logo}${escapeHtml(brand.name)}</td></tr>
 <tr><td style="background:${brand.accent};height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>
 <tr><td style="padding:24px">
-<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${text}">${escapeHtml(input.greeting)}</p>
+<p class="tx" style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${text}">${escapeHtml(input.greeting)}</p>
 ${body}
-<p style="margin:24px 0 0;font-size:16px;line-height:1.6;color:${text}">${signatureHtml}</p>
+<p class="tx" style="margin:24px 0 0;font-size:16px;line-height:1.6;color:${text}">${signatureHtml}</p>
 </td></tr>
-<tr><td style="padding:16px 24px 24px;border-top:1px solid #d9e2ec;font-size:13px;line-height:1.5;color:${muted}">
+<tr><td class="mu ln" style="padding:16px 24px 24px;border-top:1px solid #d9e2ec;font-size:13px;line-height:1.5;color:${muted}">
 <p style="margin:0 0 8px">${escapeHtml(unsubscribeNote)}</p>
 <p style="margin:0 0 8px">${identity.map((line) => escapeHtml(line)).join('<br>')}</p>
-<p style="margin:0"><a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${muted};text-decoration:underline">Se désinscrire de toutes nos communications</a>${input.privacyUrl ? ` · <a href="${escapeHtml(input.privacyUrl)}" style="color:${muted};text-decoration:underline">Confidentialité</a>` : ''}</p>
+<p style="margin:0"><a class="mu" href="${escapeHtml(input.unsubscribeUrl)}" style="color:${muted};text-decoration:underline">Se désinscrire de toutes nos communications</a>${input.privacyUrl ? ` · <a class="mu" href="${escapeHtml(input.privacyUrl)}" style="color:${muted};text-decoration:underline">Confidentialité</a>` : ''}</p>
 </td></tr></table></td></tr></table></body></html>`;
 	const plain = [
 		input.greeting,

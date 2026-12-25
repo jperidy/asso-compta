@@ -123,3 +123,20 @@ describe('colours and fingerprints', () => {
 		expect(contentHash(['a', 'b'])).not.toBe(contentHash(['a', 'c']));
 	});
 });
+
+describe('dark mode', () => {
+	it('ships dark rules in one media query that the preview can force', () => {
+		const { html } = renderMessage(brand, {
+			subject: 'Sujet',
+			preview: '',
+			greeting: 'Bonjour,',
+			body: 'Texte\n\n[[Réserver|https://exemple.fr/r]]',
+			signer: '',
+			unsubscribeUrl: 'https://exemple.fr/u',
+			privacyUrl: ''
+		});
+		expect(html.split('prefers-color-scheme: dark')).toHaveLength(2);
+		expect(html).toContain('class="bt"');
+		expect(html).toContain('class="card"');
+	});
+});
