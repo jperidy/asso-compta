@@ -876,7 +876,7 @@ export async function ignore(id: number) {
 	});
 }
 
-export async function undoIn(tx: Tx, id: number) {
+async function undoIn(tx: Tx, id: number) {
 	const line = await tx.bankTransaction.findUniqueOrThrow({
 		where: { id },
 		include: { matches: true }
