@@ -21,13 +21,18 @@
 	let signer = $state(data.input.signer);
 	let editor = $state<HTMLTextAreaElement>();
 
+	// svelte-ignore state_referenced_locally
+	let settled = $state({ subject, preview, body, signer });
+	$effect(() => {
+		const next = { subject, preview, body, signer };
+		const timer = setTimeout(() => (settled = next), 300);
+		return () => clearTimeout(timer);
+	});
+
 	const rendered = $derived(
 		mounted.current
 			? renderMessage(data.brand, {
-					subject,
-					preview,
-					body,
-					signer,
+					...settled,
 					greeting: 'Bonjour,',
 					unsubscribeUrl: '#',
 					privacyUrl: ''
