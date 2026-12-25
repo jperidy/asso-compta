@@ -545,102 +545,111 @@ export const previewImport = (files: ImportFiles, decisions: Decisions = {}) =>
 	plan(files, decisions, db());
 
 export async function applyImport(files: ImportFiles, decisions: Decisions, fileNames: string[]) {
-	return db().$transaction(async (tx) => {
-		const { plan: p, rules } = await plan(files, decisions, tx);
-		if (p.toClassify.length) {
-			throw new BusinessError('Classez d’abord les titres inconnus (liste « À classer »).');
-		}
-		// The first import keeps the rules it used; answers given to unknown titles become rules
-		const existingRules = await tx.titleRule.count();
-		const newRules: ClassRule[] = [
-			...(existingRules ? [] : rules),
-			...Object.entries(decisions).map(([key, value]) => {
-				const [typePattern = '', titlePattern = ''] = key.split('|');
-				return { typePattern, titlePattern, nature: value.nature, category: value.category };
-			})
-		];
-		if (newRules.length) {
-			await tx.titleRule.createMany({
-				data: newRules.map((r, i) => ({ ...r, position: existingRules + i }))
-			});
-		}
-		const batch = await tx.importBatch.create({
-			data: {
-				system: 'OuiRésa',
-				kind: 'MEMBERS',
-				fileNames: fileNames.join(', ').slice(0, 900),
-				documentCount: p.persons.filter((x) => x.isNew).length,
-				paymentCount: p.titles.filter((x) => x.isNew).length,
-				totalCents: 0
+	return db().$transaction(
+		async (tx) => {
+			const { plan: p, rules } = await plan(files, decisions, tx);
+			if (p.toClassify.length) {
+				throw new BusinessError('Classez d’abord les titres inconnus (liste « À classer »).');
 			}
-		});
-		const ids = new Map<string, number>();
-		let updated = 0;
-		for (const planned of p.persons) {
-			const found = await tx.person.findUnique({ where: { matchKey: planned.key } });
-			if (!found) {
-				const created = await tx.person.create({
-					data: { ...planned.data, matchKey: planned.key, source: 'OUIRESA' }
+			// The first import keeps the rules it used; answers given to unknown titles become rules
+			const existingRules = await tx.titleRule.count();
+			const newRules: ClassRule[] = [
+				...(existingRules ? [] : rules),
+				...Object.entries(decisions).map(([key, value]) => {
+					const [typePattern = '', titlePattern = ''] = key.split('|');
+					return { typePattern, titlePattern, nature: value.nature, category: value.category };
+				})
+			];
+			if (newRules.length) {
+				await tx.titleRule.createMany({
+					data: newRules.map((r, i) => ({ ...r, position: existingRules + i }))
 				});
-				ids.set(planned.key, created.id);
-				if (created.email) await ensureAddress(created.email, tx);
-				continue;
 			}
-			ids.set(planned.key, found.id);
-			const edited = new Set((found.editedFields || '').split(',').filter(Boolean));
-			const data: Record<string, string> = {};
-			for (const field of EDITABLE) {
-				const value = planned.data[field];
-				if (!value || edited.has(field) || value === found[field]) continue;
-				data[field] = value;
-			}
-			if (Object.keys(data).length) {
-				await tx.person.update({ where: { id: found.id }, data });
-				updated++;
-				if (data.email) {
-					if (found.email) await inheritUnsubscription(found.email, data.email, tx);
-					await ensureAddress(data.email, tx);
+			const batch = await tx.importBatch.create({
+				data: {
+					system: 'OuiRésa',
+					kind: 'MEMBERS',
+					fileNames: fileNames.join(', ').slice(0, 900),
+					documentCount: p.persons.filter((x) => x.isNew).length,
+					paymentCount: p.titles.filter((x) => x.isNew).length,
+					totalCents: 0
+				}
+			});
+			const ids = new Map<string, number>();
+			let updated = 0;
+			const known = new Map(
+				(
+					await tx.person.findMany({ where: { matchKey: { in: p.persons.map((x) => x.key) } } })
+				).map((person) => [person.matchKey, person])
+			);
+			for (const planned of p.persons) {
+				const found = known.get(planned.key);
+				if (!found) {
+					const created = await tx.person.create({
+						data: { ...planned.data, matchKey: planned.key, source: 'OUIRESA' }
+					});
+					ids.set(planned.key, created.id);
+					if (created.email) await ensureAddress(created.email, tx);
+					continue;
+				}
+				ids.set(planned.key, found.id);
+				const edited = new Set((found.editedFields || '').split(',').filter(Boolean));
+				const data: Record<string, string> = {};
+				for (const field of EDITABLE) {
+					const value = planned.data[field];
+					if (!value || edited.has(field) || value === found[field]) continue;
+					data[field] = value;
+				}
+				if (Object.keys(data).length) {
+					await tx.person.update({ where: { id: found.id }, data });
+					updated++;
+					if (data.email) {
+						if (found.email) await inheritUnsubscription(found.email, data.email, tx);
+						await ensureAddress(data.email, tx);
+					}
 				}
 			}
-		}
-		for (const planned of p.persons) {
-			if (!planned.payerKey) continue;
-			const payerId = ids.get(planned.payerKey);
-			if (payerId) {
-				await tx.person.updateMany({
-					where: { id: ids.get(planned.key)!, payerId: null },
-					data: { payerId }
+			for (const planned of p.persons) {
+				if (!planned.payerKey) continue;
+				const payerId = ids.get(planned.payerKey);
+				if (payerId) {
+					await tx.person.updateMany({
+						where: { id: ids.get(planned.key)!, payerId: null },
+						data: { payerId }
+					});
+				}
+			}
+			for (const t of p.titles.filter((x) => x.isNew)) {
+				const { personKey: key, isNew, ...rest } = t;
+				void isNew;
+				await tx.subscription.create({
+					data: { ...rest, personId: ids.get(key)!, batchId: batch.id }
 				});
 			}
-		}
-		for (const t of p.titles.filter((x) => x.isNew)) {
-			const { personKey: key, isNew, ...rest } = t;
-			void isNew;
-			await tx.subscription.create({
-				data: { ...rest, personId: ids.get(key)!, batchId: batch.id }
+			for (const o of p.orders.filter((x) => x.isNew)) {
+				const { personKey: key, isNew, ...rest } = o;
+				void isNew;
+				await tx.personOrder.create({
+					data: { ...rest, personId: ids.get(key)!, batchId: batch.id }
+				});
+			}
+			const summary = {
+				persons: p.persons.filter((x) => x.isNew).length,
+				updated,
+				titles: p.titles.filter((x) => x.isNew).length,
+				orders: p.orders.filter((x) => x.isNew).length
+			};
+			await recordActivity(tx, {
+				action: 'Import des adhérents',
+				entityType: 'ImportBatch',
+				entityId: batch.id,
+				detail: `${summary.persons} personnes, ${summary.titles} titres, ${summary.orders} achats`
 			});
-		}
-		for (const o of p.orders.filter((x) => x.isNew)) {
-			const { personKey: key, isNew, ...rest } = o;
-			void isNew;
-			await tx.personOrder.create({
-				data: { ...rest, personId: ids.get(key)!, batchId: batch.id }
-			});
-		}
-		const summary = {
-			persons: p.persons.filter((x) => x.isNew).length,
-			updated,
-			titles: p.titles.filter((x) => x.isNew).length,
-			orders: p.orders.filter((x) => x.isNew).length
-		};
-		await recordActivity(tx, {
-			action: 'Import des adhérents',
-			entityType: 'ImportBatch',
-			entityId: batch.id,
-			detail: `${summary.persons} personnes, ${summary.titles} titres, ${summary.orders} achats`
-		});
-		return summary;
-	});
+			return summary;
+			// A full OuiRésa export holds thousands of rows: Prisma's 5 s default would cut it short
+		},
+		{ timeout: 300_000 }
+	);
 }
 
 export const lastMemberImport = () =>
