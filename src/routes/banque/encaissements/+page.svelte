@@ -12,7 +12,43 @@
 	import { receiptMethods } from '#lib/domain/labels';
 
 	let { data, form } = $props();
+	import Field from '#lib/components/ui/Field.svelte';
+	import { clusterReasons, nearMissCents } from '#lib/domain/payment-matching';
+	import { toDecimalString } from '#lib/domain/money';
+
+	const nearMissEuros = `${toDecimalString(nearMissCents).replace('.', ',')} €`;
+	type Joint = (typeof data.proposals.ambiguous)[number]['joint'];
 </script>
+
+{#snippet remittances(lines: { id: number; date: string; amountCents: number }[])}
+	{#each lines as line, index (line.id)}
+		{index ? (index === lines.length - 1 ? ' et ' : ', ') : ''}celle du
+		<a href="/banque/operations/{line.id}">{formatDate(line.date)}</a>
+		(<Money cents={line.amountCents} />)
+	{/each}
+{/snippet}
+
+{#snippet jointNote(joint: Joint, own: number[])}
+	{@const together = joint?.together.filter((line) => !own.includes(line.id)) ?? []}
+	{#if joint?.rivals.length}
+		<span class="block text-sm font-normal text-muted">
+			Les mêmes paiements sont proposés pour {joint.rivals.length > 1
+				? 'd’autres remises'
+				: 'une autre remise'},
+			{@render remittances(joint.rivals)} :
+			{joint.rivals.length > 1
+				? 'elles ne peuvent pas être justes toutes ensemble'
+				: 'les deux ne peuvent pas être justes ensemble'}. Vérifiez sur les tickets du terminal ou
+			les bordereaux de remise.
+		</span>
+	{:else if together.length}
+		<span class="block text-sm font-normal text-muted">
+			Lue avec {together.length > 1 ? 'd’autres remises' : 'une autre remise'}, {@render remittances(
+				together
+			)} : c’est la seule façon de les expliquer toutes, chaque paiement une seule fois.
+		</span>
+	{/if}
+{/snippet}
 
 <PageHeader
 	title="Encaissements et banque"
@@ -36,8 +72,9 @@
 <Card title="Rapprochement automatique">
 	<p>
 		{data.proposals.autoCount} opérations ont un seul groupe de paiements possible, et
-		{data.proposals.byAgeCount} en ont plusieurs : le rapprochement prend alors les paiements les plus
-		anciens (la banque remet ce qui a été encaissé en premier). {data.unmatchedTotal}
+		{data.proposals.byAgeCount} en ont plusieurs : le rapprochement prend alors le groupe le plus probable
+		(des paiements d’un même jour, le plus près de la remise en jours ouvrés, sans priver une autre remise
+		du même jour). {data.unmatchedTotal}
 		n’ont pas de correspondance. {data.proposals.unlinkedPayments} paiements ne sont rapprochés d’aucune
 		opération.
 	</p>
@@ -52,7 +89,7 @@
 					<a href="/banque/operations/{row.line.id}">{formatDate(row.line.date)}</a>
 					: {row.line.label}
 					{#if row.byAge}<span class="text-muted">
-							(plusieurs groupes possibles : les plus anciens)
+							(plusieurs groupes possibles : le plus probable)
 						</span>{/if}
 				</td>
 				<td class="text-right"><Money cents={row.line.amountCents} /></td>
@@ -80,7 +117,7 @@
 {#if data.proposals.ambiguous.length}
 	<Card
 		title="À choisir"
-		description="Plusieurs groupes de paiements donnent le même total. Le rapprochement automatique prend les plus anciens ; choisissez ici pour décider autrement."
+		description="Opérations que le rapprochement automatique ne relie pas seul : plusieurs groupes de paiements donnent le même total (il prend alors le plus probable, des paiements du même jour et les plus proches), ou le seul groupe possible est un paiement saisi après la remise ou bien avant elle, ce qu’un total exact ne suffit pas à prouver. Les propositions sont lues ensemble, avec les grappes et les écarts près : un choix qui laisserait une autre remise sans aucun groupe n’est pas montré, et deux remises qui demandent les mêmes paiements sont signalées. Choisissez ici."
 	>
 		{#each data.proposals.ambiguous as item (item.line.id)}
 			<Form action="?/choose">
@@ -89,6 +126,14 @@
 					<legend class="font-medium">
 						{formatDate(item.line.date)} : {item.line.label}
 						(<Money cents={item.line.amountCents} />)
+						{#if item.reason !== 'several'}
+							<span class="block text-sm font-normal text-muted">
+								{item.reason === 'late'
+									? 'Paiement saisi après la remise : vérifiez la date dans l’outil de vente.'
+									: 'Paiement bien antérieur à la remise : vérifiez qu’il n’appartient pas à une autre.'}
+							</span>
+						{/if}
+						{@render jointNote(item.joint, [item.line.id])}
 					</legend>
 					{#each item.options as option, index (index)}
 						<label class="flex gap-2">
@@ -97,6 +142,7 @@
 								name="option"
 								value={option.map((payment) => payment.id).join(',')}
 								required
+								checked={item.options.length === 1}
 							/>
 							<span>
 								{#each option as payment (payment.id)}
@@ -110,6 +156,163 @@
 					{/each}
 				</fieldset>
 				<div><Button variant="secondary">Rapprocher</Button></div>
+			</Form>
+		{/each}
+	</Card>
+{/if}
+
+{#if data.proposals.clusters.length}
+	<Card
+		title="À rapprocher ensemble"
+		description="Ces remises n’ont aucun paiement chacune, mais leur total est exactement celui de paiements restés seuls, et c’est la seule façon de l’obtenir (dans le délai habituel, ou à défaut avec des paiements saisis jusqu’à un mois après). Le plus souvent, une vente a été réglée en plusieurs transactions (deux cartes, deux terminaux) mais saisie en un seul paiement : mieux vaut alors corriger le paiement dans l’outil de vente et réimporter. Sinon, vérifiez sur les tickets du terminal, puis rapprochez ensemble en donnant la raison, qui reste au journal."
+	>
+		{#each data.proposals.clusters as cluster (cluster.lines.map((line) => line.id).join())}
+			<Form action="?/cluster">
+				{#each cluster.lines as line (line.id)}
+					<input type="hidden" name="line" value={line.id} />
+				{/each}
+				{#each cluster.payments as payment (payment.id)}
+					<input type="hidden" name="payment" value={payment.id} />
+				{/each}
+				<div class="grid gap-1 sm:grid-cols-2">
+					<div>
+						<p class="font-medium">Remises</p>
+						<ul class="list-disc pl-5">
+							{#each cluster.lines as line (line.id)}
+								<li>
+									<a href="/banque/operations/{line.id}">{formatDate(line.date)}</a> : {line.label}
+									(<Money cents={line.amountCents} />)
+								</li>
+							{/each}
+						</ul>
+					</div>
+					<div>
+						<p class="font-medium">Paiements</p>
+						<ul class="list-disc pl-5">
+							{#each cluster.payments as payment (payment.id)}
+								<li>
+									{formatDate(payment.date)}
+									<Money cents={payment.amountCents} />
+									{payment.customer}{payment.invoiceRef ? ` (${payment.invoiceRef})` : ''}
+								</li>
+							{/each}
+						</ul>
+					</div>
+				</div>
+				<p>
+					Répartition supposée : le paiement de
+					<Money
+						cents={cluster.payments.find((payment) => payment.id === cluster.split.paymentId)!
+							.amountCents}
+					/>
+					aurait été réglé en <Money cents={cluster.split.firstCents} /> sur la première remise et
+					<Money cents={cluster.split.secondCents} /> sur la seconde.
+				</p>
+				{#if cluster.late}
+					<p class="text-sm text-muted">
+						Un paiement au moins est daté après les remises : vérifiez sa date dans l’outil de
+						vente.
+					</p>
+				{/if}
+				<p>
+					{@render jointNote(
+						cluster.joint,
+						cluster.lines.map((line) => line.id)
+					)}
+				</p>
+				<Field label="Raison" name="reason" required options={Object.entries(clusterReasons)} />
+				<Field label="Précision" name="note" hint="Obligatoire pour « Autre raison »" />
+				<div><Button variant="secondary">Rapprocher ensemble</Button></div>
+			</Form>
+		{/each}
+	</Card>
+{/if}
+
+{#if data.proposals.nearMisses.length}
+	<Card
+		title="À un écart près"
+		description="Ces remises n’ont aucun groupe de paiements au centime près, mais un groupe saisi dans le délai habituel, ou à défaut des paiements d’un même jour saisis jusqu’à un mois après la remise, avec le nombre de transactions annoncé par la banque, s’en approche à {nearMissEuros} près. Le plus souvent, un montant a été saisi autrement dans l’outil de vente : corrigez-le alors et réimportez, la remise se rapprochera sans écart. Si la banque a vraiment reçu un autre montant, rapprochez ici : l’écart est comptabilisé à part (charge en 658 ou produit en 758) pour que le compte 512 reste égal au relevé, et la raison reste au journal."
+	>
+		{#each data.proposals.nearMisses as item (item.line.id)}
+			<Form action="?/near">
+				<input type="hidden" name="line" value={item.line.id} />
+				<fieldset class="flex flex-col gap-2">
+					<legend class="font-medium">
+						<a href="/banque/operations/{item.line.id}">{formatDate(item.line.date)}</a> : {item
+							.line.label}
+						(<Money cents={item.line.amountCents} />)
+						{#if item.late}
+							<span class="block text-sm font-normal text-muted">
+								Paiements saisis après la remise, tous le même jour : vérifiez leur date dans
+								l’outil de vente.
+							</span>
+						{/if}
+						{#if item.commissionApart === false}
+							<span class="block text-sm font-normal text-muted">
+								Aucune commission n’est débitée à part pour cette remise : l’écart est peut-être la
+								commission de la banque (frais bancaires, 627), pas un écart de règlement.
+							</span>
+						{/if}
+						{@render jointNote(item.joint, [item.line.id])}
+					</legend>
+					{#each item.options as option, index (index)}
+						<label class="flex gap-2">
+							<input
+								type="radio"
+								name="option"
+								value={option.payments.map((payment) => payment.id).join(',')}
+								required
+								checked={item.options.length === 1}
+							/>
+							<span>
+								{#each option.payments as payment (payment.id)}
+									{formatDate(payment.date)}
+									<Money cents={payment.amountCents} />
+									{payment.customer}{payment.invoiceRef ? ` (${payment.invoiceRef})` : ''}
+									;
+								{/each}
+								<strong>
+									{option.gapCents > 0 ? 'la banque a reçu' : 'il manque en banque'}
+									<Money cents={Math.abs(option.gapCents)} />
+								</strong>
+							</span>
+						</label>
+					{/each}
+				</fieldset>
+				<Field
+					label="D’où vient l’écart"
+					name="note"
+					required
+					hint="Par exemple : ticket du terminal à 924,00 €, vente saisie à 924,50 €"
+				/>
+				<div><Button variant="secondary">Rapprocher avec l’écart</Button></div>
+			</Form>
+		{/each}
+	</Card>
+{/if}
+
+{#if data.booked.length}
+	<Card
+		title="Virements déjà traités, à rapprocher"
+		description="Le même virement, recette ou remboursement, existe sur le relevé et dans l’outil de vente, qui l’a déjà comptabilisé. Si la ligne du relevé a aussi été comptabilisée, le montant est compté deux fois : annuler son écriture (contre-passée, jamais effacée) laisse celle de la vente. Si elle a été ignorée, il suffit de rapprocher."
+	>
+		{#each data.booked as item (item.credit.id)}
+			<Form action="?/replace">
+				<input type="hidden" name="line" value={item.credit.id} />
+				<input type="hidden" name="payment" value={item.payment.id} />
+				<p>
+					<a href="/banque/operations/{item.credit.id}">{formatDate(item.credit.date)}</a> : {item
+						.credit.label}
+					(<Money cents={item.credit.amountCents} />) ;
+					{formatDate(item.payment.date)}
+					<Money cents={item.payment.amountCents} />
+					{item.payment.customer}{item.payment.invoiceRef ? ` (${item.payment.invoiceRef})` : ''}
+				</p>
+				<div>
+					<Button variant="secondary">
+						{item.credit.posted ? 'Annuler l’écriture du relevé et rapprocher' : 'Rapprocher'}
+					</Button>
+				</div>
 			</Form>
 		{/each}
 	</Card>

@@ -2,12 +2,25 @@ import { z } from 'zod';
 import { modeTotals, setAside } from '#lib/domain/collection-checks';
 import { today } from '#lib/domain/dates';
 import { BusinessError } from '#lib/server/errors';
-import { action, id, parse } from '#lib/server/forms';
+import { clusterReasons, type ClusterReason } from '#lib/domain/payment-matching';
+import { action, id, parse, text } from '#lib/server/forms';
 import { collectionChecks } from '#lib/server/services/collection-checks';
-import { linkAutomatically, linkChosen, proposals } from '#lib/server/services/payment-matching';
+import {
+	bookedTwiceList,
+	linkAutomatically,
+	linkChosen,
+	linkCluster,
+	linkNearMiss,
+	proposals,
+	replaceBookedByLink
+} from '#lib/server/services/payment-matching';
 
 export const load = async ({ url }) => {
-	const [all, checks] = await Promise.all([proposals(), collectionChecks()]);
+	const [all, checks, booked] = await Promise.all([
+		proposals(),
+		collectionChecks(),
+		bookedTwiceList()
+	]);
 	const years = [
 		...new Set([
 			today().slice(0, 4),
@@ -21,6 +34,7 @@ export const load = async ({ url }) => {
 	return {
 		year,
 		years,
+		booked,
 		proposals: { ...all, unmatched: all.unmatched.filter((line) => line.date.startsWith(year)) },
 		unmatchedTotal: all.unmatched.length,
 		checks: {
@@ -46,5 +60,37 @@ export const actions = {
 		}
 		await linkChosen(line, paymentIds);
 		return { done: 'Opération rapprochée.' };
+	}),
+	cluster: action(async (data) => {
+		const lines = data.getAll('line').map((value) => id.parse(value));
+		const payments = data.getAll('payment').map((value) => z.coerce.number().int().parse(value));
+		if (lines.length < 2 || !payments.length) throw new BusinessError('Regroupement invalide.');
+		const { reason, note } = parse(
+			{
+				reason: z.enum(Object.keys(clusterReasons) as [ClusterReason, ...ClusterReason[]], {
+					error: 'Choisissez la raison du regroupement.'
+				}),
+				note: text
+			},
+			data
+		);
+		await linkCluster(lines, payments, reason, note);
+		return {
+			done: `${lines.length} remises rapprochées ensemble de ${payments.length} paiements.`
+		};
+	}),
+	near: action(async (data) => {
+		const { line, option, note } = parse({ line: id, option: z.string().min(1), note: text }, data);
+		const paymentIds = option.split(',').map(Number);
+		if (paymentIds.some((paymentId) => !Number.isInteger(paymentId))) {
+			throw new BusinessError('Choix invalide.');
+		}
+		await linkNearMiss(line, paymentIds, note);
+		return { done: 'Remise rapprochée, écart comptabilisé à part.' };
+	}),
+	replace: action(async (data) => {
+		const { line, payment } = parse({ line: id, payment: id }, data);
+		await replaceBookedByLink(line, payment);
+		return { done: 'Écriture de la banque annulée, virement rapproché du paiement.' };
 	})
 };

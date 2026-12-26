@@ -29,6 +29,7 @@ import { bankShare, lastPayment } from '#lib/domain/payments';
 import type { Statement, StatementLine } from '#lib/domain/ofx';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
+import { recordActivity } from './activity';
 import { post, reverseSource } from './ledger';
 import { settlingCreditIds } from './payment-matching';
 import { cashTransferSuggestions } from './cash';
@@ -270,9 +271,11 @@ export const getTransaction = (id: number) =>
 			matches: {
 				include: {
 					purchase: { include: { contact: true } },
-					salesDocument: { include: { contact: true } }
+					salesDocument: { include: { contact: true } },
+					groupedWith: true
 				}
 			},
+			groupedMatches: { include: { transaction: true }, orderBy: { transactionId: 'asc' } },
 			payments: { include: { document: { include: { contact: true } } }, orderBy: { date: 'asc' } }
 		}
 	});
@@ -668,7 +671,11 @@ async function reconcileIn(
 }
 
 /** The bank moved a few cents more or less than the invoices: the difference is booked apart */
-async function bookGap(tx: Tx, line: { id: number; date: string; label: string }, gap: number) {
+export async function bookGap(
+	tx: Tx,
+	line: { id: number; date: string; label: string },
+	gap: number
+) {
 	const bank = { accountCode: accounts.bank };
 	const amount = Math.abs(gap);
 	const lines =
@@ -876,11 +883,23 @@ export async function ignore(id: number) {
 	});
 }
 
-async function undoIn(tx: Tx, id: number) {
+export async function undoIn(tx: Tx, id: number) {
 	const line = await tx.bankTransaction.findUniqueOrThrow({
 		where: { id },
 		include: { matches: true }
 	});
+	// A remittance settled with others is undone with them, from the one that holds the payments
+	const holder = line.matches.find((match) => match.groupedWithId)?.groupedWithId;
+	if (holder) return undoIn(tx, holder);
+	const grouped = await tx.bankMatch.deleteMany({ where: { groupedWithId: id } });
+	if (grouped.count) {
+		await recordActivity(tx, {
+			action: 'BANK_UNGROUP',
+			entityType: 'BANK',
+			entityId: id,
+			detail: `Rapprochement de ${grouped.count + 1} remises ensemble défait`
+		});
+	}
 	for (const match of line.matches) {
 		// The payment made by the link is undone first: it points to the link
 		const made = await tx.invoicePayment.findUnique({ where: { matchId: match.id } });

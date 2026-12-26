@@ -201,6 +201,15 @@ redirection avec message. Le navigateur sans JavaScript suit le même chemin.
 chiffrées, gardées (30) et envoyées au stockage extérieur. Une sauvegarde passe ainsi de SQLite à
 MySQL et inversement. Détail dans [DEX.md](DEX.md#sauvegarde-et-restauration).
 
+**Rapprochement des encaissements.** Les crédits du relevé (remises carte et chèques, virements,
+chèques-vacances) sont rapprochés des paiements importés de l'outil de vente et de ceux du comptoir par une
+règle pure (`src/lib/domain/payment-matching.ts`) : rapprochement automatique quand le groupe est certain ou le
+plus probable aux niveaux stricts, propositions à valider sinon (« À choisir », grappes de deux remises, écart
+d'au plus 1 €), lues ensemble par `joint-matching.ts` pour qu'un paiement n'aille qu'à une remise. Le lien est porté par `SalesPayment.transactionId` et `linkSource`, ou par `BankMatch` (comptoir,
+seconde remise d'une grappe par `groupedWithId`) ; seul un écart validé passe une écriture (658 / 758), et les
+décisions manuelles restent au journal d'activité. Mécanisme et mesures dans
+[controle-encaissements.md](controle-encaissements.md#le-mécanisme-en-bref-état-au-2026-12-26).
+
 **Compteurs du menu.** La page les reçoit avec ses données, donc à jour après une action de la
 personne. Pour les actions des autres, le navigateur relit `/compteurs` toutes les 30 secondes quand
 l’onglet est visible, au retour sur l’onglet et à chaque changement de page. Ni websocket ni flux

@@ -8,6 +8,7 @@ import { redirectWith } from '#lib/server/flash';
 import { listPath } from '#lib/server/operations-list';
 import { action, checkbox, id, optionalId, parse, text } from '#lib/server/forms';
 import * as bank from '#lib/server/services/bank';
+import { activityOf } from '#lib/server/services/activity';
 import { listBudgetLines } from '#lib/server/services/budget';
 
 export const load = async ({ params, cookies }) => {
@@ -18,8 +19,13 @@ export const load = async ({ params, cookies }) => {
 	const everything =
 		(open || booked) && line.account.accountCode === '512' ? await bank.candidates() : [];
 	const available = everything.filter((c) => plausible(line, c));
+	const holder = line.matches.find((match) => match.groupedWithId)?.groupedWithId ?? line.id;
+	const history = (await activityOf('BANK', holder)).filter((item) =>
+		item.action.startsWith('BANK_')
+	);
 	return {
 		line,
+		history,
 		open,
 		booked,
 		back: listPath(cookies),

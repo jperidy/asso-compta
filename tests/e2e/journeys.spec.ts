@@ -2884,6 +2884,194 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	}
 });
 
+test('proposes remittances that only add up together and links them on request', async () => {
+	await page.goto('/ventes/import');
+	await page.getByRole('link', { name: 'Importer : Autre outil (format standard)' }).click();
+	await field(/^Nom de l’outil/).fill('Billetterie');
+	const csv = (name: string, rows: string[]) => ({
+		name,
+		mimeType: 'text/csv',
+		buffer: Buffer.from(rows.join('\r\n'))
+	});
+	await field(/^Commandes/).setInputFiles(
+		csv('commandes.csv', [
+			'Commande;Date;Client;Email;Libellé;Quantité;Prix unitaire;Compte;Type;Début;Fin;Factures',
+			'G1;01/06/2027;Ines Roche;;Stage;1;87;706;stage;;;GF1',
+			'G2;01/06/2027;Jules Vidal;;Stage;1;87;706;stage;;;GF2'
+		])
+	);
+	await field(/^Paiements/).setInputFiles(
+		csv('paiements.csv', [
+			'Commande;Facture;Date;Mode;Détail;Montant;Référence',
+			'G1;GF1;01/06/2027;Carte bancaire;;87;',
+			'G2;GF2;01/06/2027;Carte bancaire;;87;'
+		])
+	);
+	await button('Analyser').click();
+	await button('Importer les ventes').click();
+	await expect(page.getByRole('status').first()).toContainText('2 ventes reprises');
+	await page.goto('/banque');
+	await page.getByRole('link', { name: 'Importer un relevé' }).click();
+	await field(/^Relevé bancaire/).setInputFiles({
+		name: 'releve-juin.ofx',
+		mimeType: 'application/x-ofx',
+		buffer: Buffer.from(
+			statement({
+				balance: '1674.00',
+				lines: [
+					['G1', '20270602', '110.00', 'REMISE CB 4567890 - NB0002/71'],
+					['G2', '20270602', '64.00', 'REMISE CB 7890123 - NB0001/72']
+				]
+			})
+		)
+	});
+	await button('Importer le relevé').click();
+	await expect(page.getByRole('status')).toContainText('2 opération(s) importée(s)');
+	await page.goto('/banque/encaissements');
+	const automatic = button('Rapprocher automatiquement');
+	if (await automatic.isEnabled()) {
+		await automatic.click();
+		await expect(page.getByRole('status').first()).toContainText('rapprochées');
+	}
+	await expect(page.getByRole('heading', { name: 'À rapprocher ensemble' })).toBeVisible();
+	await accessible();
+	await field('Raison').selectOption({
+		label: 'Une vente réglée en plusieurs transactions (deux cartes, deux terminaux)'
+	});
+	await button('Rapprocher ensemble').click();
+	await expect(page.getByRole('status').first()).toContainText('2 remises rapprochées ensemble');
+	await page.goto('/banque/operations?etat=rapprochee');
+	await page.getByRole('link', { name: 'REMISE CB 7890123 - NB0001/72' }).click();
+	await expect(page.getByText('Rapprochée avec la remise du')).toBeVisible();
+	await expect(page.getByText(/Une vente réglée en plusieurs transactions/)).toBeVisible();
+	await accessible();
+});
+
+test('proposes a remittance a few cents off and books the gap apart', async () => {
+	await page.goto('/ventes/import');
+	await page.getByRole('link', { name: 'Importer : Autre outil (format standard)' }).click();
+	await field(/^Nom de l’outil/).fill('Billetterie');
+	const csv = (name: string, rows: string[]) => ({
+		name,
+		mimeType: 'text/csv',
+		buffer: Buffer.from(rows.join('\r\n'))
+	});
+	await field(/^Commandes/).setInputFiles(
+		csv('commandes.csv', [
+			'Commande;Date;Client;Email;Libellé;Quantité;Prix unitaire;Compte;Type;Début;Fin;Factures',
+			'E1;12/10/2027;Lou Marin;;Stage;1;377;706;stage;;;EF1',
+			'E2;12/10/2027;Max Perrin;;Stage;1;362.5;706;stage;;;EF2',
+			'E3;12/10/2027;Noa Leroy;;Stage;1;185;706;stage;;;EF3'
+		])
+	);
+	await field(/^Paiements/).setInputFiles(
+		csv('paiements.csv', [
+			'Commande;Facture;Date;Mode;Détail;Montant;Référence',
+			'E1;EF1;12/10/2027;Carte bancaire;;377;',
+			'E2;EF2;12/10/2027;Carte bancaire;;362.5;',
+			'E3;EF3;12/10/2027;Carte bancaire;;185;'
+		])
+	);
+	await button('Analyser').click();
+	await button('Importer les ventes').click();
+	await expect(page.getByRole('status').first()).toContainText('3 ventes reprises');
+	await page.goto('/banque');
+	await page.getByRole('link', { name: 'Importer un relevé' }).click();
+	await field(/^Relevé bancaire/).setInputFiles({
+		name: 'releve-octobre.ofx',
+		mimeType: 'application/x-ofx',
+		buffer: Buffer.from(
+			statement({
+				balance: '2598.00',
+				lines: [['E1', '20271014', '924.00', 'REMISE CB 4567890 - NB0003/81']]
+			})
+		)
+	});
+	await button('Importer le relevé').click();
+	await expect(page.getByRole('status')).toContainText('1 opération(s) importée(s)');
+	await page.goto('/banque/encaissements');
+	const automatic = button('Rapprocher automatiquement');
+	if (await automatic.isEnabled()) {
+		await automatic.click();
+		await expect(page.getByRole('status').first()).toContainText('rapprochées');
+	}
+	await expect(page.getByRole('heading', { name: 'À un écart près' })).toBeVisible();
+	await expect(page.getByText('il manque en banque 0,50 €')).toBeVisible();
+	await accessible();
+	await field(/^D’où vient l’écart/).fill('Ticket à 924,00 €, vente saisie à 924,50 €');
+	await button('Rapprocher avec l’écart').click();
+	await expect(page.getByRole('status').first()).toContainText('écart comptabilisé à part');
+	await page.goto('/banque/operations?etat=rapprochee');
+	await page.getByRole('link', { name: 'REMISE CB 4567890 - NB0003/81' }).click();
+	await expect(page.getByText(/vente saisie à 924,50 €/)).toBeVisible();
+	await accessible();
+});
+
+test('tells two remittances apart when they are offered the same payment', async () => {
+	await page.goto('/ventes/import');
+	await page.getByRole('link', { name: 'Importer : Autre outil (format standard)' }).click();
+	await field(/^Nom de l’outil/).fill('Billetterie');
+	const csv = (name: string, rows: string[]) => ({
+		name,
+		mimeType: 'text/csv',
+		buffer: Buffer.from(rows.join('\r\n'))
+	});
+	await field(/^Commandes/).setInputFiles(
+		csv('commandes.csv', [
+			'Commande;Date;Client;Email;Libellé;Quantité;Prix unitaire;Compte;Type;Début;Fin;Factures',
+			'J1;10/01/2028;Zoé Garnier;;Stage;1;71.3;706;stage;;;JF1'
+		])
+	);
+	await field(/^Paiements/).setInputFiles(
+		csv('paiements.csv', [
+			'Commande;Facture;Date;Mode;Détail;Montant;Référence',
+			'J1;JF1;10/01/2028;Carte bancaire;;71.3;'
+		])
+	);
+	await button('Analyser').click();
+	await button('Importer les ventes').click();
+	await expect(page.getByRole('status').first()).toContainText('1 vente');
+	await page.goto('/banque');
+	await page.getByRole('link', { name: 'Importer un relevé' }).click();
+	await field(/^Relevé bancaire/).setInputFiles({
+		name: 'releve-fevrier.ofx',
+		mimeType: 'application/x-ofx',
+		buffer: Buffer.from(
+			statement({
+				balance: '2740.60',
+				lines: [
+					['RJ1', '20280210', '71.30', 'REMISE CB 7418529 - NB0001/91'],
+					['RJ2', '20280221', '71.30', 'REMISE CB 7418529 - NB0001/92']
+				]
+			})
+		)
+	});
+	await button('Importer le relevé').click();
+	await expect(page.getByRole('status')).toContainText('2 opération(s) importée(s)');
+	await page.goto('/banque/encaissements');
+	const automatic = button('Rapprocher automatiquement');
+	if (await automatic.isEnabled()) {
+		await automatic.click();
+		await expect(page.getByRole('status').first()).toContainText('rapprochées');
+	}
+	const first = page.locator('form').filter({ hasText: 'REMISE CB 7418529 - NB0001/91' });
+	await expect(
+		first.getByText('Les mêmes paiements sont proposés pour une autre remise')
+	).toBeVisible();
+	await expect(
+		page.locator('form').filter({ hasText: 'REMISE CB 7418529 - NB0001/92' })
+	).toContainText('les deux ne peuvent pas être justes ensemble');
+	await accessible();
+	await first.getByRole('button', { name: 'Rapprocher' }).click();
+	await expect(page.getByRole('status').first()).toContainText('Opération rapprochée');
+	await expect(
+		page.locator('form').filter({ hasText: 'REMISE CB 7418529 - NB0001/92' })
+	).toHaveCount(0);
+	await expect(page.getByText('Les mêmes paiements sont proposés')).toHaveCount(0);
+	await page.goto('/banque/operations?etat=rapprochee');
+	await expect(page.getByRole('link', { name: 'REMISE CB 7418529 - NB0001/91' })).toBeVisible();
+});
+
 test('offers a password reset without revealing accounts', async () => {
 	// The slowest runners need more than the default to sign out, load the form and send it
 	test.setTimeout(90_000);

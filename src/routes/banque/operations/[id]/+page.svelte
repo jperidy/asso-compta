@@ -30,6 +30,22 @@
 	const href = (key: string) => links[key.split(':')[0] as keyof typeof links](key);
 </script>
 
+{#snippet history()}
+	{#if data.history.length}
+		<p class="font-medium">Journal :</p>
+		<ul class="list-disc pl-5">
+			{#each data.history as item (item.id)}
+				<li>
+					{item.at.toLocaleString('fr-FR', {
+						dateStyle: 'short',
+						timeStyle: 'short'
+					})}{item.userName ? `, ${item.userName}` : ''} : {item.detail}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
 <PageHeader
 	back={[data.back, 'Opérations bancaires']}
 	title="Opération du {formatDate(data.line.date)}"
@@ -55,6 +71,11 @@
 						<a href="/ventes/{match.salesDocument.id}">
 							{match.salesDocument.number} - {match.salesDocument.contact.name}
 						</a>
+					{:else if match.groupedWith}
+						Rapprochée avec la remise du
+						<a href="/banque/operations/{match.groupedWith.id}">
+							{formatDate(match.groupedWith.date)} (<Money cents={match.groupedWith.amountCents} />)
+						</a> : leurs paiements ne font le compte qu’ensemble et figurent sur cette remise.
 					{:else if !data.line.payments.length}
 						<a href="/operations">Mouvement saisi dans « Autres recettes » ou dans la caisse</a>
 					{/if}
@@ -76,20 +97,40 @@
 				</li>
 			{/each}
 		</ul>
+		{#if data.line.groupedMatches.length}
+			<p>
+				Avec
+				{#each data.line.groupedMatches as grouped, index (grouped.id)}
+					{index ? ', ' : ''}la remise du
+					<a href="/banque/operations/{grouped.transaction.id}">
+						{formatDate(grouped.transaction.date)} (<Money
+							cents={grouped.transaction.amountCents}
+						/>)
+					</a>
+				{/each}
+				: ces paiements ne font le compte qu’avec elles.
+			</p>
+		{/if}
 		<Confirm
 			label="Défaire le rapprochement"
-			explanation="Les encaissements redeviennent disponibles pour une autre opération."
+			explanation={data.line.groupedMatches.length
+				? 'Les encaissements redeviennent disponibles, et les remises rapprochées avec celle-ci aussi.'
+				: 'Les encaissements redeviennent disponibles pour une autre opération.'}
 			action="?/undo"
 		/>
+		{@render history()}
 	{:else if data.line.archived}
 		<p class="text-muted">
 			Opération reprise de l’historique : elle ne se comptabilise pas.
 			{#if data.line.cashTransfer}Identifiée comme mouvement de caisse.{/if}
 		</p>
 	{:else if !data.open}
+		{@render history()}
 		<Confirm
 			label="Défaire le traitement"
-			explanation="Les paiements marqués par le rapprochement redeviennent « à payer » et les écritures sont contre-passées."
+			explanation={data.line.matches.some((match) => match.groupedWith)
+				? 'Toutes les remises du regroupement redeviennent à rapprocher.'
+				: 'Les paiements marqués par le rapprochement redeviennent « à payer » et les écritures sont contre-passées.'}
 			action="?/undo"
 		/>
 	{/if}

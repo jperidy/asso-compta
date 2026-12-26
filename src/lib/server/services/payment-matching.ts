@@ -1,8 +1,22 @@
 import { accounts, transfer } from '#lib/domain/accounting';
-import { matchCredits, type BankCredit, type OpenPayment } from '#lib/domain/payment-matching';
+import {
+	bookedTwice,
+	commissionKey,
+	looksLikeCommission,
+	matchCredits,
+	type BankCredit,
+	clusterReasons,
+	type ClusterReason,
+	type OpenPayment
+} from '#lib/domain/payment-matching';
+import type { JointNote } from '#lib/domain/joint-matching';
+import { addDays } from '#lib/domain/dates';
+import { toDecimalString } from '#lib/domain/money';
 import type { ReceiptMethodCode } from '#lib/domain/sales-import';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
+import { recordActivity } from './activity';
+import { bookGap, undoIn } from './bank';
 import { post } from './ledger';
 
 const matchable = ['CARD', 'CHEQUE', 'TRANSFER', 'HOLIDAY_VOUCHER'] as const;
@@ -43,6 +57,7 @@ async function load(tx: Tx, oldestFirst = false) {
 			method: payment.method,
 			amountCents: payment.amountCents,
 			invoiceRef: payment.salesDocument?.number ?? '',
+			methodDetail: '',
 			document: { externalRef: null, contact: { name: payment.salesDocument?.contact.name ?? '' } }
 		}))
 	];
@@ -57,7 +72,8 @@ async function load(tx: Tx, oldestFirst = false) {
 		date: payment.date,
 		amountCents: payment.amountCents,
 		method: payment.method as ReceiptMethodCode,
-		invoiceRef: payment.invoiceRef
+		invoiceRef: payment.invoiceRef,
+		channel: payment.methodDetail
 	}));
 	return { lines, payments, credits, open, matching: matchCredits(credits, open, oldestFirst) };
 }
@@ -67,13 +83,23 @@ export async function settlingCreditIds() {
 	const { matching } = await db().$transaction(load);
 	return new Set([
 		...matching.auto.map((item) => item.creditId),
-		...matching.ambiguous.map((item) => item.creditId)
+		...matching.ambiguous.map((item) => item.creditId),
+		...matching.nearMisses.map((item) => item.creditId),
+		...matching.clusters.flatMap((item) => item.creditIds)
 	]);
 }
 
 export async function proposals() {
 	const { lines, payments, matching } = await db().$transaction((tx) => load(tx));
 	const { matching: byAge } = await db().$transaction((tx) => load(tx, true));
+	const byLine = new Map(lines.map((item) => [item.id, item]));
+	const commissions = await db().$transaction(async (tx) => {
+		const found = new Map<number, boolean | null>();
+		for (const item of byAge.nearMisses) {
+			found.set(item.creditId, await commissionApart(tx, byLine.get(item.creditId)!));
+		}
+		return found;
+	});
 	const line = new Map(lines.map((item) => [item.id, item]));
 	const payment = new Map(payments.map((item) => [item.id, item]));
 	const describe = (ids: number[]) =>
@@ -88,6 +114,12 @@ export async function proposals() {
 				customer: item.document?.contact.name ?? ''
 			};
 		});
+	// What reading every proposal together says, with the remittances it names
+	const joint = (note: JointNote | undefined) =>
+		note && {
+			together: note.together.map((id) => line.get(id)!),
+			rivals: note.rivals.map((id) => line.get(id)!)
+		};
 	const planned = (items: typeof matching.auto, byAge: boolean) =>
 		items.map((item) => ({
 			line: line.get(item.creditId)!,
@@ -109,18 +141,156 @@ export async function proposals() {
 		byAgeCount: byAge.auto.length - matching.auto.length,
 		ambiguous: matching.ambiguous.map((item) => ({
 			line: line.get(item.creditId)!,
-			options: item.options.map(describe)
+			reason: item.reason,
+			options: item.options.map(describe),
+			joint: joint(item.joint)
 		})),
 		unmatched: matching.unmatched.map((id) => line.get(id)!),
+		// Groups are read on what the automatic matching leaves: until it has run they would change
+		clusters: byAge.auto.length
+			? []
+			: byAge.clusters.map((item) => ({
+					lines: item.creditIds.map((id) => line.get(id)!),
+					payments: describe(item.paymentIds),
+					split: item.split,
+					late: item.late,
+					joint: joint(item.joint)
+				})),
+		// Read, like the groups, on what the automatic matching leaves
+		nearMisses: byAge.auto.length
+			? []
+			: byAge.nearMisses.map((item) => ({
+					line: line.get(item.creditId)!,
+					/** False when the bank debited no commission apart: the gap may then be the commission */
+					commissionApart: commissions.get(item.creditId) ?? null,
+					late: item.late,
+					joint: joint(item.joint),
+					options: item.options.map((option) => ({
+						payments: describe(option.paymentIds),
+						gapCents: option.gapCents
+					}))
+				})),
 		unlinkedPayments: payments.length
 	};
 }
+
+/**
+ * Whether the bank debited the commission of a card remittance apart, as gross remittances are: null when the
+ * statements carry no commission line at all (another bank, or commissions billed monthly), so nothing can be said
+ */
+async function commissionApart(tx: Tx, line: { date: string; label: string }) {
+	const key = commissionKey(line.label);
+	if (!key) return null;
+	const where = { amountCents: { lt: 0 }, label: { startsWith: 'COM CB' } };
+	if (!(await tx.bankTransaction.count({ where }))) return null;
+	const found = await tx.bankTransaction.count({
+		where: {
+			...where,
+			label: { startsWith: `COM CB ${key}` },
+			date: { gte: line.date, lte: addDays(line.date, 1) }
+		}
+	});
+	return found > 0;
+}
+
+const euros = (cents: number) => toDecimalString(cents).replace('.', ',') + ' €';
+
+const sameIds = (a: number[], b: number[]) =>
+	a.length === b.length &&
+	[...a].sort((x, y) => x - y).every((id, index) => id === [...b].sort((x, y) => x - y)[index]);
+
+/**
+ * Links remittances that only add up together to the payments they share: the payments go to the first one,
+ * the others point to it, so that undoing any of them undoes the group
+ */
+export const linkCluster = (
+	transactionIds: number[],
+	paymentIds: number[],
+	reason: ClusterReason,
+	note = ''
+) =>
+	db().$transaction(
+		async (tx) => {
+			const { matching, lines, payments } = await load(tx, true);
+			if (matching.auto.length) {
+				throw new BusinessError('Lancez d’abord le rapprochement automatique.');
+			}
+			const cluster = matching.clusters.find(
+				(item) => sameIds(item.creditIds, transactionIds) && sameIds(item.paymentIds, paymentIds)
+			);
+			if (!cluster)
+				throw new BusinessError('Ce regroupement n’est plus proposé : rechargez la page.');
+			if (reason === 'OTHER' && !note.trim()) {
+				throw new BusinessError('Précisez la raison du regroupement.');
+			}
+			const byId = new Map(lines.map((item) => [item.id, item]));
+			const [first, ...others] = cluster.creditIds;
+			await link(tx, first!, cluster.paymentIds, 'GROUP');
+			for (const id of others) {
+				await tx.bankMatch.create({ data: { transactionId: id, groupedWithId: first! } });
+			}
+			const amount = new Map(payments.map((item) => [item.id, item.amountCents]));
+			const describe = euros;
+			await recordActivity(tx, {
+				action: 'BANK_GROUP',
+				entityType: 'BANK',
+				entityId: first!,
+				detail: [
+					`Remises ${cluster.creditIds
+						.map((id) => `${byId.get(id)!.date} ${describe(byId.get(id)!.amountCents)}`)
+						.join(' + ')}`,
+					`paiements ${cluster.paymentIds.map((id) => describe(amount.get(id)!)).join(' + ')}`,
+					`${describe(amount.get(cluster.split.paymentId)!)} réparti en ${describe(cluster.split.firstCents)} et ${describe(cluster.split.secondCents)}`,
+					clusterReasons[reason] + (note.trim() ? ` : ${note.trim()}` : '')
+				].join(' ; ')
+			});
+		},
+		{ timeout: 60000 }
+	);
+
+/**
+ * Links a remittance to payments that miss its amount by a little, and books the difference apart
+ * (658 or 758), so that account 512 stays equal to the statement
+ */
+export const linkNearMiss = (transactionId: number, paymentIds: number[], note: string) =>
+	db().$transaction(
+		async (tx) => {
+			const { matching, lines } = await load(tx, true);
+			if (matching.auto.length) {
+				throw new BusinessError('Lancez d’abord le rapprochement automatique.');
+			}
+			const option = matching.nearMisses
+				.find((item) => item.creditId === transactionId)
+				?.options.find((item) => sameIds(item.paymentIds, paymentIds));
+			if (!option)
+				throw new BusinessError('Ce rapprochement n’est plus proposé : rechargez la page.');
+			if (!note.trim()) throw new BusinessError('Indiquez d’où vient l’écart.');
+			const line = lines.find((item) => item.id === transactionId)!;
+			if (
+				(await commissionApart(tx, line)) === false &&
+				looksLikeCommission(option.gapCents, line.amountCents)
+			) {
+				throw new BusinessError(
+					'Aucune commission n’est débitée à part pour cette remise : l’écart ressemble à la commission de la banque, à passer en frais bancaires (627) et non en écart de règlement.'
+				);
+			}
+			await link(tx, transactionId, paymentIds, 'GAP');
+			await bookGap(tx, line, option.gapCents);
+			await recordActivity(tx, {
+				action: 'BANK_GAP',
+				entityType: 'BANK',
+				entityId: transactionId,
+				detail: `Remise ${euros(line.amountCents)}, paiements ${euros(line.amountCents - option.gapCents)} : ${option.gapCents > 0 ? `la banque a reçu ${euros(option.gapCents)} de plus, passés en 758` : `il manque ${euros(-option.gapCents)} en banque, passés en 658`} ; ${note.trim()}`
+			});
+		},
+		{ timeout: 60000 }
+	);
 
 async function link(
 	tx: Tx,
 	transactionId: number,
 	paymentIds: number[],
-	source: 'AUTO' | 'MANUAL',
+	source: 'AUTO' | 'MANUAL' | 'GROUP' | 'GAP',
 	commissionCents = 0
 ) {
 	const imported = paymentIds.filter((id) => id > 0);
@@ -222,4 +392,52 @@ export const linkChosen = (transactionId: number, paymentIds: number[]) =>
 			);
 		}
 		await link(tx, transactionId, paymentIds, 'MANUAL');
+	});
+
+const bookedCredit = {
+	NOT: { amountCents: 0 },
+	OR: [{ posted: true }, { ignored: true }],
+	matches: { none: {} },
+	payments: { none: {} },
+	account: { accountCode: '512' }
+};
+
+/** Transfers booked or ignored on the statement while the sales tool records the same payment */
+export async function bookedTwiceList() {
+	const [lines, payments] = await Promise.all([
+		db().bankTransaction.findMany({ where: bookedCredit, orderBy: { date: 'asc' } }),
+		db().salesPayment.findMany({
+			where: { transactionId: null, method: 'TRANSFER', NOT: { amountCents: 0 } },
+			include: { document: { select: { contact: { select: { name: true } } } } }
+		})
+	]);
+	return bookedTwice(
+		lines.map(({ id, date, amountCents, label, reference, posted }) => ({
+			id,
+			date,
+			amountCents,
+			label,
+			reference,
+			posted
+		})),
+		payments.map((payment) => ({
+			id: payment.id,
+			date: payment.date,
+			amountCents: payment.amountCents,
+			method: payment.method as ReceiptMethodCode,
+			invoiceRef: payment.invoiceRef,
+			customer: payment.document?.contact.name ?? ''
+		}))
+	);
+}
+
+/** Cancels the entry made from the statement if any (reversed, never deleted), then links the payment, which already booked the cash */
+export const replaceBookedByLink = (transactionId: number, paymentId: number) =>
+	db().$transaction(async (tx) => {
+		const pair = (await bookedTwiceList()).find(
+			(item) => item.credit.id === transactionId && item.payment.id === paymentId
+		);
+		if (!pair) throw new BusinessError('Ce rapprochement n’est plus proposé.');
+		await undoIn(tx, transactionId);
+		await link(tx, transactionId, [paymentId], 'MANUAL');
 	});

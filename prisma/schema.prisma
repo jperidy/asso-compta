@@ -196,22 +196,22 @@ model StaffRate {
 }
 
 model User {
-  id           Int         @id @default(autoincrement())
-  email        String      @unique
-  name         String
-  passwordHash String      @default("")
-  role         Role        @default(VIEWER)
+  id            Int               @id @default(autoincrement())
+  email         String            @unique
+  name          String
+  passwordHash  String            @default("")
+  role          Role              @default(VIEWER)
   /// Areas where this user has less than the profile allows, e.g. "banque:read,caisse:none"
-  permissions  String      @default("")
+  permissions   String            @default("")
   /// Level on each application, e.g. "caisse:limited,depenses:write"; null until the legacy role and permissions are converted
-  access       String?
+  access        String?
   // Working time: DIRECTOR plans it for the team, BOARD reads it all
-  timeAccess   String      @default("")
-  employee     Employee?
-  active       Boolean     @default(true)
-  sessions     Session[]
-  tokens       UserToken[]
-  campaigns    MailCampaign[]
+  timeAccess    String            @default("")
+  employee      Employee?
+  active        Boolean           @default(true)
+  sessions      Session[]
+  tokens        UserToken[]
+  campaigns     MailCampaign[]
   testAddresses MailTestAddress[]
 }
 
@@ -712,7 +712,9 @@ model BankTransaction {
   budgetLine      BudgetLine?      @relation(fields: [budgetLineId], references: [id])
   // RULE or MANUAL; empty for imported history, whose origin is unknown
   budgetSource    String           @default("")
-  matches         BankMatch[]
+  matches         BankMatch[]      @relation("LineMatch")
+  // Remittances settled together with this one, whose payments it holds
+  groupedMatches  BankMatch[]      @relation("GroupedMatch")
   payments        SalesPayment[]
   agreementId     Int?
   agreement       Agreement?       @relation(fields: [agreementId], references: [id])
@@ -730,23 +732,27 @@ model BankTransaction {
 
 /// A share of a bank line taken by an invoice, an expense or a manual movement
 model BankMatch {
-  id              Int             @id @default(autoincrement())
+  id              Int              @id @default(autoincrement())
   transactionId   Int
-  transaction     BankTransaction @relation(fields: [transactionId], references: [id])
+  transaction     BankTransaction  @relation("LineMatch", fields: [transactionId], references: [id])
+  // A remittance settled with others: the payments are linked to that one
+  groupedWithId   Int?
+  groupedWith     BankTransaction? @relation("GroupedMatch", fields: [groupedWithId], references: [id])
   purchaseId      Int?
-  purchase        Purchase?       @relation(fields: [purchaseId], references: [id])
+  purchase        Purchase?        @relation(fields: [purchaseId], references: [id])
   salesDocumentId Int?
-  salesDocument   SalesDocument?  @relation(fields: [salesDocumentId], references: [id])
-  operationId     Int?            @unique
+  salesDocument   SalesDocument?   @relation(fields: [salesDocumentId], references: [id])
+  operationId     Int?             @unique
   // What this link covers of the invoice, in cents (positive); 0 for a manual movement
-  amountCents     Int             @default(0)
-  paidByMatch     Boolean         @default(false)
+  amountCents     Int              @default(0)
+  paidByMatch     Boolean          @default(false)
   // The payment recorded by the link, undone with it
   payment         InvoicePayment?
 
   @@index([purchaseId])
   @@index([salesDocumentId])
   @@index([transactionId])
+  @@index([groupedWithId])
 }
 
 /// A payment of an expense or of an invoice made here; several can settle one document
@@ -1378,40 +1384,40 @@ model Household {
 
 /// A person or a structure the association knows: imported from an outside tool or entered by hand
 model Person {
-  id               Int            @id @default(autoincrement())
-  kind             PersonKind     @default(INDIVIDUAL)
-  organisationType String         @default("")
-  organisationName String         @default("")
-  lastName         String         @default("")
-  firstName        String         @default("")
+  id               Int               @id @default(autoincrement())
+  kind             PersonKind        @default(INDIVIDUAL)
+  organisationType String            @default("")
+  organisationName String            @default("")
+  lastName         String            @default("")
+  firstName        String            @default("")
   /// `YYYY-MM-DD`, empty when unknown
-  birthDate        String         @default("")
-  email            String         @default("")
-  mobile           String         @default("")
-  phone            String         @default("")
-  address          String         @default("")
-  zipCode          String         @default("")
-  city             String         @default("")
-  country          String         @default("")
-  passportNumber   String         @default("")
-  note             String         @default("")
+  birthDate        String            @default("")
+  email            String            @default("")
+  mobile           String            @default("")
+  phone            String            @default("")
+  address          String            @default("")
+  zipCode          String            @default("")
+  city             String            @default("")
+  country          String            @default("")
+  passportNumber   String            @default("")
+  note             String            @default("")
   /// Marked by hand
-  benefactor       Boolean        @default(false)
+  benefactor       Boolean           @default(false)
   /// Normalised name and birth date: finds the person again at the next import; never the e-mail address
-  matchKey         String         @unique
+  matchKey         String            @unique
   /// Fields corrected by hand, which an import never overwrites (names separated by commas)
-  editedFields     String         @default("")
+  editedFields     String            @default("")
   source           PersonSource
-  active           Boolean        @default(true)
+  active           Boolean           @default(true)
   contactId        Int?
-  contact          Contact?       @relation(fields: [contactId], references: [id])
+  contact          Contact?          @relation(fields: [contactId], references: [id])
   /// Who pays for the person and whose address is used when they have none
   payerId          Int?
-  payer            Person?        @relation("PersonPayer", fields: [payerId], references: [id])
-  payees           Person[]       @relation("PersonPayer")
+  payer            Person?           @relation("PersonPayer", fields: [payerId], references: [id])
+  payees           Person[]          @relation("PersonPayer")
   householdId      Int?
-  household        Household?     @relation(fields: [householdId], references: [id])
-  createdAt        DateTime       @default(now())
+  household        Household?        @relation(fields: [householdId], references: [id])
+  createdAt        DateTime          @default(now())
   titles           Subscription[]
   orders           PersonOrder[]
   groups           MailGroupMember[]
@@ -1556,51 +1562,51 @@ model MailAudience {
 }
 
 model MailCampaign {
-  id                   Int                @id @default(autoincrement())
-  subject              String             @default("")
-  preview              String             @default("")
-  body                 String             @default("")
-  signer               String             @default("")
-  authorId             Int
-  author               User               @relation(fields: [authorId], references: [id])
-  state                MailCampaignState  @default(DRAFT)
+  id                  Int               @id @default(autoincrement())
+  subject             String            @default("")
+  preview             String            @default("")
+  body                String            @default("")
+  signer              String            @default("")
+  authorId            Int
+  author              User              @relation(fields: [authorId], references: [id])
+  state               MailCampaignState @default(DRAFT)
   /// Ids of the audiences kept, separated by commas
-  audienceIds          String             @default("")
-  addressesReviewedAt  DateTime?
-  addressesReviewedBy  String             @default("")
-  createdAt            DateTime           @default(now())
-  startedAt            DateTime?
-  finishedAt           DateTime?
-  pausedReason         String             @default("")
-  senderId             Int?
-  sender               MailSender?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  audienceIds         String            @default("")
+  addressesReviewedAt DateTime?
+  addressesReviewedBy String            @default("")
+  createdAt           DateTime          @default(now())
+  startedAt           DateTime?
+  finishedAt          DateTime?
+  pausedReason        String            @default("")
+  senderId            Int?
+  sender              MailSender?       @relation(fields: [senderId], references: [id], onDelete: SetNull)
   /// What was sent, to read exactly what left
-  renderedHtml         String             @default("")
-  renderedText         String             @default("")
-  recipients           MailRecipient[]
-  tests                MailTestSend[]
+  renderedHtml        String            @default("")
+  renderedText        String            @default("")
+  recipients          MailRecipient[]
+  tests               MailTestSend[]
 }
 
 model MailRecipient {
-  id          Int                @id @default(autoincrement())
-  campaignId  Int
-  campaign    MailCampaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  addressId   Int
-  address     MailAddress        @relation(fields: [addressId], references: [id])
+  id         Int                @id @default(autoincrement())
+  campaignId Int
+  campaign   MailCampaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  addressId  Int
+  address    MailAddress        @relation(fields: [addressId], references: [id])
   /// The people the address stands for, as JSON [{id, name, adult}]
-  people      String             @default("[]")
+  people     String             @default("[]")
   /// AUDIENCE or ADDED by hand
-  origin      String             @default("AUDIENCE")
-  removed     Boolean            @default(false)
-  removedBy   String             @default("")
-  removedAt   DateTime?
-  state       MailRecipientState @default(PENDING)
-  reason      String             @default("")
-  messageId   String             @default("")
-  sentAt      DateTime?
-  attempts    Int                @default(0)
-  lockedAt    DateTime?
-  nextTryAt   DateTime?
+  origin     String             @default("AUDIENCE")
+  removed    Boolean            @default(false)
+  removedBy  String             @default("")
+  removedAt  DateTime?
+  state      MailRecipientState @default(PENDING)
+  reason     String             @default("")
+  messageId  String             @default("")
+  sentAt     DateTime?
+  attempts   Int                @default(0)
+  lockedAt   DateTime?
+  nextTryAt  DateTime?
 
   @@unique([campaignId, addressId])
   @@index([campaignId, state])

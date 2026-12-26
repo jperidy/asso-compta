@@ -162,6 +162,18 @@ means only links; the rest is paid on the date of the line, and undoing the link
 A line smaller than the one document chosen is a partial payment only when asked for: the difference is
 not a gap to book. Gaps of a few cents are still booked on 658 or 758.
 
+Imported card and cheque payments were booked on 512 (or 5112) when imported, at the amount the sales
+tool gives. A remittance that misses its payments by at most 1 € ("À un écart près") is linked only on
+request, with the reason, and the difference is booked like a settlement gap (bank journal, 758 when
+the bank received more, 658 when less), so that 512 stays equal to the statement; undoing the link
+reverses it. When the sales tool holds a wrong amount, correcting it there is preferred: the
+remittance then matches without a gap. Card remittances are credited gross and the commission is debited
+apart under the same reference (`COM CB …`), booked on 627; a gap is therefore not the commission. When the
+statements carry commission lines but none for the remittance, a shortfall of 0.2 % to 0.6 % is refused as a
+settlement gap: it is a bank charge (627). Source: tarif professionnel Banque Populaire Grand Ouest 2026
+(card remittance value date J, working days Monday to Friday) and ANC, Plan de comptes PCG 2025 (627, 658,
+758); details in docs/controle-encaissements.md.
+
 ## Cash book
 
 The cash account is 53 (journal CA). Its balance is the sum of its journal lines, so it always equals
