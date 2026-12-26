@@ -33,7 +33,7 @@ const formPages = [
 	/^\/emprunts\/(nouveau|\d+\/(modifier|supprimer|echeances|deblocages))$/,
 	/^\/contacts\/\d+\/modifier$/,
 	/^\/adherents\/(nouveau|regles|\d+\/(modifier|titre|foyer))$/,
-	/^\/communication\/(audiences\/(nouvelle|\d+\/modifier)|groupes\/(nouveau|\d+\/(membres|modifier))|adresses\/(marquer|desinscrire|\d+\/reinscrire)|\d+\/(public|message|test|ajout|envoyer))$/,
+	/^\/communication\/(audiences\/(nouvelle|\d+\/modifier)|groupes\/(nouveau|\d+\/(membres|modifier))|adresses\/(marquer|desinscrire|\d+\/(modifier|reinscrire))|\d+\/(public|message|test|ajout|envoyer))$/,
 	/^\/budget\/(investissements|financeurs|hypotheses)\/(nouveau|\d+)$/,
 	/^\/budget\/hypotheses\/calculs\/nouveau$/,
 	/^\/budget\/versions\/valider$/,

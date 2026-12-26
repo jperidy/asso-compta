@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BusinessError } from '#lib/server/errors';
 import { redirectWith } from '#lib/server/flash';
 import { action, parse, text } from '#lib/server/forms';
 import { holdAddress, holdReasons } from '#lib/server/services/mail-address';
@@ -52,7 +53,11 @@ export const load = async ({ params, url }) => {
 	};
 };
 
-const ids = (data: FormData) => data.getAll('row').map(Number).filter(Number.isInteger);
+const ids = (data: FormData) => {
+	const chosen = data.getAll('row').map(Number).filter(Number.isInteger);
+	if (!chosen.length) throw new BusinessError('Cochez au moins une adresse.');
+	return chosen;
+};
 
 export const actions = {
 	remove: action(async (data, { cookies, params }) => {
@@ -73,7 +78,6 @@ export const actions = {
 			where: { id: { in: ids(data) }, campaignId: Number(params.id) },
 			include: { address: true }
 		});
-		if (!rows.length) throw new Error('Cochez au moins une adresse.');
 		for (const row of rows) await holdAddress(row.address.email, input.reason, input.note);
 		await recalculate(Number(params.id));
 		redirectWith(

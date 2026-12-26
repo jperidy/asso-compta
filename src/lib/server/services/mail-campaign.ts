@@ -1,4 +1,9 @@
-import { greeting, normalizeEmail } from '#lib/domain/mail-address';
+import {
+	greeting,
+	nameSuggestion,
+	normalizeEmail,
+	sharedByStrangers
+} from '#lib/domain/mail-address';
 import { contentHash, renderMessage, type Brand } from '#lib/domain/mail-template';
 import { currentActor } from '../actor';
 import { checkPassword } from '../auth';
@@ -7,7 +12,14 @@ import { BusinessError } from '../errors';
 import type { MailAddress, MailCampaign, MailRecipient } from '../generated/prisma/client';
 import { recordActivity } from './activity';
 import { bulkRefusal, deliver } from './mail';
-import { blockReason, ensureAddress, requireAddress } from './mail-address';
+import {
+	blockReason,
+	domainProblem,
+	ensureAddress,
+	requireAddress,
+	surnamesByAddress
+} from './mail-address';
+import { displayName } from './members';
 import { getSender, senderOf } from './mail-sender';
 import { resolveAudiences, type AddressPerson } from './mail-audience';
 
@@ -213,11 +225,12 @@ export async function recalculate(id: number) {
 			include: { address: true }
 		});
 		const byEmail = new Map(current.map((r) => [r.address.email, r]));
+		const surnames = await surnamesByAddress(tx);
 		const keep = new Set<string>();
 		for (const item of resolved.addresses) {
 			keep.add(item.email);
 			const address = await ensureAddress(item.email, tx, {
-				surnames: item.people.map((p) => p.lastName)
+				surnames: surnames.get(item.email)
 			});
 			const existing = byEmail.get(item.email);
 			const state = stateFor(address);
@@ -249,6 +262,112 @@ export async function recalculate(id: number) {
 		});
 	});
 	return resolved;
+}
+
+/** An address to correct, and whom the correction touches */
+export async function addressToCorrect(id: number) {
+	const address = await db().mailAddress.findUnique({ where: { id } });
+	if (!address) throw new BusinessError('Cette adresse n’existe pas.');
+	if (address.status === 'UNSUBSCRIBED' || address.status === 'COMPLAINED')
+		throw new BusinessError(
+			'Cette personne ne veut plus de messages : son adresse se change dans sa fiche, et la nouvelle restera désinscrite.'
+		);
+	const [people, account] = await Promise.all([
+		db().person.findMany({
+			where: { email: address.email },
+			orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }]
+		}),
+		db().user.findFirst({ where: { email: address.email, active: true }, select: { name: true } })
+	]);
+	return {
+		address,
+		people: people.map((p) => ({ id: p.id, name: displayName(p) })),
+		account: account?.name ?? '',
+		/** The address as the name would write it, when a letter sets them apart */
+		byName:
+			people.map((p) => nameSuggestion(address.email, p.firstName, p.lastName)).find(Boolean) ?? '',
+		strangers: sharedByStrangers(people.map((p) => p.lastName || p.organisationName))
+	};
+}
+
+/**
+ * Replaces a wrong address by the right one: for everyone in the register who has it, and in the
+ * messages not sent yet. The old one goes away, unless a message already sent refers to it.
+ */
+export async function correctAddress(id: number, raw: string) {
+	const { address: old } = await addressToCorrect(id);
+	const email = requireAddress(raw);
+	if (email === old.email) throw new BusinessError('C’est la même adresse : corrigez-la.');
+	const problem = await domainProblem(email);
+	if (problem) throw new BusinessError(problem);
+	return db().$transaction(async (tx) => {
+		const people = await tx.person.findMany({ where: { email: old.email } });
+		for (const person of people) {
+			// An import must not bring the wrong address back
+			const edited = new Set(person.editedFields.split(',').filter(Boolean)).add('email');
+			await tx.person.update({
+				where: { id: person.id },
+				data: { email, editedFields: [...edited].join(',') }
+			});
+		}
+		const next = await ensureAddress(email, tx, {
+			surnames: (await surnamesByAddress(tx)).get(email)
+		});
+
+		const drafts = await tx.mailRecipient.findMany({
+			where: { addressId: old.id, campaign: { state: 'DRAFT' } }
+		});
+		for (const row of drafts) {
+			const twin = await tx.mailRecipient.findUnique({
+				where: { campaignId_addressId: { campaignId: row.campaignId, addressId: next.id } }
+			});
+			if (twin) {
+				const merged = parsePeople(twin.people);
+				for (const p of parsePeople(row.people))
+					if (!merged.some((m) => m.id === p.id && m.name === p.name)) merged.push(p);
+				await tx.mailRecipient.update({
+					where: { id: twin.id },
+					data: { people: peopleJson(merged) }
+				});
+				await tx.mailRecipient.delete({ where: { id: row.id } });
+			} else {
+				await tx.mailRecipient.update({
+					where: { id: row.id },
+					data: { addressId: next.id, ...(row.removed ? {} : stateFor(next)) }
+				});
+			}
+			await tx.mailCampaign.update({
+				where: { id: row.campaignId },
+				data: { addressesReviewedAt: null, addressesReviewedBy: '' }
+			});
+		}
+
+		if (await tx.mailRecipient.count({ where: { addressId: old.id } })) {
+			// Kept for the history: it receives nothing and needs no attention any more
+			await tx.mailAddress.update({
+				where: { id: old.id },
+				data: {
+					status: 'ACTIVE',
+					quality: 'INVALID',
+					qualityReason: `Corrigée en ${email}`,
+					heldAt: null,
+					heldBy: '',
+					heldReason: '',
+					heldNote: '',
+					confirmedAt: new Date(),
+					confirmedBy: actorName()
+				}
+			});
+		} else await tx.mailAddress.delete({ where: { id: old.id } });
+
+		await recordActivity(tx, {
+			action: 'Adresse corrigée',
+			entityType: 'MailAddress',
+			entityId: next.id,
+			detail: `${old.email} → ${email}`
+		});
+		return { email, people: people.length, blocked: blockReason(next) };
+	});
 }
 
 export async function setAudiences(id: number, audienceIds: number[]) {

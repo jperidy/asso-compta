@@ -602,8 +602,8 @@ export const manual: ManualChapter[] = [
 					'L’année peut être fixe ou suivre le calendrier. Pour relancer en début d’année : « A une cotisation », année précédente, et « N’a pas de cotisation », année en cours. Importez d’abord les derniers titres, sinon vous relanceriez des personnes déjà réinscrites.',
 					'Pour les clients qui ne font que louer : « A acheté » avec « location » dans « Nom du produit contenant », et « N’a pas de cotisation », pour la même année.',
 					'Un groupe est une liste de personnes choisies à la main (le bureau, les bénévoles) ; il sert de critère dans une audience.',
-					'« Adresses » liste les adresses qui ne reçoivent rien : mises de côté, douteuses, en erreur, désinscrites. « Déclarer bonne » remet une adresse en service ; « Enregistrer une désinscription » note une demande reçue par téléphone.',
-					'Une adresse est vérifiée gratuitement : forme, faute de frappe probable, adresse de club, domaine sans messagerie. Les doutes sont affichés, jamais cachés.'
+					'« Adresses » liste les adresses qui ne reçoivent rien : mises de côté, douteuses, en erreur, désinscrites. « Modifier » corrige une adresse mal écrite dans la fiche des personnes qui l’utilisent et dans les messages pas encore envoyés, et un import ne remet pas l’ancienne ; « Déclarer bonne » remet une adresse en service ; « Enregistrer une désinscription » note une demande reçue par téléphone.',
+					'Une adresse est vérifiée gratuitement : forme, faute de frappe probable, adresse de club, domaine sans messagerie, adresse inventée (« blabla », « azerty »), adresse partagée par au moins cinq noms de famille. « Vérifier toutes les adresses » relance ces contrôles sur tout le registre ; un import les relance aussi, sauf celui des domaines. « À contrôler » liste à part les adresses à une lettre près du nom de la personne : elles reçoivent les messages, jusqu’à ce que vous les corrigiez ou les déclariez bonnes. Les doutes sont affichés, jamais cachés.'
 				],
 				link: { href: '/communication/audiences', label: 'Audiences' }
 			},

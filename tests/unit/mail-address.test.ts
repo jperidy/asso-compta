@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+	correctionSuggestion,
+	listPath,
+	nameSuggestion,
 	assess,
 	formatProblem,
 	greeting,
@@ -34,18 +37,85 @@ describe('suspect addresses', () => {
 		expect(typoSuggestion('Zoe@Gmial.com')).toBe('zoe@gmail.com');
 		expect(typoSuggestion('zoe@gmail.com')).toBeUndefined();
 	});
+	it('finds the common provider behind an unlikely domain, and leaves the real ones alone', () => {
+		for (const [wrong, right] of [
+			['gmzil.com', 'gmail.com'],
+			['wandoo.fr', 'wanadoo.fr'],
+			['ytayoo.fr', 'yahoo.fr'],
+			['outlouc.fr', 'outlook.fr'],
+			['hotlook.com', 'outlook.com'],
+			['hotmali.com', 'hotmail.com']
+		])
+			expect(typoSuggestion(`zoe@${wrong}`), wrong).toBe(`zoe@${right}`);
+		for (const fine of [
+			'mailo.com',
+			'me.com',
+			'msn.com',
+			'free.fr',
+			'sfr.fr',
+			'gmx.de',
+			'live.be',
+			'yopmail.com',
+			'fotomail.com'
+		])
+			expect(typoSuggestion(`zoe@${fine}`), fine).toBeUndefined();
+	});
+	it('compares an address with the name, one letter apart', () => {
+		for (const [email, first, last, right] of [
+			['milo.verdgon@free.fr', 'MILÔ', 'VERDUGÖN', 'milo.verdugon@free.fr'],
+			['brzalec.capucine@free.fr', 'Capucine', 'Brizalec', 'brizalec.capucine@free.fr'],
+			['ulysse.dorvl8@free.fr', 'Ulysse', 'Dorvél', 'ulysse.dorvel8@free.fr'],
+			['oplumevanc@free.fr', 'Ondine', 'Plumevance', 'oplumevance@free.fr'],
+			['anamrtin@free.fr', 'Ana', 'Martin', 'anamartin@free.fr'],
+			['capucnefarigol29@free.fr', 'Capucine', 'Farigol', 'capucinefarigol29@free.fr']
+		] as const)
+			expect(nameSuggestion(email, first, last), email).toBe(right);
+	});
+	it('leaves alone an address that says the name, or something else', () => {
+		for (const [email, first, last] of [
+			['ulysse.b.dorvel@free.fr', 'Ulysse', 'Dorvel'],
+			['famille.farigol@free.fr', 'Camille', 'Farigol'],
+			['jean.le-gall@free.fr', 'Jean', 'Le Gall'],
+			['lemarin29@free.fr', 'Ana', 'Martin'],
+			['verdgon@free.fr', 'Milo', 'Verdugon'],
+			['vfarigol@free.fr', 'Capucine', 'Farigol'],
+			['farigol.v@free.fr', 'Capucine', 'Farigol'],
+			['ana@free.fr', '', '']
+		] as const)
+			expect(nameSuggestion(email, first, last), email).toBeUndefined();
+	});
+	it('goes back to the list it came from', () => {
+		expect(listPath('name')).toBe('/communication/adresses?filtre=name');
+		for (const other of ['all', null, '//evil', 'a&b'])
+			expect(listPath(other)).toBe('/communication/adresses');
+	});
+	it('flags invented addresses, not short or unusual names', () => {
+		const quality = (name: string) => assess(`${name}@gmail.com`, { fillerWords: words }).quality;
+		for (const name of ['blabla', 'toto', 'azerty', 'azerty12', 'test123', 'wkgttr', 'no.reply'])
+			expect(quality(name), name).toBe('SUSPECT');
+		for (const name of ['lise.verdugon20', 'bldm1971', 'jljlfarigol', 'capucapu29', 'jl', 'm3o3'])
+			expect(quality(name), name).toBe('UNPROVEN');
+	});
+	it('proposes a correction only when it has a better one', () => {
+		expect(correctionSuggestion('zoé.françois@gmail.com')).toBe('zoe.francois@gmail.com');
+		expect(correctionSuggestion('zoé@gamil.com')).toBe('zoe@gmail.com');
+		expect(correctionSuggestion('zoe @gmail.com')).toBe('zoe@gmail.com');
+		expect(correctionSuggestion('zoe@gmail.com')).toBeUndefined();
+		expect(correctionSuggestion('é@@x')).toBeUndefined();
+	});
 	it('flags filler and throwaway addresses', () => {
 		expect(assess('test@exemple.fr', { fillerWords: words }).quality).toBe('SUSPECT');
 		expect(assess('x.x.x@exemple.fr', { fillerWords: words }).quality).toBe('SUSPECT');
 		expect(assess('a@a.fr', { fillerWords: words }).quality).toBe('SUSPECT');
 		expect(assess('nom@yopmail.com', { fillerWords: words }).reason).toMatch(/jetable/);
 	});
-	it('flags an address shared by three different surnames, not by a family', () => {
+	it('flags an address shared by many surnames, not by a family and its friends', () => {
 		expect(sharedByStrangers(['Martin', 'martin', 'Martin'])).toBe(false);
-		expect(sharedByStrangers(['Martin', 'Durand', 'Léon'])).toBe(true);
-		expect(assess('x@exemple.fr', { fillerWords: [], surnames: ['A', 'B', 'C'] }).quality).toBe(
-			'SUSPECT'
-		);
+		expect(sharedByStrangers(['Martin', 'Durand', 'Léon', 'Petit'])).toBe(false);
+		expect(sharedByStrangers(['A', 'B', 'C', 'D', 'E'])).toBe(true);
+		expect(
+			assess('x@exemple.fr', { fillerWords: [], surnames: ['A', 'B', 'C', 'D', 'E'] }).quality
+		).toBe('SUSPECT');
 	});
 	it('rates a clean address unproven until a delivery worked', () => {
 		expect(assess('alice@exemple.fr', { fillerWords: words }).quality).toBe('UNPROVEN');

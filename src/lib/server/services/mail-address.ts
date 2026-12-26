@@ -3,8 +3,10 @@ import { resolveMx, resolve4 } from 'node:dns/promises';
 import {
 	assess,
 	formatProblem,
+	nameSuggestion,
 	normalizeEmail,
 	parseFillerWords,
+	sharedReason,
 	type AddressQuality
 } from '#lib/domain/mail-address';
 import { currentActor } from '../actor';
@@ -19,6 +21,7 @@ const actorName = () => currentActor()?.name ?? '';
 
 export const newKey = () => randomBytes(16).toString('hex');
 
+const domainReason = 'Le domaine n’existe pas ou ne reçoit pas de courrier.';
 const domainCache = new Map<string, { at: number; problem: string | null }>();
 
 /** Whether the domain of an address can receive mail: a mail server, or at least an address. Skipped when mail goes to the local sink. */
@@ -44,7 +47,7 @@ export async function domainProblem(email: string): Promise<string | null> {
 			} catch (second) {
 				const again = (second as { code?: string }).code;
 				if (again === 'ENOTFOUND' || again === 'ENODATA') {
-					problem = 'Le domaine n’existe pas ou ne reçoit pas de courrier.';
+					problem = domainReason;
 				}
 			}
 		}
@@ -77,6 +80,13 @@ export async function ensureAddress(
 		const problem = await domainProblem(email);
 		if (problem) ({ quality, reason } = { quality: 'INVALID', reason: problem });
 	}
+	// What this call did not look at stays as the full check left it
+	if (known && quality !== 'INVALID' && quality !== 'SUSPECT') {
+		const unseen =
+			(!options.surnames && known.qualityReason === sharedReason) ||
+			(!options.checkDomain && known.qualityReason === domainReason);
+		if (unseen) ({ quality, qualityReason: reason } = known);
+	}
 	// A real delivery or a decision of the owner wins over a guess
 	if (known) {
 		const decided = known.confirmedAt && quality !== 'INVALID';
@@ -94,6 +104,82 @@ export async function ensureAddress(
 			checkedAt: new Date()
 		}
 	});
+}
+
+/** The surnames behind each address of the register, those who use the address of who pays included */
+export async function surnamesByAddress(client: Client = db()) {
+	const people = await client.person.findMany({
+		where: { active: true },
+		select: {
+			email: true,
+			lastName: true,
+			organisationName: true,
+			payer: { select: { email: true } }
+		}
+	});
+	const found = new Map<string, string[]>();
+	for (const p of people) {
+		const email = p.email || p.payer?.email;
+		if (!email) continue;
+		(found.get(email) ?? found.set(email, []).get(email)!).push(p.lastName || p.organisationName);
+	}
+	return found;
+}
+
+/**
+ * Runs the free checks again on every address known, for the rules may have changed since.
+ * A decision taken by hand stays. Returns how many were read and how many are newly doubtful.
+ */
+export async function recheckAddresses({ domains = true } = {}) {
+	const [surnames, rows, words] = await Promise.all([
+		surnamesByAddress(),
+		db().mailAddress.findMany(),
+		fillerWords(db())
+	]);
+	const known = new Map(rows.map((row) => [row.email, row]));
+	const emails = [...new Set([...known.keys(), ...surnames.keys()])];
+	const verdicts = new Map(
+		emails.map((email) => [
+			email,
+			assess(email, {
+				fillerWords: words,
+				surnames: surnames.get(email),
+				delivered: Boolean(known.get(email)?.lastDeliveredAt)
+			})
+		])
+	);
+	if (domains) {
+		// One question per domain, a few at a time; the answers are remembered
+		const samples = [
+			...new Map(
+				emails
+					.filter((email) => verdicts.get(email)!.quality !== 'INVALID')
+					.map((email) => [email.split('@')[1], email])
+			).values()
+		];
+		for (let start = 0; start < samples.length; start += 20)
+			await Promise.all(samples.slice(start, start + 20).map(domainProblem));
+	}
+	let doubtful = 0;
+	const checkedAt = new Date();
+	for (const email of emails) {
+		const row = known.get(email);
+		let { quality, reason } = verdicts.get(email)!;
+		if (domains && quality !== 'INVALID') {
+			const problem = await domainProblem(email);
+			if (problem) [quality, reason] = ['INVALID', problem];
+		} else if (row?.qualityReason === domainReason && !reason) {
+			continue;
+		}
+		if (row?.confirmedAt && quality !== 'INVALID') continue;
+		if (row && row.quality === quality && row.qualityReason === reason) continue;
+		const watched = (q: AddressQuality) => q === 'SUSPECT' || q === 'INVALID';
+		if (watched(quality) && !(row && watched(row.quality))) doubtful++;
+		const data = { quality, qualityReason: reason, checkedAt };
+		if (row) await db().mailAddress.update({ where: { id: row.id }, data });
+		else await db().mailAddress.create({ data: { email, key: newKey(), ...data } });
+	}
+	return { checked: emails.length, doubtful };
 }
 
 /**
@@ -342,6 +428,32 @@ export async function listAddresses(filter: AddressFilter = 'all') {
 								]
 							};
 	return db().mailAddress.findMany({ where, orderBy: [{ heldAt: 'desc' }, { email: 'asc' }] });
+}
+
+/**
+ * Addresses one letter away from the name of the person. They receive messages as usual, for the name
+ * may be the wrong one: someone looks, then corrects the address or declares it good.
+ */
+export async function listNameDoubts() {
+	const [people, addresses] = await Promise.all([
+		db().person.findMany({
+			where: { active: true, kind: 'INDIVIDUAL', email: { not: '' } },
+			select: { email: true, firstName: true, lastName: true },
+			orderBy: { email: 'asc' }
+		}),
+		db().mailAddress.findMany({
+			where: { status: 'ACTIVE', heldAt: null, confirmedAt: null }
+		})
+	]);
+	const open = new Map(addresses.filter((a) => !isBlocked(a)).map((a) => [a.email, a]));
+	const found = new Map<string, { address: MailAddress; name: string; suggestion: string }>();
+	for (const p of people) {
+		const address = open.get(p.email);
+		const suggestion = address && nameSuggestion(p.email, p.firstName, p.lastName);
+		if (address && suggestion && !found.has(p.email))
+			found.set(p.email, { address, name: `${p.firstName} ${p.lastName}`, suggestion });
+	}
+	return [...found.values()];
 }
 
 export async function addressCounts() {

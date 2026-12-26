@@ -14,8 +14,7 @@
 	description="À faire seulement si la personne l’a demandé clairement. Elle recevra de nouveau les messages."
 >
 	{#if data.reason}<p>
-			Désinscription : {data.reason}{#if data.by}
-				({data.by}){/if}
+			Désinscription : {data.reason}{data.by ? ` (${data.by})` : ''}
 		</p>{/if}
 	<Form>
 		<Field

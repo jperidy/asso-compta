@@ -17,12 +17,16 @@
 		['held', 'À vérifier', data.counts.held],
 		['suspect', 'Douteuses', data.counts.suspect],
 		['error', 'En erreur', data.counts.error],
-		['unsubscribed', 'Désinscrites', data.counts.unsubscribed]
+		['unsubscribed', 'Désinscrites', data.counts.unsubscribed],
+		['name', 'À contrôler', data.counts.name]
 	] as [string, string, number][]);
 </script>
 
 <PageHeader title="Adresses à surveiller">
 	{#if access.write}
+		<Form action="?/recheck" class="contents">
+			<Button variant="secondary">Vérifier toutes les adresses</Button>
+		</Form>
 		<Button variant="secondary" href="/communication/adresses/marquer">
 			Mettre une adresse de côté
 		</Button>
@@ -47,33 +51,63 @@
 	{/each}
 </nav>
 
+{#if data.filter === 'name'}
+	<p>
+		Ces adresses reçoivent les messages, mais une lettre les sépare du nom de la personne. L’erreur
+		est peut-être dans l’adresse, peut-être dans le nom : corrigez l’adresse, ou déclarez-la bonne
+		pour la retirer de cette liste.
+	</p>
+{/if}
+
 <Card
 	description="Une adresse mise de côté ne reçoit plus rien, dans aucun message. Une désinscription appartient à l’adresse : elle vaut pour toutes les personnes qui la partagent."
 >
 	<DataTable
 		caption="Adresses"
-		columns={['Adresse', 'Situation', 'Note', '']}
+		columns={data.filter === 'name'
+			? ['Adresse', 'Selon le nom', 'Personne', '']
+			: ['Adresse', 'Situation', 'Note', '']}
 		rows={data.rows}
 		empty="Aucune adresse à surveiller."
 	>
 		{#snippet cells(a)}
 			<td class="break-all">{a.email}</td>
-			<td><Badge tone={a.unsubscribed ? 'neutral' : 'warning'} text={a.reason ?? 'Bonne'} /></td>
+			<td class="[&>span]:whitespace-normal">
+				{#if data.filter === 'name'}<span class="break-all">{a.reason}</span>
+				{:else}<Badge
+						tone={a.unsubscribed ? 'neutral' : 'warning'}
+						text={a.reason ?? 'Bonne'}
+					/>{/if}
+			</td>
 			<td>
 				{a.note}{#if a.by}<span class="text-muted block text-sm">par {a.by}</span>{/if}
 			</td>
 			<td>
 				{#if access.write}
 					{#if a.unsubscribed}
-						<Button variant="secondary" href="/communication/adresses/{a.id}/reinscrire">
-							Réinscrire
-						</Button>
-					{:else if a.confirmable}
-						<Form action="?/confirm" class="contents">
-							<input type="hidden" name="id" value={a.id} /><Button variant="secondary">
-								Déclarer bonne
+						<div class="flex sm:justify-end">
+							<Button variant="secondary" href="/communication/adresses/{a.id}/reinscrire">
+								Réinscrire
 							</Button>
-						</Form>
+						</div>
+					{:else if a.confirmable}
+						<div class="flex gap-2 whitespace-nowrap sm:justify-end">
+							<Button
+								variant="secondary"
+								href="/communication/adresses/{a.id}/modifier?filtre={data.filter}"
+								aria-label="Modifier {a.email}"
+							>
+								Modifier
+							</Button>
+							<Form action="?/confirm" class="contents">
+								<input type="hidden" name="id" value={a.id} />
+								<input type="hidden" name="filtre" value={data.filter} /><Button
+									variant="secondary"
+								>
+									Déclarer bonne
+								</Button>
+							</Form>
+						</div>
 					{/if}
 				{/if}
 			</td>

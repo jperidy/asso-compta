@@ -31,8 +31,9 @@
 				<label class="flex items-center gap-3">
 					<input type="checkbox" name="to" value={address.email} checked={i === 0} class="size-5" />
 					<span>
-						{address.email}{#if address.label}
-							<span class="text-muted text-sm">({address.label})</span>{/if}
+						{address.email}{#if address.label}<span class="text-muted ml-1.5 text-sm">
+								({address.label})
+							</span>{/if}
 					</span>
 				</label>
 			{/each}

@@ -45,8 +45,10 @@
 		<li>
 			<Card title="1. Public">
 				<p>
-					<strong>{data.counts.kept} adresses</strong>{#if data.audiences.length}
-						dans {data.audiences.length} audience{data.audiences.length > 1 ? 's' : ''}{/if}
+					<strong>{data.counts.kept} adresse{data.counts.kept > 1 ? 's' : ''}</strong>{data
+						.audiences.length
+						? ` dans ${data.audiences.length} audience${data.audiences.length > 1 ? 's' : ''}`
+						: ''}
 				</p>
 				<p class="text-muted text-sm">
 					{#if data.audiences.length}{data.audiences.join(', ')}.{:else}Aucune audience choisie.{/if}

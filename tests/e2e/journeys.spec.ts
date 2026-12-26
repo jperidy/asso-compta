@@ -2854,6 +2854,20 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await button('Valider le public').click();
 	await expect(page.getByRole('heading', { name: 'Vérifier les adresses' })).toBeVisible();
 	await accessible();
+	const familyRow = page.getByRole('checkbox', { name: 'Choisir famille@exemple.test' });
+	await expect(button('Retirer de ce message')).toHaveCount(0);
+	await familyRow.check();
+	await expect(page.getByText('1 adresse cochée', { exact: true })).toBeVisible();
+	await button('Mettre de côté…').click();
+	await expect(field('Motif')).toBeVisible();
+	await accessible();
+	await button('Retirer de ce message').click();
+	const removedCell = page.getByRole('cell', { name: /Retirée de ce message/ });
+	await expect(removedCell).toBeVisible();
+	await expect(familyRow).not.toBeChecked();
+	await page.getByLabel('Tout cocher').check();
+	await button('Remettre dans ce message').click();
+	await expect(removedCell).toHaveCount(0);
 	await button('J’ai vérifié les adresses').click();
 
 	await page.getByRole('link', { name: 'Envoyer un test' }).click();
@@ -2868,11 +2882,26 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await expect(page.getByRole('heading', { name: 'Suivi de l’envoi' })).toBeVisible();
 	await accessible();
 
+	await page.goto('/communication/adresses');
+	await button('Vérifier toutes les adresses').click();
+	await expect(page.getByRole('status').first()).toContainText(/adresses vérifiées/);
+	await page.goto('/communication/adresses/marquer');
+	await field(/^Adresse e-mail/).fill('camille@gamil.com');
+	await field(/^Motif/).selectOption('Faute de frappe probable');
+	await button('Mettre de côté').click();
+	await page.getByRole('link', { name: 'Modifier camille@gamil.com' }).click();
+	await expect(field(/^Nouvelle adresse/)).toHaveValue('camille@gmail.com');
+	await accessible();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status').first()).toContainText('camille@gmail.com');
+	await expect(page.getByText('camille@gamil.com', { exact: true })).toHaveCount(0);
+
 	for (const path of [
 		'/communication/audiences',
 		'/communication/audiences/nouvelle',
 		'/communication/groupes/nouveau',
 		'/communication/adresses',
+		'/communication/adresses?filtre=name',
 		'/communication/adresses/marquer',
 		'/communication/adresses/desinscrire',
 		'/adherents/nouveau',

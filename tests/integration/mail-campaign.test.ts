@@ -2,9 +2,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '#lib/server/db';
 import { memoryMail } from '#lib/server/services/mail';
 import {
+	blockReason,
 	confirmAddress,
 	holdAddress,
 	inheritUnsubscription,
+	listAddresses,
+	listNameDoubts,
+	recheckAddresses,
 	resubscribeByStaff,
 	unsubscribeByKey,
 	unsubscribeByStaff
@@ -20,7 +24,9 @@ import {
 } from '#lib/server/services/mail-audience';
 import {
 	addRecipient,
+	addressToCorrect,
 	cancelSending,
+	correctAddress,
 	createCampaign,
 	getCampaign,
 	listRecipients,
@@ -475,6 +481,130 @@ describe('the password asked for a large sending', () => {
 		await db().organization.update({ where: { id: 1 }, data: { mailPasswordAbove: 0 } });
 		expect(await passwordRequired(id)).toBe(false);
 		await expect(confirmSender(id, user.email, '')).resolves.toBeUndefined();
+	});
+});
+
+describe('correcting an address', () => {
+	const input = (firstName: string, email: string): PersonInput => ({
+		kind: 'INDIVIDUAL',
+		organisationType: '',
+		organisationName: '',
+		lastName: 'Corrige',
+		firstName,
+		birthDate: '1990-01-01',
+		email,
+		mobile: '',
+		phone: '',
+		address: '',
+		zipCode: '',
+		city: '',
+		country: '',
+		passportNumber: '',
+		note: ''
+	});
+	const find = (email: string) => db().mailAddress.findUnique({ where: { email } });
+	const wrong = async (email: string) => (await find(email))!.id;
+
+	it('changes the people who share it and the drafts, and the wrong one goes away', async () => {
+		const one = await savePerson(input('Ana', 'corrige@gamil.com'));
+		const two = await savePerson(input('Eli', 'corrige@gamil.com'));
+		const draft = (await createCampaign(userId)).id;
+		await setAudiences(draft, [
+			(await saveAudience('Tous', [{ kind: 'person', has: true, traits: ['INDIVIDUAL'] }])).id
+		]);
+		await markAddressesReviewed(draft);
+		const id = await wrong('corrige@gamil.com');
+		expect((await addressToCorrect(id)).people.map((p) => p.name)).toEqual([
+			'Ana Corrige',
+			'Eli Corrige'
+		]);
+		expect(await correctAddress(id, ' Corrige@Gmail.com ')).toEqual({
+			email: 'corrige@gmail.com',
+			people: 2,
+			blocked: null
+		});
+		for (const { id: personId } of [one, two])
+			expect(await db().person.findUniqueOrThrow({ where: { id: personId } })).toMatchObject({
+				email: 'corrige@gmail.com',
+				editedFields: 'email'
+			});
+		expect(await find('corrige@gamil.com')).toBeNull();
+		const row = (await listRecipients(draft, 'all', 'corrige'))[0]!;
+		expect(row).toMatchObject({ state: 'PENDING', blocked: null });
+		expect(row.peopleList).toHaveLength(2);
+		expect((await getCampaign(draft)).addressesReviewedAt).toBeNull();
+
+		// Corrected into an address already in the message: one row for both
+		await savePerson(input('Isa', 'corrige@gmial.com'));
+		await recalculate(draft);
+		await correctAddress(await wrong('corrige@gmial.com'), 'corrige@gmail.com');
+		const rows = await listRecipients(draft, 'all', 'corrige');
+		expect(rows).toHaveLength(1);
+		expect(rows[0]!.peopleList).toHaveLength(3);
+	});
+	it('checks the whole register again, and keeps what was decided by hand', async () => {
+		for (const [i, name] of ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq'].entries())
+			await savePerson({ ...input(`P${i}`, 'commune@gmail.com'), lastName: name });
+		await savePerson(input('Bla', 'blabla@gmail.com'));
+		const blabla = (await find('blabla@gmail.com'))!;
+		expect(blabla.quality).toBe('SUSPECT');
+		// As if it had been entered before the rule existed
+		await db().mailAddress.update({
+			where: { id: blabla.id },
+			data: { quality: 'UNPROVEN', qualityReason: '' }
+		});
+		expect((await find('commune@gmail.com'))!.quality).toBe('UNPROVEN');
+		expect((await recheckAddresses()).doubtful).toBe(2);
+		expect((await find('blabla@gmail.com'))!.quality).toBe('SUSPECT');
+		const shared = (await find('commune@gmail.com'))!;
+		expect(shared.qualityReason).toMatch(/familles différentes/);
+		expect((await addressToCorrect(shared.id)).strangers).toBe(true);
+		// A later look at the address alone does not forget what the full check saw
+		await savePerson({ ...input('P9', 'commune@gmail.com'), lastName: 'Six' });
+		expect((await find('commune@gmail.com'))!.quality).toBe('SUSPECT');
+		await confirmAddress(shared.id);
+		expect((await recheckAddresses()).doubtful).toBe(0);
+		expect(blockReason((await find('commune@gmail.com'))!)).toBeNull();
+	});
+	it('lists the addresses close to the name without blocking them, until they are settled', async () => {
+		const doubts = async () => (await listNameDoubts()).map((d) => [d.address.email, d.suggestion]);
+		await savePerson({ ...input('Milo', 'milo.verdgon@gmail.com'), lastName: 'Verdugon' });
+		await savePerson({ ...input('Ondine', 'ondine.plumvance@gmail.com'), lastName: 'Plumevance' });
+		expect(await doubts()).toEqual([
+			['milo.verdgon@gmail.com', 'milo.verdugon@gmail.com'],
+			['ondine.plumvance@gmail.com', 'ondine.plumevance@gmail.com']
+		]);
+		const milo = (await find('milo.verdgon@gmail.com'))!;
+		expect(blockReason(milo)).toBeNull();
+		expect((await addressToCorrect(milo.id)).byName).toBe('milo.verdugon@gmail.com');
+		await confirmAddress(milo.id);
+		await correctAddress(await wrong('ondine.plumvance@gmail.com'), 'ondine.plumevance@gmail.com');
+		expect(await doubts()).toEqual([]);
+	});
+	it('keeps the wrong one for a message already sent, without watching it any more', async () => {
+		const address = await db().mailAddress.create({
+			data: { email: 'parti@gamil.com', key: 'c'.repeat(32), status: 'BOUNCED' }
+		});
+		const sent = await createCampaign(userId);
+		await db().mailCampaign.update({ where: { id: sent.id }, data: { state: 'SENT' } });
+		await db().mailRecipient.create({
+			data: { campaignId: sent.id, addressId: address.id, state: 'FAILED' }
+		});
+		await correctAddress(address.id, 'parti@gmail.com');
+		expect((await listRecipients(sent.id))[0]!.address.email).toBe('parti@gamil.com');
+		expect((await listAddresses()).map((a) => a.email)).not.toContain('parti@gamil.com');
+		expect(blockReason((await find('parti@gamil.com'))!)).toBe('Corrigée en parti@gmail.com');
+	});
+	it('refuses a wrong, unchanged or unsubscribed address, and says when the new one is blocked', async () => {
+		await savePerson(input('Oli', 'oli@gamil.com'));
+		const id = await wrong('oli@gamil.com');
+		await expect(correctAddress(id, 'oli@@gmail.com')).rejects.toThrow(/@/);
+		await expect(correctAddress(id, 'OLI@gamil.com')).rejects.toThrow(/même adresse/);
+		await unsubscribeByStaff('oli@gmail.com', 'Par téléphone');
+		expect((await correctAddress(id, 'oli@gmail.com')).blocked).toBe('Désinscrite');
+		await expect(correctAddress(await wrong('oli@gmail.com'), 'x@gmail.com')).rejects.toThrow(
+			/ne veut plus/
+		);
 	});
 });
 

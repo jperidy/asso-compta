@@ -37,7 +37,7 @@
 			{#each data.likely as other (other.id)}
 				<label class="flex items-center gap-2">
 					<input type="checkbox" name="with" value={other.id} checked={!other.householdId} />
-					{other.name}{#if other.householdId}<span class="text-muted text-sm">
+					{other.name}{#if other.householdId}<span class="text-muted ml-1.5 text-sm">
 							(déjà dans un foyer : elle le quitterait)
 						</span>{/if}
 				</label>

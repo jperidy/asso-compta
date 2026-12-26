@@ -36,7 +36,7 @@ import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import type { Person, PersonOrder, Subscription } from '../generated/prisma/client';
 import { recordActivity } from './activity';
-import { ensureAddress, inheritUnsubscription } from './mail-address';
+import { ensureAddress, inheritUnsubscription, recheckAddresses } from './mail-address';
 
 type Client = Tx | ReturnType<typeof db>;
 
@@ -572,7 +572,7 @@ export const previewImport = (files: ImportFiles, decisions: Decisions = {}) =>
 	plan(files, decisions, db());
 
 export async function applyImport(files: ImportFiles, decisions: Decisions, fileNames: string[]) {
-	return db().$transaction(
+	const summary = await db().$transaction(
 		async (tx) => {
 			const { plan: p, rules } = await plan(files, decisions, tx);
 			if (p.toClassify.length) {
@@ -677,6 +677,9 @@ export async function applyImport(files: ImportFiles, decisions: Decisions, file
 		},
 		{ timeout: 300_000 }
 	);
+	// Who shares an address is only known once everyone is in; the domains wait for the full check
+	await recheckAddresses({ domains: false });
+	return summary;
 }
 
 export const lastMemberImport = () =>
