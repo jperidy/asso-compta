@@ -2,17 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { matchesText } from '#lib/domain/search';
 import { formatProblem, normalizeEmail } from '#lib/domain/mail-address';
 import {
-	categoriesIn,
 	checkRule,
 	isoBirthDate,
+	natureLabels,
 	ouiresaClassRules,
 	personKey,
 	standings,
 	yearsOf,
 	type ClassRule,
-	type MemberCategory,
-	type StandingState,
-	type TitleCategory,
 	type TitleNature,
 	type ValidityRule,
 	type ValidityRules
@@ -25,12 +22,19 @@ import {
 	type ImportPlan,
 	type PersonData
 } from '#lib/domain/members-import';
+import {
+	distinctTypes,
+	matchesCriteria,
+	type Criterion,
+	type PersonFacts
+} from '#lib/domain/mail-audience';
+import { isAdmin } from '#lib/domain/permissions';
 import { parseFillerWords } from '#lib/domain/mail-address';
 import { today } from '#lib/domain/dates';
 import { currentActor } from '../actor';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
-import type { Person } from '../generated/prisma/client';
+import type { Person, PersonOrder, Subscription } from '../generated/prisma/client';
 import { recordActivity } from './activity';
 import { ensureAddress, inheritUnsubscription } from './mail-address';
 
@@ -83,8 +87,7 @@ export async function titleRules(client: Client = db()): Promise<ClassRule[]> {
 	return rows.map((r) => ({
 		typePattern: r.typePattern,
 		titlePattern: r.titlePattern,
-		nature: r.nature,
-		category: r.category
+		nature: r.nature
 	}));
 }
 
@@ -102,13 +105,12 @@ export async function saveTitleRules(rules: ClassRule[]) {
 const NATURES: TitleNature[] = ['MEMBERSHIP', 'LICENCE', 'OTHER'];
 export const isNature = (value: string): value is TitleNature =>
 	(NATURES as string[]).includes(value);
-export const isTitleCategory = (value: string): value is TitleCategory =>
-	value === 'ANNUAL' || value === 'SEASONAL';
 
-const personInclude = { titles: true, orders: true, household: true, payer: true } as const;
+export const personInclude = { titles: true, orders: true, payer: true, groups: true } as const;
 type PersonFull = Person & {
-	titles: { year: number; nature: TitleNature; category: TitleCategory | null }[];
-	orders: { year: number }[];
+	titles: Subscription[];
+	orders: PersonOrder[];
+	groups: { groupId: number }[];
 	payer: Person | null;
 };
 
@@ -117,33 +119,67 @@ export const addressOf = (
 	person: Pick<Person, 'email'> & { payer?: Pick<Person, 'email'> | null }
 ) => person.email || person.payer?.email || '';
 
+const quickFilters = {
+	'a-jour': (r: Standings) => r.membership.state === 'CURRENT',
+	expiree: (r: Standings) => r.membership.state === 'EXPIRED',
+	'sans-licence': (r: Standings) =>
+		r.membership.state === 'CURRENT' && !['CURRENT', 'UPCOMING'].includes(r.licence.state)
+};
+type Standings = ReturnType<typeof standings>;
+export type QuickFilter = keyof typeof quickFilters;
+export const isQuickFilter = (value: string | null): value is QuickFilter =>
+	value !== null && Object.hasOwn(quickFilters, value);
+
 export interface PeopleFilter {
 	q: string;
-	year: number | null;
-	category: MemberCategory | '';
-	membership: StandingState | '';
-	licence: StandingState | '';
+	criteria: Criterion[];
+	quick?: QuickFilter | null;
+	/** The day on which the states and the relative years are judged */
 	date: string;
 	household: number | null;
 }
 
-const toCategoryInput = (p: PersonFull) => ({
-	structure: p.kind === 'ORGANISATION',
-	benefactor: p.benefactor,
-	titles: p.titles,
-	orderYears: p.orders.map((o) => o.year)
-});
+const titleName = (title: { sourceTitle: string; sourceType: string }) =>
+	title.sourceTitle || title.sourceType;
+
+/** The accounts of the application still in use */
+export async function activeAccounts() {
+	const users = await db().user.findMany({ where: { active: true } });
+	return users.map((u) => ({
+		name: u.name,
+		email: normalizeEmail(u.email),
+		admin: u.access === null ? u.role === 'ADMIN' : isAdmin({ access: u.access })
+	}));
+}
+
+/** What the criteria are checked against, for each person */
+export function factsReader(accounts: { email: string; admin: boolean }[]) {
+	const kinds = new Map(accounts.map((a) => [a.email, a.admin ? 'admin' : 'user'] as const));
+	return (p: PersonFull): PersonFacts => ({
+		structure: p.kind === 'ORGANISATION',
+		benefactor: p.benefactor,
+		titles: p.titles.map((t) => ({
+			year: t.year,
+			nature: t.nature,
+			name: titleName(t)
+		})),
+		orders: p.orders,
+		groupIds: p.groups.map((g) => g.groupId),
+		user: kinds.get(normalizeEmail(addressOf(p))) ?? ''
+	});
+}
 
 export async function listPeople(filter: PeopleFilter) {
-	const [people, rules] = await Promise.all([
+	const [people, rules, accounts] = await Promise.all([
 		db().person.findMany({
 			where: { active: true, householdId: filter.household ?? undefined },
 			include: personInclude,
 			orderBy: [{ lastName: 'asc' }, { organisationName: 'asc' }, { firstName: 'asc' }]
 		}),
-		validityRules()
+		validityRules(),
+		activeAccounts()
 	]);
-	const year = filter.year ?? Number(filter.date.slice(0, 4));
+	const factsOf = factsReader(accounts);
 	const addresses = new Map(
 		(
 			await db().mailAddress.findMany({
@@ -153,13 +189,20 @@ export async function listPeople(filter: PeopleFilter) {
 	);
 	const rows = people
 		.map((person) => {
-			const input = toCategoryInput(person);
 			const state = standings(person.titles, filter.date, rules);
 			const address = addressOf(person);
 			return {
 				person,
-				categories: categoriesIn(input, year),
-				years: yearsOf(input),
+				facts: factsOf(person),
+				// The titles behind the state shown: a period starts in the year of its title
+				membershipTypes: distinctTypes(
+					person.titles
+						.filter(
+							(t) =>
+								t.nature === 'MEMBERSHIP' && t.year === Number(state.membership.from?.slice(0, 4))
+						)
+						.map(titleName)
+				),
 				membership: state.membership,
 				licence: state.licence,
 				address,
@@ -167,10 +210,7 @@ export async function listPeople(filter: PeopleFilter) {
 			};
 		})
 		.filter((row) => {
-			if (filter.year && !row.years.includes(filter.year)) return false;
-			if (filter.category && !row.categories.includes(filter.category)) return false;
-			if (filter.membership && row.membership.state !== filter.membership) return false;
-			if (filter.licence && row.licence.state !== filter.licence) return false;
+			if (!matchesCriteria(row.facts, filter.criteria, { date: filter.date, rules })) return false;
 			const p = row.person;
 			return matchesText(
 				filter.q,
@@ -182,18 +222,12 @@ export async function listPeople(filter: PeopleFilter) {
 				row.address
 			);
 		});
-	const counters = {
-		total: rows.length,
-		membershipCurrent: rows.filter((r) => r.membership.state === 'CURRENT').length,
-		membershipExpired: rows.filter((r) => r.membership.state === 'EXPIRED').length,
-		licenceMissing: rows.filter(
-			(r) =>
-				r.categories.some((c) => c === 'ANNUAL' || c === 'SEASONAL') &&
-				!['CURRENT', 'UPCOMING'].includes(r.licence.state)
-		).length,
-		withoutAddress: rows.filter((r) => !r.address).length
-	};
-	return { rows, counters, year, rules };
+	const counters = Object.fromEntries(
+		Object.entries(quickFilters).map(([name, keeps]) => [name, rows.filter(keeps).length])
+	) as Record<QuickFilter, number>;
+	const quick = filter.quick && quickFilters[filter.quick];
+	// The counters leave the quick filter out, so that each still says what a click would show
+	return { rows: quick ? rows.filter(quick) : rows, total: rows.length, counters };
 }
 
 export async function availableYears() {
@@ -223,12 +257,10 @@ export async function getPerson(id: number) {
 	if (!person) throw new BusinessError('Cette personne n’existe pas.');
 	const rules = await validityRules();
 	const date = today();
-	const input = {
-		structure: person.kind === 'ORGANISATION',
-		benefactor: person.benefactor,
+	const years = yearsOf({
 		titles: person.titles,
 		orderYears: person.orders.map((o) => o.year)
-	};
+	});
 	const address = addressOf(person);
 	const addressRow = address
 		? await db().mailAddress.findUnique({ where: { email: address } })
@@ -238,9 +270,9 @@ export async function getPerson(id: number) {
 		date,
 		rules,
 		state: standings(person.titles, date, rules),
-		categoriesByYear: yearsOf(input).map((year) => ({
+		titlesByYear: years.map((year) => ({
 			year,
-			categories: categoriesIn(input, year)
+			titles: distinctTypes(person.titles.filter((t) => t.year === year).map(titleName))
 		})),
 		address,
 		addressRow
@@ -382,7 +414,6 @@ export async function setPersonActive(id: number, active: boolean) {
 export interface TitleInput {
 	year: number;
 	nature: TitleNature;
-	category: TitleCategory | null;
 	sourceTitle: string;
 	purchasedAt: string;
 	amountCents: number;
@@ -392,10 +423,7 @@ export async function addManualTitle(personId: number, input: TitleInput) {
 	if (!Number.isInteger(input.year) || input.year < 2000 || input.year > 2100) {
 		throw new BusinessError('L’année n’est pas valide.');
 	}
-	if (input.nature === 'MEMBERSHIP' && !input.category) {
-		throw new BusinessError('Choisissez la catégorie de cette cotisation.');
-	}
-	const label = input.sourceTitle.trim() || (input.nature === 'LICENCE' ? 'Licence' : 'Cotisation');
+	const label = input.sourceTitle.trim() || natureLabels[input.nature];
 	await db().$transaction(async (tx) => {
 		const created = await tx.subscription.create({
 			data: {
@@ -404,7 +432,6 @@ export async function addManualTitle(personId: number, input: TitleInput) {
 				sourceType: 'Saisi à la main',
 				sourceTitle: label,
 				nature: input.nature,
-				category: input.nature === 'MEMBERSHIP' ? input.category : null,
 				purchasedAt: input.purchasedAt,
 				amountCents: input.amountCents,
 				dedupeKey: `m:${randomBytes(8).toString('hex')}`,
@@ -490,7 +517,7 @@ export interface ImportFiles {
 	orders?: string;
 }
 
-export type Decisions = Record<string, { nature: TitleNature; category: TitleCategory | null }>;
+export type Decisions = Record<string, { nature: TitleNature }>;
 
 async function plan(
 	files: ImportFiles,
@@ -557,7 +584,7 @@ export async function applyImport(files: ImportFiles, decisions: Decisions, file
 				...(existingRules ? [] : rules),
 				...Object.entries(decisions).map(([key, value]) => {
 					const [typePattern = '', titlePattern = ''] = key.split('|');
-					return { typePattern, titlePattern, nature: value.nature, category: value.category };
+					return { typePattern, titlePattern, nature: value.nature };
 				})
 			];
 			if (newRules.length) {

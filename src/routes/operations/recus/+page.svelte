@@ -13,7 +13,6 @@
 </script>
 
 <PageHeader
-	back={['/operations', 'Autres recettes']}
 	title="Dons et reçus fiscaux"
 	description="Les dons et le mécénat enregistrés comme recettes. Le reçu se génère ici au modèle officiel, ou bien on garde le numéro et le fichier d’un reçu établi ailleurs."
 />

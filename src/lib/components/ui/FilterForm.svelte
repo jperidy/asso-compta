@@ -27,10 +27,14 @@
 			clearTimeout(timer);
 			timer = setTimeout(send, 300);
 		};
+		// A button of the form was used: what was waiting goes with it, not after it
+		const sent = () => clearTimeout(timer);
+		form.addEventListener('submit', sent);
 		form.addEventListener('change', change);
 		form.addEventListener('input', type);
 		return () => {
 			clearTimeout(timer);
+			form.removeEventListener('submit', sent);
 			form.removeEventListener('change', change);
 			form.removeEventListener('input', type);
 		};

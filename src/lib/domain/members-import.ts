@@ -1,3 +1,4 @@
+import { typeKey, typeName } from './mail-audience';
 import { parseCsv } from './csv';
 import { parseHundredths } from './money';
 import { assess, normalizeEmail } from './mail-address';
@@ -7,11 +8,8 @@ import {
 	isoBirthDate,
 	personKey,
 	type ClassRule,
-	type TitleCategory,
 	type TitleNature
 } from './members';
-
-export type { TitleCategory };
 
 export interface PersonData {
 	kind: 'INDIVIDUAL' | 'ORGANISATION';
@@ -291,7 +289,6 @@ export interface PlannedTitle {
 	sourceType: string;
 	sourceTitle: string;
 	nature: TitleNature;
-	category: TitleCategory | null;
 	purchasedAt: string;
 	number: string;
 	amountCents: number;
@@ -320,8 +317,8 @@ export interface ImportPlan {
 	toClassify: { type: string; title: string; count: number }[];
 	toCheck: { where: string; reason: string }[];
 	excluded: { where: string; reason: string }[];
-	/** People per year and category of the memberships read */
-	byCategory: { year: number; category: TitleCategory; people: number }[];
+	/** People per year and type of the memberships read */
+	byType: { year: number; type: string; people: number }[];
 }
 
 export interface PlanInput {
@@ -332,7 +329,7 @@ export interface PlanInput {
 	existing: { personKeys: Set<string>; titleKeys: Set<string>; orderKeys: Set<string> };
 	rules: ClassRule[];
 	/** The answers given to the titles to classify, by `type|title` */
-	decisions: Record<string, { nature: TitleNature; category: TitleCategory | null }>;
+	decisions: Record<string, { nature: TitleNature }>;
 	fillerWords: string[];
 }
 
@@ -443,7 +440,7 @@ export function planImport(input: PlanInput): ImportPlan {
 		const where = `Titres, ligne ${t.line}`;
 		const decided = input.decisions[decisionKey(t.type, t.title)];
 		const rule = classify(t.type, t.title, input.rules);
-		const found = decided ?? (rule && { nature: rule.nature, category: rule.category });
+		const found = decided ?? (rule && { nature: rule.nature });
 		if (!found) {
 			const key = decisionKey(t.type, t.title);
 			const entry = unknown.get(key) ?? { type: t.type, title: t.title, count: 0 };
@@ -481,7 +478,6 @@ export function planImport(input: PlanInput): ImportPlan {
 			sourceType: t.type,
 			sourceTitle: t.title,
 			nature: found.nature,
-			category: found.nature === 'MEMBERSHIP' ? found.category : null,
 			purchasedAt: t.purchasedAt,
 			number: t.number,
 			amountCents: t.amountCents,
@@ -558,21 +554,22 @@ export function planImport(input: PlanInput): ImportPlan {
 		excluded.push({ where: `Commandes, ligne ${item.line}`, reason: item.reason });
 	}
 
-	const counted = new Map<string, { year: number; category: TitleCategory; keys: Set<string> }>();
+	const counted = new Map<string, { year: number; type: string; keys: Set<string> }>();
 	for (const t of titles) {
-		if (t.nature !== 'MEMBERSHIP' || !t.category) continue;
-		const id = `${t.year}|${t.category}`;
+		if (t.nature !== 'MEMBERSHIP') continue;
+		const name = t.sourceTitle || t.sourceType;
+		const id = `${t.year}|${typeKey(name)}`;
 		const entry = counted.get(id) ?? {
 			year: t.year,
-			category: t.category,
+			type: typeName(name),
 			keys: new Set<string>()
 		};
 		entry.keys.add(t.personKey);
 		counted.set(id, entry);
 	}
-	const byCategory = [...counted.values()]
-		.map(({ year, category, keys }) => ({ year, category, people: keys.size }))
-		.sort((a, b) => b.year - a.year || a.category.localeCompare(b.category));
+	const byType = [...counted.values()]
+		.map(({ year, type, keys }) => ({ year, type, people: keys.size }))
+		.sort((a, b) => b.year - a.year || a.type.localeCompare(b.type, 'fr'));
 
 	const uniqueChecks = new Map(toCheck.map((c) => [`${c.where}|${c.reason}`, c]));
 	return {
@@ -582,6 +579,6 @@ export function planImport(input: PlanInput): ImportPlan {
 		toClassify: [...unknown.values()],
 		toCheck: [...uniqueChecks.values()],
 		excluded,
-		byCategory
+		byType
 	};
 }

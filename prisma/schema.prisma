@@ -1430,6 +1430,7 @@ model Subscription {
   sourceType  String         @default("")
   sourceTitle String         @default("")
   nature      TitleNature
+  /// No longer written: old values only translate the audiences saved up to 0.1.41
   category    TitleCategory?
   purchasedAt String         @default("")
   number      String         @default("")

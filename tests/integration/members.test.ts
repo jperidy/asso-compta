@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Criterion, TitleRuleCriterion } from '#lib/domain/mail-audience';
 import { db } from '#lib/server/db';
 import {
 	addManualTitle,
@@ -27,17 +28,18 @@ beforeAll(async () => {
 afterAll(() => context.dispose());
 
 const files = { clients: clientsCsv, titles: titlesCsv, orders: ordersCsv };
-const soutien = { 'Soutien|Don de soutien': { nature: 'OTHER' as const, category: null } };
+const soutien = { 'Soutien|Don de soutien': { nature: 'OTHER' as const } };
 const filter = (extra: Partial<PeopleFilter> = {}): PeopleFilter => ({
 	q: '',
-	year: null,
-	category: '',
-	membership: '',
-	licence: '',
+	criteria: [],
 	date: '2026-09-01',
 	household: null,
 	...extra
 });
+const title = (
+	kind: 'membership' | 'licence',
+	extra: Partial<TitleRuleCriterion> = {}
+): Criterion => ({ kind, has: true, types: [], years: [], states: [], ...extra });
 const names = async (extra: Partial<PeopleFilter>) =>
 	(await listPeople(filter(extra))).rows
 		.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim())
@@ -61,7 +63,7 @@ describe('import of the exports of the booking tool', () => {
 			'commandes.csv'
 		]);
 		expect(summary).toMatchObject({ persons: 8, titles: 6, orders: 3, updated: 0 });
-		expect(await db().titleRule.count()).toBe(5);
+		expect(await db().titleRule.count()).toBe(4);
 		const noa = await db().person.findFirstOrThrow({
 			where: { firstName: 'Noa' },
 			include: { payer: true }
@@ -101,29 +103,62 @@ describe('import of the exports of the booking tool', () => {
 });
 
 describe('who is where', () => {
-	it('finds the members of a year by category, annual before seasonal', async () => {
-		expect(await names({ year: 2026, category: 'ANNUAL' })).toEqual(['Alice MARTIN', 'Bob MARTIN']);
-		expect(await names({ year: 2026, category: 'SEASONAL' })).toEqual([
-			'Chloé DURAND',
-			'Zoé INCONNUE'
+	it('finds people by the types of the imported titles, whatever their year', async () => {
+		const types = ['Carte membre annuelle'];
+		expect(await names({ criteria: [title('membership', { types, years: ['2026'] })] })).toEqual([
+			'Alice MARTIN',
+			'Bob MARTIN'
+		]);
+		expect(await names({ criteria: [title('membership', { types, years: ['2025'] })] })).toEqual(
+			[]
+		);
+	});
+	it('finds the clients who are not members of a year: every criterion must hold', async () => {
+		const clients = (year: string): Criterion[] => [
+			{ kind: 'purchase', has: true, types: [], product: '', years: [year] },
+			title('membership', { has: false, years: [year] })
+		];
+		expect(await names({ criteria: clients('2026') })).toEqual(['Noa MARTIN', 'Sam LEON']);
+		expect(await names({ criteria: clients('2025') })).toEqual(['Lou PETIT']);
+	});
+	it('judges states and relative years on the day asked', async () => {
+		const current = [title('membership', { states: ['CURRENT'] })];
+		const expired = [title('membership', { states: ['EXPIRED'] })];
+		expect(await names({ criteria: current })).toHaveLength(4);
+		expect(await names({ criteria: expired, date: '2027-01-02' })).toHaveLength(4);
+		expect(await names({ criteria: current, date: '2027-01-02' })).toEqual([]);
+		const previous = [title('membership', { years: ['previous'] })];
+		expect(await names({ criteria: previous, date: '2027-01-02' })).toHaveLength(4);
+		expect(await names({ criteria: previous })).toEqual([]);
+	});
+	it('finds the people of a group', async () => {
+		const sam = await db().person.findFirstOrThrow({ where: { firstName: 'Sam' } });
+		const group = await db().mailGroup.create({
+			data: { name: 'Bureau', members: { create: { personId: sam.id } } }
+		});
+		expect(await names({ criteria: [{ kind: 'group', has: true, groups: [group.id] }] })).toEqual([
+			'Sam LEON'
 		]);
 	});
-	it('lists the clients who are not members of a year, by their orders', async () => {
-		expect(await names({ year: 2026, category: 'NON_MEMBER' })).toEqual(['Noa MARTIN', 'Sam LEON']);
-		expect(await names({ year: 2025, category: 'NON_MEMBER' })).toEqual(['Lou PETIT']);
-	});
-	it('tells expired from current on a day', async () => {
-		expect(await names({ membership: 'CURRENT', date: '2026-09-01' })).toHaveLength(4);
-		expect(await names({ membership: 'EXPIRED', date: '2027-01-02' })).toHaveLength(4);
-		expect(await names({ membership: 'CURRENT', date: '2027-01-02' })).toEqual([]);
+	it('shows the type of the membership behind the state', async () => {
+		const { rows } = await listPeople(filter({ q: 'Chloé' }));
+		expect(rows[0]!.membershipTypes).toEqual(['Carte membre estival']);
 	});
 	it('uses the address of who pays when a person has none', async () => {
 		const { rows } = await listPeople(filter({ q: 'Noa' }));
 		expect(rows[0]!.address).toBe('alice.nouvelle@exemple.test');
 	});
-	it('counts the licences missing among navigating members', async () => {
-		const { counters } = await listPeople(filter({ year: 2026 }));
-		expect(counters.licenceMissing).toBe(4);
+	it('counts the licences missing among current members', async () => {
+		const { counters } = await listPeople(filter());
+		expect(counters['sans-licence']).toBe(4);
+	});
+	it('narrows the list with a quick filter and leaves the counters as they were', async () => {
+		const all = await listPeople(filter());
+		const quick = await listPeople(filter({ quick: 'a-jour' }));
+		expect(quick.rows).toHaveLength(4);
+		expect(quick).toMatchObject({ total: all.total, counters: all.counters });
+		expect(await names({ quick: 'expiree' })).toEqual([]);
+		expect(await names({ quick: 'expiree', date: '2027-01-02' })).toHaveLength(4);
 	});
 });
 
@@ -152,37 +187,30 @@ describe('entering and correcting by hand', () => {
 		await addManualTitle(id, {
 			year: 2026,
 			nature: 'MEMBERSHIP',
-			category: 'ANNUAL',
 			sourceTitle: '',
 			purchasedAt: '',
 			amountCents: 0
 		});
-		expect(await names({ year: 2026, category: 'ANNUAL' })).toContain('Manon Exemple');
+		expect(await names({ criteria: [title('membership', { years: ['2026'] })] })).toContain(
+			'Manon Exemple'
+		);
 	});
-	it('refuses a double and a membership without category', async () => {
+	it('refuses a double and a wrong address', async () => {
 		await expect(savePerson(base)).rejects.toThrow(/existe déjà/);
-		await expect(
-			addManualTitle(id, {
-				year: 2026,
-				nature: 'MEMBERSHIP',
-				category: null,
-				sourceTitle: '',
-				purchasedAt: '',
-				amountCents: 0
-			})
-		).rejects.toThrow(/catégorie/);
 		await expect(
 			savePerson({ ...base, lastName: 'Autre', email: 'pas une adresse' })
 		).rejects.toThrow(/Adresse e-mail/);
 	});
 	it('marks a benefactor by hand, together with the membership', async () => {
 		await setBenefactor(id, true);
-		expect((await listPeople(filter({ year: 2026, category: 'BENEFACTOR' }))).rows).toHaveLength(1);
 		expect(
-			(await listPeople(filter({ year: 2026, category: 'ANNUAL' }))).rows.some(
-				(r) => r.person.id === id
-			)
-		).toBe(true);
+			await names({
+				criteria: [
+					{ kind: 'person', has: true, traits: ['BENEFACTOR'] },
+					title('membership', { years: ['2026'] })
+				]
+			})
+		).toEqual(['Manon Exemple']);
 	});
 	it('removes a title typed by hand, never an imported one', async () => {
 		const detail = await getPerson(id);
@@ -212,7 +240,9 @@ describe('the validity rule', () => {
 			graceDays: 0
 		};
 		await saveValidityRules({ membership: season, licence: (await validityRules()).licence });
-		expect(await names({ membership: 'CURRENT', date: '2027-02-01' })).toHaveLength(4);
+		expect(
+			await names({ criteria: [title('membership', { states: ['CURRENT'] })], date: '2027-02-01' })
+		).toHaveLength(4);
 		await expect(
 			saveValidityRules({ membership: { ...season, endMonth: 13 }, licence: season })
 		).rejects.toThrow(/valides/);

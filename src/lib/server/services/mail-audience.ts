@@ -10,12 +10,18 @@ import {
 	type PersonFacts,
 	type TypesByCategory
 } from '#lib/domain/mail-audience';
-import { normalizeEmail } from '#lib/domain/mail-address';
 import { today } from '#lib/domain/dates';
 import { db } from '../db';
 import { BusinessError } from '../errors';
-import { isAdmin } from '#lib/domain/permissions';
-import { addressOf, availableYears, displayName, validityRules } from './members';
+import {
+	activeAccounts,
+	addressOf,
+	availableYears,
+	displayName,
+	factsReader,
+	personInclude,
+	validityRules
+} from './members';
 
 export interface AddressPerson {
 	id: number | null;
@@ -39,61 +45,37 @@ export interface Resolved {
 type Facts = PersonFacts & { person: AddressPerson; email: string };
 
 async function loadFacts(): Promise<Facts[]> {
-	const [people, members, accounts] = await Promise.all([
-		db().person.findMany({
-			where: { active: true },
-			include: { titles: true, orders: true, payer: true }
-		}),
-		db().mailGroupMember.findMany({ select: { groupId: true, personId: true } }),
-		userAddresses()
+	const [people, accounts] = await Promise.all([
+		db().person.findMany({ where: { active: true }, include: personInclude }),
+		activeAccounts()
 	]);
-	const accountOf = new Map(accounts.map((a) => [a.email, a.admin ? 'admin' : 'user'] as const));
-	const groups = new Map<number, number[]>();
-	for (const m of members)
-		(groups.get(m.personId) ?? groups.set(m.personId, []).get(m.personId)!).push(m.groupId);
+	const factsOf = factsReader(accounts);
 	const date = today();
-	return people.map((p) => ({
-		structure: p.kind === 'ORGANISATION',
-		benefactor: p.benefactor,
-		titles: p.titles.map((t) => ({
-			year: t.year,
-			nature: t.nature,
-			category: t.category,
-			name: t.sourceTitle || t.sourceType
-		})),
-		orders: p.orders.map((o) => ({
-			year: o.year,
-			productName: o.productName,
-			productType: o.productType
-		})),
-		groupIds: groups.get(p.id) ?? [],
-		email: addressOf(p),
-		user: accountOf.get(normalizeEmail(addressOf(p))) ?? '',
-		person: {
-			id: p.id,
-			name: displayName(p),
-			firstName: p.firstName,
-			lastName: p.lastName || p.organisationName,
-			adult:
-				p.kind === 'ORGANISATION'
-					? undefined
-					: ageOn(p.birthDate, date) === undefined
-						? undefined
-						: ageOn(p.birthDate, date)! >= 18
-		}
-	}));
+	return people.map((p) => {
+		const age = p.kind === 'ORGANISATION' ? undefined : ageOn(p.birthDate, date);
+		return {
+			...factsOf(p),
+			email: addressOf(p),
+			person: {
+				id: p.id,
+				name: displayName(p),
+				firstName: p.firstName,
+				lastName: p.lastName || p.organisationName,
+				adult: age === undefined ? undefined : age >= 18
+			}
+		};
+	});
 }
 
 async function userAddresses() {
-	const users = await db().user.findMany({ where: { active: true } });
-	return users.map((u) => ({
-		email: normalizeEmail(u.email),
-		admin: u.access === null ? u.role === 'ADMIN' : isAdmin({ access: u.access }),
+	return (await activeAccounts()).map(({ email, admin, name }) => ({
+		email,
+		admin,
 		person: {
 			id: null,
-			name: u.name,
-			firstName: u.name.split(/\s+/)[0] ?? '',
-			lastName: u.name.split(/\s+/).slice(1).join(' '),
+			name,
+			firstName: name.split(/\s+/)[0] ?? '',
+			lastName: name.split(/\s+/).slice(1).join(' '),
 			adult: true
 		} as AddressPerson
 	}));
@@ -116,7 +98,7 @@ async function formerTypes(): Promise<TypesByCategory> {
 }
 
 /** What the form offers: the types, years and groups the association really has */
-export async function audienceChoices() {
+export async function audienceChoices(date = today()) {
 	const [titles, products, years, groups, rules] = await Promise.all([
 		db().subscription.findMany({
 			where: { nature: { in: ['MEMBERSHIP', 'LICENCE'] } },
@@ -136,7 +118,7 @@ export async function audienceChoices() {
 			.filter(Boolean)
 			.sort((a, b) => a.localeCompare(b, 'fr')),
 		years,
-		current: currentYears(today(), rules),
+		current: currentYears(date, rules),
 		groups
 	};
 }

@@ -21,7 +21,6 @@ export const actions = {
 			{
 				year: z.coerce.number().int(),
 				nature: z.enum(['MEMBERSHIP', 'LICENCE', 'OTHER']),
-				category: z.string().default(''),
 				sourceTitle: text,
 				purchasedAt: text,
 				amount: z.string().default('0').pipe(hundredths)
@@ -31,8 +30,6 @@ export const actions = {
 		await addManualTitle(Number(params.id), {
 			year: input.year,
 			nature: input.nature,
-			category:
-				input.category === 'ANNUAL' || input.category === 'SEASONAL' ? input.category : null,
 			sourceTitle: input.sourceTitle,
 			purchasedAt: input.purchasedAt,
 			amountCents: input.amount

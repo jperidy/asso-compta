@@ -271,7 +271,7 @@ export const manual: ManualChapter[] = [
 				title: 'Subventions, cotisations, dons',
 				points: [
 					'« Autres recettes » > « Enregistrer une recette » : une recette sans facture, comme une subvention.',
-					'« Cotisations » : qui a payé, et jusqu’à quand.',
+					'« Cotisations » : qui a payé, et jusqu’à quand. La liste réunit les recettes saisies ici, les cotisations importées d’OuiRésa et celles ajoutées sur une fiche ; la colonne « Origine » le dit, et la liste se filtre par type et par origine. Ne ressaisissez pas une cotisation venue d’OuiRésa : sa comptabilité passe par l’import des ventes. Une cotisation ajoutée sur une fiche ne crée pas de recette.',
 					'Plusieurs cotisations ou recettes d’affilée : « Enregistrer et en ajouter une autre » garde la date et le moyen de paiement.',
 					'« Dons et reçus » : « Générer le reçu » pour le don d’un particulier. Le mécénat d’entreprise a son propre modèle, établi ailleurs.'
 				],
@@ -553,7 +553,9 @@ export const manual: ManualChapter[] = [
 				title: 'Les adhérents',
 				text: 'Le registre réunit les personnes de l’association et les clients de la billetterie. Une personne est reconnue par son nom et sa date de naissance, jamais par son adresse : une famille peut partager une adresse sans que ses membres soient confondus. Tout fonctionne par année : on regarde qui a pris une cotisation ou une licence pour une année donnée.',
 				points: [
-					'Catégories : adhérent navigant à l’année, adhérent navigant saisonnier, bienfaiteur·rice (à poser à la main sur la fiche), structure, client non adhérent. Choisissez l’année dans la liste : une personne peut changer de catégorie d’une année à l’autre.',
+					'Pour filtrer la liste, « Ajouter un critère » (cotisation, licence, achat, personne, groupe, utilisateur), comme pour une audience de courriel. Il faut remplir tous les critères ; dans un critère, une seule des valeurs cochées suffit. Les types proposés sont ceux de vos données. « Retirer » enlève un critère.',
+					'Les encadrés du haut (« Cotisation à jour », « Cotisation expirée », « Adhérents à jour sans licence ») sont des filtres rapides : un clic filtre le tableau, un second clic enlève le filtre. Ils se combinent avec la recherche et les critères.',
+					'« Situation au » donne le jour où l’on juge les états et les années « en cours » ou « précédente ». Exemple, les clients non adhérents : « A acheté » et « N’a pas de cotisation », pour la même année. La marque bienfaiteur·rice se pose à la main sur la fiche.',
 					'« À jour » dépend des règles de validité (« Règles de validité ») : début et fin de la cotisation et de la licence (par exemple jusqu’au 31 décembre), et un délai de grâce, à zéro par défaut.',
 					'« Ajouter une personne » ou « Modifier » sur la fiche : une structure (école, entreprise) se saisit avec sa personne référente ; ses courriels vont à cette personne.',
 					'« Regrouper en foyer » relie les personnes qui partagent une adresse : leur facturation et leurs messages passent par la même personne payeuse.',
@@ -565,7 +567,7 @@ export const manual: ManualChapter[] = [
 				title: 'Importer depuis OuiRésa',
 				steps: [
 					'« Importer » (administrateurs) : déposez la liste des clients, les titres achetés (cotisations et licences) et les commandes d’une année.',
-					'Lisez l’analyse : personnes et titres nouveaux, titres à classer (cotisation, licence ou autre, annuelle ou saisonnière), lignes à vérifier ou exclues. Rien n’est enregistré à ce stade.',
+					'Lisez l’analyse : personnes et titres nouveaux, titres à classer (cotisation, licence ou autre), lignes à vérifier ou exclues. Rien n’est enregistré à ce stade.',
 					'« Importer » enregistre. Refaire l’import avec les mêmes fichiers ne crée aucun doublon, n’écrase pas ce que vous avez corrigé à la main et ne touche jamais aux désinscriptions.',
 					'Remontez année par année : 2024, 2025, puis chaque nouvelle année.'
 				],

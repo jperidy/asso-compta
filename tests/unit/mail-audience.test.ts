@@ -29,13 +29,11 @@ const person = (extra: Partial<PersonFacts> = {}): PersonFacts => ({
 const card = (year: number, name = 'Carte annuelle') => ({
 	year,
 	nature: 'MEMBERSHIP' as const,
-	category: null,
 	name: `${name} ${year}`
 });
 const licence = (year: number, name = 'Passeport voile') => ({
 	year,
 	nature: 'LICENCE' as const,
-	category: null,
 	name
 });
 const order = (year: number, productType: string, productName = 'Kayak') => ({

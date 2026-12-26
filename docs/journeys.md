@@ -364,6 +364,8 @@ Pour l'année en cours, le détail du budget montre la trésorerie estimée au 3
 
 Autres recettes > Cotisations enregistre chaque cotisation : l'adhérent (un contact, éventuellement créé sur place), la période couverte, le montant et le moyen de paiement. La recette est passée sur le compte 756 et la liste montre, pour l'année choisie, qui a payé, ainsi que les adhérents à jour aujourd'hui.
 
+La liste montre aussi, avec leur origine, les cotisations du registre (importées d'OuiRésa ou ajoutées sur une fiche). Elles sont seulement affichées : aucune écriture n'en naît, l'import des ventes s'en charge.
+
 « Enregistrer et en ajouter une autre » (cotisations et recettes sans facture) rouvre le formulaire avec la date et le moyen de paiement de la saisie précédente (`?date=&moyen=&suite=1`) ; montant, personne et libellé sont vidés.
 
 ## Reçus fiscaux générés
@@ -443,7 +445,7 @@ avoir montré l’effet mois par mois. La direction et le bureau déclarent les 
 
 ## Adhérents
 
-Registre par année : une personne a des titres (cotisation, licence) qui donnent un état à une date (à jour, à venir, expiré, aucun) selon les règles de validité de l’association, et une catégorie par année (navigant à l’année ou saisonnier, bienfaiteur·rice à la main, structure, client non adhérent). Importer depuis OuiRésa se fait en deux temps (analyse puis import) et ne crée aucun doublon au réimport. Une fiche affiche, ses modifications ont leur page : « Modifier », « Ajouter un titre », « Regrouper en foyer ».
+Registre par année : une personne a des titres (cotisation, licence) qui donnent un état à une date (à jour, à venir, expiré, aucun) selon les règles de validité de l’association. Aucune catégorie n’est prédéfinie : la liste se filtre avec les mêmes critères que les audiences (« Ajouter un critère »), gardés dans l’adresse de la page et jugés au jour choisi (« Situation au ») ; les encadrés de compteurs sont des filtres rapides qui s’y ajoutent. Importer depuis OuiRésa se fait en deux temps (analyse puis import) et ne crée aucun doublon au réimport. Une fiche affiche, ses modifications ont leur page : « Modifier », « Ajouter un titre », « Regrouper en foyer ».
 
 ## Envoyer un courriel à plusieurs personnes
 

@@ -1,42 +1,50 @@
 import { today, isIsoDate } from '#lib/domain/dates';
-import { categoryList, type MemberCategory, type StandingState } from '#lib/domain/members';
-import { availableYears, lastMemberImport, listPeople } from '#lib/server/services/members';
-
-const states: StandingState[] = ['CURRENT', 'UPCOMING', 'EXPIRED', 'NONE'];
-const pick = <T extends string>(value: string | null, allowed: T[]) =>
-	allowed.find((item) => item === value) ?? '';
+import { describeCriteria } from '#lib/domain/mail-audience';
+import { readFilter } from '#lib/server/audience-form';
+import { audienceChoices } from '#lib/server/services/mail-audience';
+import {
+	displayName,
+	isQuickFilter,
+	lastMemberImport,
+	listPeople
+} from '#lib/server/services/members';
 
 export const load = async ({ url }) => {
-	const get = (name: string) => url.searchParams.get(name) ?? '';
-	const asOf = get('au');
-	const year = Number(get('annee'));
+	const asOf = url.searchParams.get('au') ?? '';
+	const { rows: criteria, added, unreadable } = readFilter(url.searchParams);
+	const quick = url.searchParams.get('vue');
 	const filter = {
-		q: get('q'),
-		year: Number.isInteger(year) && year > 1999 ? year : null,
-		category: pick(get('categorie'), categoryList) as MemberCategory | '',
-		membership: pick(get('cotisation'), states) as StandingState | '',
-		licence: pick(get('licence'), states) as StandingState | '',
+		quick: isQuickFilter(quick) ? quick : null,
+		q: url.searchParams.get('q') ?? '',
 		date: isIsoDate(asOf) ? asOf : today(),
-		household: Number(get('foyer')) || null
+		household: Number(url.searchParams.get('foyer')) || null
 	};
-	const [{ rows, counters, year: shownYear }, years, lastImport] = await Promise.all([
-		listPeople(filter),
-		availableYears(),
+	const [{ rows, total, counters }, choices, lastImport] = await Promise.all([
+		listPeople({
+			...filter,
+			criteria: criteria.filter((c) => !c.problem).map((c) => c.criterion)
+		}),
+		audienceChoices(filter.date),
 		lastMemberImport()
 	]);
+	const groupNames = Object.fromEntries(choices.groups.map((g) => [g.id, g.name]));
 	return {
 		filter,
-		years: [...new Set([...years, Number(today().slice(0, 4))])].sort((a, b) => b - a),
-		shownYear,
+		choices,
+		criteria: criteria.map((c) => ({
+			...c,
+			summary: c.problem ?? describeCriteria([c.criterion], choices.current, groupNames)
+		})),
+		added,
+		unreadable,
+		total,
 		counters,
 		lastImport: lastImport?.importedAt.toISOString().slice(0, 10) ?? null,
 		rows: rows.map((r) => ({
 			id: r.person.id,
-			name:
-				r.person.kind === 'ORGANISATION'
-					? r.person.organisationName
-					: `${r.person.firstName} ${r.person.lastName}`.trim(),
-			categories: r.categories,
+			name: displayName(r.person),
+			structure: r.facts.structure,
+			membershipTypes: r.membershipTypes,
 			membership: r.membership,
 			licence: r.licence,
 			address: r.address,

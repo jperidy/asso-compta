@@ -2,13 +2,7 @@ import { decodeText } from '#lib/domain/csv';
 import { decisionKey } from '#lib/domain/members-import';
 import { BusinessError } from '#lib/server/errors';
 import { action, files } from '#lib/server/forms';
-import {
-	applyImport,
-	isNature,
-	isTitleCategory,
-	previewImport,
-	type Decisions
-} from '#lib/server/services/members';
+import { applyImport, isNature, previewImport, type Decisions } from '#lib/server/services/members';
 
 const read = async (data: FormData, name: string) => {
 	const [file] = files(data, name);
@@ -21,12 +15,8 @@ function decisionsOf(data: FormData): Decisions {
 	const found: Decisions = {};
 	for (const [index, key] of data.getAll('classify').entries()) {
 		const nature = String(data.get(`nature-${index}`) ?? '');
-		const category = String(data.get(`category-${index}`) ?? '');
 		if (!isNature(nature)) continue;
-		found[String(key)] = {
-			nature,
-			category: nature === 'MEMBERSHIP' && isTitleCategory(category) ? category : null
-		};
+		found[String(key)] = { nature };
 	}
 	return found;
 }
@@ -56,7 +46,7 @@ export const actions = {
 				newTitles: plan.titles.filter((t) => t.isNew).length,
 				orders: plan.orders.length,
 				newOrders: plan.orders.filter((o) => o.isNew).length,
-				byCategory: plan.byCategory,
+				byType: plan.byType,
 				toClassify: plan.toClassify.map((u) => ({ ...u, key: decisionKey(u.type, u.title) })),
 				toCheck: plan.toCheck.slice(0, 60),
 				toCheckCount: plan.toCheck.length,

@@ -2674,13 +2674,85 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await field('Commandes d’une année').setInputFiles(csv('commandes.csv', ordersCsv));
 	await button('Analyser').click();
 	await expect(page.getByRole('heading', { name: 'Vérifier puis importer' })).toBeVisible();
+	await expect(page.getByText('« Carte membre annuelle » : 2 personnes')).toBeVisible();
+	await expect(page.getByLabel(/catégorie/i)).toHaveCount(0);
 	await accessible();
 	await button('Importer').click();
 	await expect(page.getByText('Import terminé')).toBeVisible();
 
 	await page.goto('/adherents');
 	await expect(page.getByRole('link', { name: /Alice/ }).first()).toBeVisible();
+	await page.getByRole('link', { name: /Sam/ }).click();
+	await page.getByRole('link', { name: 'Ajouter un titre' }).click();
+	await field('Nature').selectOption('Licence');
+	await field('Libellé').fill('Licence du guichet');
 	await accessible();
+	await button('Enregistrer').click();
+	await expect(page.getByText('Licence du guichet').first()).toBeVisible();
+	await page.goto('/adherents');
+	const quick = page.getByRole('link', { name: /^Cotisation à jour/ });
+	await quick.click();
+	await expect(quick).toHaveAttribute('aria-current', 'true');
+	await expect(page.getByRole('link', { name: /Sam/ })).toHaveCount(0);
+	await field('Chercher', { exact: true }).fill('Chloé');
+	await expect(page.getByRole('link', { name: /Alice/ })).toHaveCount(0);
+	await expect(quick).toHaveAttribute('aria-current', 'true');
+	await accessible();
+	await field('Chercher', { exact: true }).fill('');
+	await expect(page.getByRole('link', { name: /Alice/ })).toBeVisible();
+	await quick.click();
+	await expect(page.getByRole('link', { name: /Sam/ })).toBeVisible();
+	await button('Cotisation').click();
+	await expect(field('Condition')).toBeFocused();
+	await field('Carte membre annuelle').check();
+	await expect(page.getByRole('link', { name: /Chloé/ })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: /Alice/ })).toBeVisible();
+	await accessible();
+	await button('Personne').click();
+	await expect(page.getByText('cochez au moins une valeur')).toBeVisible();
+	await button('Retirer le critère 2 : Personne').click();
+	await expect(page.getByText('cochez au moins une valeur')).toHaveCount(0);
+	// Enter searches, it does not press a button of the criteria
+	await field('Chercher', { exact: true }).fill('Bob');
+	await field('Chercher', { exact: true }).press('Enter');
+	await expect(page.getByRole('link', { name: /Alice/ })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: /Bob/ })).toBeVisible();
+	await expect(button(/^Retirer le critère/)).toHaveCount(1);
+	await page.reload();
+	await page.getByText('a une cotisation « Carte membre annuelle »').click();
+	await expect(field('Carte membre annuelle')).toBeChecked();
+	await accessible();
+	await page.setViewportSize({ width: 320, height: 700 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	await page.goto('/operations/cotisations');
+	const imported = page.getByRole('row').filter({ hasText: 'Alice MARTIN' });
+	await expect(imported).toContainText('Carte membre annuelle');
+	await expect(imported).toContainText('OuiRésa');
+	// The controls of the filter bar share one line
+	const tops = await Promise.all(
+		[
+			field('Chercher', { exact: true }),
+			field('Année', { exact: true }),
+			field('Type', { exact: true }),
+			field('Origine', { exact: true })
+		].map(async (control) => Math.round((await control.boundingBox())!.y))
+	);
+	expect(new Set(tops).size).toBe(1);
+	await field('Type', { exact: true }).selectOption('Carte membre estival');
+	await expect(imported).toHaveCount(0);
+	await expect(page.getByRole('row').filter({ hasText: 'Chloé DURAND' })).toBeVisible();
+	await field('Type', { exact: true }).selectOption('Tous');
+	await expect(imported).toBeVisible();
+	await field('Origine', { exact: true }).selectOption('Fiche adhérent');
+	await expect(page.getByText('Aucune cotisation ne correspond')).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: /du registre des adhérents/ }).click();
+	await expect(page.getByRole('link', { name: /^Cotisation à jour/ })).toHaveAttribute(
+		'aria-current',
+		'true'
+	);
 
 	await page.goto('/reglages/modules');
 	await field('Communication par e-mail').check();

@@ -1,25 +1,12 @@
 import { addDays } from './dates';
 
 export type TitleNature = 'MEMBERSHIP' | 'LICENCE' | 'OTHER';
-export type TitleCategory = 'ANNUAL' | 'SEASONAL';
-export type MemberCategory = 'ANNUAL' | 'SEASONAL' | 'BENEFACTOR' | 'STRUCTURE' | 'NON_MEMBER';
 
 export const natureLabels: Record<TitleNature, string> = {
 	MEMBERSHIP: 'Cotisation',
 	LICENCE: 'Licence',
 	OTHER: 'Autre'
 };
-
-export const categoryLabels: Record<MemberCategory, string> = {
-	ANNUAL: 'Adhérent navigant à l’année',
-	SEASONAL: 'Adhérent navigant saisonnier',
-	BENEFACTOR: 'Bienfaiteur·rice',
-	STRUCTURE: 'Structure',
-	NON_MEMBER: 'Client non adhérent'
-};
-
-/** The categories a membership title may carry; the others come from elsewhere */
-export const titleCategories: MemberCategory[] = ['ANNUAL', 'SEASONAL'];
 
 /** When the title of a year is valid; one rule for memberships and one for licences */
 export interface ValidityRule {
@@ -131,7 +118,6 @@ export function checkRule(rule: ValidityRule) {
 export interface Title {
 	year: number;
 	nature: TitleNature;
-	category: TitleCategory | null;
 }
 
 /** What each kind of title says on a day */
@@ -144,38 +130,14 @@ export function standings(titles: Title[], date: string, rules: ValidityRules) {
 	};
 }
 
-export interface CategoryInput {
-	structure: boolean;
-	benefactor: boolean;
-	titles: Title[];
-	/** Years in which the person took part in an order */
-	orderYears: number[];
-}
-
-/**
- * The categories of a person for one year. Annual wins over seasonal; the benefactor mark and the
- * structure come on top; a client without a membership that year is a non-member.
- */
-export function categoriesIn(person: CategoryInput, year: number): MemberCategory[] {
-	const found: MemberCategory[] = [];
-	const memberships = person.titles.filter((t) => t.year === year && t.nature === 'MEMBERSHIP');
-	if (memberships.some((t) => t.category === 'ANNUAL')) found.push('ANNUAL');
-	else if (memberships.some((t) => t.category === 'SEASONAL')) found.push('SEASONAL');
-	if (person.benefactor) found.push('BENEFACTOR');
-	if (person.structure) found.push('STRUCTURE');
-	if (!memberships.length && person.orderYears.includes(year)) found.push('NON_MEMBER');
-	return found;
-}
-
 /** The years a person appears in: those of their titles and of their orders */
-export const yearsOf = (person: Pick<CategoryInput, 'titles' | 'orderYears'>) =>
+export const yearsOf = (person: { titles: Title[]; orderYears: number[] }) =>
 	[...new Set([...person.titles.map((t) => t.year), ...person.orderYears])].sort((a, b) => b - a);
 
 export interface ClassRule {
 	typePattern: string;
 	titlePattern: string;
 	nature: TitleNature;
-	category: TitleCategory | null;
 }
 
 const fold = (text: string) =>
@@ -186,15 +148,9 @@ const fold = (text: string) =>
 
 /** The rules for the titles OuiRésa sells at this centre; every association writes its own */
 export const ouiresaClassRules: ClassRule[] = [
-	{ typePattern: 'cotisation', titlePattern: 'annuel', nature: 'MEMBERSHIP', category: 'ANNUAL' },
-	{
-		typePattern: 'cotisation',
-		titlePattern: 'estival',
-		nature: 'MEMBERSHIP',
-		category: 'SEASONAL'
-	},
-	{ typePattern: 'passeport', titlePattern: '', nature: 'LICENCE', category: null },
-	{ typePattern: 'licence', titlePattern: '', nature: 'LICENCE', category: null }
+	{ typePattern: 'cotisation', titlePattern: '', nature: 'MEMBERSHIP' },
+	{ typePattern: 'passeport', titlePattern: '', nature: 'LICENCE' },
+	{ typePattern: 'licence', titlePattern: '', nature: 'LICENCE' }
 ];
 
 /** The first rule whose patterns are both contained in the type and the title (accents and case ignored) */
@@ -260,5 +216,3 @@ export const standingTone = (state: StandingState) =>
 			: state === 'UPCOMING'
 				? 'info'
 				: 'neutral';
-
-export const categoryList = Object.keys(categoryLabels) as MemberCategory[];

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fullControl } from './styles';
+	import { field, fullControl } from './styles';
 
 	interface Props {
 		label: string;
@@ -9,9 +9,12 @@
 	}
 
 	let { label, placeholder, name = 'q', value = '' }: Props = $props();
+	const uid = $props.id();
 </script>
 
-<label class="flex min-w-64 flex-col gap-1">
-	<span class="font-medium">{label}</span>
-	<input type="search" {name} class={fullControl} {placeholder} defaultValue={value} />
-</label>
+<!-- Built like Field, empty help row included, so that both line up in a filter bar -->
+<div class="{field} sm:min-w-64">
+	<label for={uid} class="text-sm font-medium">{label}</label>
+	<input id={uid} type="search" {name} class={fullControl} {placeholder} defaultValue={value} />
+	<div></div>
+</div>

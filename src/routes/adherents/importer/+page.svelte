@@ -6,7 +6,6 @@
 	import FileDrop from '#lib/components/ui/FileDrop.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { categoryLabels } from '#lib/domain/members';
 
 	let { form } = $props();
 
@@ -58,8 +57,8 @@
 			<li>{preview.persons} personnes dont {preview.newPersons} nouvelles.</li>
 			<li>{preview.titles} titres dont {preview.newTitles} nouveaux.</li>
 			<li>{preview.orders} achats dont {preview.newOrders} nouveaux.</li>
-			{#each preview.byCategory as row (`${row.year}${row.category}`)}
-				<li>{row.year}, {categoryLabels[row.category]} : {row.people} personnes.</li>
+			{#each preview.byType as row (`${row.year}${row.type}`)}
+				<li>{row.year}, « {row.type} » : {row.people} personne{row.people > 1 ? 's' : ''}.</li>
 			{/each}
 		</ul>
 
@@ -87,16 +86,6 @@
 								['OTHER', 'Autre : à ignorer pour les états']
 							]}
 							value="OTHER"
-						/>
-						<Field
-							label="Si c’est une cotisation : catégorie"
-							name="category-{index}"
-							options={[
-								['', 'Aucune'],
-								['ANNUAL', 'Adhérent navigant à l’année'],
-								['SEASONAL', 'Adhérent navigant saisonnier']
-							]}
-							value=""
 						/>
 					</div>
 				{/each}

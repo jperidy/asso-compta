@@ -27,20 +27,9 @@
 			/>
 			<Field label="Année du titre" name="year" type="number" value={data.year} required />
 			<Field
-				label="Catégorie (pour une cotisation)"
-				name="category"
-				options={[
-					['', 'Aucune'],
-					['ANNUAL', 'Adhérent navigant à l’année'],
-					['SEASONAL', 'Adhérent navigant saisonnier']
-				]}
-				value=""
-				hint="À choisir pour une cotisation : rien n’est deviné."
-			/>
-			<Field
 				label="Libellé"
 				name="sourceTitle"
-				hint="Facultatif, par exemple « Carte membre 2027 »."
+				hint="Facultatif, par exemple « Carte membre 2027 ». C’est le type proposé dans les filtres et les audiences."
 			/>
 			<Field label="Date d’achat" name="purchasedAt" type="date" />
 			<Field label="Montant (€)" name="amount" inputmode="decimal" value="0" />

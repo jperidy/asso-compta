@@ -7,13 +7,7 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatDate } from '#lib/domain/dates';
-	import {
-		categoryLabels,
-		natureLabels,
-		standingLabels,
-		standingText,
-		standingTone
-	} from '#lib/domain/members';
+	import { natureLabels, standingLabels, standingText, standingTone } from '#lib/domain/members';
 
 	let { data } = $props();
 	const p = $derived(data.person);
@@ -84,10 +78,9 @@
 		</div>
 	</div>
 	<ul class="list-disc pl-5">
-		{#each data.categoriesByYear as row (row.year)}
+		{#each data.titlesByYear as row (row.year)}
 			<li>
-				<strong>{row.year}</strong> : {row.categories.map((c) => categoryLabels[c]).join(', ') ||
-					'Aucune catégorie'}
+				<strong>{row.year}</strong> : {row.titles.join(', ') || 'achats seulement'}
 			</li>
 		{:else}
 			<li>Aucun titre ni achat connu.</li>
@@ -161,7 +154,7 @@
 		{#if access.contribute}
 			<Confirm
 				label="Sortir du foyer"
-				explanation="La personne garde sa fiche, ses titres et sa catégorie."
+				explanation="La personne garde sa fiche et ses titres."
 				action="?/leave"
 			/>
 		{/if}
@@ -176,7 +169,6 @@
 					<span>
 						<strong>{title.year}</strong> · {title.sourceTitle || title.sourceType}
 						<Badge text={natureLabels[title.nature]} />
-						{#if title.category}<Badge tone="info" text={categoryLabels[title.category]} />{/if}
 						{#if title.manual}<Badge text="Saisi à la main" />{/if}
 						{#if title.purchasedAt}<span class="text-muted text-sm">
 								· acheté le {formatDate(title.purchasedAt)}

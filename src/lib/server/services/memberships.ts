@@ -1,7 +1,11 @@
 import { isIsoDate } from '#lib/domain/dates';
+import { distinctTypes, typeKey, typeName } from '#lib/domain/mail-audience';
+import { period } from '#lib/domain/members';
+import { matchesText } from '#lib/domain/search';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import type { PaymentMethod } from '../generated/prisma/client';
+import { displayName, listPeople, validityRules } from './members';
 import { recordIncome } from './operations';
 
 export interface MembershipInput {
@@ -68,3 +72,68 @@ export const currentMembers = async (day: string) => {
 		a.name.localeCompare(b.name, 'fr')
 	);
 };
+
+export const membershipSources = ['INCOME', 'IMPORT', 'MANUAL'] as const;
+export type MembershipSource = (typeof membershipSources)[number];
+
+export interface MembershipFilter {
+	q?: string;
+	type?: string;
+	source?: MembershipSource;
+}
+
+/**
+ * Every membership of a year, wherever it was noted: income recorded here, titles imported from the booking
+ * tool or added on a person's record. The titles are only shown: their entries come from the sales import.
+ */
+export async function allMemberships(
+	year: number,
+	{ q = '', type, source }: MembershipFilter = {}
+) {
+	const [incomes, titles, rules] = await Promise.all([
+		listMemberships(year),
+		db().subscription.findMany({
+			where: { year, nature: 'MEMBERSHIP' },
+			include: { person: true }
+		}),
+		validityRules()
+	]);
+	const { from, to } = period(year, rules.membership);
+	const rows = [
+		...incomes.map((m) => ({
+			id: `r${m.id}`,
+			href: `/contacts/${m.contactId}`,
+			name: m.contact.name,
+			type: '',
+			from: m.periodStart,
+			to: m.periodEnd,
+			source: 'INCOME' as MembershipSource,
+			amountCents: m.amountCents
+		})),
+		...titles.map((t) => ({
+			id: `t${t.id}`,
+			href: `/adherents/${t.personId}`,
+			name: displayName(t.person),
+			type: typeName(t.sourceTitle || t.sourceType),
+			from,
+			to,
+			source: (t.manual ? 'MANUAL' : 'IMPORT') as MembershipSource,
+			amountCents: t.amountCents
+		}))
+	];
+	return {
+		types: distinctTypes(rows.map((row) => row.type)),
+		rows: rows
+			.filter(
+				(row) =>
+					matchesText(q, row.name, row.type) &&
+					(!type || typeKey(row.type) === typeKey(type)) &&
+					(!source || row.source === source)
+			)
+			.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+	};
+}
+
+/** How many people of the register have a membership valid on a day */
+export const currentInRegister = async (date: string) =>
+	(await listPeople({ q: '', criteria: [], household: null, date })).counters['a-jour'];

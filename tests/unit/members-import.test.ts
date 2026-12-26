@@ -73,20 +73,14 @@ describe('the plan', () => {
 		);
 	});
 	it('classifies the titles by the rules and lists those no rule knows', () => {
-		expect(plan.titles.find((t) => t.number === 'T-1')).toMatchObject({
-			nature: 'MEMBERSHIP',
-			category: 'ANNUAL'
-		});
-		expect(plan.titles.find((t) => t.number === 'T-3')).toMatchObject({
-			nature: 'LICENCE',
-			category: null
-		});
+		expect(plan.titles.find((t) => t.number === 'T-1')).toMatchObject({ nature: 'MEMBERSHIP' });
+		expect(plan.titles.find((t) => t.number === 'T-3')).toMatchObject({ nature: 'LICENCE' });
 		expect(plan.toClassify).toEqual([{ type: 'Soutien', title: 'Don de soutien', count: 1 }]);
 		expect(plan.titles.find((t) => t.number === 'T-6')).toBeUndefined();
 	});
 	it('takes the answers given to the titles to classify', () => {
 		const answered = planImport(
-			input({ decisions: { 'Soutien|Don de soutien': { nature: 'OTHER', category: null } } })
+			input({ decisions: { 'Soutien|Don de soutien': { nature: 'OTHER' } } })
 		);
 		expect(answered.toClassify).toEqual([]);
 		expect(answered.titles.find((t) => t.number === 'T-6')!.nature).toBe('OTHER');
@@ -113,10 +107,10 @@ describe('the plan', () => {
 		expect(plan.orders.find((o) => o.reference === 'C-10')!.year).toBe(2026);
 		expect(plan.orders.find((o) => o.reference === 'C-13')!.year).toBe(2025);
 	});
-	it('counts people per year and category', () => {
-		expect(plan.byCategory).toEqual([
-			{ year: 2026, category: 'ANNUAL', people: 2 },
-			{ year: 2026, category: 'SEASONAL', people: 2 }
+	it('counts people per year and type', () => {
+		expect(plan.byType).toEqual([
+			{ year: 2026, type: 'Carte membre annuelle', people: 2 },
+			{ year: 2026, type: 'Carte membre estival', people: 2 }
 		]);
 	});
 	it('marks what exists already as not new, so that a second import writes nothing', () => {

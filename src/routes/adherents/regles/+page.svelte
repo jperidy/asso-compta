@@ -80,7 +80,7 @@
 
 <Card
 	title="Classement des titres"
-	description="Comment le type et le titre lus à l’import deviennent une nature et une catégorie (modifiable à l’import des titres inconnus)."
+	description="Comment le type et le titre lus à l’import deviennent une cotisation, une licence ou autre chose. Les titres inconnus sont à classer pendant l’import."
 >
 	{#if data.titleRules.length}
 		<ul class="list-disc pl-5">
@@ -88,9 +88,7 @@
 				<li>
 					Type contenant « {rule.typePattern} »{#if rule.titlePattern}, titre contenant « {rule.titlePattern}
 						»{/if} :
-					{natureLabels[rule.nature]}{#if rule.category}, {rule.category === 'ANNUAL'
-							? 'à l’année'
-							: 'saisonnier'}{/if}
+					{natureLabels[rule.nature]}
 				</li>
 			{/each}
 		</ul>

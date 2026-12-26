@@ -63,7 +63,7 @@ beforeAll(async () => {
 	context = await freshDatabase();
 	await applyImport(
 		{ clients: clientsCsv, titles: titlesCsv, orders: ordersCsv },
-		{ 'Soutien|Don de soutien': { nature: 'OTHER', category: null } },
+		{ 'Soutien|Don de soutien': { nature: 'OTHER' } },
 		['x']
 	);
 	await db().organization.update({
@@ -147,6 +147,11 @@ describe('audiences', () => {
 	it('reads an audience of the former format, and writes to nobody when it cannot', async () => {
 		const save = (name: string, criteria: object) =>
 			db().mailAudience.create({ data: { name, criteria: JSON.stringify(criteria) } });
+		// As a title imported by a former version
+		await db().subscription.updateMany({
+			where: { sourceTitle: { contains: 'estival' } },
+			data: { category: 'SEASONAL' }
+		});
 		const known = await save('Ancienne', { years: [2026], categories: ['SEASONAL'] });
 		const lost = await save('Perdue', { years: [2026] });
 		const list = await listAudiences();

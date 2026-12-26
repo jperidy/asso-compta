@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ageOn,
-	categoriesIn,
 	checkRule,
 	classify,
 	defaultRule,
@@ -92,8 +91,8 @@ describe('standing on a day', () => {
 	it('keeps memberships and licences apart', () => {
 		const result = standings(
 			[
-				{ year: 2026, nature: 'MEMBERSHIP', category: 'ANNUAL' },
-				{ year: 2025, nature: 'LICENCE', category: null }
+				{ year: 2026, nature: 'MEMBERSHIP' },
+				{ year: 2025, nature: 'LICENCE' }
 			],
 			'2026-06-01',
 			{ membership: defaultRule, licence: defaultRule }
@@ -103,44 +102,11 @@ describe('standing on a day', () => {
 	});
 });
 
-describe('categories of a year', () => {
-	const base = { structure: false, benefactor: false, orderYears: [] as number[] };
-	const annual = { year: 2026, nature: 'MEMBERSHIP' as const, category: 'ANNUAL' as const };
-	const seasonal = { ...annual, category: 'SEASONAL' as const };
-	it('lets annual win over seasonal in the same year', () => {
-		expect(categoriesIn({ ...base, titles: [seasonal, annual] }, 2026)).toEqual(['ANNUAL']);
-	});
-	it('judges year by year', () => {
-		const titles = [{ ...seasonal, year: 2025 }, annual];
-		expect(categoriesIn({ ...base, titles }, 2025)).toEqual(['SEASONAL']);
-		expect(categoriesIn({ ...base, titles }, 2026)).toEqual(['ANNUAL']);
-		expect(categoriesIn({ ...base, titles }, 2027)).toEqual([]);
-	});
-	it('adds the benefactor mark to a member', () => {
-		expect(categoriesIn({ ...base, benefactor: true, titles: [annual] }, 2026)).toEqual([
-			'ANNUAL',
-			'BENEFACTOR'
-		]);
-	});
-	it('makes a client without membership a non-member for the year of the order', () => {
-		expect(categoriesIn({ ...base, titles: [], orderYears: [2026] }, 2026)).toEqual(['NON_MEMBER']);
-		expect(categoriesIn({ ...base, titles: [], orderYears: [2026] }, 2025)).toEqual([]);
-		expect(categoriesIn({ ...base, titles: [annual], orderYears: [2026] }, 2026)).toEqual([
-			'ANNUAL'
-		]);
-	});
-});
-
 describe('classification of titles', () => {
 	it('knows the titles sold by OuiRésa', () => {
 		const c = (type: string, title: string) => classify(type, title, ouiresaClassRules);
-		expect(c('Cotisation club', 'Carte membre annuelle 2026')).toMatchObject({
-			nature: 'MEMBERSHIP',
-			category: 'ANNUAL'
-		});
-		expect(c('Cotisation club', 'Carte membre estival 2026')).toMatchObject({
-			category: 'SEASONAL'
-		});
+		expect(c('Cotisation club', 'Carte membre annuelle 2026')?.nature).toBe('MEMBERSHIP');
+		expect(c('Cotisation club', 'Carte membre estival 2026')?.nature).toBe('MEMBERSHIP');
 		expect(c('Passeport Voile - FFV', 'Passeport voile')?.nature).toBe('LICENCE');
 		expect(c('Licence Club FFVoile Jeune', 'Licence FFV - 18 ans')?.nature).toBe('LICENCE');
 		expect(c('Autre chose', 'Inconnu')).toBeUndefined();
