@@ -3027,9 +3027,16 @@ test('proposes a remittance a few cents off and books the gap apart', async () =
 	await expect(page.getByRole('heading', { name: 'À un écart près' })).toBeVisible();
 	await expect(page.getByText('il manque en banque 0,50 €')).toBeVisible();
 	await accessible();
+	// Spaces pass the browser's check: the server's message stands under the field, as for any form
+	await field(/^D’où vient l’écart/).fill('   ');
+	await button('Rapprocher avec l’écart').click();
+	await expect(page.getByText('Indiquez d’où vient l’écart.')).toBeVisible();
+	await expect(field(/^D’où vient l’écart/)).toHaveAttribute('aria-invalid', 'true');
 	await field(/^D’où vient l’écart/).fill('Ticket à 924,00 €, vente saisie à 924,50 €');
 	await button('Rapprocher avec l’écart').click();
 	await expect(page.getByRole('status').first()).toContainText('écart comptabilisé à part');
+	// The form is gone with its button: the keyboard goes on from the page, not from the top of the document
+	await expect(page.locator('#content')).toBeFocused();
 	await page.goto('/banque/operations?etat=rapprochee');
 	await page.getByRole('link', { name: 'REMISE CB 4567890 - NB0003/81' }).click();
 	await expect(page.getByText(/vente saisie à 924,50 €/)).toBeVisible();

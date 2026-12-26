@@ -569,7 +569,7 @@ async function matchedAccount(tx: Tx, type: string, id: number) {
 const keptBookings = ['51', '53', '58', '16'];
 
 /** Only an ordinary expense or income booking is replaced by an invoice */
-async function assertReplaceable(tx: Tx, id: number) {
+export async function assertReplaceable(tx: Tx, id: number) {
 	const entry = await tx.journalEntry.findFirst({
 		where: { sourceType: 'BANK', sourceId: id, reversesId: null, reversedBy: null },
 		include: { lines: true }

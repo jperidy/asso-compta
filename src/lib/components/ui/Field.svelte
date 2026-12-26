@@ -17,6 +17,8 @@
 		multiline?: boolean;
 		rows?: number;
 		format?: FormatName;
+		/** Among several forms of a page with this field, the one sent: a hidden field and its value */
+		scope?: [name: string, value: string];
 		children?: Snippet;
 	}
 
@@ -28,6 +30,7 @@
 		multiline,
 		rows = 3,
 		format,
+		scope,
 		value = $bindable(''),
 		children,
 		...rest
@@ -39,8 +42,9 @@
 	const mounted = useMounted();
 	let revealed = $state(false);
 	const hint_ = $derived(rest.placeholder ?? placeholderFor(name, format, rest.type ?? undefined));
-	const error = $derived(page.form?.errors?.[name] as string | undefined);
-	const submitted = $derived(page.form?.values?.[name] as string | undefined);
+	const sent = $derived(!scope || page.form?.values?.[scope[0]] === scope[1]);
+	const error = $derived(sent ? (page.form?.errors?.[name] as string | undefined) : undefined);
+	const submitted = $derived(sent ? (page.form?.values?.[name] as string | undefined) : undefined);
 	const current = $derived(browser ? (value ?? '') : (submitted ?? value ?? ''));
 	const describedBy = $derived(
 		[hint && `${uid}-hint`, error && `${uid}-error`].filter(Boolean).join(' ') || undefined

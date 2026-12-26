@@ -671,3 +671,19 @@ describe('proposals read together', () => {
 		);
 	});
 });
+
+describe('channels with nothing learned', () => {
+	it('keeps payments of one amount interchangeable whatever their channel', () => {
+		const { auto, ambiguous } = matchCredits(
+			[credit(10, '2027-06-02', 10000, 'REMISE CB 11111 - NB0002/1')],
+			[
+				{ ...payment(1, '2027-06-01', 5000), channel: 'En ligne' },
+				{ ...payment(2, '2027-06-01', 5000), channel: 'Au comptoir' },
+				{ ...payment(3, '2027-06-01', 5000), channel: 'Au comptoir' }
+			]
+		);
+		expect(ambiguous).toEqual([]);
+		expect(auto).toHaveLength(1);
+		expect(auto[0]!.paymentIds).toHaveLength(2);
+	});
+});

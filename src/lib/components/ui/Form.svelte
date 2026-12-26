@@ -24,6 +24,14 @@
 		children
 	}: Props = $props();
 	let busy = $state(false);
+
+	function focusAfter(card: HTMLElement | null) {
+		const heading = card?.isConnected ? card.querySelector('h2') : null;
+		const target = heading ?? document.getElementById('content');
+		if (!target) return;
+		if (heading) heading.setAttribute('tabindex', '-1');
+		target.focus();
+	}
 </script>
 
 <form
@@ -52,11 +60,14 @@
 					location.assign(result.location);
 					return;
 				}
+				const card = formElement.closest('section');
 				await update({ reset: false });
 				// What the server sent back is now the reference
 				if (result.type === 'success') {
 					await tick();
 					markSaved(formElement);
+					// The task done, its form may be gone with the focus: the keyboard goes on from its card
+					if (!formElement.isConnected) focusAfter(card);
 				}
 			} finally {
 				busy = false;

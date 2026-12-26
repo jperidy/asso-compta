@@ -499,6 +499,33 @@ function run(
 				a.id - b.id
 		);
 	const free = (kind: Kind) => within(kind).length;
+	// Once the channel has kept the wrong payments away, payments of one amount are interchangeable whatever their
+	// channel: one kind, so that two equal groups do not count as two choices
+	const mergedKinds = new Map<string, Kind>();
+	const mergeChannels = (pool: Kind[]) => {
+		const byAmount = new Map<string, Kind[]>();
+		for (const kind of pool) {
+			const key = kind.key.split('|').slice(0, 3).join('|');
+			byAmount.set(key, [...(byAmount.get(key) ?? []), kind]);
+		}
+		return [...byAmount.values()].map((group) => {
+			if (group.length === 1) return group[0]!;
+			const key = group.map((kind) => kind.key).join('+');
+			let merged = mergedKinds.get(key);
+			if (!merged) {
+				merged = {
+					key,
+					amountCents: group[0]!.amountCents,
+					channel: '',
+					members: group
+						.flatMap((kind) => kind.members)
+						.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+				};
+				mergedKinds.set(key, merged);
+			}
+			return merged;
+		});
+	};
 	const firstOf: FirstOf = (kind) => available(kind)[0]!;
 
 	const optionsWithin = (
@@ -511,11 +538,13 @@ function run(
 		const day = dayNumber(credit.date);
 		reach = { from: day - daysBefore, to: day + daysAfter, day };
 		const bound = remittance.contract ? affinity?.get(remittance.contract) : undefined;
-		const pool = kinds.filter(
-			(kind) =>
-				kind.members[0]!.method === remittance.method &&
-				free(kind) > 0 &&
-				(!bound || !kind.channel || kind.channel === bound)
+		const pool = mergeChannels(
+			kinds.filter(
+				(kind) =>
+					kind.members[0]!.method === remittance.method &&
+					free(kind) > 0 &&
+					(!bound || !kind.channel || kind.channel === bound)
+			)
 		);
 		if (remittance.method === 'TRANSFER') {
 			const label = normalise(credit.label);
@@ -740,11 +769,13 @@ function run(
 			const counts = remittance.count ? [remittance.count] : [1, 2, 3];
 			const search = (daysAfter: number) => {
 				reach = { from: day - remittance.daysBefore, to: day + daysAfter, day };
-				const pool = kinds.filter(
-					(kind) =>
-						kind.members[0]!.method === remittance.method &&
-						free(kind) > 0 &&
-						(!bound || !kind.channel || kind.channel === bound)
+				const pool = mergeChannels(
+					kinds.filter(
+						(kind) =>
+							kind.members[0]!.method === remittance.method &&
+							free(kind) > 0 &&
+							(!bound || !kind.channel || kind.channel === bound)
+					)
 				);
 				return counts.flatMap((count) =>
 					choicesFor(pool, free, count, credit.amountCents, 40, 300_000, tolerance)
@@ -802,24 +833,26 @@ function run(
 			);
 			return together.length || rivals.length ? { joint: { together, rivals } } : {};
 		};
-		ambiguous = ambiguous.flatMap((item) => {
-			const options = allOptions
-				.get(item.creditId)!
-				.filter((option) => kept[option.at])
+		// A remittance keeps its options when reading them together leaves none: what explains it instead (a group)
+		// may not be shown yet, and a remittance must never vanish from every list
+		const left = <T extends { at: number }>(all: T[]) => {
+			const remaining = all.filter((option) => kept[option.at]);
+			return remaining.length ? remaining : all;
+		};
+		ambiguous = ambiguous.map((item) => {
+			const options = left(allOptions.get(item.creditId)!)
 				.slice(0, shownOptions)
 				.map((option) => assigned.get(option.at) ?? option.ids);
-			return options.length ? [{ ...item, options, ...note(item.creditId) }] : [];
+			return { ...item, options, ...note(item.creditId) };
 		});
-		nearMisses = nearMisses.flatMap((item) => {
-			const options = allNear
-				.get(item.creditId)!
-				.filter((option) => kept[option.at])
+		nearMisses = nearMisses.map((item) => {
+			const options = left(allNear.get(item.creditId)!)
 				.slice(0, shownOptions)
 				.map((option) => ({
 					paymentIds: assigned.get(option.at) ?? option.paymentIds,
 					gapCents: option.gapCents
 				}));
-			return options.length ? [{ ...item, options, ...note(item.creditId) }] : [];
+			return { ...item, options, ...note(item.creditId) };
 		});
 		proposedClusters = clusters
 			.filter((_, index) => kept[clusterAt[index]!])

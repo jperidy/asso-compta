@@ -47,6 +47,11 @@ export const load = async ({ url }) => {
 	};
 };
 
+/** Refused like a field of the form, so that the message stands under it */
+const fieldError = (path: string, message: string): never => {
+	throw new z.ZodError([{ code: 'custom', path: [path], message, input: undefined }]);
+};
+
 export const actions = {
 	auto: action(async () => {
 		const count = await linkAutomatically();
@@ -74,13 +79,21 @@ export const actions = {
 			},
 			data
 		);
+		if (reason === 'OTHER' && !note) fieldError('note', 'Précisez la raison du regroupement.');
 		await linkCluster(lines, payments, reason, note);
 		return {
 			done: `${lines.length} remises rapprochées ensemble de ${payments.length} paiements.`
 		};
 	}),
 	near: action(async (data) => {
-		const { line, option, note } = parse({ line: id, option: z.string().min(1), note: text }, data);
+		const { line, option, note } = parse(
+			{
+				line: id,
+				option: z.string().min(1, 'Choisissez un groupe de paiements.'),
+				note: z.string().trim().min(1, 'Indiquez d’où vient l’écart.').max(500)
+			},
+			data
+		);
 		const paymentIds = option.split(',').map(Number);
 		if (paymentIds.some((paymentId) => !Number.isInteger(paymentId))) {
 			throw new BusinessError('Choix invalide.');

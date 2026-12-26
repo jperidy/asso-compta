@@ -16,7 +16,7 @@ import type { ReceiptMethodCode } from '#lib/domain/sales-import';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { recordActivity } from './activity';
-import { bookGap, undoIn } from './bank';
+import { assertReplaceable, bookGap, undoIn } from './bank';
 import { post } from './ledger';
 
 const matchable = ['CARD', 'CHEQUE', 'TRANSFER', 'HOLIDAY_VOUCHER'] as const;
@@ -178,6 +178,9 @@ export async function proposals() {
  * Whether the bank debited the commission of a card remittance apart, as gross remittances are: null when the
  * statements carry no commission line at all (another bank, or commissions billed monthly), so nothing can be said
  */
+/** The commission follows its remittance by a day, or by a weekend and a public holiday */
+const commissionDays = 4;
+
 async function commissionApart(tx: Tx, line: { date: string; label: string }) {
 	const key = commissionKey(line.label);
 	if (!key) return null;
@@ -187,7 +190,7 @@ async function commissionApart(tx: Tx, line: { date: string; label: string }) {
 		where: {
 			...where,
 			label: { startsWith: `COM CB ${key}` },
-			date: { gte: line.date, lte: addDays(line.date, 1) }
+			date: { gte: line.date, lte: addDays(line.date, commissionDays) }
 		}
 	});
 	return found > 0;
@@ -262,7 +265,7 @@ export const linkNearMiss = (transactionId: number, paymentIds: number[], note: 
 			const option = matching.nearMisses
 				.find((item) => item.creditId === transactionId)
 				?.options.find((item) => sameIds(item.paymentIds, paymentIds));
-			if (!option)
+			if (!option || !option.gapCents)
 				throw new BusinessError('Ce rapprochement n’est plus proposé : rechargez la page.');
 			if (!note.trim()) throw new BusinessError('Indiquez d’où vient l’écart.');
 			const line = lines.find((item) => item.id === transactionId)!;
@@ -275,12 +278,13 @@ export const linkNearMiss = (transactionId: number, paymentIds: number[], note: 
 				);
 			}
 			await link(tx, transactionId, paymentIds, 'GAP');
-			await bookGap(tx, line, option.gapCents);
+			// Imported history books nothing: its gap is already in the books it came from
+			if (!line.archived) await bookGap(tx, line, option.gapCents);
 			await recordActivity(tx, {
 				action: 'BANK_GAP',
 				entityType: 'BANK',
 				entityId: transactionId,
-				detail: `Remise ${euros(line.amountCents)}, paiements ${euros(line.amountCents - option.gapCents)} : ${option.gapCents > 0 ? `la banque a reçu ${euros(option.gapCents)} de plus, passés en 758` : `il manque ${euros(-option.gapCents)} en banque, passés en 658`} ; ${note.trim()}`
+				detail: `Remise ${euros(line.amountCents)}, paiements ${euros(line.amountCents - option.gapCents)} : ${option.gapCents > 0 ? `la banque a reçu ${euros(option.gapCents)} de plus` : `il manque ${euros(-option.gapCents)} en banque`}${line.archived ? ', historique importé : rien comptabilisé' : option.gapCents > 0 ? ', passés en 758' : ', passés en 658'} ; ${note.trim()}`
 			});
 		},
 		{ timeout: 60000 }
@@ -403,10 +407,11 @@ const bookedCredit = {
 };
 
 /** Transfers booked or ignored on the statement while the sales tool records the same payment */
-export async function bookedTwiceList() {
+export async function bookedTwiceList(tx?: Tx) {
+	const client = tx ?? db();
 	const [lines, payments] = await Promise.all([
-		db().bankTransaction.findMany({ where: bookedCredit, orderBy: { date: 'asc' } }),
-		db().salesPayment.findMany({
+		client.bankTransaction.findMany({ where: bookedCredit, orderBy: { date: 'asc' } }),
+		client.salesPayment.findMany({
 			where: { transactionId: null, method: 'TRANSFER', NOT: { amountCents: 0 } },
 			include: { document: { select: { contact: { select: { name: true } } } } }
 		})
@@ -434,10 +439,12 @@ export async function bookedTwiceList() {
 /** Cancels the entry made from the statement if any (reversed, never deleted), then links the payment, which already booked the cash */
 export const replaceBookedByLink = (transactionId: number, paymentId: number) =>
 	db().$transaction(async (tx) => {
-		const pair = (await bookedTwiceList()).find(
+		const pair = (await bookedTwiceList(tx)).find(
 			(item) => item.credit.id === transactionId && item.payment.id === paymentId
 		);
 		if (!pair) throw new BusinessError('Ce rapprochement n’est plus proposé.');
+		// A transfer between own accounts or a loan movement keeps its booking, as when an invoice replaces it
+		await assertReplaceable(tx, transactionId);
 		await undoIn(tx, transactionId);
 		await link(tx, transactionId, [paymentId], 'MANUAL');
 	});

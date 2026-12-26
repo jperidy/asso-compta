@@ -362,7 +362,7 @@ Ce qui a été corrigé :
   « saisi après la remise » et l'écart près tardif s'appliquent maintenant aux chèques, jusqu'à 15 jours, en proposition
   seulement. Aucune nouvelle proposition sur la copie.
 - **Écart ou commission.** Puisque la commission est à part, un écart sur une remise carte vient de l'outil de vente.
-  Si une remise n'a pas sa ligne de commission (même contrat, même référence, le jour même ou le lendemain) alors que le
+  Si une remise n'a pas sa ligne de commission (même contrat, même référence, du jour même à 4 jours après, pour un week-end suivi d'un férié) alors que le
   relevé en porte d'autres, la proposition d'écart le signale, et un manque de 0,2 % à 0,6 % de la remise (la taille
   d'une commission) est refusé en écart de règlement : il relève des frais bancaires (627). Sans aucune ligne de
   commission au relevé (une autre banque, une facturation mensuelle), rien n'est vérifié : l'application reste générique.
@@ -406,6 +406,19 @@ seuls ne vient presque jamais par hasard. Les propositions de plusieurs dates so
 saisis en retard. Les conflits viennent de ce que des remises voisines (juillet) puisent dans les mêmes paiements, pas
 de coïncidences. Restreindre à un seul jour ne laisserait que 3 propositions sur 10, et retirerait 182 et 5119 que le
 directeur a jugées justes. La restriction n'est pas retenue ; la lecture d'ensemble dit lesquelles se contredisent.
+
+## Revue avant livraison (2026-12-26)
+
+Revue du code, de la sécurité, de la comptabilité et de l'accessibilité sur le commit du rapprochement. Corrigé :
+
+- « Virements déjà traités » n'annule plus l'écriture d'un virement entre comptes ou d'un mouvement d'emprunt (même
+  garde que pour une facture), et relit la proposition dans la même transaction ;
+- un écart validé sur l'historique importé (ligne archivée) ne passe aucune écriture, comme tout rapprochement de
+  l'historique ;
+- une remise dont la lecture d'ensemble retirerait toutes les options les garde : elle ne disparaît jamais de la page ;
+- les paiements d'un même montant restent interchangeables quel que soit leur canal, une fois le canal appliqué : deux
+  groupes égaux ne comptent plus pour deux choix (sur la base de dev, rien ne change) ;
+- la commission est cherchée jusqu'à 4 jours après la remise, et un écart nul est refusé.
 
 ## Virements comptabilisés deux fois ou ignorés (2026-12-25)
 

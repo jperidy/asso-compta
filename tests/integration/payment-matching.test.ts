@@ -392,6 +392,46 @@ describe('remittances a few euros off', () => {
 	});
 });
 
+describe('a gap on imported history', () => {
+	it('links the payments and books nothing, the history having its own books', async () => {
+		const { sales, payments } = parseSalesExchange(
+			[
+				'Commande;Date;Client;Email;Libellé;Quantité;Prix unitaire;Compte;Type;Début;Fin;Factures',
+				'H1;03/12/2027;Ana;;Stage;1;333.3;706;stage;;;H1'
+			].join('\n'),
+			[
+				'Commande;Facture;Date;Mode;Détail;Montant;Référence',
+				'H1;H1;03/12/2027;Carte bancaire;;333.3;'
+			].join('\n')
+		);
+		await importSales(sales, payments, {
+			system: 'Billetterie',
+			fileNames: 'h',
+			accounts: { '706': '706' }
+		});
+		const line = await db().bankTransaction.create({
+			data: {
+				accountId,
+				fitid: 'H1',
+				date: '2027-12-04',
+				amountCents: 33300,
+				label: 'REMISE CB 852 - NB0001/5',
+				archived: true
+			}
+		});
+		const near = (await proposals()).nearMisses.find((item) => item.line.id === line.id);
+		const paymentIds = near!.options[0]!.payments.map((payment) => payment.id);
+		await linkNearMiss(line.id, paymentIds, 'Vente saisie à 333,30 €');
+		expect(
+			await db().journalEntry.count({ where: { sourceType: 'BANK', sourceId: line.id } })
+		).toBe(0);
+		const logged = await db().activityLog.findFirstOrThrow({
+			where: { action: 'BANK_GAP', entityId: line.id }
+		});
+		expect(logged.detail).toContain('historique importé : rien comptabilisé');
+	});
+});
+
 describe('a gap the size of a commission', () => {
 	it('refuses it when the bank debited no commission apart, and accepts it once the commission is there', async () => {
 		const { sales, payments } = parseSalesExchange(

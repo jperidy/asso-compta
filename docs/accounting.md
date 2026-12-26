@@ -166,7 +166,8 @@ Imported card and cheque payments were booked on 512 (or 5112) when imported, at
 tool gives. A remittance that misses its payments by at most 1 € ("À un écart près") is linked only on
 request, with the reason, and the difference is booked like a settlement gap (bank journal, 758 when
 the bank received more, 658 when less), so that 512 stays equal to the statement; undoing the link
-reverses it. When the sales tool holds a wrong amount, correcting it there is preferred: the
+reverses it. On imported history (archived lines) nothing is booked, as for any reconciliation there: the gap
+is already in the books the history came from. When the sales tool holds a wrong amount, correcting it there is preferred: the
 remittance then matches without a gap. Card remittances are credited gross and the commission is debited
 apart under the same reference (`COM CB …`), booked on 627; a gap is therefore not the commission. When the
 statements carry commission lines but none for the remittance, a shortfall of 0.2 % to 0.6 % is refused as a

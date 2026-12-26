@@ -167,7 +167,9 @@
 		description="Ces remises n’ont aucun paiement chacune, mais leur total est exactement celui de paiements restés seuls, et c’est la seule façon de l’obtenir (dans le délai habituel, ou à défaut avec des paiements saisis jusqu’à un mois après). Le plus souvent, une vente a été réglée en plusieurs transactions (deux cartes, deux terminaux) mais saisie en un seul paiement : mieux vaut alors corriger le paiement dans l’outil de vente et réimporter. Sinon, vérifiez sur les tickets du terminal, puis rapprochez ensemble en donnant la raison, qui reste au journal."
 	>
 		{#each data.proposals.clusters as cluster (cluster.lines.map((line) => line.id).join())}
+			{@const scope: [string, string] = ['proposal', `cluster-${cluster.lines[0]!.id}`]}
 			<Form action="?/cluster">
+				<input type="hidden" name="proposal" value={scope[1]} />
 				{#each cluster.lines as line (line.id)}
 					<input type="hidden" name="line" value={line.id} />
 				{/each}
@@ -220,8 +222,14 @@
 						cluster.lines.map((line) => line.id)
 					)}
 				</p>
-				<Field label="Raison" name="reason" required options={Object.entries(clusterReasons)} />
-				<Field label="Précision" name="note" hint="Obligatoire pour « Autre raison »" />
+				<Field
+					label="Raison"
+					name="reason"
+					required
+					options={Object.entries(clusterReasons)}
+					{scope}
+				/>
+				<Field label="Précision" name="note" hint="Obligatoire pour « Autre raison »" {scope} />
 				<div><Button variant="secondary">Rapprocher ensemble</Button></div>
 			</Form>
 		{/each}
@@ -236,6 +244,7 @@
 		{#each data.proposals.nearMisses as item (item.line.id)}
 			<Form action="?/near">
 				<input type="hidden" name="line" value={item.line.id} />
+				<input type="hidden" name="proposal" value="near-{item.line.id}" />
 				<fieldset class="flex flex-col gap-2">
 					<legend class="font-medium">
 						<a href="/banque/operations/{item.line.id}">{formatDate(item.line.date)}</a> : {item
@@ -282,6 +291,7 @@
 				<Field
 					label="D’où vient l’écart"
 					name="note"
+					scope={['proposal', `near-${item.line.id}`]}
 					required
 					hint="Par exemple : ticket du terminal à 924,00 €, vente saisie à 924,50 €"
 				/>
