@@ -41,8 +41,9 @@
 {/if}
 
 {#if draft}
+	<!-- Same height for the three steps, their buttons on the bottom edge -->
 	<ol class="grid gap-4 lg:grid-cols-3">
-		<li>
+		<li class="grid">
 			<Card title="1. Public">
 				<p>
 					<strong>{data.counts.kept} adresse{data.counts.kept > 1 ? 's' : ''}</strong>{data
@@ -66,7 +67,7 @@
 						/>{/if}
 				</p>
 				{#if access.write}
-					<div class="flex flex-wrap gap-2">
+					<div class="mt-auto flex flex-col gap-2">
 						<Button variant="secondary" href="/communication/{c.id}/public">
 							Choisir le public
 						</Button>
@@ -77,7 +78,7 @@
 				{/if}
 			</Card>
 		</li>
-		<li>
+		<li class="grid">
 			<Card title="2. Message">
 				<p><strong>{c.subject || 'Pas encore d’objet'}</strong></p>
 				<p class="text-muted text-sm">
@@ -85,13 +86,15 @@
 				</p>
 				<p class="text-muted text-sm">{c.firstLine ? `« ${c.firstLine}… »` : 'Message vide.'}</p>
 				{#if access.write}
-					<Button variant="secondary" href="/communication/{c.id}/message">
-						Modifier le message
-					</Button>
+					<div class="mt-auto flex flex-col gap-2">
+						<Button variant="secondary" href="/communication/{c.id}/message">
+							Modifier le message
+						</Button>
+					</div>
 				{/if}
 			</Card>
 		</li>
-		<li>
+		<li class="grid">
 			<Card title="3. Envoi">
 				<p>
 					{#if data.test.state === 'fresh'}<Badge
@@ -114,7 +117,7 @@
 					{/if}
 				{/if}
 				{#if access.write}
-					<div class="flex flex-wrap gap-2">
+					<div class="mt-auto flex flex-col gap-2">
 						<Button variant="secondary" href="/communication/{c.id}/test">Envoyer un test</Button>
 						<Button href="/communication/{c.id}/envoyer">Envoyer…</Button>
 					</div>
