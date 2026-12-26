@@ -182,18 +182,32 @@ export const expenseCategories: Seed[] = [
 
 export const assetCategories: Seed[] = [
 	[
-		'Immobilisation : matériel et machines',
-		'2154',
+		'Immobilisation : bateaux, moteurs et matériel nautique',
+		'2188',
 		'equipment',
-		'bateau,moteur,remorque,machine,voile,planche',
-		'Bateau, moteur, remorque… gardé plusieurs années. Pas une réparation ni un petit achat.'
+		'bateau,moteur,kayak,planche,deriveur,catamaran,zodiac',
+		'Bateau, moteur, kayak… gardé plusieurs années. Pas une réparation ni un petit achat.'
 	],
 	[
-		'Immobilisation : véhicules',
+		'Immobilisation : voiles, mâts et gréements',
+		'2181',
+		'equipment',
+		'voile,mat,greement,foc,trampoline',
+		'Jeu de voiles, mât, gréement complet… gardé plusieurs années. Pas un cordage ni de l’accastillage courant.'
+	],
+	[
+		'Immobilisation : outillage et machines',
+		'215',
+		'equipment',
+		'machine,outil,outillage,compresseur',
+		'Machine ou outillage d’atelier gardé plusieurs années. Pas un petit outil.'
+	],
+	[
+		'Immobilisation : véhicules et remorques',
 		'2182',
 		'equipment',
-		'vehicule,voiture,camion,utilitaire',
-		'Achat d’un véhicule gardé plusieurs années. Pas son carburant ni son entretien.'
+		'vehicule,voiture,camion,utilitaire,remorque',
+		'Véhicule ou remorque gardé plusieurs années. Pas son carburant ni son entretien.'
 	],
 	[
 		'Immobilisation : matériel informatique et de bureau',

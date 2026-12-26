@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '#lib/server/db';
 import { closeFiscalYear, closingChecklist } from '#lib/server/services/closing';
+import { blocking } from '#lib/domain/closing';
+import { post } from '#lib/server/services/ledger';
 import { listReviews, recordReview } from '#lib/server/services/review';
 import { saveContact } from '#lib/server/services/directory';
 import { setLock } from '#lib/server/services/period';
@@ -69,15 +71,27 @@ describe('closing a fiscal year', () => {
 			'cash',
 			'cutoff',
 			'depreciation',
+			'inventory-account',
 			'interest',
 			'grants',
+			'previous-result',
+			'cash-credit',
+			'uncleared',
+			'transit',
+			'waiting',
+			'wrong-side',
 			'manual',
 			'review',
 			'lock'
 		]);
 		expect(items.filter((item) => item.kind === 'advisory').map((item) => item.id)).toEqual([
 			'cutoff',
-			'grants'
+			'inventory-account',
+			'grants',
+			'cash-credit',
+			'transit',
+			'waiting',
+			'wrong-side'
 		]);
 		expect(items.find((item) => item.id === 'manual')?.kind).toBe('info');
 	});
@@ -129,5 +143,33 @@ describe('closing a fiscal year', () => {
 		});
 		expect(reversal.date).toBe('2026-01-01');
 		expect(reversal.label).toContain('écriture du 10/05/2025');
+	});
+});
+
+describe('what the books of the year show', () => {
+	it('blocks the next closing while the carried result is not allocated or the cash went below zero', async () => {
+		const next = await db().fiscalYear.findFirstOrThrow({ where: { label: '2026' } });
+		await db().$transaction((tx) =>
+			post(
+				tx,
+				{
+					journal: 'CA',
+					date: '2026-02-01',
+					label: 'Sortie de caisse sans entrée',
+					pieceRef: 'T-1',
+					pieceDate: '2026-02-01',
+					lines: [
+						{ accountCode: '606', debitCents: 4000, creditCents: 0 },
+						{ accountCode: '53', debitCents: 0, creditCents: 4000 }
+					]
+				},
+				{ type: 'MANUAL', id: 9999 }
+			)
+		);
+		const items = await closingChecklist(next.id);
+		expect(items.find((item) => item.id === 'previous-result')?.ok).toBe(false);
+		expect(items.find((item) => item.id === 'cash-credit')?.detail).toContain('01/02/2026');
+		expect(blocking(items).map((item) => item.id)).toContain('previous-result');
+		expect(blocking(items).map((item) => item.id)).not.toContain('cash-credit');
 	});
 });

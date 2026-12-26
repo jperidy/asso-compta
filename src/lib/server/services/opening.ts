@@ -25,6 +25,8 @@ export async function postOpening(date: string, rows: (OpeningRow & { label?: st
 		(code) => !rows.some((row) => row.accountCode === code && row.label)
 	);
 	if (unlabelled.length) throw new BusinessError(`Compte inconnu : ${unlabelled.join(', ')}.`);
+	// openingLines adds one line, the last, when the rows do not balance
+	const carried = lines.length > rows.filter((row) => row.cents).length ? lines.at(-1) : undefined;
 	await db().$transaction(async (tx) => {
 		for (const code of unknown) {
 			const label = rows.find((row) => row.accountCode === code)!.label!;
@@ -43,6 +45,9 @@ export async function postOpening(date: string, rows: (OpeningRow & { label?: st
 			source
 		);
 	});
+	return carried
+		? { accountCode: carried.accountCode, cents: carried.debitCents || carried.creditCents }
+		: null;
 }
 
 export const cancelOpening = () => db().$transaction((tx) => reverseSource(tx, source, ['OD']));

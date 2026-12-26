@@ -38,7 +38,7 @@ Les sections suivantes racontent comment on y est arrivé, audit par audit. Le r
    combinaisons qui expliquent le plus de remises, chaque paiement une fois, disent lesquelles peuvent être vraies ensemble.
    Une option qui n'entre dans aucune est retirée, une combinaison unique est signalée, des remises qui ne peuvent pas
    être toutes justes se nomment l'une l'autre. Rien n'est rapproché sans un clic.
-7. **Chèques-vacances** : rapprochés à part, commission retenue comptabilisée en 6278.
+7. **Chèques-vacances** : comptés au 5118 jusqu'au virement de l'ANCV, rapprochés à part, commission retenue comptabilisée en 6278.
 
 Où c'est gardé : le paiement importé pointe vers la ligne (`SalesPayment.transactionId`, avec `linkSource` : `AUTO`,
 `MANUAL`, `GROUP` pour une grappe, `GAP` pour un écart, `BATCH` pour les liens « par lot » d'avant l'application) ; un
@@ -451,7 +451,7 @@ Sur la base de dev, deux paires : un virement de 80 € comptabilisé en double,
 - Deux virements de l’ANCV sont comptabilisés sans paiement rattaché (117,00 € le 2 juin, en 758 ; 1 208,96 € le
   8 septembre, en 411). Ils ne correspondent à aucun sous-ensemble des 7 chèques-vacances de 2026 encore libres
   (valeur faciale moins 2,5 %) ; ils règlent peut-être des chèques de 2025. À confirmer avec le cabinet.
-- Les 7 chèques-vacances libres (1 608,50 €, d’août à octobre) attendent un virement de l’ANCV.
+- Les 7 chèques-vacances libres (1 608,50 €, d’août à octobre) attendent un virement de l’ANCV. Depuis le 2026-12-26 ils attendent au 5118 et non plus au 512 (« Passer les chèques-vacances cochés en attente »).
 - Aucune ligne de remise de cartes ou de chèques n’est comptabilisée à la main : seuls les virements et ces deux
   virements de l’ANCV étaient concernés.
 

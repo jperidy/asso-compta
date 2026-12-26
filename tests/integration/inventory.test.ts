@@ -48,7 +48,7 @@ describe('inventory', () => {
 
 	beforeAll(async () => {
 		database = await freshDatabase();
-		const assets = await category('Immobilisation : matériel et machines');
+		const assets = await category('Immobilisation : bateaux, moteurs et matériel nautique');
 		const purchase = await createPurchase({
 			contactId: null,
 			claimantName: 'Camille',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formatEuros } from '#lib/domain/money';
 import { fiscalYearBounds, today } from '#lib/domain/dates';
 import { decodeText } from '#lib/domain/csv';
 import { parseOpeningCsv, usualOpeningAccounts, type OpeningRow } from '#lib/domain/opening';
@@ -30,6 +31,12 @@ const subset = (data: FormData, names: Record<string, string>) => {
 	return result;
 };
 
+/** Said aloud: an imported balance that does not balance usually misses a line */
+const balanced = (gap: { accountCode: string; cents: number } | null) =>
+	gap
+		? ` Pour équilibrer, ${formatEuros(gap.cents)} sont portés au compte ${gap.accountCode} : si la balance est complète, cet écart devrait être nul ou de quelques centimes d’arrondi.`
+		: '';
+
 const freeShape = {
 	code: text,
 	side: z.enum(['debit', 'credit']).default('debit'),
@@ -56,8 +63,8 @@ export const actions = {
 			);
 			if (row.code) rows.push({ accountCode: row.code, side: row.side, cents: row.amount });
 		}
-		await postOpening(openingDate, rows);
-		return { done: 'Soldes d’ouverture enregistrés.' };
+		const gap = await postOpening(openingDate, rows);
+		return { done: `Soldes d’ouverture enregistrés.${balanced(gap)}` };
 	}),
 	import: action(async (data) => {
 		const { openingDate } = parse({ openingDate: date }, data);
@@ -69,8 +76,8 @@ export const actions = {
 		} catch (error) {
 			throw new BusinessError((error as Error).message);
 		}
-		await postOpening(openingDate, rows);
-		return { done: `Soldes d’ouverture enregistrés (${rows.length} ligne(s)).` };
+		const gap = await postOpening(openingDate, rows);
+		return { done: `Soldes d’ouverture enregistrés (${rows.length} ligne(s)).${balanced(gap)}` };
 	}),
 	cancel: action(async () => {
 		await cancelOpening();

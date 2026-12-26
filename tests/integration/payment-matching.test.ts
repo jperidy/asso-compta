@@ -9,9 +9,11 @@ import {
 	linkAutomatically,
 	linkChosen,
 	linkCluster,
+	holdVouchers,
 	linkNearMiss,
 	proposals,
-	replaceBookedByLink
+	replaceBookedByLink,
+	vouchersToHold
 } from '#lib/server/services/payment-matching';
 import { importSales } from '#lib/server/services/sales-import';
 import { freshDatabase } from './setup';
@@ -46,6 +48,14 @@ const received2 = [
 	'V1;G1;01/04/2027;Chèque vacances;;100;',
 	'V2;G2;02/04/2027;Chèque vacances;;100;'
 ].join('\n');
+
+const balance = async (accountCode: string) => {
+	const sums = await db().journalLine.aggregate({
+		where: { accountCode },
+		_sum: { debitCents: true, creditCents: true }
+	});
+	return (sums._sum.debitCents ?? 0) - (sums._sum.creditCents ?? 0);
+};
 
 const credit = (fitid: string, date: string, amountCents: number, label: string) =>
 	db().bankTransaction.create({ data: { accountId, fitid, date, amountCents, label } });
@@ -160,8 +170,15 @@ describe('matching payments to the bank', () => {
 			fileNames: 'y',
 			accounts: { '706': '706' }
 		});
+		expect(await balance('5118')).toBe(20000);
+		expect(await db().account.findUnique({ where: { code: '5118' } })).toMatchObject({
+			label: 'Chèques-vacances à encaisser'
+		});
+		const bankBefore = await balance('512');
 		const line = await credit('V', '2027-04-20', 19500, 'VIR DRFIP ILE DE FRANCE P 1 BDR 2');
 		expect(await linkAutomatically()).toBeGreaterThanOrEqual(1);
+		expect(await balance('5118')).toBe(0);
+		expect((await balance('512')) - bankBefore).toBe(19500);
 		const linked = await db().bankTransaction.findUniqueOrThrow({
 			where: { id: line.id },
 			include: { payments: true }
@@ -174,6 +191,7 @@ describe('matching payments to the bank', () => {
 		expect(commission.debitCents).toBe(500);
 		await bank.undo(line.id);
 		expect(await db().salesPayment.count({ where: { transactionId: line.id } })).toBe(0);
+		expect(await balance('5118')).toBe(20000);
 		await db()
 			.bankTransaction.delete({ where: { id: line.id } })
 			.catch(() => undefined);
@@ -502,5 +520,28 @@ describe('proposals read together', () => {
 		const after = await proposals();
 		expect(after.ambiguous.some((item) => item.line.id === second.id)).toBe(false);
 		expect(after.unmatched.some((line) => line.id === second.id)).toBe(true);
+	});
+});
+
+describe('holiday vouchers booked on the bank before the waiting account', () => {
+	it('moves the ticked ones the ANCV has not refunded to 5118 at their own date, once', async () => {
+		const voucher = await db().salesPayment.findFirstOrThrow({
+			where: { method: 'HOLIDAY_VOUCHER', transactionId: null }
+		});
+		await db().salesPayment.update({ where: { id: voucher.id }, data: { inHand: false } });
+		const waiting = await balance('5118');
+		const bankBefore = await balance('512');
+		expect((await vouchersToHold()).map((row) => row.id)).toEqual([voucher.id]);
+		await expect(holdVouchers([])).rejects.toThrow('Cochez au moins');
+		expect(await holdVouchers([voucher.id])).toEqual({ count: 1, totalCents: voucher.amountCents });
+		expect((await balance('5118')) - waiting).toBe(voucher.amountCents);
+		expect(bankBefore - (await balance('512'))).toBe(voucher.amountCents);
+		const entry = await db().journalEntry.findFirstOrThrow({
+			where: { label: { startsWith: 'Chèques-vacances en attente' } },
+			orderBy: { id: 'desc' }
+		});
+		expect(entry.date).toBe(voucher.date);
+		expect(await vouchersToHold()).toEqual([]);
+		await expect(holdVouchers([voucher.id])).rejects.toThrow('n’est plus compté en banque');
 	});
 });

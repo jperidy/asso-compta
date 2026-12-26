@@ -24,11 +24,12 @@ describe('opening balances', () => {
 	});
 
 	it('posts the balances once, carrying the rest forward', async () => {
-		await postOpening('2026-01-01', [
+		const gap = await postOpening('2026-01-01', [
 			{ accountCode: '512', side: 'debit', cents: 90000 },
 			{ accountCode: '53', side: 'debit', cents: 5000 },
 			{ accountCode: '401', side: 'credit', cents: 20000 }
 		]);
+		expect(gap).toEqual({ accountCode: '110', cents: 75000 });
 		expect(await openingPosted()).toBe(true);
 		expect(await balanceOf('512')).toBe(90000);
 		expect(await balanceOf('110')).toBe(-75000);
@@ -42,6 +43,15 @@ describe('opening balances', () => {
 		expect(await openingPosted()).toBe(false);
 		expect(await balanceOf('512')).toBe(0);
 	});
+
+	it('reports the gap even when the balance already carries a 110 line', async () => {
+		const gap = await postOpening('2026-01-01', [
+			{ accountCode: '512', side: 'debit', cents: 90000 },
+			{ accountCode: '110', side: 'credit', cents: 50000 }
+		]);
+		expect(gap).toEqual({ accountCode: '110', cents: 40000 });
+		await cancelOpening();
+	});
 });
 
 describe('opening from a trial balance', () => {
@@ -51,7 +61,7 @@ describe('opening from a trial balance', () => {
 			'Compte;Libellé;Débit;Crédit\n512;Banque;100;\n371;Stock de marchandises;50;\n1068;Réserves;;150\n'
 		);
 		if (await openingPosted()) await cancelOpening();
-		await postOpening('2027-01-01', rows);
+		expect(await postOpening('2027-01-01', rows)).toBeNull();
 		const stock = await db().account.findUniqueOrThrow({ where: { code: '371' } });
 		expect(stock.label).toBe('Stock de marchandises');
 		expect(stock.custom).toBe(true);

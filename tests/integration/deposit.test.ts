@@ -182,4 +182,16 @@ describe('deposits on a quote', () => {
 		expect(await balanceOf('5112')).toBe(before.held);
 		expect((await integrityReport()).errors).toBe(0);
 	});
+
+	it('keeps a holiday voucher on the bank outside the counter: no ANCV link would take it out of 5118', async () => {
+		const voucher = { ...cheque, paymentMethod: 'HOLIDAY_VOUCHER' as const };
+		const bank = await balanceOf('512');
+		const id = await quoteOf();
+		await sales.payDeposit(id, { ...voucher, amountCents: 5000 });
+		const invoice = await sales.invoiceFromQuote(id);
+		await sales.issue(invoice.id);
+		await sales.payInvoice(invoice.id, voucher);
+		expect(await balanceOf('5118')).toBe(0);
+		expect(await balanceOf('512')).toBe(bank + 20000);
+	});
 });

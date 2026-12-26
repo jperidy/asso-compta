@@ -31,7 +31,7 @@
 		name="accountCode"
 		options={choices}
 		{value}
-		hint="Un bateau, un moteur ou une voile : matériel et machines"
+		hint="Un bateau ou un moteur : matériel nautique (2188) ; un jeu de voiles ou un mât : voiles et gréements (2181)"
 	/>
 	<details>
 		<summary class="text-primary-dark cursor-pointer text-sm underline">

@@ -46,7 +46,7 @@ export const load = () => ({
 		),
 		values: toCsv(
 			[...valueColumns],
-			[['V-001', 'Achat de la coque', '', '03/05/2024', '4500,00', 5, '2154', 'EQ-001', '', '']]
+			[['V-001', 'Achat de la coque', '', '03/05/2024', '4500,00', 5, '2188', 'EQ-001', '', '']]
 		)
 	}
 });

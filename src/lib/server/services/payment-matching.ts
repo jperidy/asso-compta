@@ -1,4 +1,4 @@
-import { accounts, transfer } from '#lib/domain/accounting';
+import { accounts, receiptAccount, transfer } from '#lib/domain/accounting';
 import {
 	bookedTwice,
 	commissionKey,
@@ -316,7 +316,7 @@ async function link(
 			}
 		});
 	}
-	await payInCheques(tx, transactionId, imported);
+	await payInHeld(tx, transactionId, imported, ticketed);
 	if (commissionCents > 0) await bookCommission(tx, transactionId, commissionCents);
 }
 
@@ -342,29 +342,65 @@ async function bookCommission(tx: Tx, transactionId: number, commissionCents: nu
 	await tx.bankTransaction.update({ where: { id: transactionId }, data: { posted: true } });
 }
 
-/** Cheques kept in hand leave account 5112 for the bank the day their deposit shows on the statement */
-async function payInCheques(tx: Tx, transactionId: number, paymentIds: number[]) {
-	const held = await tx.salesPayment.findMany({ where: { id: { in: paymentIds }, inHand: true } });
-	const total = held.reduce((sum, payment) => sum + payment.amountCents, 0);
-	if (!total) return;
-	const line = await tx.bankTransaction.findUniqueOrThrow({ where: { id: transactionId } });
-	await post(
-		tx,
-		{
-			journal: 'BQ',
-			date: line.date,
-			label: `Remise de chèques : ${line.label}`,
-			pieceRef: `BQ-${String(line.id).padStart(5, '0')}`,
-			pieceDate: line.date,
-			lines: transfer(
-				{ accountCode: accounts.bank },
-				{ accountCode: accounts.chequesInHand },
-				total
-			)
-		},
-		{ type: 'BANK', id: transactionId }
+/**
+ * Cheques kept in hand leave 5112, holiday vouchers waiting for the ANCV leave 5118, for the bank the day the
+ * line that brings them shows on the statement. A till voucher waits only if its own entry put it there.
+ */
+async function payInHeld(tx: Tx, transactionId: number, imported: number[], ticketed: number[]) {
+	const [held, till] = await Promise.all([
+		tx.salesPayment.findMany({ where: { id: { in: imported }, inHand: true } }),
+		tx.invoicePayment.findMany({
+			where: { id: { in: ticketed }, method: 'HOLIDAY_VOUCHER', matchId: null }
+		})
+	]);
+	const waitingEntries = new Set(
+		(
+			await tx.journalLine.findMany({
+				where: {
+					entryId: { in: till.flatMap((payment) => (payment.entryId ? [payment.entryId] : [])) },
+					accountCode: accounts.vouchersToRefund,
+					debitCents: { gt: 0 }
+				},
+				select: { entryId: true }
+			})
+		).map((line) => line.entryId)
 	);
-	await tx.bankTransaction.update({ where: { id: transactionId }, data: { posted: true } });
+	const waiting = [
+		...held.map((payment) => ({
+			accountCode: receiptAccount(payment.method),
+			amountCents: payment.amountCents
+		})),
+		...till
+			.filter((payment) => payment.entryId !== null && waitingEntries.has(payment.entryId))
+			.map((payment) => ({
+				accountCode: accounts.vouchersToRefund,
+				amountCents: payment.amountCents
+			}))
+	];
+	const line = await tx.bankTransaction.findUniqueOrThrow({ where: { id: transactionId } });
+	for (const accountCode of [accounts.chequesInHand, accounts.vouchersToRefund]) {
+		const total = waiting
+			.filter((payment) => payment.accountCode === accountCode)
+			.reduce((sum, payment) => sum + payment.amountCents, 0);
+		if (!total) continue;
+		const what =
+			accountCode === accounts.chequesInHand
+				? 'Remise de chèques'
+				: 'Remboursement de chèques-vacances';
+		await post(
+			tx,
+			{
+				journal: 'BQ',
+				date: line.date,
+				label: `${what} : ${line.label}`,
+				pieceRef: `BQ-${String(line.id).padStart(5, '0')}`,
+				pieceDate: line.date,
+				lines: transfer({ accountCode: accounts.bank }, { accountCode }, total)
+			},
+			{ type: 'BANK', id: transactionId }
+		);
+		await tx.bankTransaction.update({ where: { id: transactionId }, data: { posted: true } });
+	}
 }
 
 export const linkAutomatically = (oldestFirst = true) =>
@@ -447,4 +483,88 @@ export const replaceBookedByLink = (transactionId: number, paymentId: number) =>
 		await assertReplaceable(tx, transactionId);
 		await undoIn(tx, transactionId);
 		await link(tx, transactionId, [paymentId], 'MANUAL');
+	});
+
+const vouchersOnBank = {
+	method: 'HOLIDAY_VOUCHER',
+	transactionId: null,
+	inHand: false,
+	NOT: { amountCents: 0 }
+} as const;
+
+/**
+ * Imported holiday vouchers booked on 512 before the waiting account existed, the ANCV not having paid them
+ * yet. Only those of a year still open can move.
+ */
+async function vouchersStillOnBank(client?: Tx) {
+	const tx = client ?? db();
+	const [payments, organization, closed] = await Promise.all([
+		tx.salesPayment.findMany({
+			where: { ...vouchersOnBank, documentId: { not: null } },
+			include: { document: { include: { contact: true } } },
+			orderBy: [{ date: 'asc' }, { id: 'asc' }]
+		}),
+		tx.organization.findUniqueOrThrow({ where: { id: 1 }, select: { lockedUntil: true } }),
+		tx.fiscalYear.findMany({ where: { closed: true }, select: { startDate: true, endDate: true } })
+	]);
+	return payments.filter(
+		(payment) =>
+			!(organization.lockedUntil && payment.date <= organization.lockedUntil) &&
+			!closed.some((year) => year.startDate <= payment.date && payment.date <= year.endDate)
+	);
+}
+
+export const vouchersToHold = async () =>
+	(await vouchersStillOnBank()).map((payment) => ({
+		id: payment.id,
+		date: payment.date,
+		amountCents: payment.amountCents,
+		customer: payment.document?.contact.name ?? '',
+		invoiceRef: payment.invoiceRef
+	}));
+
+/**
+ * Moves the ones ticked from 512 to 5118, at their own date, until the ANCV transfer that refunds them is
+ * linked. Only the person knows which ones a transfer booked by hand has already refunded.
+ */
+export const holdVouchers = (paymentIds: number[]) =>
+	db().$transaction(async (tx) => {
+		const wanted = new Set(paymentIds);
+		if (!wanted.size) throw new BusinessError('Cochez au moins un chèque-vacances.');
+		const payments = (await vouchersStillOnBank(tx)).filter((payment) => wanted.has(payment.id));
+		if (payments.length !== wanted.size) {
+			throw new BusinessError('Un de ces chèques-vacances n’est plus compté en banque.');
+		}
+		for (const payment of payments) {
+			const document = payment.document!;
+			await post(
+				tx,
+				{
+					journal: 'BQ',
+					date: payment.date,
+					label: `Chèques-vacances en attente de l’ANCV : ${document.contact.name} - ${document.externalRef}`,
+					pieceRef: payment.invoiceRef || document.externalRef!,
+					pieceDate: document.issueDate,
+					lines: transfer(
+						{ accountCode: accounts.vouchersToRefund },
+						{ accountCode: accounts.bank },
+						payment.amountCents
+					)
+				},
+				{ type: 'SALE', id: document.id }
+			);
+			await tx.salesPayment.update({ where: { id: payment.id }, data: { inHand: true } });
+		}
+		if (payments.length) {
+			await recordActivity(tx, {
+				action: 'UPDATE',
+				entityType: 'SALE',
+				entityId: payments[0]!.documentId!,
+				detail: `${payments.length} chèques-vacances passés du 512 au 5118 en attente de l’ANCV`
+			});
+		}
+		return {
+			count: payments.length,
+			totalCents: payments.reduce((sum, payment) => sum + payment.amountCents, 0)
+		};
 	});

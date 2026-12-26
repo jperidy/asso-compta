@@ -7,19 +7,23 @@ import { action, id, parse, text } from '#lib/server/forms';
 import { collectionChecks } from '#lib/server/services/collection-checks';
 import {
 	bookedTwiceList,
+	holdVouchers,
 	linkAutomatically,
 	linkChosen,
 	linkCluster,
 	linkNearMiss,
 	proposals,
-	replaceBookedByLink
+	replaceBookedByLink,
+	vouchersToHold
 } from '#lib/server/services/payment-matching';
+import { formatEuros } from '#lib/domain/money';
 
 export const load = async ({ url }) => {
-	const [all, checks, booked] = await Promise.all([
+	const [all, checks, booked, vouchers] = await Promise.all([
 		proposals(),
 		collectionChecks(),
-		bookedTwiceList()
+		bookedTwiceList(),
+		vouchersToHold()
 	]);
 	const years = [
 		...new Set([
@@ -35,6 +39,7 @@ export const load = async ({ url }) => {
 		year,
 		years,
 		booked,
+		vouchers,
 		proposals: { ...all, unmatched: all.unmatched.filter((line) => line.date.startsWith(year)) },
 		unmatchedTotal: all.unmatched.length,
 		checks: {
@@ -53,6 +58,19 @@ const fieldError = (path: string, message: string): never => {
 };
 
 export const actions = {
+	hold: action(async (data) => {
+		const paymentIds = data
+			.getAll('voucher')
+			.map(Number)
+			.filter((value) => value > 0);
+		const { count, totalCents } = await holdVouchers(paymentIds);
+		return {
+			done:
+				count === 1
+					? `1 chèque-vacances (${formatEuros(totalCents)}) passé en attente de remboursement de l’ANCV.`
+					: `${count} chèques-vacances (${formatEuros(totalCents)}) passés en attente de remboursement de l’ANCV.`
+		};
+	}),
 	auto: action(async () => {
 		const count = await linkAutomatically();
 		return { done: `${count} opérations rapprochées de leurs encaissements.` };

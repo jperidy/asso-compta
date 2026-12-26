@@ -292,7 +292,7 @@ describe('cost allocations', () => {
 
 	it('never counts a part of an expense twice, yet lets one expense feed both circuits', async () => {
 		const fuel = await category('Carburant');
-		const assets = await category('Immobilisation : matériel et machines');
+		const assets = await category('Immobilisation : bateaux, moteurs et matériel nautique');
 		const mixed = (
 			await createPurchase({
 				contactId: null,
@@ -345,7 +345,7 @@ describe('cost allocations', () => {
 		);
 		// The value form shows the lines and only takes what is immobilised
 		const shown = (await inventory.linkedInvoice({ purchaseId: mixed, transactionId: null }))!;
-		expect(shown).toMatchObject({ valueCents: 6000, accountCode: '2154', chosenLine: null });
+		expect(shown).toMatchObject({ valueCents: 6000, accountCode: '2188', chosenLine: null });
 		expect(shown.lines.map((line) => line.amountCents)).toEqual([6000, 4000]);
 		expect(
 			(await inventory.linkedInvoice({ purchaseId: mixed, transactionId: null }, 2))!.valueCents

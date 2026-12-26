@@ -66,7 +66,7 @@ beforeAll(async () => {
 	).id;
 	fuel = (await category('Carburant')).id;
 	insurance = (await category('Assurances')).id;
-	boat = (await category('Immobilisation : matériel et machines')).id;
+	boat = (await category('Immobilisation : bateaux, moteurs et matériel nautique')).id;
 	activity = (await db().axisValue.create({ data: { name: 'Stages' } })).id;
 });
 afterAll(() => context.dispose());

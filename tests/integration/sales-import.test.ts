@@ -59,7 +59,8 @@ describe('import of sales from an outside tool', () => {
 		expect(await balance('756')).toBe(-1500);
 		expect(await balance('707')).toBe(-6100);
 		expect(await balance('411')).toBe(6100);
-		expect(await balance('512')).toBe(17500);
+		expect(await balance('512')).toBe(10000);
+		expect(await balance('5118')).toBe(7500);
 		expect(await db().salesPayment.count({ where: { documentId: first.id } })).toBe(2);
 		expect((await integrityReport()).findings).toEqual([]);
 	});
@@ -75,7 +76,8 @@ describe('import of sales from an outside tool', () => {
 		const result = await importSales(sales, payments, choices);
 		expect(result).toMatchObject({ created: 0, skipped: 2, paymentsAdded: 0, paymentsSkipped: 2 });
 		expect(await balance('411')).toBe(6100);
-		expect(await balance('512')).toBe(17500);
+		expect(await balance('512')).toBe(10000);
+		expect(await balance('5118')).toBe(7500);
 	});
 
 	it('adds a later payment and settles the order', async () => {
@@ -105,6 +107,48 @@ describe('import of sales from an outside tool', () => {
 		expect(third.status).toBe('PAID');
 		expect(await balance('411')).toBe(0);
 		expect((await integrityReport()).findings).toEqual([]);
+	});
+
+	it('books on the bank a voucher already matched with its ANCV transfer before its order arrived', async () => {
+		const orphan =
+			'Commande;Facture;Date;Mode;Détail;Montant;Référence\nC6;F7;12/03/2028;Chèque vacances;;40;';
+		await importSales([], parseSalesExchange(salesFile, orphan).payments, choices);
+		const account = await db().bankAccount.create({
+			data: {
+				bankId: 'b',
+				branchId: 'g',
+				number: 'ancv',
+				name: 'Compte',
+				accountCode: '512',
+				balanceCents: 0,
+				balanceDate: '2027-01-01',
+				knownSince: '2027-01-01'
+			}
+		});
+		const transfer = await db().bankTransaction.create({
+			data: {
+				accountId: account.id,
+				fitid: 'ancv1',
+				date: '2027-04-01',
+				amountCents: 3900,
+				label: 'ANCV'
+			}
+		});
+		await db().salesPayment.updateMany({
+			where: { documentId: null },
+			data: { transactionId: transfer.id }
+		});
+		const [waiting, bank] = [await balance('5118'), await balance('512')];
+
+		const withOrder = `${salesFile}\nC6;12/03/2028;Dan Morel;;Stage;1;40;70615000;stage;;;F7`;
+		const { sales, payments } = parseSalesExchange(withOrder, orphan);
+		await importSales(sales, payments, choices);
+		expect(await balance('5118')).toBe(waiting);
+		expect(await balance('512')).toBe(bank + 4000);
+		const payment = await db().salesPayment.findFirstOrThrow({
+			where: { transactionId: transfer.id }
+		});
+		expect(payment.inHand).toBe(false);
 	});
 
 	it('keeps the books balanced for a part payment and for an overpayment', async () => {

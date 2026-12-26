@@ -12,18 +12,19 @@
 
 ## Entries
 
-| Event                  | Journal  | Debit           | Credit                     |
-| ---------------------- | -------- | --------------- | -------------------------- |
-| Supplier invoice       | AC       | expense account | 401 (404 for fixed assets) |
-| Expense claim          | AC       | expense account | 467                        |
-| Payment                | BQ or CA | 401, 404 or 467 | 512 or 53                  |
-| Sales invoice          | VE       | 411             | income account             |
-| Credit note            | VE       | income account  | 411                        |
-| Receipt                | BQ or CA | 512 or 53       | 411                        |
-| Income without invoice | BQ or CA | 512 or 53       | income account             |
-| Cash deposit           | BQ       | 512             | 53                         |
-| Bank line, money out   | BQ       | chosen account  | bank account               |
-| Bank line, money in    | BQ       | bank account    | chosen account             |
+| Event                  | Journal  | Debit                 | Credit                     |
+| ---------------------- | -------- | --------------------- | -------------------------- |
+| Supplier invoice       | AC       | expense account       | 401 (404 for fixed assets) |
+| Expense claim          | AC       | expense account       | 467                        |
+| Payment                | BQ or CA | 401, 404 or 467       | 512 or 53                  |
+| Sales invoice          | VE       | 411                   | income account             |
+| Credit note            | VE       | income account        | 411                        |
+| Receipt                | BQ or CA | 512, 5112, 5118 or 53 | 411                        |
+| Cheques or vouchers in | BQ       | 512                   | 5112 or 5118               |
+| Income without invoice | BQ or CA | 512 or 53             | income account             |
+| Cash deposit           | BQ       | 512                   | 53                         |
+| Bank line, money out   | BQ       | chosen account        | bank account               |
+| Bank line, money in    | BQ       | bank account          | chosen account             |
 
 Entries are numbered continuously per fiscal year and corrected by reversal. If a year is closed,
 the reversal is dated today.
@@ -124,11 +125,11 @@ and is not counted as revenue. VAT entered by mistake stays in revenue. An invoi
 product line does not appear in that export, so it is not taken over: the order it belongs to then
 shows a remainder.
 
-Each payment is booked on its own date: debit 512 (53 for cash), credit 411. A payment from or to the
+Each payment is booked on its own date: debit 512 (53 for cash, 5112 for a cheque, 5118 for a holiday voucher), credit 411. A payment from or to the
 customer's account in the tool is no money and books nothing: the credit already sits on their 411.
-This follows OuiRésa, which books it on its client account. All other methods go to 512 or 53,
-whatever the real delay; OuiRésa itself uses transit accounts (58…) for cards, cheques and holiday
-vouchers, which the application does not follow. A payment with no order yet books nothing until its
+This follows OuiRésa, which books it on its client account. Cards and transfers go to 512, whatever the real delay; OuiRésa itself uses transit accounts (58…) for
+cards, which the application does not follow. Cheques wait on 5112 and holiday vouchers on 5118 until
+their bank line is linked. A payment with no order yet books nothing until its
 order arrives. External sales are not offered to match a bank line as invoices.
 
 What is left to collect is the order total, part of which may not be billed yet, less the payments;
@@ -136,8 +137,9 @@ once something was given back, what the invoices and credit notes leave, less th
 keeps the day its service starts, which year-end cut-off needs (487; unused gift vouchers, 419).
 Sources read: the ANC non-profit collection (règlement 2018-06) and the PCG for account 487.
 
-Matching a payment with a bank line posts nothing: the payment already debited 512, the link only
-records which line holds the money. Linking is automatic only when a single combination fits
+Matching a card or transfer payment with a bank line posts nothing: the payment already debited 512, the
+link only records which line holds the money. For cheques and holiday vouchers the link posts one BQ
+entry per account, 512 against 5112 or 5118 (and the ANCV commission, below). Linking is automatic only when a single combination fits
 (same method and amount are interchangeable, oldest first); otherwise the user chooses.
 
 Year-end cut-off (Exports > Régularisations de clôture) proposes, from the line service dates and the
@@ -257,10 +259,11 @@ Found through secondary sources only, to read in the official text before any de
 
 All the accounts below come from the chart of accounts of the application and have to be confirmed by the accountant (see "To be confirmed by an accountant").
 
-- **Closing a fiscal year** is final. One entry in the OD journal, dated the first day of the next year (source `CARRYFORWARD`), carries every balance sheet account (classes 1 to 5) forward; the result of the year (the net of classes 6 and 7) goes to 120 (surplus) or 129 (deficit). Its allocation to 110 or 119 is decided by the general assembly and entered afterwards.
+- **Closing a fiscal year** is final. One entry in the OD journal, dated the first day of the next year (source `CARRYFORWARD`), carries every balance sheet account (classes 1 to 5) forward; the result of the year (the net of classes 6 and 7) goes to 120 (surplus) or 129 (deficit). Its allocation to 110 or 119 is decided by the general assembly and entered afterwards. The checklist blocks the closing while 120 or 129 still carry the previous year's result (otherwise the carry-forward would mix two results on 120), or while 471 is not cleared (PCG art. 1214-47: its entries are reclassified at year end); it asks for a look at a cash account (each 53 on its own) that went below zero on any day, at 58 (a transfer sent before 31 December may land after it, PCG art. 1215-58), at 5112 and 5118 (cheques and holiday vouchers still waiting on 31 December), at expense accounts with a credit balance and income accounts with a debit balance (603, 609, 619, 629, 709 and 713 excepted), at inventory values without an asset account (not depreciated), and at grant accounts (13) when no grant is recorded. Source for the cash: a till cannot hold less than nothing, so a credit balance shows receipts missing or a deposit booked too early; a cash count supports the inventory of PCG art. 1021-3 (« Toute entité contrôle au moins une fois tous les douze mois les données d'inventaire »). It is a check, not a lock, since a later entry cannot undo a past day. Source for the opening: PCG art. 112-2, the opening balance sheet of a year is the closing balance sheet, before allocation, of the previous one.
 - **Corrections after a closing** never reopen the year: a reversal lands on the first day of the open year and its label recalls the date of the original entry.
-- **Opening balances** (settings): one OD entry; what is missing to balance it goes to 110 (credit) or 119 (debit).
-- **Depreciation** (`/exports/amortissements`): straight line from the inventory schedule, one OD entry at the end of the year, debit 6811, credit 28 followed by the digits of the asset account (2154 gives 28154). Not reversed on the first day of the next year.
+- **Opening balances** (settings): one OD entry; what is missing to balance it goes to 110 (credit) or 119 (debit), and the message after saving says how much, since an imported balance that does not balance usually misses a line. Enter the closing balance in cents (from the accountant's FEC or trial balance), not the rounded euros of the printed balance sheet.
+- **Depreciation** (`/exports/amortissements`): straight line from the inventory schedule, one OD entry at the end of the year, debit 6811, credit 28 followed by the digits of the asset account (2188 gives 28188). Not reversed on the first day of the next year.
+- **Asset categories** follow the accounts the association's accountant uses, read in their FEC: 2188 for boats, engines and other nautical equipment (a free subdivision of 218, which the PCG lists up to 2187 only, opened by the application at installation, or on first use in an older one), 2181 for sails, masts and rigging (the accountant's 21814 « voiles et gréements »), 215 for tools and machines, 2182 for vehicles and trailers (their 21821 « remorques de route »), 2183 for office equipment. Depreciation then lands on 28188, 28181, 2815, 28182 and 28183, as in their accounts. 2154 is not used: the accountant never books on it.
 - **Waiving an expense claim** (abandon de frais): the debt to the person (467) is settled against 75412 "Abandons de frais par les bénévoles", through a payment of method `WAIVER`. The tax receipt is not produced by the application.
 - **Period lock**: no entry can be posted, reversed or reconciled on or before the locked date; a bank statement with new lines inside the lock is refused.
 
@@ -303,7 +306,11 @@ Source : modèle officiel Cerfa n° 11580*05 (2041-RD), « Reçu des dons et ver
 
 ## Chèques-vacances : commission de l'ANCV
 
-Source : plaquettes tarifaires de l'ANCV pour les prestataires (PTL), static.ancv.com/ddmc/Documents/ANCV_Plaquette_tarifaire_2026_PTL.pdf et édition 2024 : le remboursement des chèques-vacances présentés à l'ANCV est assorti d'une commission de 2,5 % de leur valeur libératoire (le taux de 1 % de 2020-2021 était temporaire). L'ANCV verse donc la valeur faciale moins 2,5 %. Les paiements importés sont comptabilisés à leur valeur faciale sur 512 ; au rapprochement du virement, l'application cherche les chèques-vacances dont la valeur faciale diminuée de 2,5 % donne le montant reçu (tolérance de 0,60 €) et comptabilise la retenue au débit du 6278 (« Autres frais et commissions sur prestations de services »), au crédit du 512. Le choix du 6278 est celui de l'application, à faire confirmer par le cabinet. Les chèques-vacances sont interchangeables : les plus anciens sont retenus.
+Source : plaquettes tarifaires de l'ANCV pour les prestataires (PTL), static.ancv.com/ddmc/Documents/ANCV_Plaquette_tarifaire_2026_PTL.pdf et édition 2024 : le remboursement des chèques-vacances présentés à l'ANCV est assorti d'une commission de 2,5 % de leur valeur libératoire (le taux de 1 % de 2020-2021 était temporaire). L'ANCV verse donc la valeur faciale moins 2,5 %. Les paiements importés, comme ceux du comptoir, sont comptabilisés à leur valeur faciale au 5118 « Chèques-vacances à encaisser » ; au rapprochement du virement, l'application cherche les chèques-vacances dont la valeur faciale diminuée de 2,5 % donne le montant reçu (tolérance de 0,60 €), passe la valeur faciale du 5118 au 512 et comptabilise la retenue au débit du 6278 (« Autres frais et commissions sur prestations de services »), au crédit du 512. Le choix du 6278 est celui de l'application, à faire confirmer par le cabinet. Les chèques-vacances sont interchangeables : les plus anciens sont retenus.
+
+## Chèques-vacances : compte d'attente 5118
+
+Source : PCG 2026 (règlement ANC n° 2014-03, recueil au 1er janvier 2026, anc.gouv.fr), liste des comptes : le 511 « Valeurs à l'encaissement » se subdivise en 5111 à 5114 (coupons, chèques à encaisser, effets à l'encaissement, effets à l'escompte) ; l'article 1131-1 veut un plan de comptes « suffisamment détaillé pour permettre l'enregistrement des opérations » et permet d'ouvrir « toute subdivision nécessaire ». Un chèque-vacances reçu n'est pas de l'argent en banque tant que l'ANCV ne l'a pas remboursé : le compter au 512 éloigne le solde comptable du relevé, parfois de plusieurs mois. L'application ouvre donc la subdivision libre 5118 « Chèques-vacances à encaisser » (compte ouvert à l'installation, ou à la première écriture sur une installation plus ancienne), sur le modèle du 5112 des chèques, pour les deux cas où elle rapproche elle-même le virement de l'ANCV : les paiements importés de l'outil de vente et ceux du comptoir. Un chèque-vacances reçu sur une facture ordinaire ou en acompte sur un devis reste compté au 512, car le rapprochement d'une facture déjà réglée ne passe aucune écriture. Un paiement importé déjà rapproché de son virement avant l'arrivée de sa vente va directement au 512. Le paiement est débité au 5118 ; le jour où le virement de l'ANCV est rapproché, une écriture BQ porte la valeur faciale du 5118 au 512, puis la commission (ci-dessus). Annuler le rapprochement contre-passe ces écritures et le chèque-vacances retourne en attente. Les chèques-vacances importés avant ce compte et non rapprochés se passent en attente depuis « Banque › Encaissements », en cochant ceux que l'ANCV n'a pas encore remboursés (un virement comptabilisé à la main peut déjà les avoir couverts) : une écriture BQ 5118 / 512 à la date de chaque paiement, seulement dans un exercice ouvert et hors période verrouillée. Le numéro de compte est le choix de l'application, à faire confirmer par le cabinet.
 
 ## Working time (optional module)
 

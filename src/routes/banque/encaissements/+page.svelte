@@ -301,6 +301,33 @@
 	</Card>
 {/if}
 
+{#if data.vouchers.length}
+	<Card
+		title="Chèques-vacances encore comptés en banque"
+		description="Ils ont été comptés au 512 à leur saisie, avant que l’ANCV les rembourse. Cochez ceux qu’elle n’a pas encore remboursés : ils passent en attente (compte 5118) à la date de leur paiement, et rejoignent la banque quand son virement est rapproché. Laissez ceux qu’un virement déjà comptabilisé a remboursés."
+	>
+		<Form action="?/hold">
+			<DataTable
+				caption="Chèques-vacances non rapprochés d’un virement de l’ANCV"
+				columns={['Paiement', 'Montant', 'Client']}
+				rows={data.vouchers}
+			>
+				{#snippet cells(row)}
+					<td>
+						<label class="flex items-start gap-3">
+							<input type="checkbox" name="voucher" value={row.id} />
+							<span>{formatDate(row.date)}{row.invoiceRef ? ` (${row.invoiceRef})` : ''}</span>
+						</label>
+					</td>
+					<td class="text-right"><Money cents={row.amountCents} /></td>
+					<td>{row.customer || 'Client inconnu'}</td>
+				{/snippet}
+			</DataTable>
+			<div><Button variant="secondary">Passer les chèques-vacances cochés en attente</Button></div>
+		</Form>
+	</Card>
+{/if}
+
 {#if data.booked.length}
 	<Card
 		title="Virements déjà traités, à rapprocher"

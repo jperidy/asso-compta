@@ -359,7 +359,7 @@ export const payDeposit = (id: number, payment: Payment) =>
 				pieceRef: quote.number!,
 				pieceDate: quote.issueDate,
 				lines: transfer(
-					{ accountCode: receiptAccount(payment.paymentMethod) },
+					{ accountCode: heldAccount(payment.paymentMethod, false) },
 					{ ...client(quote.contact), accountCode: accounts.customerAdvance },
 					amountCents
 				)
@@ -508,6 +508,10 @@ export async function cancelInvoice(id: number) {
 	});
 }
 
+/** Only the counter's holiday vouchers wait on 5118: their ANCV refund is matched from Banque › Encaissements */
+const heldAccount = (method: string, counter: boolean) =>
+	method === 'HOLIDAY_VOUCHER' && !counter ? treasuryAccount(method) : receiptAccount(method);
+
 export const payInvoice = (id: number, payment: Payment) =>
 	db().$transaction((tx) => payInvoiceIn(tx, id, payment));
 
@@ -535,7 +539,7 @@ export async function payInvoiceIn(tx: Tx, id: number, payment: Payment, matchId
 				{
 					accountCode: matchId
 						? treasuryAccount(payment.paymentMethod)
-						: receiptAccount(payment.paymentMethod)
+						: heldAccount(payment.paymentMethod, invoice.counter)
 				},
 				client(invoice.contact),
 				amountCents

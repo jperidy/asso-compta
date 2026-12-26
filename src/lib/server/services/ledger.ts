@@ -1,4 +1,4 @@
-import { assertBalanced, reverseLines, type Draft } from '#lib/domain/accounting';
+import { appAccounts, assertBalanced, reverseLines, type Draft } from '#lib/domain/accounting';
 import { addDays, fiscalYearBounds, formatDate, isIsoDate, today } from '#lib/domain/dates';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
@@ -38,6 +38,16 @@ export async function post(
 	ignoreLock = false
 ) {
 	assertBalanced(draft.lines);
+	for (const code of new Set(draft.lines.map((line) => line.accountCode))) {
+		const label = appAccounts[code];
+		if (label) {
+			await tx.account.upsert({
+				where: { code },
+				create: { code, label, custom: true },
+				update: {}
+			});
+		}
+	}
 	const fiscalYear = await fiscalYearFor(tx, draft.date, ignoreLock);
 	const last = await tx.journalEntry.aggregate({
 		where: { fiscalYearId: fiscalYear.id },

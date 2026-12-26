@@ -2275,7 +2275,10 @@ test('shows the lines of a split invoice when creating a value from it', async (
 	await field(/^Nom du nouveau fournisseur/).fill('Voilerie du port');
 	await field(/^Objet de la dépense/).fill('Focs et visserie');
 	await field(/^Montant total/).fill('100');
-	await choose(/^Catégorie\s\(obligatoire\)/, 'Immobilisation : matériel et machines');
+	await choose(
+		/^Catégorie\s\(obligatoire\)/,
+		'Immobilisation : bateaux, moteurs et matériel nautique'
+	);
 	await field('Non, elle reste à payer').check();
 	await button('Enregistrer la dépense').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dépense');

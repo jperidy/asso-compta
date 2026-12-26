@@ -1,3 +1,4 @@
+import { appAccounts } from '#lib/domain/accounting';
 import accounts from './chart/accounts.json';
 import { assetCategories, expenseCategories, incomeCategories } from './chart/categories';
 import { hashPassword } from './auth';
@@ -36,9 +37,12 @@ export async function install(input: {
 			data: { id: 1, name: input.organizationName, disabledModules: 'temps,comptoir' }
 		}),
 		db().account.createMany({
-			data: (accounts as string[][])
-				.filter(([code]) => code!.length >= 2)
-				.map(([code, label]) => ({ code: code!, label: label! }))
+			data: [
+				...(accounts as string[][])
+					.filter(([code]) => code!.length >= 2)
+					.map(([code, label]) => ({ code: code!, label: label! })),
+				...Object.entries(appAccounts).map(([code, label]) => ({ code, label, custom: true }))
+			]
 		}),
 		db().category.createMany({
 			data: [

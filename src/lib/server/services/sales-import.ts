@@ -3,6 +3,7 @@ import {
 	auxiliaryCode,
 	transfer,
 	receiptAccount,
+	treasuryAccount,
 	treasuryJournal,
 	type Line
 } from '#lib/domain/accounting';
@@ -100,6 +101,12 @@ async function receive(
 		where: { id: documentId },
 		include: { contact: true }
 	});
+	// Already matched with its bank line before its sale arrived: nothing is left to wait for
+	const { transactionId } = await tx.salesPayment.findUniqueOrThrow({
+		where: { id: paymentId },
+		select: { transactionId: true }
+	});
+	const held = transactionId === null && ['CHEQUE', 'HOLIDAY_VOUCHER'].includes(payment.method);
 	await post(
 		tx,
 		{
@@ -109,14 +116,14 @@ async function receive(
 			pieceRef: payment.invoiceRef || document.externalRef!,
 			pieceDate: document.issueDate,
 			lines: transfer(
-				{ accountCode: receiptAccount(payment.method) },
+				{ accountCode: held ? receiptAccount(payment.method) : treasuryAccount(payment.method) },
 				partyOf(document),
 				payment.amountCents
 			)
 		},
 		{ type: 'SALE', id: documentId }
 	);
-	if (payment.method === 'CHEQUE') {
+	if (held) {
 		await tx.salesPayment.update({ where: { id: paymentId }, data: { inHand: true } });
 	}
 }

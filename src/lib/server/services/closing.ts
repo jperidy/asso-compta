@@ -1,6 +1,7 @@
 import { carryForward } from '#lib/domain/closing';
 import { addDays, formatDate } from '#lib/domain/dates';
-import { blocking, type ChecklistItem } from '#lib/domain/closing';
+import { blocking, ledgerChecks, type ChecklistItem } from '#lib/domain/closing';
+import { formatEuros } from '#lib/domain/money';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import { recordActivity } from './activity';
@@ -18,7 +19,7 @@ const plural = (count: number, one: string, many: string) =>
 export async function closingChecklist(yearId: number): Promise<ChecklistItem[]> {
 	const year = await db().fiscalYear.findUniqueOrThrow({ where: { id: yearId } });
 	const { lockedUntil } = await db().organization.findUniqueOrThrow({ where: { id: 1 } });
-	const [drafts, bank, cash, depreciation, interest, reviews, cutoff, release, manual] =
+	const [drafts, bank, cash, depreciation, interest, reviews, cutoff, release, manual, lines] =
 		await Promise.all([
 			db().salesDocument.count({ where: { status: 'DRAFT' } }),
 			db().bankTransaction.count({
@@ -38,13 +39,29 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 			proposeRelease(yearId),
 			db().journalEntry.count({
 				where: { fiscalYearId: yearId, sourceType: 'MANUAL', reversesId: null, reversedBy: null }
+			}),
+			db().journalLine.findMany({
+				where: { entry: { fiscalYearId: yearId } },
+				select: {
+					accountCode: true,
+					debitCents: true,
+					creditCents: true,
+					entry: { select: { date: true } }
+				}
 			})
 		]);
+	const ledger = ledgerChecks(lines.map(({ entry, ...line }) => ({ ...line, date: entry.date })));
+	const accountsList = (rows: { accountCode: string; netCents: number }[]) =>
+		rows.map((row) => `${row.accountCode} (${formatEuros(row.netCents)})`).join(', ');
+	const grantBalance = lines
+		.filter((line) => line.accountCode.startsWith('13'))
+		.reduce((sum, line) => sum + line.creditCents - line.debitCents, 0);
 	const interestLeft = interest.posted ? 0 : interest.rows.length;
 	const depreciationLeft = depreciation.posted ? 0 : depreciation.accounts.length;
 	const waitingCash = cash.entries.length + cash.exits.length + cash.unexplainedCounts.length;
 	const cutoffLeft = cutoff.posted ? 0 : cutoff.prepaid.length + cutoff.vouchers.length;
 	const releaseLeft = release.posted || release.totalCents === 0 ? 0 : release.rows.length;
+	const grantsUnlisted = !release.posted && release.rows.length === 0 && grantBalance !== 0;
 	// In the order a year is closed: what is entered, then what the year owes, then the checks, then the lock
 	return [
 		{
@@ -86,6 +103,16 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 			href: `/exports/amortissements?exercice=${yearId}`
 		},
 		{
+			id: 'inventory-account',
+			label: 'Chaque bien amortissable de l’inventaire a son compte d’immobilisation',
+			kind: 'advisory',
+			ok: depreciation.withoutAccount === 0,
+			detail: depreciation.withoutAccount
+				? `${plural(depreciation.withoutAccount, 'valeur sans compte', 'valeurs sans compte')}, donc pas amorties : donnez un compte à leur catégorie ou à chacune, ou retirez celles qui ne sont pas des immobilisations.`
+				: 'Toutes ont un compte.',
+			href: `/exports/amortissements?exercice=${yearId}`
+		},
+		{
 			id: 'interest',
 			label: 'Les intérêts courus des emprunts sont passés',
 			ok: interestLeft === 0,
@@ -96,11 +123,74 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 			id: 'grants',
 			label: 'La quote-part des subventions d’investissement est reprise',
 			kind: 'advisory',
-			ok: releaseLeft === 0,
+			ok: releaseLeft === 0 && !grantsUnlisted,
 			detail: release.posted
 				? 'Reprise passée.'
-				: plural(releaseLeft, 'subvention à reprendre', 'subventions à reprendre'),
+				: grantsUnlisted
+					? `Aucune subvention enregistrée, alors que les comptes 13 portent ${formatEuros(grantBalance)} : saisissez-les pour calculer leur reprise.`
+					: plural(releaseLeft, 'subvention à reprendre', 'subventions à reprendre'),
 			href: `/exports/subventions?exercice=${yearId}`
+		},
+		{
+			id: 'previous-result',
+			label: 'Le résultat de l’exercice précédent est affecté',
+			ok: ledger.unallocatedCents === 0,
+			detail:
+				ledger.unallocatedCents === 0
+					? 'Rien à affecter.'
+					: `Les comptes 120 et 129 portent encore ${formatEuros(-ledger.unallocatedCents)} : passez l’affectation votée par l’assemblée (report à nouveau 110 ou 119, réserves 106).`,
+			href: '/exports/od'
+		},
+		{
+			id: 'cash-credit',
+			label: 'La caisse n’a jamais été négative',
+			kind: 'advisory',
+			ok: ledger.cashLowest === null,
+			detail: ledger.cashLowest
+				? `Au plus bas ${formatEuros(ledger.cashLowest.cents)} le ${formatDate(ledger.cashLowest.date)} (compte ${ledger.cashLowest.accountCode}) : des recettes en espèces manquent, ou un versement en banque est passé avant elles. Un comptage de caisse le confirme.`
+				: 'Toujours positive.',
+			href: '/caisse'
+		},
+		{
+			id: 'uncleared',
+			label: 'Le compte d’attente 471 est soldé',
+			ok: ledger.uncleared.length === 0,
+			detail: ledger.uncleared.length
+				? `À reclasser : ${accountsList(ledger.uncleared)}.`
+				: 'Rien à reclasser.',
+			href: '/exports/od'
+		},
+		{
+			id: 'transit',
+			label: 'Les virements internes (58) sont arrivés',
+			kind: 'advisory',
+			ok: ledger.transit.length === 0,
+			detail: ledger.transit.length
+				? `Encore en route : ${accountsList(ledger.transit)}. Normal seulement pour un virement parti avant le 31 décembre et arrivé après.`
+				: 'Rien en route.',
+			href: '/banque'
+		},
+		{
+			id: 'waiting',
+			label: 'Les chèques et chèques-vacances en attente sont ceux du 31 décembre',
+			kind: 'advisory',
+			ok: ledger.waiting.length === 0,
+			detail: ledger.waiting.length
+				? `Encore en attente : ${accountsList(ledger.waiting)}. Vérifiez qu’ils sont bien en main ou envoyés à l’ANCV.`
+				: 'Rien en attente.',
+			href: ledger.waiting.some((row) => row.accountCode.startsWith('5112'))
+				? '/caisse/cheques'
+				: '/banque/encaissements'
+		},
+		{
+			id: 'wrong-side',
+			label: 'Aucune charge créditrice ni aucun produit débiteur',
+			kind: 'advisory',
+			ok: ledger.wrongSide.length === 0,
+			detail: ledger.wrongSide.length
+				? `À expliquer : ${accountsList(ledger.wrongSide)}.`
+				: 'Aucun.',
+			href: '/exports'
 		},
 		{
 			id: 'manual',

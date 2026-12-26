@@ -6,6 +6,7 @@ export const accounts = {
 	expenseClaims: '467',
 	bank: '512',
 	chequesInHand: '5112',
+	vouchersToRefund: '5118',
 	cash: '53',
 	internalTransfer: '58',
 	suspense: '471',
@@ -53,9 +54,23 @@ export interface Party {
 export const treasuryAccount = (method: string) =>
 	method === 'WAIVER' ? accounts.waivedExpenses : method === 'CASH' ? accounts.cash : accounts.bank;
 
-/** A cheque received here waits in hand until it is paid in; every other means lands where it is */
+/** Accounts this application opens itself, beyond the chart of accounts */
+export const appAccounts: Record<string, string> = {
+	[accounts.vouchersToRefund]: 'Chèques-vacances à encaisser',
+	// The PCG lists 2181 to 2187 only: boats and engines take the free subdivision accountants use
+	'2188': 'Matériel nautique, bateaux, moteurs et autres matériels'
+};
+
+/**
+ * A cheque waits in hand until it is paid in, a holiday voucher until the ANCV refunds it; every other
+ * means lands where it is
+ */
 export const receiptAccount = (method: string) =>
-	method === 'CHEQUE' ? accounts.chequesInHand : treasuryAccount(method);
+	method === 'CHEQUE'
+		? accounts.chequesInHand
+		: method === 'HOLIDAY_VOUCHER'
+			? accounts.vouchersToRefund
+			: treasuryAccount(method);
 
 export const treasuryJournal = (method: string): 'BQ' | 'CA' | 'OD' =>
 	method === 'WAIVER' ? 'OD' : method === 'CASH' ? 'CA' : 'BQ';

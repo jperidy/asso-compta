@@ -15,13 +15,14 @@ const sell = (
 ) => counterSale({ date, items: [{ productId, quantity }], method, contactId: null });
 const credit = (fitid: string, date: string, amountCents: number, label: string) =>
 	db().bankTransaction.create({ data: { accountId, fitid, date, amountCents, label } });
-const bankBalance = async () => {
+const balance = async (accountCode: string) => {
 	const { _sum } = await db().journalLine.aggregate({
-		where: { accountCode: '512' },
+		where: { accountCode },
 		_sum: { debitCents: true, creditCents: true }
 	});
 	return (_sum.debitCents ?? 0) - (_sum.creditCents ?? 0);
 };
+const bankBalance = () => balance('512');
 
 beforeAll(async () => {
 	await freshDatabase();
@@ -47,12 +48,13 @@ beforeAll(async () => {
 });
 
 describe('counter sales and the bank', () => {
-	it('takes holiday vouchers and other means like any receipt on the bank account', async () => {
+	it('keeps holiday vouchers on 5118 until the ANCV refunds them, other means on the bank', async () => {
 		await sell('HOLIDAY_VOUCHER', 4, '2027-05-20');
 		await sell('OTHER', 1, '2027-05-20');
 		const methods = await db().invoicePayment.findMany({ orderBy: { id: 'asc' } });
 		expect(methods.map((payment) => payment.method)).toEqual(['HOLIDAY_VOUCHER', 'OTHER']);
-		expect(await bankBalance()).toBe(1250);
+		expect(await bankBalance()).toBe(250);
+		expect(await balance('5118')).toBe(1000);
 	});
 
 	it('refuses a means the counter does not know', async () => {
@@ -81,7 +83,7 @@ describe('counter sales and the bank', () => {
 		expect(matches).toHaveLength(3);
 		expect(matches.reduce((sum, match) => sum + match.amountCents, 0)).toBe(1500);
 		// Booked when taken: the link adds no entry and nothing is booked twice
-		expect(await bankBalance()).toBe(1250 + 1500);
+		expect(await bankBalance()).toBe(250 + 1500);
 		expect((await proposals()).unlinkedPayments).toBe(1);
 	});
 
@@ -95,6 +97,20 @@ describe('counter sales and the bank', () => {
 		await expect(linkChosen(wrong.id, [-ticket.id])).rejects.toThrow('ne correspond pas');
 		await linkChosen(line.id, [-ticket.id]);
 		expect(await db().bankMatch.count({ where: { transactionId: line.id } })).toBe(1);
+	});
+
+	it('takes a till voucher out of 5118 when the ANCV transfer is linked', async () => {
+		const voucher = await db().invoicePayment.findFirstOrThrow({
+			where: { method: 'HOLIDAY_VOUCHER' }
+		});
+		const line = await credit('ancv-1', '2027-06-20', 975, 'VIR DRFIP ILE DE FRANCE P 1 BDR 2');
+		const before = await bankBalance();
+		expect(await linkAutomatically()).toBe(1);
+		const match = await db().bankMatch.findFirstOrThrow({ where: { transactionId: line.id } });
+		expect(match.salesDocumentId).toBe(voucher.salesDocumentId);
+		expect(await balance('5118')).toBe(0);
+		expect((await bankBalance()) - before).toBe(975);
+		expect(await balance('6278')).toBe(25);
 	});
 
 	it('counts the tickets in the monthly gap with the bank', async () => {
