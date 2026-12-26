@@ -168,7 +168,6 @@ caractères doivent être encodés dans une adresse (`@` devient `%40`, par exem
 | Application root         | `asso-compta` (**en dehors** du dossier du sous-domaine) |
 | Application URL          | le sous-domaine                                          |
 | Application startup file | `app.cjs`                                                |
-| Passenger log file       | un fichier de log, utile en cas d’erreur                 |
 
 Avec « Add Variable », ajouter puis enregistrer :
 
@@ -199,7 +198,21 @@ bash install.sh asso-compta https://compta.exemple.org
 Les deux arguments sont l’« Application root » et l’adresse publique. Le script lit la base dans les
 variables saisies à l’étape 3 et se termine par « Version … installée ».
 
-**5.** Ouvrir l’adresse et créer le compte administrateur.
+**5. Le fichier de log.** Toujours en SSH, choisir où l’application écrit ses erreurs. L’interface
+d’o2switch ne propose pas ce réglage, la ligne de commande oui :
+
+```bash
+mkdir -p ~/logs
+cloudlinux-selector set --json --interpreter nodejs --app-root asso-compta \
+  --passenger-log-file "$HOME/logs/asso-compta.log"
+cloudlinux-selector restart --json --interpreter nodejs --app-root asso-compta
+```
+
+Pour le lire : `tail -n 100 ~/logs/asso-compta.log`. Seules les erreurs survenues après ce réglage y
+figurent. Rien ne limite sa taille : voir
+[Taille du fichier de log](docs/DEX.md#taille-du-fichier-de-log).
+
+**6.** Ouvrir l’adresse et créer le compte administrateur.
 
 Sans version publiée utilisable (copie modifiée du logiciel, autre processeur), voir
 [Installer sans version publiée](docs/DEX.md#installer-sans-version-publiée).
@@ -371,13 +384,13 @@ Pour publier une nouvelle version, voir
 
 | Symptôme                                         | À vérifier                                                                                       |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Erreur 503 ou application non lancée             | Le fichier « Passenger log file » (ou `journalctl -u asso-compta`)                               |
+| Erreur 503 ou application non lancée             | Le [fichier de log](#hébergement-mutualisé-o2switch-cpanel) (ou `journalctl -u asso-compta`)     |
 | L’envoi d’un fichier échoue                      | `BODY_SIZE_LIMIT`, et la limite du proxy                                                         |
 | Les formulaires sont refusés                     | `ORIGIN` doit correspondre à l’adresse affichée par le navigateur                                |
 | Les liens reçus par e-mail sont faux             | `ORIGIN`                                                                                         |
 | Erreur sur une table ou une colonne              | Les migrations n’ont pas été appliquées (`prisma migrate deploy`)                                |
 | `install.sh` : `DATABASE_URL` introuvable        | La variable est-elle enregistrée dans « Setup Node.js App », sous la même « Application root » ? |
-| `install.sh` : « L’application répond … »        | Le sous-domaine répond-il en HTTPS ? Lire le « Passenger log file »                              |
+| `install.sh` : « L’application répond … »        | Le sous-domaine répond-il en HTTPS ? Lire le fichier de log (étape 5)                            |
 | `install.sh` : la sauvegarde de la base a échoué | Nom, utilisateur, mot de passe et droits de la base dans `DATABASE_URL`                          |
 
 ## Documentation

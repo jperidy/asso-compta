@@ -307,15 +307,29 @@ mettre à jour.
 
 Aucune supervision n’est fournie. À regarder :
 
-| Quoi                       | Où                                                                  |
-| -------------------------- | ------------------------------------------------------------------- |
-| Erreurs de l’application   | « Passenger log file » (cPanel) ou `journalctl -u asso-compta`      |
-| Sauvegardes qui échouent   | Réglages > Sauvegardes (date du dernier succès et du dernier échec) |
-| Cohérence des écritures    | Réglages > Contrôles                                                |
-| Mise à jour en échec       | `~/asso-compta-update/`                                             |
-| Espace disque (mode local) | les justificatifs ; les 30 sauvegardes ne contiennent que la base   |
+| Quoi                       | Où                                                                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Erreurs de l’application   | `~/logs/asso-compta.log` (cPanel, à régler à l’[étape 5 de l’installation](../README.md#hébergement-mutualisé-o2switch-cpanel)) ou `journalctl -u asso-compta` |
+| Sauvegardes qui échouent   | Réglages > Sauvegardes (date du dernier succès et du dernier échec)                                                                                            |
+| Cohérence des écritures    | Réglages > Contrôles                                                                                                                                           |
+| Mise à jour en échec       | `~/asso-compta-update/asso-compta/update.log` (le second dossier porte le nom de l’« Application root »)                                                       |
+| Espace disque (mode local) | les justificatifs ; les 30 sauvegardes ne contiennent que la base                                                                                              |
 
 Les symptômes courants sont dans le [README](../README.md#en-cas-de-problème).
+
+### Taille du fichier de log
+
+Sur cPanel, rien ne fait tourner `~/logs/asso-compta.log` : ni l’application, ni un `logrotate`, absent
+chez o2switch. Il grossit lentement, car l’application n’y écrit que ses démarrages et ses erreurs,
+mais une erreur répétée peut le remplir. Pour le limiter, ajouter dans cPanel > « Tâches Cron » cette
+commande, une fois par jour :
+
+```bash
+f=$HOME/logs/asso-compta.log; [ -n "$(find "$f" -size +10M)" ] && cp -p "$f" "$f.1" && : > "$f"
+```
+
+Au-delà de 10 Mo, le contenu passe dans `asso-compta.log.1`, qui remplace le précédent, et le fichier
+repart de zéro sans redémarrer l’application. Les lignes écrites pendant la copie peuvent être perdues.
 
 Après une mise à jour du code en développement avec Docker, une nouvelle migration demande
 `docker compose restart app`.
