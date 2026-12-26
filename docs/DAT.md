@@ -97,8 +97,10 @@ niveaux au plus, cycles refusés) ; ses équipements (`Equipment.assemblyId`) et
 classement (famille, parc), comme une fiche suit celui de son ensemble. Un équipement reste un équipement
 visible de son côté, avec ses valeurs, son journal et ses étiquettes. La migration `assemblies` a remplacé l’ancien
 `Equipment.parentId` : chaque objet qui avait des éléments est devenu un ensemble portant le nom de ses fiches
-accolés (« Coque + Voile… », tronqué à 80 caractères), l’objet et ses éléments y étant tous rangés ; la
-sauvegarde restaure les ensembles du plus haut au plus bas.
+accolés (« Coque + Voile… », tronqué à 80 caractères), l’objet et ses éléments y étant tous rangés. La
+restauration d’une sauvegarde insère les lignes des tables qui se désignent elles-mêmes (ensembles, payeur d’une
+personne, écriture contre-passée, document dérivé) sans ce lien, puis le rétablit : une ligne peut ainsi désigner
+une ligne de numéro plus grand.
 
 Une **affectation de coût** (`CostAllocation`) met une part de dépense sur du matériel, pour le suivi seulement
 (aucune écriture). Elle s'appuie sur la dépense et la catégorie de ses lignes (`purchaseId` + `categoryId`,

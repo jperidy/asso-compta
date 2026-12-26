@@ -184,22 +184,17 @@ export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 				const rows = (dump.tables[model] ?? []).map(decode);
 				if (account && model === 'employee')
 					for (const row of rows) row.userId = account(row.userId);
-				if (self) rows.sort((a, b) => Number(a.id) - Number(b.id));
-				// An ensemble may have been put in one created after it: those above come first
-				if (model === 'assembly') {
-					const byId = new Map(rows.map((row) => [row.id, row]));
-					const depth = (row: Row) => {
-						let levels = 0;
-						for (let at = byId.get(row.parentId); at && levels < 20; at = byId.get(at.parentId))
-							levels++;
-						return levels;
-					};
-					rows.sort((a, b) => depth(a) - depth(b) || Number(a.id) - Number(b.id));
+				// A row may point to one with a higher number (a payer added after the child, an ensemble
+				// put in one created later): every row goes in without that link, then the links are set
+				const links = self
+					? rows.flatMap((row) => (row[self] == null ? [] : [{ id: row.id, to: row[self] }]))
+					: [];
+				const data = self ? rows.map((row) => ({ ...row, [self]: null })) : rows;
+				for (let start = 0; start < data.length; start += 500) {
+					await table(tx, model).createMany({ data: data.slice(start, start + 500) });
 				}
-				for (let start = 0; start < rows.length; start += 500) {
-					const data = rows.slice(start, start + 500);
-					if (self) for (const row of data) await table(tx, model).createMany({ data: [row] });
-					else await table(tx, model).createMany({ data });
+				for (const link of links) {
+					await table(tx, model).updateMany({ where: { id: link.id }, data: { [self!]: link.to } });
 				}
 			}
 		},

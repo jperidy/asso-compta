@@ -310,6 +310,23 @@ describe('backups', () => {
 		await expect(readBackup('../../etc/passwd')).rejects.toThrow(/introuvable/);
 	});
 
+	it('restores a link to a row numbered after it: a payer added after the child', async () => {
+		const child = await db().person.create({
+			data: { firstName: 'Léa', lastName: 'Exemple', matchKey: 'restore-child', source: 'MANUAL' }
+		});
+		const payer = await db().person.create({
+			data: { firstName: 'Marc', lastName: 'Exemple', matchKey: 'restore-payer', source: 'MANUAL' }
+		});
+		await db().person.update({ where: { id: child.id }, data: { payerId: payer.id } });
+		const content = await readBackup(await createBackup());
+		await restoreBackup(content);
+		expect((await db().person.findUniqueOrThrow({ where: { id: child.id } })).payerId).toBe(
+			payer.id
+		);
+		await db().person.update({ where: { id: child.id }, data: { payerId: null } });
+		await db().person.deleteMany({ where: { id: { in: [child.id, payer.id] } } });
+	});
+
 	it('keeps the current accounts when asked to', async () => {
 		const content = await readBackup(await createBackup());
 		const later = await db().user.create({
