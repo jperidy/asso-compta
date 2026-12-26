@@ -575,7 +575,7 @@ export const manual: ManualChapter[] = [
 				title: 'Envoyer un courriel à plusieurs personnes',
 				text: 'Application « Communication », onglet « Envois ». Chaque message se prépare en trois étapes : le public, le message, l’envoi. Toute personne qui a l’accès complet à l’application peut envoyer (les profils en lecture seule consultent les envois sans pouvoir écrire).',
 				steps: [
-					'« Nouveau message », puis « Choisir le public » : cochez une ou plusieurs audiences (par exemple « Adhérents à jour » ou « Licenciés de l’année »). Une adresse partagée par une famille ne reçoit qu’un message.',
+					'« Nouveau message », puis « Choisir le public » : cochez une ou plusieurs audiences (à créer d’abord dans l’onglet « Audiences »). Une adresse partagée par une famille ne reçoit qu’un message.',
 					'« Vérifier les adresses » : parcourez la liste. Retirez à la main celles qu’il ne faut pas, ajoutez une personne ou une adresse, mettez de côté une adresse douteuse avec son motif. Cela ne change pas l’audience. Terminez par « J’ai vérifié les adresses ».',
 					'« Modifier le message » : l’expéditeur (l’adresse affichée, à choisir parmi celles des réglages), l’objet, le texte d’aperçu et le message. Le message s’écrit directement avec sa mise en forme (mode « Visuel » : sélectionnez du texte puis Titre, Gras, Italique, Liste, Lien, Bouton, Encadré ou Citation ; un clic sur un bouton change son texte et son adresse) ou en Markdown (mode « Markdown », pour qui préfère). Les deux modes écrivent le même texte, le HTML n’est pas accepté, et l’aperçu se met à jour pendant la saisie. Les boutons « Mode clair » / « Mode sombre » au-dessus de l’aperçu montrent le message dans une messagerie en mode sombre (les couleurs du fond, du texte, des liens et des boutons y sont adaptées). Sans JavaScript, seul le mode Markdown est proposé.',
 					'« Envoyer un test » : à votre adresse ou à une autre de votre choix, avant tout envoi. Le test ne désinscrit personne et ne compte pas dans les envois.',
@@ -592,7 +592,9 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Audiences, groupes et adresses',
 				points: [
-					'Une audience est une règle (années, catégories, cotisation ou licence à jour, achat d’un produit, groupes, utilisateurs) recalculée à chaque envoi. Les audiences prédéfinies suivent l’année en cours et ne se modifient pas ; dupliquez-les sous un autre nom pour les adapter.',
+					'Une audience est une règle que vous composez : « Nouvelle audience », puis « Ajouter un critère » (cotisation, licence, achat, personne, groupe, utilisateur). Il faut remplir tous les critères ; dans un critère, une seule des valeurs cochées suffit. Les types proposés sont ceux de vos données. Le nombre d’adresses s’affiche pendant la saisie, et la règle est recalculée pour chaque message.',
+					'L’année peut être fixe ou suivre le calendrier. Pour relancer en début d’année : « A une cotisation », année précédente, et « N’a pas de cotisation », année en cours. Importez d’abord les derniers titres, sinon vous relanceriez des personnes déjà réinscrites.',
+					'Pour les clients qui ne font que louer : « A acheté » avec « location » dans « Nom du produit contenant », et « N’a pas de cotisation », pour la même année.',
 					'Un groupe est une liste de personnes choisies à la main (le bureau, les bénévoles) ; il sert de critère dans une audience.',
 					'« Adresses » liste les adresses qui ne reçoivent rien : mises de côté, douteuses, en erreur, désinscrites. « Déclarer bonne » remet une adresse en service ; « Enregistrer une désinscription » note une demande reçue par téléphone.',
 					'Une adresse est vérifiée gratuitement : forme, faute de frappe probable, adresse de club, domaine sans messagerie. Les doutes sont affichés, jamais cachés.'

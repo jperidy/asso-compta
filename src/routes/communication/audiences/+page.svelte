@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { access } from '#lib/components/access.svelte';
-	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Confirm from '#lib/components/ui/Confirm.svelte';
@@ -15,26 +14,22 @@
 </PageHeader>
 
 <Card
-	description="Une audience est une règle qui désigne des personnes ; elle se recalcule à chaque envoi. Les audiences prédéfinies suivent l’année en cours."
+	description="Une audience est une règle qui désigne des personnes ; elle se recalcule à chaque envoi. Créez les vôtres à partir de critères : cotisation, licence, achats, groupes…"
 >
 	<DataTable
 		caption="Audiences"
 		columns={['Nom', 'Règle', 'Adresses', '']}
 		rows={data.audiences}
-		empty="Aucune audience."
+		empty="Aucune audience : créez la première avec « Nouvelle audience »."
 	>
 		{#snippet cells(a)}
 			<td>
-				{#if a.predefined}{a.name} <Badge text="Prédéfinie" />{:else}<a
-						href="/communication/audiences/{a.id}/modifier"
-					>
-						{a.name}
-					</a>{/if}
+				<a href="/communication/audiences/{a.id}/modifier">{a.name}</a>
 			</td>
 			<td>{a.summary}</td>
 			<td>{a.count}</td>
 			<td>
-				{#if access.write && !a.predefined}
+				{#if access.write}
 					<Confirm
 						label="Supprimer"
 						context={a.name}

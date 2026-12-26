@@ -2662,7 +2662,7 @@ test('invites only once e-mail is configured', async () => {
 test('imports members, writes a message, tests it and sends it', async () => {
 	test.setTimeout(300_000);
 	await page.goto('/adherents/importer');
-	// The year of the fixtures follows the clock: the audiences are those of the current year
+	// The year of the fixtures follows the clock
 	const year = String(new Date().getFullYear());
 	const csv = (name: string, content: string) => ({
 		name,
@@ -2747,11 +2747,38 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await accessible();
 	await button('Enregistrer').click();
 
+	// The address is that of the draft only once the message is saved
+	await expect(page.getByRole('link', { name: 'Choisir le public' })).toBeVisible();
+	const draft = page.url();
+	await page.goto('/communication/audiences');
+	await expect(page.getByText('Aucune audience')).toBeVisible();
+	await page.getByRole('link', { name: 'Nouvelle audience' }).click();
+	await field(/^Nom de l’audience/).fill('Adhérents annuels');
+	await expect(page.getByText('tout le monde, faute de critère')).toBeVisible();
+	await button('Personne').click();
+	await expect(page.getByText('cochez au moins une valeur')).toBeVisible();
+	await button('Retirer le critère 1').click();
+	await button('Cotisation').click();
+	const first = page.getByRole('group', { name: 'Critère 1 : Cotisation' });
+	await expect(first.getByLabel('Condition')).toBeFocused();
+	await first.getByLabel('Carte membre annuelle').check();
+	await first.getByLabel(`Année en cours (${year})`).check();
+	await button('Achat').click();
+	const second = page.getByRole('group', { name: 'Critère 2 : Achat' });
+	await second.getByLabel('Condition').selectOption('N’a pas acheté');
+	await second.getByLabel('Stage').check();
+	await expect(page.getByText('1 adresse', { exact: true })).toBeVisible();
+	await accessible();
+	await button('Enregistrer').click();
+	await page.getByRole('link', { name: 'Adhérents annuels' }).click();
+	await expect(first.getByLabel('Carte membre annuelle')).toBeChecked();
+	await expect(second.getByLabel('Condition')).toHaveValue('no');
+	await accessible();
+
+	await page.goto(draft);
 	await page.getByRole('link', { name: 'Choisir le public' }).click();
 	await accessible();
-	await page
-		.getByRole('checkbox', { name: new RegExp(`^Adhérents navigants à l’année ${year}`) })
-		.check();
+	await page.getByRole('checkbox', { name: /^Adhérents annuels/ }).check();
 	await button('Valider le public').click();
 	await expect(page.getByRole('heading', { name: 'Vérifier les adresses' })).toBeVisible();
 	await accessible();

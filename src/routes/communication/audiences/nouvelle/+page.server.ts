@@ -1,22 +1,14 @@
 import { readCriteria } from '#lib/server/audience-form';
 import { redirectWith } from '#lib/server/flash';
 import { action, parse, required } from '#lib/server/forms';
-import { emptyCriteria } from '#lib/domain/mail-audience';
-import { listGroups, saveAudience } from '#lib/server/services/mail-audience';
-import { availableYears } from '#lib/server/services/members';
+import { audienceChoices, saveAudience } from '#lib/server/services/mail-audience';
 
-export const load = async () => {
-	return {
-		empty: emptyCriteria,
-		years: await availableYears(),
-		groups: (await listGroups()).map((g) => ({ id: g.id, name: g.name }))
-	};
-};
+export const load = async () => ({ choices: await audienceChoices() });
 
 export const actions = {
 	default: action(async (data, { cookies }) => {
 		const { name } = parse({ name: required }, data);
-		await saveAudience(name, readCriteria(data), undefined);
+		await saveAudience(name, readCriteria(data));
 		redirectWith(cookies, '/communication/audiences', 'Audience enregistrée.');
 	})
 };

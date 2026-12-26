@@ -1,23 +1,14 @@
 import { readCriteria } from '#lib/server/audience-form';
 import { redirectWith } from '#lib/server/flash';
 import { action, parse, required } from '#lib/server/forms';
-import { emptyCriteria } from '#lib/domain/mail-audience';
-import { getAudience, listGroups, saveAudience } from '#lib/server/services/mail-audience';
-import { availableYears } from '#lib/server/services/members';
+import { audienceChoices, getAudience, saveAudience } from '#lib/server/services/mail-audience';
 
 export const load = async ({ params }) => {
-	const audience = await getAudience(Number(params.id));
-	return {
-		audience: {
-			id: audience.id,
-			name: audience.name,
-			criteria: audience.criteria,
-			predefined: audience.predefined
-		},
-		empty: emptyCriteria,
-		years: await availableYears(),
-		groups: (await listGroups()).map((g) => ({ id: g.id, name: g.name }))
-	};
+	const [audience, choices] = await Promise.all([
+		getAudience(Number(params.id)),
+		audienceChoices()
+	]);
+	return { audience: { name: audience.name, criteria: audience.criteria }, choices };
 };
 
 export const actions = {

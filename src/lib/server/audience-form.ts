@@ -1,35 +1,27 @@
-import { categoryList, type MemberCategory, type StandingState } from '#lib/domain/members';
-import { type AudienceCriteria, emptyCriteria } from '#lib/domain/mail-audience';
+import { criterionProblem, readCriterion, type Criterion } from '#lib/domain/mail-audience';
+import { BusinessError } from './errors';
 
-const states: StandingState[] = ['CURRENT', 'UPCOMING', 'EXPIRED', 'NONE'];
-
-const taken = (data: FormData, name: string) => {
-	const year = Number(data.get(`${name}Year`));
-	const answer = data.get(name);
-	return Number.isInteger(year) && year > 1999 && (answer === 'yes' || answer === 'no')
-		? { year, taken: answer === 'yes' }
-		: null;
-};
-
-export function readCriteria(data: FormData): AudienceCriteria {
-	const many = (name: string) => data.getAll(name).map(String);
-	const users = data.get('users');
-	return {
-		...emptyCriteria,
-		years: many('years').map(Number).filter(Number.isInteger),
-		categories: many('categories').filter((c): c is MemberCategory =>
-			categoryList.includes(c as MemberCategory)
-		),
-		membership: many('membership').filter((s): s is StandingState =>
-			states.includes(s as StandingState)
-		),
-		licence: many('licence').filter((s): s is StandingState => states.includes(s as StandingState)),
-		membershipTaken: taken(data, 'membershipTaken'),
-		licenceTaken: taken(data, 'licenceTaken'),
-		groups: many('groups').map(Number).filter(Number.isInteger),
-		users: users === 'all' || users === 'admin' ? users : '',
-		bought: String(data.get('bought') ?? '')
-			.trim()
-			.slice(0, 100)
-	};
+/** The criteria of the form: `row` lists the lines shown, each with its fields named `<field>_<row>` */
+export function readCriteria(data: FormData): Criterion[] {
+	return data.getAll('row').map((row) => {
+		const one = (name: string) => data.get(`${name}_${row}`) ?? undefined;
+		const many = (name: string) => data.getAll(`${name}_${row}`);
+		const has = one('has');
+		const criterion = readCriterion({
+			kind: one('kind'),
+			has: has === 'yes' ? true : has === 'no' ? false : undefined,
+			types: many('types'),
+			years: many('years'),
+			states: many('states'),
+			product: one('product'),
+			traits: many('traits'),
+			groups: many('groups'),
+			users: one('users')
+		});
+		if (!criterion)
+			throw new BusinessError('Un critère n’est pas valide : retirez-le et refaites-le.');
+		const problem = criterionProblem(criterion);
+		if (problem) throw new BusinessError(problem);
+		return criterion;
+	});
 }

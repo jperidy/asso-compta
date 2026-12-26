@@ -14,8 +14,7 @@ export const load = async ({ params }) => {
 			id: a.id,
 			name: a.name,
 			summary: a.summary,
-			count: a.count,
-			predefined: a.predefined
+			count: a.count
 		}))
 	};
 };

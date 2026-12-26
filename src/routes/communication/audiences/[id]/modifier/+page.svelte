@@ -11,8 +11,7 @@
 	<AudienceForm
 		name={data.audience.name}
 		criteria={data.audience.criteria}
-		years={data.years}
-		groups={data.groups}
+		choices={data.choices}
 		cancel="/communication/audiences"
 	/>
 </Card>

@@ -9,7 +9,15 @@ import {
 	unsubscribeByKey,
 	unsubscribeByStaff
 } from '#lib/server/services/mail-address';
-import { listAudiences, saveAudience } from '#lib/server/services/mail-audience';
+import type { Criterion } from '#lib/domain/mail-audience';
+import {
+	audienceChoices,
+	countCriteria,
+	deleteAudience,
+	getAudience,
+	listAudiences,
+	saveAudience
+} from '#lib/server/services/mail-audience';
 import {
 	addRecipient,
 	cancelSending,
@@ -77,47 +85,75 @@ const audienceByName = async (name: string) =>
 	(await db().mailAudience.findFirstOrThrow({ where: { name } })).id;
 let campaignId: number;
 
+const membership = (type: string, year = '2026', has = true): Criterion => ({
+	kind: 'membership',
+	has,
+	types: type ? [type] : [],
+	years: [year],
+	states: []
+});
+const purchase = (type: string, year = '2026'): Criterion => ({
+	kind: 'purchase',
+	has: true,
+	types: [type],
+	product: '',
+	years: [year]
+});
+
 describe('audiences', () => {
-	it('offers one audience per year, with the number of addresses', async () => {
-		const list = await listAudiences();
-		const names = list.map((a) => a.name);
-		expect(names).toContain('Non adhérents 2025');
-		expect(names).toContain('Adhérents navigants à l’année 2026');
-		const annual = list.find((a) => a.name === 'Adhérents navigants à l’année 2026')!;
-		// Alice and Bob share one address
-		expect(annual.count).toBe(1);
-		expect(list.find((a) => a.name === 'Adhérents navigants saisonniers 2026')!.count).toBe(2);
+	it('starts without any audience and offers the types found in the data', async () => {
+		expect(await listAudiences()).toEqual([]);
+		const choices = await audienceChoices();
+		expect(choices.membershipTypes).toEqual(['Carte membre annuelle', 'Carte membre estival']);
+		expect(choices.licenceTypes).toEqual(['Licence FFV - 18 ans']);
+		expect(choices.productTypes).toEqual(['location', 'sortie', 'stage']);
+		expect(choices.years).toEqual([2026, 2025]);
 	});
-	it('saves an audience of its own and refuses to edit a predefined one', async () => {
-		await saveAudience('Licence expirée', {
-			years: [],
-			categories: ['ANNUAL'],
-			membership: [],
-			licence: ['EXPIRED'],
-			membershipTaken: null,
-			licenceTaken: null,
-			groups: [],
-			users: '',
-			bought: ''
-		});
-		const predefined = await audienceByName('Non adhérents 2026');
-		await expect(
-			saveAudience(
-				'Autre',
-				{
-					years: [],
-					categories: [],
-					membership: [],
-					licence: [],
-					membershipTaken: null,
-					licenceTaken: null,
-					groups: [],
-					users: '',
-					bought: ''
-				},
-				predefined
-			)
-		).rejects.toThrow(/prédéfinie/);
+	it('counts addresses, before and after saving', async () => {
+		// Alice and Bob share one address
+		const annual = [membership('Carte membre annuelle')];
+		expect((await countCriteria(annual)).addresses).toBe(1);
+		await saveAudience('À l’année', annual);
+		await saveAudience('Saisonniers', [membership('Carte membre estival')]);
+		const list = await listAudiences();
+		expect(list.map((a) => [a.name, a.count])).toEqual([
+			['Saisonniers', 2],
+			['À l’année', 1]
+		]);
+		expect(list[1]!.summary).toBe('a une cotisation « Carte membre annuelle » — 2026');
+	});
+	it('finds those who only rent', async () => {
+		const id = (
+			await saveAudience('Location seule', [purchase('location'), membership('', '2026', false)])
+		).id;
+		expect((await listAudiences()).find((a) => a.id === id)!.count).toBe(1);
+		await deleteAudience(id);
+	});
+	it('takes the accounts for users, and crosses them with the register otherwise', async () => {
+		const user: Criterion = { kind: 'user', has: true, users: 'admin' };
+		expect((await countCriteria([user])).addresses).toBe(1);
+		expect((await countCriteria([user, membership('')])).addresses).toBe(0);
+	});
+	it('edits an audience and refuses a name already taken', async () => {
+		const { id } = await saveAudience('Brouillon', []);
+		await saveAudience('Brouillon', [purchase('stage')], id);
+		expect((await getAudience(id)).criteria).toEqual([purchase('stage')]);
+		await expect(saveAudience('Saisonniers', [], id)).rejects.toThrow(/déjà ce nom/);
+		await expect(saveAudience(' ', [])).rejects.toThrow(/nom/);
+		const long = Array.from({ length: 60 }, () => purchase('stage'));
+		await expect(saveAudience('Longue', long)).rejects.toThrow(/trop longue/);
+		await deleteAudience(id);
+	});
+	it('reads an audience of the former format, and writes to nobody when it cannot', async () => {
+		const save = (name: string, criteria: object) =>
+			db().mailAudience.create({ data: { name, criteria: JSON.stringify(criteria) } });
+		const known = await save('Ancienne', { years: [2026], categories: ['SEASONAL'] });
+		const lost = await save('Perdue', { years: [2026] });
+		const list = await listAudiences();
+		expect(list.find((a) => a.id === known.id)!.count).toBe(2);
+		expect(list.find((a) => a.id === lost.id)).toMatchObject({ count: 0, criteria: null });
+		await deleteAudience(known.id);
+		await deleteAudience(lost.id);
 	});
 });
 
@@ -125,8 +161,8 @@ describe('the public of a message', () => {
 	it('groups people by address and sets the doubtful ones aside', async () => {
 		campaignId = (await createCampaign(userId)).id;
 		await setAudiences(campaignId, [
-			await audienceByName('Adhérents navigants à l’année 2026'),
-			await audienceByName('Adhérents navigants saisonniers 2026')
+			await audienceByName('À l’année'),
+			await audienceByName('Saisonniers')
 		]);
 		const rows = await listRecipients(campaignId);
 		expect(rows.map((r) => r.address.email).sort()).toEqual([

@@ -13,8 +13,7 @@ export const load = async () => ({
 		id: a.id,
 		name: a.name,
 		summary: a.summary,
-		count: a.count,
-		predefined: a.predefined
+		count: a.count
 	})),
 	groups: (await listGroups()).map((g) => ({
 		id: g.id,

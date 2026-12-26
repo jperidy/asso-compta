@@ -1551,7 +1551,6 @@ model MailAudience {
   name       String   @unique
   /// The criteria, as JSON checked by the domain
   criteria   String
-  predefined Boolean  @default(false)
   createdAt  DateTime @default(now())
 }
 

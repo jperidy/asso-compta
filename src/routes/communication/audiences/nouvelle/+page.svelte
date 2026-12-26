@@ -8,11 +8,5 @@
 
 <PageHeader back={['/communication/audiences', 'Audiences']} title="Nouvelle audience" />
 <Card>
-	<AudienceForm
-		name=""
-		criteria={data.empty}
-		years={data.years}
-		groups={data.groups}
-		cancel="/communication/audiences"
-	/>
+	<AudienceForm name="" criteria={[]} choices={data.choices} cancel="/communication/audiences" />
 </Card>

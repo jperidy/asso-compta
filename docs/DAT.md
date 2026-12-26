@@ -149,6 +149,7 @@ Module `adherents` (Adhésions) et module `communication`. Les règles sont pure
 [mail-editor.ts](../src/lib/components/mail-editor.ts) (éditeur visuel : lit et écrit les mêmes blocs ; `MailSender` : adresses d’expédition choisies par message),
 [mail-audience.ts](../src/lib/domain/mail-audience.ts) (critères JSON).
 
+- `MailAudience.criteria` : liste de critères `{ kind, has, … }` qui doivent tous être vrais ; dans un critère, les valeurs sont des alternatives. Les types viennent des titres et des achats importés, sans leur année ; les années peuvent être relatives (`current`, `previous`…). Aucune audience n’est créée par l’application. Un critère illisible rend l’audience vide, jamais plus large. L’ancien format (jusqu’à 0.1.41) est traduit à la lecture quand c’est possible.
 - `Person` : identité = mots du nom triés + date de naissance (`matchKey`), jamais l’e-mail. `Subscription` (un titre par année, nature et catégorie), `PersonOrder` (achats, pour les clients non adhérents), `TitleRule`, `Household` (foyer, `payerId`). Les champs corrigés à la main (`editedFields`) ne sont jamais écrasés par un import ; le réimport est idempotent (`dedupeKey`).
 - `MailAddress` : la désinscription appartient à l’adresse (clé aléatoire de 32 caractères hexadécimaux dans le lien). Une personne qui prend l’adresse d’une autre désinscrite en hérite (`inheritUnsubscription`).
 - `MailCampaign` → `MailRecipient` (une ligne par adresse, origine audience ou ajout, retrait à la main conservé au recalcul). `contentHash` détecte qu’un test est périmé.
