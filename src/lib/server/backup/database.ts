@@ -155,13 +155,46 @@ export const dumpDatabase = () =>
 		{ timeout: 120000 }
 	);
 
-// Nothing else refers to them: they can stay while everything else is replaced
+// They can stay while everything else is replaced; what refers to them is in `accountLinks`
 const accounts: readonly string[] = ['user', 'userToken', 'session', 'loginAttempt'];
 
+/** Rows naming an account by its number, and what becomes of one whose person has no account here */
+const accountLinks: Partial<
+	Record<(typeof models)[number], { column: string; missing: 'empty' | 'drop' | 'keepAuthor' }>
+> = {
+	employee: { column: 'userId', missing: 'empty' },
+	activityLog: { column: 'userId', missing: 'empty' },
+	mailSenderUser: { column: 'userId', missing: 'drop' },
+	mailTestAddress: { column: 'userId', missing: 'drop' },
+	mailTestSend: { column: 'userId', missing: 'keepAuthor' },
+	mailCampaign: { column: 'authorId', missing: 'keepAuthor' }
+};
+
+/**
+ * Kept accounts have their own numbers: a person is found again by e-mail. The author of a message who
+ * has no account here gets a closed one, without password nor rights, rather than someone else's name.
+ */
 async function accountsByEmail(tx: Tx, dump: Dump) {
 	const current = new Map((await tx.user.findMany()).map((user) => [user.email, user.id]));
-	const former = new Map((dump.tables.user ?? []).map((user) => [user.id, String(user.email)]));
-	return (id: unknown) => current.get(former.get(id) ?? '') ?? null;
+	const former = new Map((dump.tables.user ?? []).map((user) => [user.id, user]));
+	const closed = new Set<number>();
+	for (const [model, link] of Object.entries(accountLinks)) {
+		if (link.missing !== 'keepAuthor') continue;
+		for (const row of dump.tables[model] ?? []) {
+			const user = former.get(row[link.column]);
+			if (!user || current.has(String(user.email))) continue;
+			const { id } = await tx.user.create({
+				data: { email: String(user.email), name: String(user.name), active: false, access: '' }
+			});
+			current.set(String(user.email), id);
+			closed.add(id);
+		}
+	}
+	return (formerId: unknown, missing: string) => {
+		const id = current.get(String(former.get(formerId)?.email ?? '')) ?? null;
+		// A closed account only carries a name: no right comes with it
+		return id !== null && closed.has(id) && missing !== 'keepAuthor' ? null : id;
+	};
 }
 
 /** Replaces the whole content, or nothing at all */
@@ -178,17 +211,17 @@ export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 				if (self) await table(tx, model).updateMany({ data: { [self]: null } });
 				await table(tx, model).deleteMany();
 			}
-			// Kept accounts have their own numbers: an employee finds theirs again by e-mail
 			const account = keepAccounts ? await accountsByEmail(tx, dump) : null;
 			for (const model of replaced) {
 				const self = selfReferencing[model];
 				let rows = (dump.tables[model] ?? []).map(decode);
-				if (account && model === 'employee')
-					for (const row of rows) row.userId = account(row.userId);
-				// The right to use an address goes to the same person, or to nobody
-				if (account && model === 'mailSenderUser') {
-					for (const row of rows) row.userId = account(row.userId);
-					rows = rows.filter((row) => row.userId !== null);
+				const link = accountLinks[model];
+				if (account && link) {
+					rows = rows.map((row) => ({
+						...row,
+						[link.column]: account(row[link.column], link.missing)
+					}));
+					if (link.missing !== 'empty') rows = rows.filter((row) => row[link.column] !== null);
 				}
 				// A row may point to one with a higher number (a payer added after the child, an ensemble
 				// put in one created later): every row goes in without that link, then the links are set

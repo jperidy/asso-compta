@@ -299,7 +299,9 @@ la sauvegarde sur le premier, la restaurer sur le second.
 
 Restaurer remplace tout le contenu et ferme les sessions ; une sauvegarde de l’état précédent est
 faite juste avant. Les comptes utilisateurs du serveur sont conservés, sauf si « Garder les comptes
-actuels » est décoché. La sauvegarde doit venir d’une version ayant la même structure de base, sinon
+actuels » est décoché. Chaque donnée liée à un compte est alors rattachée à la même personne, reconnue
+à son adresse e-mail ; l’auteur d’un message qui n’a pas de compte sur le serveur y reçoit un compte
+désactivé, sans mot de passe ni droits. La sauvegarde doit venir d’une version ayant la même structure de base, sinon
 elle est refusée. Pour reprendre une sauvegarde plus ancienne : sur une installation neuve (base
 vide), installer la version de la sauvegarde (troisième argument d’`install.sh`), restaurer, puis
 mettre à jour.
