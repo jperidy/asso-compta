@@ -7,6 +7,7 @@ import { schoolOn, schoolText } from '#lib/domain/school-holidays';
 import { datesBetween, weekStart } from '#lib/domain/worktime';
 import { disabledModules } from '#lib/server/organization';
 import { isRelay, viewAction, viewActions } from '#lib/server/services/team-board';
+import { daysOfMembers } from '#lib/server/services/planning';
 import { daysOf } from '#lib/server/services/worktime';
 import { board as boardFor, calendarOf } from '#lib/server/team-pages';
 
@@ -26,7 +27,11 @@ export const load = async ({ locals, url }) => {
 	const hours = worktime ? await daysOf(me.employeeId!, from, to) : [];
 	const all = [...board.actions.values()];
 	const mine = all.filter((action) => action.responsibleId === me.id);
-	const calendar = await calendarOf(from, to);
+	const [calendar, planned] = await Promise.all([
+		calendarOf(from, to),
+		daysOfMembers(board, [me], from, to)
+	]);
+	const cells = planned.get(me.id)!;
 	const watched = all.filter(
 		(action) =>
 			action.watcherIds.includes(me.id) && action.responsibleId !== me.id && isOpen(action)
@@ -56,6 +61,7 @@ export const load = async ({ locals, url }) => {
 				date,
 				plannedMinutes: day && !day.absence ? day.plannedMinutes : null,
 				worktime,
+				blocks: cells.find((cell) => cell.date === date)?.blocks ?? [],
 				absence: day?.absence ?? '',
 				holiday: calendar.holidays[date] ?? '',
 				school: schoolText(schoolOn(calendar.school, date)),

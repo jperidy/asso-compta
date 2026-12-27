@@ -25,9 +25,9 @@ export async function schoolHolidaysStatus() {
 	};
 }
 
-/** The school year under way and the next two, those already published */
+/** The school year under way, summer included, and the next two, those already published */
 function schoolYears(today: string) {
-	const year = Number(today.slice(0, 4)) - (today.slice(5, 7) < '08' ? 1 : 0);
+	const year = Number(today.slice(0, 4)) - (today.slice(5, 7) < '09' ? 1 : 0);
 	return [0, 1, 2].map((shift) => `${year + shift}-${year + shift + 1}`);
 }
 

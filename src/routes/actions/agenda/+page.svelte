@@ -2,6 +2,9 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import DayMarks from '#lib/components/actions/DayMarks.svelte';
+	import KindLegend from '#lib/components/actions/KindLegend.svelte';
+	import KindMark from '#lib/components/actions/KindMark.svelte';
+	import { kindMarks } from '#lib/components/actions/marks';
 	import { task } from '#lib/components/actions/links';
 	import Button from '#lib/components/ui/Button.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
@@ -25,12 +28,6 @@
 		...Object.entries(actionNatures),
 		['travail', 'Travail placé']
 	];
-	const colours = {
-		EVENT: 'bg-primary text-white',
-		MAINTENANCE: 'bg-sky-100 text-sky-950',
-		ORGANISATION: 'bg-amber-100 text-amber-950',
-		COMMUNICATION: 'bg-pink-100 text-pink-950'
-	};
 	const perDay = 4;
 	const box =
 		'has-checked:border-primary has-checked:bg-primary-soft flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-1.5';
@@ -87,6 +84,8 @@
 	<h2>{capitalize(monthName(`${data.month}-01`))}</h2>
 </nav>
 
+<KindLegend events />
+
 {#if data.school.length}
 	<!-- The grid says it on each day; a phone only shows the days with something to do -->
 	<ul class="text-sm text-emerald-900 md:hidden">
@@ -129,11 +128,14 @@
 								<li>
 									<a
 										href={task(item.href)}
-										class="block rounded px-1.5 py-1 text-sm break-words no-underline hover:underline {colours[
+										class="block rounded px-1.5 py-1 text-sm break-words no-underline hover:underline {kindMarks[
 											item.nature
-										]}"
+										].colour}"
 									>
-										{#if item.minutes}<strong>{formatEffort(item.minutes)}</strong>{/if}
+										<KindMark kind={item.nature} />
+										{#if item.minutes}<strong>
+												{formatEffort(item.minutes)}<span class="sr-only"> de travail placé</span>
+											</strong>{/if}
 										{item.text}{#if item.state}<strong
 												class={item.state === 'en retard' ? 'text-red-800' : ''}
 											>

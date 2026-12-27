@@ -51,7 +51,7 @@
 				</span>
 			</label>
 		{/if}
-		{#if event.actionId}
+		{#if event.action}
 			<p class="text-muted">
 				Cette maintenance est confiée à quelqu’un dans Équipe : son action sera terminée aussi.
 			</p>

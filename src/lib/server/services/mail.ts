@@ -216,6 +216,21 @@ export interface Outgoing {
 	senderId?: number | null;
 }
 
+/**
+ * The connection never opened, so nothing was sent. One lost later may come after the message was
+ * taken: trying again at once could send it twice.
+ */
+export function neverReached(error: unknown) {
+	const { code, syscall, timeoutType } = error as Record<string, unknown>;
+	return (
+		code === 'EDNS' ||
+		syscall === 'connect' ||
+		syscall === 'getaddrinfo' ||
+		timeoutType === 'CONNECT_TIMEOUT' ||
+		timeoutType === 'GREETING_TIMEOUT'
+	);
+}
+
 export interface DeliveryError {
 	/** The server refused the sender's account or address: the recipient has nothing to do with it */
 	senderRefused: boolean;
@@ -251,7 +266,7 @@ export async function deliver({
 		return {
 			senderRefused: loginRefused(error) || (permanent && e.command === 'MAIL FROM'),
 			permanent,
-			unreachable: !code,
+			unreachable: neverReached(error),
 			message: (e.message ?? 'Erreur d’envoi').slice(0, 450)
 		};
 	} finally {

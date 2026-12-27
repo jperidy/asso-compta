@@ -181,7 +181,7 @@
 	</dl>
 </Card>
 
-{#if action.seesTime}
+{#if action.seesTime || data.mayPlace}
 	<Card title="Travail placé">
 		{#if action.slots.length}
 			<ul class="divide-line divide-y">
@@ -197,6 +197,13 @@
 		{/if}
 		{#if action.minutesLeft}
 			<p>Reste {formatEffort(action.minutesLeft)} à placer.</p>
+		{/if}
+		{#if data.mayPlace}
+			<div>
+				<Button href="/actions/planning?placer={action.id}" variant="secondary">
+					Placer dans une journée
+				</Button>
+			</div>
 		{/if}
 	</Card>
 {/if}

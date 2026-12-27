@@ -17,6 +17,7 @@ import {
 	coverEquipment,
 	followAction,
 	passMaintenances,
+	releaseLeft,
 	reopenMaintenances,
 	writeJournal
 } from './action-maintenance';
@@ -470,6 +471,7 @@ export async function finishAction(
 		await writeJournal(tx, id, doneDate, comment);
 		await note(tx, id, `Faite${comment.trim() ? ` : ${comment.trim()}` : ''}`);
 		const next = await repeat(tx, board, { ...action, doneDate }, today);
+		await releaseLeft(tx, id);
 		return { nextDate: next?.dueDate ?? '' };
 	});
 }
@@ -544,6 +546,7 @@ export async function finishFromInventory(
 		await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: { gt: today } } });
 		await note(tx, id, 'Faite, notée depuis l’inventaire');
 		await repeat(tx, board, { ...action, doneDate }, today);
+		await releaseLeft(tx, id);
 	}
 }
 

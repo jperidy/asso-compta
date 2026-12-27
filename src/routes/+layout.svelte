@@ -280,7 +280,9 @@
 			till ? 'gap-4 p-3 sm:p-4' : 'gap-6 px-4 py-6 sm:px-8 sm:py-8',
 			// Rows that open a record on click show it
 			'[&_tbody_tr:has(>:first-child_a[href])]:cursor-pointer [&_tbody_tr:has(>:first-child_a[href]):hover]:bg-surface',
-			bare ? 'max-w-xl' : !till && 'max-w-6xl'
+			bare
+				? 'max-w-xl'
+				: !till && (page.url.pathname === '/actions/planning' ? 'max-w-[100rem]' : 'max-w-6xl')
 		]}
 	>
 		{#if data.queue}<QueueBanner {...data.queue} />{/if}

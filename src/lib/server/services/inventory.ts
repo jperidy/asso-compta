@@ -1427,6 +1427,12 @@ export async function completeMaintenance(
 		});
 		if (!current) throw new BusinessError('Cette maintenance n’est plus à faire.');
 		await checkLink(tx, input, null, input.costCents);
+		const ids = [eventId, ...others.map((other) => other.id)];
+		// Done while its action was called off: that action, opened again, has nothing to do with it
+		await tx.equipmentEvent.updateMany({
+			where: { id: { in: ids }, action: { status: 'CANCELLED' } },
+			data: { actionId: null }
+		});
 		await tx.equipmentEvent.update({
 			where: { id: eventId },
 			data: { ...input, planned: false }

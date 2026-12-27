@@ -101,6 +101,9 @@
 						{#each day.events as event (event.id)}
 							<li><a href="/actions/evenements/{event.id}">Événement : {event.name}</a></li>
 						{/each}
+						{#each day.blocks as block (block.id)}
+							<li><strong>{formatEffort(block.minutes)}</strong> {block.label}, réservé</li>
+						{/each}
 						{#each day.slots as slot (slot.id)}
 							<li>
 								<strong>{formatEffort(slot.minutes)}</strong>
@@ -113,7 +116,7 @@
 								<a href={task(`/actions/fiche/${due.id}`)}>{due.title}</a>
 							</li>
 						{/each}
-						{#if !day.events.length && !day.slots.length && !day.due.length}
+						{#if !day.events.length && !day.blocks.length && !day.slots.length && !day.due.length}
 							<li class="text-muted text-sm">Rien de prévu</li>
 						{/if}
 					</ul>
@@ -137,7 +140,9 @@
 						</li>
 					{/each}
 				</ul>
-				<div><Button href="/actions/planning" variant="secondary">Placer</Button></div>
+				<div>
+					<Button href="/actions/planning" variant="secondary">Placer dans mes journées</Button>
+				</div>
 			{:else}
 				<p class="text-muted">Tout est placé pour les 60 prochains jours.</p>
 			{/if}

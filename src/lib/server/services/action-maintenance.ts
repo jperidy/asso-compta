@@ -88,7 +88,11 @@ export async function writeJournal(tx: Tx, actionId: number, date: string, comme
 	}
 }
 
-/** The action is open again: what its end wrote is to be done again, unless a cost was noted since */
+/** A finished action leaves the lines of equipment gone from the fleet: they may come back */
+export const releaseLeft = (tx: Tx, actionId: number) =>
+	tx.equipmentEvent.updateMany({ where: { actionId, planned: true }, data: { actionId: null } });
+
+/** The action is open again: what its end wrote is to be done again. A line with a cost stays, and another is planned */
 export async function reopenMaintenances(tx: Tx, actionId: number) {
 	const action = await tx.teamAction.findUniqueOrThrow({ where: { id: actionId } });
 	if (action.status === 'CANCELLED') await followAction(tx, action);
@@ -104,6 +108,22 @@ export async function reopenMaintenances(tx: Tx, actionId: number) {
 		},
 		data: { planned: true, date: action.dueDate || action.doneDate }
 	});
+	const kept = await tx.equipmentEvent.findMany({
+		where: { actionId, planned: false, date: action.doneDate, equipment: present },
+		distinct: ['equipmentId']
+	});
+	for (const { equipmentId, kind } of kept) {
+		await tx.equipmentEvent.create({
+			data: {
+				equipmentId,
+				kind,
+				label: action.title,
+				date: action.dueDate || action.doneDate,
+				planned: true,
+				actionId
+			}
+		});
+	}
 }
 
 /** The next action of a repetition takes care of the same records */

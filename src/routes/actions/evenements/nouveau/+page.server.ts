@@ -31,7 +31,7 @@ export const load = async ({ locals, url }) => {
 		}))
 	];
 	return {
-		school: (await calendarOf(board.today, addDays(board.today, 730))).school,
+		school: (await calendarOf(addDays(board.today, -365), addDays(board.today, 730))).school,
 		people: choosable(board),
 		today: board.today,
 		chosen: from ? `e${from.id}` : '',

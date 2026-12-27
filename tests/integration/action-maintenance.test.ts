@@ -165,6 +165,37 @@ describe('a maintenance entrusted to someone', () => {
 		await db().equipment.update({ where: { id: boats[1]! }, data: { state: 'IN_SERVICE' } });
 	});
 
+	it('is planned again when the action is opened again, whatever was noted since', async () => {
+		const { id } = await createAction(director, input({ title: 'Peinture' }), null, today);
+		await finishAction(director, id, done, today);
+		const [first] = await lines(id, false);
+		await db().equipmentEvent.update({ where: { id: first!.id }, data: { costCents: 5000 } });
+		await reopenAction(director, id);
+		expect(await lines(id)).toHaveLength(2);
+		expect(await lines(id, false)).toHaveLength(1);
+
+		// Done while the action was called off: it is no longer its business
+		await cancelAction(director, id, { reason: 'Report', skip: false }, today);
+		const [line] = await lines(id);
+		await completeMaintenance(
+			boats[0]!,
+			line!.id,
+			{ date: today, notes: '', costCents: null, purchaseId: null, transactionId: null },
+			{ now: today }
+		);
+		await reopenAction(director, id);
+		expect((await lines(id)).map((one) => one.equipmentId)).toEqual([boats[1]]);
+	});
+
+	it('leaves to nobody the maintenance of equipment gone when the action ends', async () => {
+		const { id } = await createAction(director, input({ title: 'Gréement' }), null, today);
+		await db().equipment.update({ where: { id: boats[1]! }, data: { state: 'DISPOSED' } });
+		await finishAction(director, id, done, today);
+		await db().equipment.update({ where: { id: boats[1]! }, data: { state: 'IN_SERVICE' } });
+		expect(await lines(id)).toEqual([]);
+		expect((await lines(null)).filter((one) => one.label === 'Gréement')).toHaveLength(1);
+	});
+
 	it('follows an event put off, and is chosen only with an access to the equipment', async () => {
 		const member = await db().teamMember.findFirstOrThrow({ where: { name: 'Robin' } });
 		const event = { name: 'Stage', startDate: '2027-05-22', endDate: '', responsibleId: member.id };

@@ -47,5 +47,6 @@ describe('the official school calendar', () => {
 		expect(dayText('2027-04-12', periods)).toBe('Vacances de Printemps, zones A, C.');
 		expect(dayText('2027-03-20', periods)).toBe('Hors vacances scolaires et jours fériés.');
 		expect(dayText('2029-03-20', periods)).toBeUndefined();
+		expect(dayText('2020-03-20', periods)).toBeUndefined();
 	});
 });

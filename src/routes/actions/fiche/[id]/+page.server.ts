@@ -1,3 +1,5 @@
+import { isOpen, minutesLeft } from '#lib/domain/actions';
+import { mayPlan } from '#lib/server/services/planning';
 import { canSee } from '#lib/domain/permissions';
 import { redirectWith } from '#lib/server/flash';
 import { action, keepOrigin } from '#lib/server/forms';
@@ -18,6 +20,11 @@ export const load = async ({ locals, params }) => {
 	return {
 		today: board.today,
 		contributes: board.viewer.contributes,
+		/** Someone may put its work in their days, or the direction in anyone's */
+		mayPlace:
+			isOpen(action) &&
+			minutesLeft(action) > 0 &&
+			(action.responsibleId ? mayPlan(board, action.responsibleId) : board.viewer.contributes),
 		action: viewAction(board, action),
 		description: action.description,
 		equipment: action.equipment.map((name, index) => ({

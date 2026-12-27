@@ -82,9 +82,10 @@ export function dayText(date: string, periods: SchoolPeriod[]) {
 			`${school.label}, ${school.zones.length > 1 ? 'zones' : 'zone'} ${school.zones.join(', ')}`
 	].filter(Boolean);
 	if (parts.length) return `${parts.join('. ')}.`;
-	// Beyond what is published, silence would read as « no holidays »
+	// Outside what is known, silence would read as « no holidays »
+	const first = periods.reduce((min, one) => (one.startDate < min ? one.startDate : min), '9');
 	const last = periods.reduce((max, one) => (one.endDate > max ? one.endDate : max), '');
-	return date <= last ? 'Hors vacances scolaires et jours fériés.' : undefined;
+	return date >= first && date <= last ? 'Hors vacances scolaires et jours fériés.' : undefined;
 }
 
 /** The zones on holiday on the same dates read as one line */

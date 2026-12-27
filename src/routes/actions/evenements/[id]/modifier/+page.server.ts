@@ -17,7 +17,7 @@ export const load = async ({ locals, params }) => {
 	return {
 		id: event.id,
 		today: board.today,
-		school: (await calendarOf(board.today, addDays(board.today, 730))).school,
+		school: (await calendarOf(addDays(board.today, -365), addDays(board.today, 730))).school,
 		people: choosable(board, event.responsibleId),
 		values: {
 			name: event.name,
