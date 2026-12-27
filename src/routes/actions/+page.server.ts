@@ -57,6 +57,7 @@ export const load = async ({ locals, url }) => {
 			(action) => isOpen(action) && action.dueDate > addDays(today, placeDays)
 		).length,
 		memberId: me.id,
+		contributes: viewer.contributes,
 		watched: viewActions(board, watched),
 		days: datesBetween(from, to).map((date) => {
 			const day = hours.find((entry) => entry.date === date);

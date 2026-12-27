@@ -101,6 +101,8 @@ export function requiredAccess(path: string, method: string): Access {
 	if (path === '/inventaire/import') return 'admin';
 	if (path === '/budget/historique/importer') return 'admin';
 	if (formPages.some((page) => page.test(path))) return 'write';
+	// Refusing the weekly summary only concerns oneself
+	if (path === '/actions/resume') return 'read';
 	if (path === '/profil' || path === '/deconnexion' || method === 'GET' || method === 'HEAD')
 		return 'read';
 	return 'write';

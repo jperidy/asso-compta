@@ -1,6 +1,6 @@
 # Actions de l'équipe, événements et agendas
 
-**Statut : Développée** (2026-12-27, branche `equipe-actions`, pas encore publiée). Recoupe : temps de travail, maintenances, notifications.
+**Statut : Développée** (2026-12-27, publiée en 0.1.46). Recoupe : temps de travail, maintenances, notifications.
 Maquette : [equipe-actions.html](../maquettes/equipe-actions.html). Usage : [journeys.md](../journeys.md). Technique : [DAT.md](../DAT.md).
 
 ## 1. En bref

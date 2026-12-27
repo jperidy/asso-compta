@@ -450,7 +450,7 @@ avoir montré l’effet mois par mois. La direction et le bureau déclarent les 
 
 Module facultatif (`actions`), dans l’application **Équipe**, avec un droit distinct de celui des heures. Il arrive désactivé.
 
-- **Confier** : Équipe > « Nouvelle action » (intitulé, puis si possible échéance, durée, responsable). Seule la direction confie à quelqu’un d’autre ; un salarié prend une action libre par « Je la prends ». Pilotage > cocher plusieurs actions > « Confier ».
+- **Confier** : Équipe > « Nouvelle action » (intitulé et durée, puis si possible échéance et responsable). Seule la direction confie à quelqu’un d’autre ; un salarié prend une action libre par « Je la prends ». Pilotage > cocher plusieurs actions > « Confier ».
 - **Faire avancer** : la fiche > « C’est fait », « Mettre en attente » (quoi, et quand relancer), « Annuler l’action » (motif). Le retard et le risque de retard se calculent, avec leur raison.
 - **Placer** : « Agenda et temps » > glisser une action sur une journée, ou « Placer » puis « Placer ici ». Déposer donne le responsable et l’échéance à qui n’en a pas. Le temps libre vient des heures prévues au planning. « Réserver du temps » retire des heures à placer (cours, encadrement).
 - **Événement** : Événements > « Nouvel événement » (modèle ou édition précédente) > confier les actions > suivre l’état > « Clore l’événement ». Reporter propose de décaler les échéances.

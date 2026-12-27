@@ -29,7 +29,7 @@
 	title="Mon agenda"
 	description="Ce que vous avez à faire, et ce dont on vous tient informé·e."
 >
-	<Button href={task('/actions/nouvelle')}>Nouvelle action</Button>
+	{#if data.contributes}<Button href={task('/actions/nouvelle')}>Nouvelle action</Button>{/if}
 	<Button href="/actions/resume" variant="secondary">Résumé de la semaine</Button>
 </PageHeader>
 
@@ -37,24 +37,26 @@
 	<Card title="À faire maintenant">
 		<ActionList actions={data.pressing} more={why}>
 			{#snippet buttons(action)}
-				<span class="flex flex-wrap gap-2">
-					{#if action.status === 'WAIT'}
+				{#if action.canEdit}
+					<span class="flex flex-wrap gap-2">
+						{#if action.status === 'WAIT'}
+							<Button
+								href={task(`/actions/fiche/${action.id}/attente`)}
+								variant="secondary"
+								aria-label="Changer la relance : {action.title}"
+							>
+								Changer la relance
+							</Button>
+						{/if}
 						<Button
-							href={task(`/actions/fiche/${action.id}/attente`)}
+							href={task(`/actions/fiche/${action.id}/fait`)}
 							variant="secondary"
-							aria-label="Changer la relance : {action.title}"
+							aria-label="C’est fait : {action.title}"
 						>
-							Changer la relance
+							C’est fait
 						</Button>
-					{/if}
-					<Button
-						href={task(`/actions/fiche/${action.id}/fait`)}
-						variant="secondary"
-						aria-label="C’est fait : {action.title}"
-					>
-						C’est fait
-					</Button>
-				</span>
+					</span>
+				{/if}
 			{/snippet}
 		</ActionList>
 	</Card>
@@ -153,9 +155,11 @@
 						</li>
 					{/each}
 				</ul>
-				<div>
-					<Button href="/actions/planning" variant="secondary">Placer dans mes journées</Button>
-				</div>
+				{#if data.contributes}
+					<div>
+						<Button href="/actions/planning" variant="secondary">Placer dans mes journées</Button>
+					</div>
+				{/if}
 			{:else}
 				<p class="text-muted">Tout est placé pour les 60 prochains jours.</p>
 			{/if}

@@ -13,7 +13,7 @@ import {
 } from '#lib/server/services/planning';
 import { setDisabledModules } from '#lib/server/organization';
 import { addMember, listMembers, type Reader } from '#lib/server/services/team';
-import { loadBoard } from '#lib/server/services/team-board';
+import { isRelay, loadBoard } from '#lib/server/services/team-board';
 import { freshDatabase } from './setup';
 
 const today = '2027-04-06';
@@ -186,6 +186,20 @@ describe('placing work in the days', () => {
 		expect(riskOf(colleague.actions.get(id)!, colleague.around)).toBe(
 			'à vérifier avec son responsable'
 		);
+		// Nor does the lead of the event, who follows it for an employee without an account
+		await db().user.update({ where: { id: yanis.id }, data: { active: false } });
+		const lead = await user('Max', 'limited');
+		const leads = [...(await loadBoard(lead, today)).members.values()].find(
+			(one) => one.userId === lead.id
+		)!;
+		const event = await db().teamEvent.create({
+			data: { name: 'Régate', startDate: '2027-05-01', responsibleId: leads.id }
+		});
+		await db().teamAction.update({ where: { id }, data: { eventId: event.id } });
+		const relay = await loadBoard(lead, today);
+		expect(isRelay(relay, relay.actions.get(id)!)).toBe(true);
+		expect(riskOf(relay.actions.get(id)!, relay.around)).toBe('à vérifier avec son responsable');
+		await db().user.update({ where: { id: yanis.id }, data: { active: true } });
 		await db().workDay.update({ where: day, data: { absence: '' } });
 	});
 

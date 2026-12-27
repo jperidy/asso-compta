@@ -191,6 +191,16 @@ describe('a maintenance entrusted to someone', () => {
 		expect((await lines(id)).map((one) => one.equipmentId)).toEqual([boats[1]]);
 	});
 
+	it('takes back the same maintenance when equipment is unticked then ticked again', async () => {
+		const about = input({ title: 'Accastillage' });
+		const { id } = await createAction(director, about, null, today);
+		const before = await lines(id);
+		await updateAction(director, id, { ...about, equipmentIds: [boats[0]!] }, today);
+		await updateAction(director, id, about, today);
+		expect(await lines(id)).toEqual(before);
+		await cancelAction(director, id, { reason: 'Essai', skip: false }, today);
+	});
+
 	it('leaves to nobody the maintenance of equipment gone when the action ends', async () => {
 		const { id } = await createAction(director, input({ title: 'Gréement' }), null, today);
 		await db().equipment.update({ where: { id: boats[1]! }, data: { state: 'DISPOSED' } });

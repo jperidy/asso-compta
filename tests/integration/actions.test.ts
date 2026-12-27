@@ -237,7 +237,10 @@ describe('who may do what', () => {
 	it('lets the direction give, and the others only take or create for themselves', async () => {
 		const given = await createAction(director, input({ personId: ids.yanis }));
 		expect((await get(given.id)).responsibleId).toBe(ids.yanis);
-		const own = await createAction(camille, input({ personId: ids.yanis }));
+		await expect(createAction(camille, input({ personId: ids.yanis }))).rejects.toThrow(
+			'dont vous êtes responsable'
+		);
+		const own = await createAction(camille, input({ personId: undefined }));
 		expect((await get(own.id)).responsibleId).toBe(ids.camille);
 		await expect(updateAction(camille, given.id, input())).rejects.toThrow('quelqu’un d’autre');
 		await expect(startAction(camille, given.id)).rejects.toThrow('quelqu’un d’autre');

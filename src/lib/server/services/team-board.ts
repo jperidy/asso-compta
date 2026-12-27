@@ -134,7 +134,7 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 /** The same board as someone else sees it */
 export function seenBy(board: Board, viewer: Viewer): Board {
 	const seen = { ...board, viewer };
-	seen.around = { ...board.around, isPrivate: (action) => !seesTime(seen, action) };
+	seen.around = { ...board.around, isPrivate: (action) => !seesHours(seen, action) };
 	return seen;
 }
 
@@ -177,6 +177,12 @@ export function canEdit(board: Board, action: BoardAction) {
 /** Planned work and time spent say how someone works: colleagues do not see them */
 export const seesTime = (board: Board, action: Owned) =>
 	board.viewer.director || isMine(board, action) || isRelay(board, action);
+
+/** Leave and planned hours: whoever follows the action of an employee for them is still a colleague */
+const seesHours = (board: Board, action: Owned) =>
+	board.viewer.director ||
+	isMine(board, action) ||
+	(isRelay(board, action) && !board.members.get(action.responsibleId ?? 0)?.employeeId);
 
 /** Someone may take an action nobody has */
 export const canTake = ({ viewer }: Board, action: BoardAction) =>
@@ -246,7 +252,8 @@ export function viewAction(board: Board, action: BoardAction) {
 		slots: time
 			? action.slots.map((slot) => ({
 					...slot,
-					misplaced: isOpen(action) && isMisplaced(action, slot.date, around)
+					misplaced:
+						isOpen(action) && seesHours(board, action) && isMisplaced(action, slot.date, around)
 				}))
 			: [],
 		minutesLeft: time ? minutesLeft(action) : 0,

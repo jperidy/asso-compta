@@ -56,7 +56,12 @@ export async function coverEquipment(
 	}
 	const { title: label, dueDate: date, id: actionId } = action;
 	for (const equipmentId of missing) {
-		const line = source.find((one) => one.equipmentId === equipmentId);
+		// Unticked then ticked again: its maintenance is still planned
+		const line =
+			source.find((one) => one.equipmentId === equipmentId) ??
+			(await tx.equipmentEvent.findFirst({
+				where: { equipmentId, kind: 'MAINTENANCE', label, date, planned: true, ...free }
+			}));
 		if (line) {
 			await tx.equipmentEvent.update({ where: { id: line.id }, data: { actionId } });
 		} else {

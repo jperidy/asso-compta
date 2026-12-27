@@ -27,9 +27,13 @@ export const load = async ({ locals, url }) => {
 	if (!viewer.contributes) redirect(303, '/actions/pilotage');
 	const asked = query.get('semaine') ?? '';
 	const toPlace = board.actions.get(Number(query.get('placer')));
-	const week = weekStart(
-		isIsoDate(asked) ? asked : toPlace ? await firstDay(board, toPlace) : today
-	);
+	if (toPlace && !isIsoDate(asked)) {
+		// The week stays in the address: placing the work must not move to another one
+		const target = new URL(url);
+		target.searchParams.set('semaine', weekStart(await firstDay(board, toPlace)));
+		redirect(303, target.pathname + target.search);
+	}
+	const week = weekStart(isIsoDate(asked) ? asked : today);
 	const end = addDays(week, 6);
 	const dates = datesBetween(week, end);
 	const all = [...board.actions.values()];

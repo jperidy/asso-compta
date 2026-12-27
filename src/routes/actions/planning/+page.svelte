@@ -15,6 +15,7 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { chip, chipOff, chipOn } from '#lib/components/ui/styles';
 	import { addDays } from '#lib/domain/dates';
+	import { canSee } from '#lib/domain/permissions';
 	import { formatEffort } from '#lib/domain/actions';
 	import { longDay, shortDay, weekdayDay } from '#lib/domain/day-names';
 
@@ -115,7 +116,12 @@
 
 <Form guarded={false} class="block">
 	{#if picked}<input type="hidden" name="action" value={picked.id} />{/if}
-	<div class="grid items-start gap-6 xl:grid-cols-[18rem_minmax(0,1fr)]" {@attach draggable(drop)}>
+	<div
+		class="grid items-start gap-6 xl:grid-cols-[18rem_minmax(0,1fr)]"
+		onclickcapture={() => (byHand = false)}
+		role="presentation"
+		{@attach draggable(drop)}
+	>
 		<section
 			data-tray
 			aria-labelledby="tray-title"
@@ -352,11 +358,11 @@
 			{/if}
 			{#if data.director && data.people.some((person) => person.limited && !person.planned)}
 				<p class="text-muted text-sm">
-					Quelqu’un n’a aucune heure cette semaine ? Le temps libre vient de son planning, dans <a
-						href="/temps"
-					>
-						Temps de travail
-					</a>.
+					Quelqu’un n’a aucune heure cette semaine ? Le temps libre vient de son planning, dans {#if canSee(page.data.user?.access ?? '', '/temps')}<a
+							href="/temps"
+						>
+							Temps de travail
+						</a>{:else}Temps de travail{/if}.
 				</p>
 			{/if}
 		</div>

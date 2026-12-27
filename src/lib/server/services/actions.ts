@@ -147,6 +147,12 @@ function choosePerson(board: Board, input: ActionInput, current?: BoardAction) {
 			? { responsibleId: personId, proposedId: null }
 			: { responsibleId: null, proposedId: personId };
 	}
+	if (input.personId && input.personId !== viewer.memberId) {
+		refuse(
+			'Vous proposez quelqu’un seulement pour un événement dont vous êtes responsable.',
+			'personId'
+		);
+	}
 	if (!viewer.memberId) refuse('Votre compte ne fait pas partie de l’équipe.');
 	return { responsibleId: viewer.memberId, proposedId: null };
 }
@@ -341,15 +347,11 @@ export async function updateAction(
 
 /**
  * Whoever receives it and whoever had it read it in their next summary, unless they did it themselves.
- * Given twice before that summary, it was taken from the first one: the second never knew they had it
+ * Given twice before that summary, it was taken from the first one, unless the second already worked on it
  */
-function handed(
-	{ viewer }: Board,
-	action: Pick<BoardAction, 'responsibleId' | 'formerId' | 'formerOn'>,
-	toId: number | null,
-	today: string
-) {
-	const untold = action.formerId && action.formerOn >= weekStart(today);
+function handed({ viewer }: Board, action: BoardAction, toId: number | null, today: string) {
+	const untouched = !action.slots.length && action.status === 'TODO';
+	const untold = untouched && action.formerId && action.formerOn >= weekStart(today);
 	const formerId = untold ? action.formerId : action.responsibleId;
 	const told = formerId === toId || formerId === viewer.memberId ? null : formerId;
 	return {

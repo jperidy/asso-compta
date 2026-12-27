@@ -758,7 +758,7 @@ export const manual: ManualChapter[] = [
 		sections: [
 			{
 				title: 'L’idée',
-				text: 'Une action a une seule personne responsable, une échéance et une durée estimée. Seul l’intitulé est obligatoire : le reste se complète plus tard. Une action peut avoir des sous-actions, et des personnes « informées » qui la suivent sans la faire.',
+				text: 'Une action a une seule personne responsable, une échéance et une durée estimée. L’intitulé et la durée estimée sont obligatoires : le reste se complète plus tard. Une action peut avoir des sous-actions, et des personnes « informées » qui la suivent sans la faire.',
 				points: [
 					'« Mon agenda » : ce que je fais cette semaine, ce qui est en retard, ce dont je suis informé·e.',
 					'« Agenda » : le mois de toute l’équipe, avec les jours fériés et les vacances scolaires des zones choisies.',
@@ -780,7 +780,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Créer et confier une action',
 				steps: [
-					'« Nouvelle action » : écrivez ce qu’il faut faire. Ajoutez si possible l’échéance et la durée (« 2 h », « 1 h 30 »).',
+					'« Nouvelle action » : écrivez ce qu’il faut faire et la durée estimée (« 2 h », « 1 h 30 »). Ajoutez si possible l’échéance.',
 					'La direction choisit le responsable. Elle est seule à confier une action à quelqu’un d’autre.',
 					'Un salarié peut prendre lui-même une action sans responsable : « Je la prends ».',
 					'Pour en confier plusieurs d’un coup : « Pilotage », cochez-les, choisissez la personne, puis « Confier ».'
@@ -790,7 +790,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Faire avancer une action',
 				points: [
-					'« C’est fait » : la date de réalisation, et une observation si besoin. Le temps passé est facultatif : il n’est vu que du responsable et de la direction, et ne remplit jamais les heures travaillées.',
+					'« C’est fait » : la date de réalisation, et une observation si besoin. Le temps passé est facultatif : il n’est vu que du responsable, de la personne qui le relaie et de la direction, et ne remplit jamais les heures travaillées.',
 					'« Mettre en attente » : dites ce qu’on attend et quand relancer. L’action revient ce jour-là.',
 					'« Annuler l’action » demande pourquoi. Pour une action répétée, vous choisissez de sauter cette fois ou d’arrêter la répétition.',
 					'« En retard » et « risque de retard » se calculent tout seuls. Le motif est toujours écrit à côté.',
