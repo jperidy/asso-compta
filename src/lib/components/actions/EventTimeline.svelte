@@ -70,10 +70,14 @@
 					<div class="min-w-0">
 						<a href={task(`/actions/fiche/${action.id}`)} class="font-medium">{action.title}</a>
 						<p class="text-muted text-sm">
-							{when(action)}{action.required ? '' : ' · facultative'}{action.blocker && action.open
+							{#if action.open && mark(action) !== 'open'}<strong>
+									{markNames[mark(action)]}.
+								</strong>{/if}
+							{when(action)}{action.doneLate ? ', en retard' : ''}{action.required
+								? ''
+								: ' · facultative'}{action.blocker && action.open
 								? ` · attend « ${action.blocker.title} »`
 								: ''}
-							<span class="sr-only">, {markNames[mark(action)].toLowerCase()}</span>
 						</p>
 					</div>
 				</div>

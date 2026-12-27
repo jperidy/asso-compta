@@ -164,7 +164,8 @@ describe('due date, work left and filters', () => {
 		});
 		expect(movedDue(make({ dueDate: '' }), '2027-05-01')).toEqual({
 			dueDate: '2027-05-01',
-			dueFollows: false
+			dueFollows: false,
+			repeatDay: 0
 		});
 	});
 

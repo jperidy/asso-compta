@@ -2,6 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import { today } from '#lib/domain/dates';
 import { backupIfDue, backupWatch } from '#lib/server/backup';
 import { isReminderToken, sendEveningReminders } from '#lib/server/services/push';
+import { sendWeeklySummaries } from '#lib/server/services/week-summary';
 
 // Called each evening by a scheduled task of the host; the secret is in Réglages > Rappels du soir
 const run = async ({ request, url }: { request: Request; url: URL }) => {
@@ -11,7 +12,9 @@ const run = async ({ request, url }: { request: Request; url: URL }) => {
 	// The host calls this each day: the one moment where a backup is made even if nobody visits
 	const backup = await backupIfDue();
 	await backupWatch(url.origin);
-	return json({ ...(await sendEveningReminders(today(), url.origin)), backup });
+	// Already sent in the morning where the queue of e-mails is called every few minutes
+	const summaries = await sendWeeklySummaries(url.origin);
+	return json({ ...(await sendEveningReminders(today(), url.origin)), backup, summaries });
 };
 
 export const GET = run;

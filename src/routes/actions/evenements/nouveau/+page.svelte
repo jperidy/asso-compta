@@ -15,8 +15,8 @@
 	let startDate = $state('');
 	let chosen = $derived(data.chosen);
 	const model = $derived(data.models.find((one) => one.key === chosen));
-	const dateOf = (one: { offset: number; existing: string }) =>
-		one.existing || (isIsoDate(startDate) ? addDays(startDate, one.offset) : '');
+	const dateOf = (one: { offset: number }) =>
+		isIsoDate(startDate) ? addDays(startDate, one.offset) : '';
 </script>
 
 <PageHeader
@@ -55,7 +55,7 @@
 							<span>{one.title}</span>
 							<span class="flex flex-wrap items-center gap-2">
 								<span class="text-muted">
-									{one.existing ? 'déjà prévue' : offsetText(one.offset)}
+									{offsetText(one.offset)}
 								</span>
 								{#if date}<strong>{shortDay(date)}</strong>{/if}
 								{#if date && date < data.today}<Badge tone="bad" text="Déjà passée" />{/if}

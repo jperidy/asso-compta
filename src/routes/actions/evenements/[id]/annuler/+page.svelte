@@ -27,6 +27,9 @@
 		<Field label="Pourquoi ?" name="reason" required maxlength={300} />
 		{@render list('Ces actions seront annulées :', data.dropped)}
 		{@render list('Celles-ci concernent du matériel et resteront à faire :', data.kept)}
+		{#if data.repeated}
+			<p>Pour celles qui se répètent, la suivante est créée quand même.</p>
+		{/if}
 		<FormEnd submit="Annuler l’événement" {back} danger />
 	</Form>
 </Card>

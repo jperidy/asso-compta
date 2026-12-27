@@ -8,6 +8,7 @@ CREATE TABLE "TeamMember" (
     "personId" INTEGER,
     "hidden" BOOLEAN NOT NULL DEFAULT false,
     "summary" BOOLEAN NOT NULL DEFAULT true,
+    "summaryWeek" TEXT NOT NULL DEFAULT '',
     CONSTRAINT "TeamMember_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "TeamMember_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "TeamMember_personId_fkey" FOREIGN KEY ("personId") REFERENCES "Person" ("id") ON DELETE SET NULL ON UPDATE CASCADE

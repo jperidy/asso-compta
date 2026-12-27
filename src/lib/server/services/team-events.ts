@@ -9,7 +9,7 @@ import {
 } from '#lib/domain/team-events';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
-import { cancelOne, note } from './actions';
+import { cancelOne, note, openEvent, reopenIn, repeat } from './actions';
 import type { Reader } from './team';
 import { leadsEvent, loadBoard, type Board, type BoardAction, type BoardEvent } from './team-board';
 
@@ -65,42 +65,51 @@ interface ModelAction extends PlannedAction {
 	existing?: { id: number; dueDate: string };
 }
 
-export function modelActions(board: Board, model: EventModel): ModelAction[] {
+export function modelActions(board: Board, model: EventModel, startDate = ''): ModelAction[] {
 	if (!model) return [];
 	if ('template' in model) return eventTemplates[model.template]?.actions ?? [];
 	const event = eventOf(board, model.eventId);
-	const nextOf = (action: BoardAction) =>
-		action.repeated
-			? [...board.actions.values()].find(
-					(one) =>
-						isOpen(one) &&
-						one.eventId === null &&
-						one.repeatMonths === action.repeatMonths &&
-						one.title === action.title
-				)
-			: undefined;
+	const taken = new Set<number>();
+	/** Only the one planned about when the new edition needs it, and once */
+	const nextOf = (action: BoardAction, offset: number) => {
+		if (!action.repeated || !startDate) return undefined;
+		const wanted = addDays(startDate, offset);
+		const next = [...board.actions.values()].find(
+			(one) =>
+				isOpen(one) &&
+				one.eventId === null &&
+				!taken.has(one.id) &&
+				one.repeatMonths === action.repeatMonths &&
+				one.title === action.title &&
+				one.dueDate !== '' &&
+				Math.abs(daysBetween(one.dueDate, wanted)) <= action.repeatMonths * 15
+		);
+		if (next) taken.add(next.id);
+		return next;
+	};
+	const offsetOf = (action: BoardAction) =>
+		daysBetween(event.startDate, action.dueDate || action.doneDate || event.startDate);
 	return actionsOf(board, event.id)
 		.filter((action) => action.status !== 'CANCELLED')
 		.map((action) => ({
 			sourceId: action.id,
-			existing: nextOf(action),
+			existing: nextOf(action, offsetOf(action)),
 			parentId: action.parentId,
 			afterId: action.afterId,
 			title: action.title,
 			description: action.description,
 			nature: action.nature,
-			// The planned date, not the day it was finally done; without one, that day
-			offset: daysBetween(
-				event.startDate,
-				action.firstDueDate || action.dueDate || action.doneDate || event.startDate
-			),
+			offset: offsetOf(action),
 			estimatedMinutes: action.estimatedMinutes,
 			required: action.required,
 			afterEvent: action.afterEvent,
 			responsibleId: board.members.get(action.responsibleId ?? 0)?.available
 				? action.responsibleId
 				: null,
-			watcherIds: action.watcherIds.filter((id) => board.members.get(id)?.available)
+			// The new lead takes the place of the former one
+			watcherIds: action.watcherIds.filter(
+				(id) => id !== event.responsibleId && board.members.get(id)?.available
+			)
 		}))
 		.sort((a, b) => a.offset - b.offset);
 }
@@ -108,7 +117,7 @@ export function modelActions(board: Board, model: EventModel): ModelAction[] {
 export async function createEvent(user: Reader, input: EventInput, model: EventModel) {
 	const board = await loadBoard(user);
 	check(board, input);
-	const planned = modelActions(board, model);
+	const planned = modelActions(board, model, input.startDate);
 	return db().$transaction(async (tx) => {
 		const event = await tx.teamEvent.create({ data: eventData(input) });
 		const copies = new Map<number, number>();
@@ -123,7 +132,7 @@ export async function createEvent(user: Reader, input: EventInput, model: EventM
 				continue;
 			}
 			const responsibleId = one.responsibleId ?? null;
-			const watchers = new Set(one.watcherIds ?? [event.responsibleId]);
+			const watchers = new Set([event.responsibleId, ...(one.watcherIds ?? [])]);
 			if (responsibleId) watchers.delete(responsibleId);
 			const created = await tx.teamAction.create({
 				data: {
@@ -175,10 +184,10 @@ export interface MoveInput {
 	redoIds: number[];
 }
 
-async function moveAction(tx: Tx, action: BoardAction, days: number, today: string, text: string) {
+async function moveAction(tx: Tx, action: BoardAction, days: number, from: string, text: string) {
 	const dueDate = action.dueDate ? addDays(action.dueDate, days) : '';
 	await tx.teamAction.update({ where: { id: action.id }, data: movedDue(action, dueDate) });
-	await tx.teamActionSlot.deleteMany({ where: { actionId: action.id, date: { gte: today } } });
+	await tx.teamActionSlot.deleteMany({ where: { actionId: action.id, date: { gte: from } } });
 	await note(tx, action.id, text);
 }
 
@@ -196,19 +205,21 @@ export async function updateEvent(
 	const days = daysBetween(event.startDate, input.startDate);
 	const { moving, redoable } = postponement(board, event);
 	await db().$transaction(async (tx) => {
-		await tx.teamEvent.update({ where: { id }, data: eventData(input) });
+		await openEvent(tx, id, eventData(input));
 		if (!days) return;
 		if (move.shift) {
 			for (const action of moving) {
 				await moveAction(tx, action, days, today, 'Échéance décalée avec l’événement');
 			}
 		}
-		for (const action of redoable.filter((one) => move.redoIds.includes(one.id))) {
-			await tx.teamAction.update({
-				where: { id: action.id },
-				data: { status: 'TODO', doneDate: '', spentMinutes: null }
-			});
-			await moveAction(tx, action, days, today, 'À refaire : événement déplacé');
+		// A sub-action to do again also leaves its main action unfinished
+		const chosen = redoable.filter((one) => move.redoIds.includes(one.id));
+		const again = redoable.filter(
+			(one) => chosen.includes(one) || chosen.some((child) => child.parentId === one.id)
+		);
+		for (const action of again) {
+			await reopenIn(tx, action.id);
+			await moveAction(tx, action, days, '', 'À refaire : événement déplacé');
 		}
 	});
 	return { moved: days && move.shift ? moving.length : 0 };
@@ -236,7 +247,7 @@ export async function closeEvent(
 				: 'La direction ou le responsable de l’événement le clôt.'
 		);
 	}
-	await db().teamEvent.update({ where: { id }, data: { closedOn: today, keepNote, changeNote } });
+	await db().$transaction((tx) => openEvent(tx, id, { closedOn: today, keepNote, changeNote }));
 }
 
 /** Its unfinished actions go with it, except those about equipment, which remain to be done */
@@ -249,9 +260,11 @@ export async function cancelEvent(user: Reader, id: number, reason: string, toda
 	const open = actionsOf(board, id).filter(isOpen);
 	const { kept, dropped } = splitOnCancel(open);
 	await db().$transaction(async (tx) => {
-		await tx.teamEvent.update({ where: { id }, data: { cancelReason: reason.trim() } });
+		await openEvent(tx, id, { cancelReason: reason.trim() });
 		for (const action of dropped) {
 			await cancelOne(tx, action.id, 'événement annulé', today);
+			// The yearly check goes on, with or without this event
+			await repeat(tx, board, action, today);
 		}
 		for (const action of kept) {
 			const orphan = action.parentId !== null && !kept.some((one) => one.id === action.parentId);

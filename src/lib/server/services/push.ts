@@ -123,6 +123,11 @@ export async function sendPush(endpoint: string, contact: string) {
 	return answer.status;
 }
 
+/** The week whose summaries all left, and the note that they did */
+export const summaryWeekDone = async () => (await config()).lastSummaryWeek;
+export const markSummaryWeek = (week: string) =>
+	db().pushConfig.update({ where: { id: 1 }, data: { lastSummaryWeek: week } });
+
 /** Sends the evening reminders of a day, once: a second call the same day sends nothing */
 export async function sendEveningReminders(date: string, contact: string) {
 	const current = await config();

@@ -1,12 +1,14 @@
 import { error, json } from '@sveltejs/kit';
 import { isReminderToken } from '#lib/server/services/push';
+import { sendWeeklySummaries } from '#lib/server/services/week-summary';
 import { processQueue } from '#lib/server/services/mail-campaign';
 
 // Called every few minutes by a scheduled task of the host, with the same secret as the evening reminders
-const run = async ({ request }: { request: Request }) => {
+const run = async ({ request, url }: { request: Request; url: URL }) => {
 	const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
 	if (!given || !(await isReminderToken(given))) error(403, 'Jeton refusé.');
-	return json(await processQueue());
+	const summaries = await sendWeeklySummaries(url.origin);
+	return json({ ...(await processQueue()), summaries });
 };
 
 export const GET = run;

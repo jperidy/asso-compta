@@ -96,6 +96,9 @@ describe('events', () => {
 		const undated = await createAction(director, input({ eventId: id, dueDate: '' }));
 		const booked = await createAction(director, input({ eventId: id, title: 'Réserver' }));
 		await finishAction(lea, booked.id, done, today);
+		await db().teamActionSlot.create({
+			data: { actionId: booked.id, date: '2027-04-02', minutes: 30 }
+		});
 		for (const date of ['2027-04-01', '2027-04-20']) {
 			await db().teamActionSlot.create({ data: { actionId: open.id, date, minutes: 30 } });
 		}
@@ -119,7 +122,19 @@ describe('events', () => {
 			slots: [{ date: '2027-04-01', minutes: 30 }]
 		});
 		expect(second).toMatchObject({ id: undated.id, dueDate: '' });
-		expect(third).toMatchObject({ status: 'TODO', dueDate: '2027-05-17', doneDate: '' });
+		expect(third).toMatchObject({ status: 'TODO', dueDate: '2027-05-17', doneDate: '', slots: [] });
+		// The next edition counts from the date the event finally had
+		expect(modelActions(await loadBoard(director, today), { eventId: id })[0]!.offset).toBe(-12);
+	});
+
+	it('open the main action again with a sub-action to redo', async () => {
+		const { id } = await createEvent(director, event(), null);
+		const parent = await createAction(director, input({ eventId: id }));
+		const child = await createAction(director, input({ dueDate: '2027-05-01' }), parent.id);
+		for (const one of [child, parent]) await finishAction(lea, one.id, done, today);
+		const redoIds = [child.id];
+		await updateEvent(director, id, event({ startDate: '2027-05-23' }), { shift: true, redoIds });
+		expect((await of(id)).map((one) => one.status)).toEqual(['TODO', 'TODO']);
 	});
 
 	it('are closed once over, by the lead or the direction, and serve the next edition', async () => {
@@ -201,10 +216,15 @@ describe('events', () => {
 				actionId: engine.id
 			}
 		});
+		await createAction(director, input({ title: 'Contrôle', repeatMonths: 12, eventId: id }));
 		await expect(cancelEvent(director, id, ' ', today)).rejects.toThrow('pourquoi');
 		await expect(cancelEvent(lea, id, 'Tempête', today)).rejects.toThrow('direction');
-		expect(await cancelEvent(director, id, 'Tempête', today)).toEqual({ kept: 1, dropped: 2 });
+		expect(await cancelEvent(director, id, 'Tempête', today)).toEqual({ kept: 1, dropped: 3 });
 		const board = await loadBoard(director, today);
+		const next = [...board.actions.values()].find(
+			(one) => one.title === 'Contrôle' && one.status === 'TODO'
+		);
+		expect(next).toMatchObject({ dueDate: '2028-05-10', eventId: null });
 		expect(board.actions.get(child.id)!.status).toBe('CANCELLED');
 		expect(board.actions.get(engine.id)).toMatchObject({ status: 'TODO', eventId: null });
 		expect(board.actions.get(finished.id)!.eventId).toBe(id);

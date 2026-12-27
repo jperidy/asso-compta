@@ -18,4 +18,5 @@
 			<span class={markColours[part.name]} style="flex: {part.count}"></span>
 		{/each}
 	</div>
+	<p class="text-muted text-sm" aria-hidden="true">{text}</p>
 {/if}

@@ -70,6 +70,19 @@ async function change(
 	if (!count) refuse('Cette action est déjà terminée.');
 }
 
+/** The event may have been closed or called off since the page was read */
+export async function openEvent(
+	tx: Tx,
+	id: number,
+	data: Parameters<Tx['teamEvent']['updateMany']>[0]['data']
+) {
+	const { count } = await tx.teamEvent.updateMany({
+		where: { id, closedOn: '', cancelReason: '' },
+		data
+	});
+	if (!count) refuse('Cet événement est terminé ou annulé.');
+}
+
 /** What has to be finished before an action can be */
 const prerequisites = (board: Board, action: BoardAction) => [
 	...(action.afterId ? [action.afterId] : []),
@@ -195,6 +208,7 @@ export async function createAction(
 	checkInput(board, checked, null, parent);
 	const people = choosePerson(board, checked);
 	return db().$transaction(async (tx) => {
+		if (eventId && !parent) await openEvent(tx, eventId, { id: eventId });
 		const action = await tx.teamAction.create({
 			data: {
 				title: input.title.trim(),
@@ -268,7 +282,6 @@ export async function updateAction(
 				...people,
 				...roleData(input.role, eventId),
 				...movedDue(current, input.dueDate),
-				...(current.dueDate !== input.dueDate && { repeatDay: 0 }),
 				watchers: {
 					deleteMany: {},
 					create: watchersOf(board, input.watcherIds, people.responsibleId).map((memberId) => ({
@@ -362,7 +375,7 @@ export async function waitAction(
 }
 
 /** The next one of a repeated action, created once whatever happens to this one */
-async function repeat(tx: Tx, { members }: Board, action: BoardAction, today: string) {
+export async function repeat(tx: Tx, { members }: Board, action: BoardAction, today: string) {
 	if (!action.repeatMonths) return null;
 	const { count } = await tx.teamAction.updateMany({
 		where: { id: action.id, repeated: false },

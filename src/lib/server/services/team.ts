@@ -251,3 +251,13 @@ export async function linkAccount(id: number, userId: number) {
 
 export const setSummary = (id: number, summary: boolean) =>
 	db().teamMember.update({ where: { id }, data: { summary } });
+
+/** What the summary of someone is written for: they are not there to ask for it */
+export const viewerOf = ({ id, name, hasAccount, director }: Member): Viewer => ({
+	memberId: id,
+	name,
+	director: director && hasAccount,
+	contributes: hasAccount
+});
+
+export const nobody: Viewer = { memberId: null, name: '', director: false, contributes: false };

@@ -15,7 +15,7 @@ import { addDays, today as currentDay } from '#lib/domain/dates';
 import type { EventFacts } from '#lib/domain/team-events';
 import { db } from '../db';
 import { BusinessError } from '../errors';
-import { listMembers, viewerAmong, type Member, type Reader, type Viewer } from './team';
+import { listMembers, nobody, viewerAmong, type Member, type Reader, type Viewer } from './team';
 
 export interface BoardAction extends ActionFacts {
 	description: string;
@@ -44,7 +44,8 @@ export interface Board {
 	around: Around;
 }
 
-export async function loadBoard(user: Reader, today = currentDay()): Promise<Board> {
+/** Seen by nobody in particular without a `user`: a scheduled task reads it for each person in turn */
+export async function loadBoard(user: Reader | null, today = currentDay()): Promise<Board> {
 	const people = await listMembers();
 	const [rows, events, absences] = await Promise.all([
 		db().teamAction.findMany({
@@ -74,18 +75,24 @@ export async function loadBoard(user: Reader, today = currentDay()): Promise<Boa
 	const away = new Set(absences.map((day) => `${day.employeeId}|${day.date}`));
 	const board: Board = {
 		today,
-		viewer: viewerAmong(people, user),
+		viewer: user ? viewerAmong(people, user) : nobody,
 		members,
 		actions,
 		events: new Map(events.map((event) => [event.id, event])),
 		around: {
 			today,
 			byId: actions,
-			isAway: (memberId, date) => away.has(`${members.get(memberId)?.employeeId}|${date}`),
-			isPrivate: (action) => !seesTime(board, action)
+			isAway: (memberId, date) => away.has(`${members.get(memberId)?.employeeId}|${date}`)
 		}
 	};
-	return board;
+	return seenBy(board, board.viewer);
+}
+
+/** The same board as someone else sees it */
+export function seenBy(board: Board, viewer: Viewer): Board {
+	const seen = { ...board, viewer };
+	seen.around = { ...board.around, isPrivate: (action) => !seesTime(seen, action) };
+	return seen;
 }
 
 type People = Pick<Board, 'viewer' | 'members'> & {

@@ -60,6 +60,7 @@
 		<ul class="list-disc pl-5">
 			{#each data.concerns as concern (concern.actionId)}
 				<li class={concern.serious ? 'text-red-800' : ''}>
+					{#if concern.serious}<strong>Bloquant :</strong>{/if}
 					<a href={task(`/actions/fiche/${concern.actionId}`)}>{concern.text}</a>
 				</li>
 			{/each}

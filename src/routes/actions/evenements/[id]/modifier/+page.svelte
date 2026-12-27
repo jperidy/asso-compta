@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import EventFields from '#lib/components/actions/EventFields.svelte';
 	import FormEnd from '#lib/components/actions/FormEnd.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
@@ -13,6 +14,7 @@
 	let { data } = $props();
 	const back = $derived(`/actions/evenements/${data.id}`);
 	const mounted = useMounted();
+	const lists = $derived(page.form?.lists as Record<string, string[]> | undefined);
 	let startDate = $derived(data.values.startDate);
 	const days = $derived(
 		isIsoDate(startDate ?? '') ? daysBetween(data.values.startDate, startDate) : 0
@@ -51,7 +53,7 @@
 					{/each}
 				</ul>
 				<label class="flex min-h-11 items-center gap-2">
-					<input type="checkbox" name="shift" checked />
+					<input type="checkbox" name="shift" checked={lists ? Boolean(lists.shift) : true} />
 					Décaler ces échéances. Le travail déjà placé sera à replacer.
 				</label>
 			</fieldset>
@@ -61,7 +63,12 @@
 				<legend class="mb-1 font-medium">Déjà faites : à refaire pour la nouvelle date ?</legend>
 				{#each data.redoable as one (one.id)}
 					<label class="flex min-h-11 items-center gap-2">
-						<input type="checkbox" name="redo" value={one.id} />
+						<input
+							type="checkbox"
+							name="redo"
+							value={one.id}
+							checked={lists?.redo?.includes(String(one.id)) ?? false}
+						/>
 						{one.title}
 					</label>
 				{/each}

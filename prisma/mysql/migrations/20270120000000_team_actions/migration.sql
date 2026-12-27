@@ -16,6 +16,7 @@ CREATE TABLE `TeamMember` (
     `personId` INTEGER NULL,
     `hidden` BOOLEAN NOT NULL DEFAULT false,
     `summary` BOOLEAN NOT NULL DEFAULT true,
+    `summaryWeek` VARCHAR(191) NOT NULL DEFAULT '',
 
     UNIQUE INDEX `TeamMember_userId_key`(`userId`),
     UNIQUE INDEX `TeamMember_employeeId_key`(`employeeId`),

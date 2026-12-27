@@ -1,6 +1,6 @@
 import { byDue } from '#lib/domain/actions';
 import { mayClose, actionsOf, healthOf } from '#lib/server/services/team-events';
-import { leadsEvent, personView, viewAction, viewActions } from '#lib/server/services/team-board';
+import { personView, viewAction, viewActions } from '#lib/server/services/team-board';
 import { eventPage } from '#lib/server/team-pages';
 import { isEventOpen } from '#lib/domain/team-events';
 
@@ -40,7 +40,7 @@ export const load = async ({ locals, params }) => {
 			actions.filter((action) => health.dropped.includes(action.id))
 		),
 		mayManage: viewer.director && open,
-		mayAdd: open && (viewer.director || leadsEvent(board, event.id)),
+		mayAdd: open && viewer.contributes,
 		mayClose: mayClose(board, event),
 		mayRepeat: viewer.director && event.closedOn !== ''
 	};

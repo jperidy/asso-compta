@@ -28,6 +28,7 @@
 	description="Ce que vous avez à faire, et ce dont on vous tient informé·e."
 >
 	<Button href={task('/actions/nouvelle')}>Nouvelle action</Button>
+	<Button href="/actions/resume" variant="secondary">Résumé de la semaine</Button>
 </PageHeader>
 
 {#if data.pressing.length}

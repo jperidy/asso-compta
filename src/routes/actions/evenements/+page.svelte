@@ -53,7 +53,7 @@
 			{/if}
 			{#if event.concerns.length}
 				<ul class="list-disc pl-5 text-sm">
-					{#each event.concerns.slice(0, 3) as concern (concern)}<li>{concern}</li>{/each}
+					{#each event.concerns.slice(0, 3) as concern, index (index)}<li>{concern}</li>{/each}
 					{#if event.concerns.length > 3}
 						<li>
 							<a href="/actions/evenements/{event.id}">Et {event.concerns.length - 3} de plus</a>

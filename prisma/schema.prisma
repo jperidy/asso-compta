@@ -1703,25 +1703,27 @@ enum TeamActionNature {
 
 /// Someone actions are given to: an account, an employee, or a volunteer who has neither
 model TeamMember {
-  id         Int                 @id @default(autoincrement())
-  name       String
+  id          Int                 @id @default(autoincrement())
+  name        String
   /// For a person without an account; the account's own address otherwise
-  email      String              @default("")
-  userId     Int?                @unique
-  user       User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
-  employeeId Int?                @unique
-  employee   Employee?           @relation(fields: [employeeId], references: [id], onDelete: SetNull)
-  personId   Int?                @unique
-  person     Person?             @relation(fields: [personId], references: [id], onDelete: SetNull)
+  email       String              @default("")
+  userId      Int?                @unique
+  user        User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  employeeId  Int?                @unique
+  employee    Employee?           @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  personId    Int?                @unique
+  person      Person?             @relation(fields: [personId], references: [id], onDelete: SetNull)
   /// No longer offered in the lists
-  hidden     Boolean             @default(false)
+  hidden      Boolean             @default(false)
   /// Receives the summary of the week
-  summary    Boolean             @default(true)
-  actions    TeamAction[]        @relation("ActionResponsible")
-  proposals  TeamAction[]        @relation("ActionProposed")
-  events     TeamEvent[]
-  watched    TeamActionWatcher[]
-  reserved   ReservedTime[]
+  summary     Boolean             @default(true)
+  /// Monday of the last one sent to this person
+  summaryWeek String              @default("")
+  actions     TeamAction[]        @relation("ActionResponsible")
+  proposals   TeamAction[]        @relation("ActionProposed")
+  events      TeamEvent[]
+  watched     TeamActionWatcher[]
+  reserved    ReservedTime[]
 }
 
 model TeamEvent {

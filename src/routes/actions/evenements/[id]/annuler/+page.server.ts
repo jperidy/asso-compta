@@ -11,7 +11,8 @@ export const load = async ({ locals, params }) => {
 		id: event.id,
 		name: event.name,
 		kept: kept.map((one) => one.title),
-		dropped: dropped.map((one) => one.title)
+		dropped: dropped.map((one) => one.title),
+		repeated: dropped.some((one) => one.repeatMonths > 0)
 	};
 };
 

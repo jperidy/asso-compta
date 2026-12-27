@@ -196,9 +196,11 @@ export function movedDue(
 	dueDate: string
 ) {
 	if (action.dueDate === dueDate) return {};
-	if (!action.dueDate || !dueDate) return { dueDate, dueFollows: false };
+	// The day of the month it is repeated on is the one of the new date
+	if (!action.dueDate || !dueDate) return { dueDate, dueFollows: false, repeatDay: 0 };
 	return {
 		dueDate,
+		repeatDay: 0,
 		dueFollows: false,
 		firstDueDate: action.firstDueDate || action.dueDate,
 		dueMoves: action.dueMoves + 1

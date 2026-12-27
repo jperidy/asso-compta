@@ -44,10 +44,9 @@ export const load = async ({ locals, url }) => {
 		},
 		models: models.map((model) => ({
 			...model,
-			actions: modelActions(board, modelOf(model.key)).map(({ title, offset, existing }) => ({
+			actions: modelActions(board, modelOf(model.key)).map(({ title, offset }) => ({
 				title,
-				offset,
-				existing: existing?.dueDate ?? ''
+				offset
 			}))
 		}))
 	};
