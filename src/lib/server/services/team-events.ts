@@ -9,6 +9,7 @@ import {
 } from '#lib/domain/team-events';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
+import { coverEquipment, followAction } from './action-maintenance';
 import { cancelOne, note, openEvent, reopenIn, repeat } from './actions';
 import type { Reader } from './team';
 import { leadsEvent, loadBoard, type Board, type BoardAction, type BoardEvent } from './team-board';
@@ -61,6 +62,8 @@ interface ModelAction extends PlannedAction {
 	parentId?: number | null;
 	afterId?: number | null;
 	watcherIds?: number[];
+	equipmentIds?: number[];
+	repeated?: boolean;
 	/** A repeated action already has its next one: it joins the event instead of being doubled */
 	existing?: { id: number; dueDate: string };
 }
@@ -82,6 +85,7 @@ export function modelActions(board: Board, model: EventModel, startDate = ''): M
 				one.repeatMonths === action.repeatMonths &&
 				one.title === action.title &&
 				one.dueDate !== '' &&
+				(offset >= 0 || one.dueDate < startDate) &&
 				Math.abs(daysBetween(one.dueDate, wanted)) <= action.repeatMonths * 15
 		);
 		if (next) taken.add(next.id);
@@ -106,6 +110,8 @@ export function modelActions(board: Board, model: EventModel, startDate = ''): M
 			responsibleId: board.members.get(action.responsibleId ?? 0)?.available
 				? action.responsibleId
 				: null,
+			equipmentIds: action.equipmentIds,
+			repeated: action.repeated,
 			// The new lead takes the place of the former one
 			watcherIds: action.watcherIds.filter(
 				(id) => id !== event.responsibleId && board.members.get(id)?.available
@@ -118,6 +124,12 @@ export async function createEvent(user: Reader, input: EventInput, model: EventM
 	const board = await loadBoard(user);
 	check(board, input);
 	const planned = modelActions(board, model, input.startDate);
+	const gone = new Set(
+		(await db().equipment.findMany({ where: { state: 'DISPOSED' }, select: { id: true } })).map(
+			({ id }) => id
+		)
+	);
+	const here = (ids: number[]) => ids.filter((id) => !gone.has(id));
 	return db().$transaction(async (tx) => {
 		const event = await tx.teamEvent.create({ data: eventData(input) });
 		const copies = new Map<number, number>();
@@ -149,6 +161,7 @@ export async function createEvent(user: Reader, input: EventInput, model: EventM
 				}
 			});
 			if (one.sourceId) copies.set(one.sourceId, created.id);
+			await coverEquipment(tx, created, here(one.equipmentIds ?? []));
 			await note(
 				tx,
 				created.id,
@@ -187,6 +200,7 @@ export interface MoveInput {
 async function moveAction(tx: Tx, action: BoardAction, days: number, from: string, text: string) {
 	const dueDate = action.dueDate ? addDays(action.dueDate, days) : '';
 	await tx.teamAction.update({ where: { id: action.id }, data: movedDue(action, dueDate) });
+	await followAction(tx, { ...action, dueDate });
 	await tx.teamActionSlot.deleteMany({ where: { actionId: action.id, date: { gte: from } } });
 	await note(tx, action.id, text);
 }

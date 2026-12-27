@@ -47,6 +47,12 @@
 				/>
 			</div>
 			<Field label="Observations" name="comment" multiline />
+			{#if data.action.equipment.length}
+				<p>
+					C’est aussi noté au journal de {data.action.equipment.join(', ')}. Le coût et la facture
+					se notent ensuite dans le matériel.
+				</p>
+			{/if}
 			{#if data.next}
 				<p class="text-muted">
 					Cette action se répète : la suivante sera créée pour le {fullDay(data.next)}.

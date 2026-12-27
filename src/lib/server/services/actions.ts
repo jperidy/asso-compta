@@ -11,7 +11,16 @@ import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
 import { shortDay } from '#lib/domain/day-names';
 import { isEventOpen } from '#lib/domain/team-events';
 import { currentActor } from '../actor';
+import { levelOnApp } from '#lib/domain/permissions';
 import { db, type Tx } from '../db';
+import {
+	coverEquipment,
+	followAction,
+	passMaintenances,
+	releaseMaintenances,
+	reopenMaintenances,
+	writeJournal
+} from './action-maintenance';
 import { BusinessError } from '../errors';
 import { listMembers, viewerAmong, type Reader } from './team';
 import {
@@ -41,6 +50,10 @@ export interface ActionInput {
 	role: EventRole;
 	repeatMonths: number;
 	afterId: number | null;
+	/** The records it takes care of; undefined when the form did not ask */
+	equipmentIds?: number[];
+	/** The planned maintenance it is made from */
+	maintenanceId?: number | null;
 }
 
 export const note = (tx: Tx, actionId: number, text: string) =>
@@ -149,6 +162,10 @@ function checkInput(
 	if (input.estimatedMinutes <= 0) {
 		refuse('Durée estimée : écrivez par exemple 2 h ou 45 min.', 'estimated');
 	}
+	const equipped = input.equipmentIds?.length ?? current?.equipmentIds.length ?? 0;
+	if (equipped && !input.dueDate) {
+		refuse('Indiquez l’échéance : le matériel est suivi à cette date.', 'dueDate');
+	}
 	if (!(input.repeatMonths in repetitions)) refuse('Répétition inconnue.', 'repeatMonths');
 	if (input.eventId && input.eventId !== current?.eventId) {
 		const event = events.get(input.eventId);
@@ -189,6 +206,16 @@ const roleData = (role: EventRole, eventId: number | null) => ({
 	afterEvent: eventId !== null && role === 'after'
 });
 
+/** Taking care of equipment writes in the inventory */
+function checkEquipment(user: Reader, input: ActionInput) {
+	if (input.equipmentIds && !mayCoverEquipment(user)) {
+		refuse('Votre accès ne permet pas de choisir le matériel.');
+	}
+}
+
+export const mayCoverEquipment = ({ access }: Reader) =>
+	['limited', 'write'].includes(levelOnApp(access, 'materiel') ?? '');
+
 const watchersOf = (board: Board, ids: number[], responsibleId: number | null) =>
 	[...new Set(ids)].filter((id) => id !== responsibleId && board.members.has(id));
 
@@ -203,6 +230,7 @@ export async function createAction(
 	const parent = parentId ? editable(board, parentId) : null;
 	if (parent?.parentId) refuse('Une sous-action n’a pas de sous-actions.');
 	if (parent && !isOpen(parent)) refuse('L’action principale est terminée.');
+	checkEquipment(user, input);
 	const eventId = parent ? parent.eventId : input.eventId;
 	const checked = { ...input, eventId };
 	checkInput(board, checked, null, parent);
@@ -229,6 +257,9 @@ export async function createAction(
 				}
 			}
 		});
+		if (input.equipmentIds?.length) {
+			await coverEquipment(tx, action, input.equipmentIds, input.maintenanceId);
+		}
 		await note(tx, action.id, 'Action créée');
 		return action;
 	});
@@ -252,6 +283,7 @@ export async function updateAction(
 	const current = editable(board, id);
 	if (!isOpen(current)) refuse('Rouvrez l’action avant de la modifier.');
 	const parent = current.parentId ? actionOf(board, current.parentId) : null;
+	checkEquipment(user, input);
 	const eventId = parent ? parent.eventId : input.eventId;
 	checkInput(board, { ...input, eventId }, current, parent);
 	const people = choosePerson(board, { ...input, eventId }, current);
@@ -290,6 +322,9 @@ export async function updateAction(
 				}
 			}
 		});
+		const owner = { id, title: input.title.trim(), dueDate: input.dueDate };
+		if (input.equipmentIds) await coverEquipment(tx, owner, input.equipmentIds);
+		else await followAction(tx, owner);
 		if (current.eventId !== eventId) {
 			await tx.teamAction.updateMany({ where: { parentId: id }, data: { eventId } });
 		}
@@ -399,6 +434,7 @@ export async function repeat(tx: Tx, { members }: Board, action: BoardAction, to
 			watchers: { create: action.watcherIds.filter(still).map((memberId) => ({ memberId })) }
 		}
 	});
+	await passMaintenances(tx, action.id, next);
 	await note(tx, next.id, 'Créée par répétition');
 	return next;
 }
@@ -432,6 +468,7 @@ export async function finishAction(
 			remindDate: ''
 		});
 		await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: { gt: today } } });
+		await writeJournal(tx, id, doneDate, comment);
 		await note(tx, id, `Faite${comment.trim() ? ` : ${comment.trim()}` : ''}`);
 		const next = await repeat(tx, board, { ...action, doneDate }, today);
 		return { nextDate: next?.dueDate ?? '' };
@@ -449,10 +486,13 @@ export async function cancelAction(
 	if (!reason.trim()) refuse('Dites pourquoi.', 'reason');
 	return db().$transaction(async (tx) => {
 		// With its unfinished sub-actions, which make no sense without it
-		for (const one of [action, ...childrenOf(board, id).filter(isOpen)]) {
-			await cancelOne(tx, one.id, reason.trim(), today);
-		}
+		const dropped = [action, ...childrenOf(board, id).filter(isOpen)];
+		for (const one of dropped) await cancelOne(tx, one.id, reason.trim(), today);
 		const next = skip ? await repeat(tx, board, action, today) : null;
+		await releaseMaintenances(
+			tx,
+			dropped.map((one) => one.id)
+		);
 		return { nextDate: next?.dueDate ?? '' };
 	});
 }
@@ -480,11 +520,32 @@ export async function reopenAction(user: Reader, id: number) {
 	});
 }
 
-export const reopenIn = (tx: Tx, id: number) =>
-	tx.teamAction.update({
+export async function reopenIn(tx: Tx, id: number) {
+	await reopenMaintenances(tx, id);
+	await tx.teamAction.update({
 		where: { id },
 		data: { status: 'TODO', doneDate: '', spentMinutes: null, cancelReason: '' }
 	});
+}
+
+/** The maintenances were noted as done in the inventory: an action with none left is done too */
+export async function finishFromInventory(
+	tx: Tx,
+	board: Board,
+	actionIds: number[],
+	doneDate: string,
+	today: string
+) {
+	for (const id of new Set(actionIds)) {
+		const action = board.actions.get(id);
+		if (!action || !isOpen(action) || childrenOf(board, id).some(isOpen)) continue;
+		if (await tx.equipmentEvent.count({ where: { actionId: id, planned: true } })) continue;
+		await change(tx, id, { status: 'DONE', doneDate, waitReason: '', remindDate: '' });
+		await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: { gt: today } } });
+		await note(tx, id, 'Faite, notée depuis l’inventaire');
+		await repeat(tx, board, { ...action, doneDate }, today);
+	}
+}
 
 /** Anyone who takes part in the actions may add to the follow-up */
 export async function addNote(user: Reader, id: number, text: string) {

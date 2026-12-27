@@ -3,7 +3,13 @@ import { error } from '@sveltejs/kit';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom } from '#lib/server/forms';
 import { updateAction } from '#lib/server/services/actions';
-import { actionForm, actionPage, readAction, reader } from '#lib/server/team-pages';
+import {
+	actionForm,
+	actionPage,
+	equipmentChoices,
+	readAction,
+	reader
+} from '#lib/server/team-pages';
 
 export const load = async ({ locals, params }) => {
 	const { board, action } = await actionPage(locals.user, params.id, 'edit');
@@ -12,7 +18,11 @@ export const load = async ({ locals, params }) => {
 	return {
 		id: action.id,
 		title: action.title,
-		form: actionForm(board, { action, parent })
+		form: actionForm(board, {
+			action,
+			parent,
+			equipment: await equipmentChoices(reader(locals.user), action.equipmentIds)
+		})
 	};
 };
 

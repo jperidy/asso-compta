@@ -26,6 +26,7 @@ export interface BoardAction extends ActionFacts {
 	watcherIds: number[];
 	/** Names of the equipment the action takes care of */
 	equipment: string[];
+	equipmentIds: number[];
 }
 
 export interface BoardEvent extends EventFacts {
@@ -52,7 +53,7 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 			include: {
 				slots: { select: { date: true, minutes: true }, orderBy: { date: 'asc' } },
 				watchers: { select: { memberId: true } },
-				maintenances: { select: { equipment: { select: { name: true } } } }
+				maintenances: { select: { equipment: { select: { id: true, name: true } } } }
 			}
 		}),
 		db().teamEvent.findMany({ orderBy: { startDate: 'asc' } }),
@@ -68,7 +69,8 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 			{
 				...row,
 				watcherIds: watchers.map((watcher) => watcher.memberId),
-				equipment: maintenances.map((maintenance) => maintenance.equipment.name)
+				equipment: maintenances.map((maintenance) => maintenance.equipment.name),
+				equipmentIds: maintenances.map((maintenance) => maintenance.equipment.id)
 			} as BoardAction
 		])
 	);

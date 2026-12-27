@@ -13,6 +13,7 @@ export const load = async ({ locals, params }) => {
 		id: action.id,
 		title: action.title,
 		next: action.repeatMonths && !action.repeated ? nextDue(action, board.today) : '',
+		equipped: action.equipment.length > 0,
 		required: action.required,
 		children: childrenOf(board, action.id).filter(isOpen).length
 	};

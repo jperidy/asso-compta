@@ -51,6 +51,11 @@
 				</span>
 			</label>
 		{/if}
+		{#if event.actionId}
+			<p class="text-muted">
+				Cette maintenance est confiée à quelqu’un dans Équipe : son action sera terminée aussi.
+			</p>
+		{/if}
 		<div class={actions}>
 			<Button>C’est fait</Button>
 			<Button name="next" value="search" variant="secondary">

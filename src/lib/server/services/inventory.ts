@@ -25,6 +25,10 @@ import { currentActor } from '../actor';
 import { attach } from './attachments';
 import { room } from './allocation-room';
 import { BusinessError } from '../errors';
+import { isEnabled } from '#lib/domain/modules';
+import { disabledModules } from '../organization';
+import { finishFromInventory } from './actions';
+import { loadBoard } from './team-board';
 
 export interface EquipmentInput {
 	name: string;
@@ -649,10 +653,16 @@ export const deleteEquipment = (id: number) =>
 		await tx.equipment.delete({ where: { id } });
 	});
 
-export const saveEvent = (equipmentId: number, input: EventInput, id?: number) =>
-	db().$transaction(async (tx) => {
+export async function saveEvent(equipmentId: number, input: EventInput, id?: number) {
+	const followed = isEnabled('/actions', await disabledModules());
+	return db().$transaction(async (tx) => {
 		const current = id ? await tx.equipmentEvent.findFirst({ where: { id, equipmentId } }) : null;
 		if (id && !current) throw new BusinessError('Cette ligne du journal n’existe plus.');
+		if (current?.planned && current.actionId && followed) {
+			throw new BusinessError(
+				'Cette maintenance est confiée à quelqu’un : changez l’action dans Équipe.'
+			);
+		}
 		await checkLink(tx, input, current, input.costCents);
 		if (current?.planned && input.kind === 'DISPOSAL') {
 			throw new BusinessError('Une sortie du parc se note une fois faite.');
@@ -665,6 +675,7 @@ export const saveEvent = (equipmentId: number, input: EventInput, id?: number) =
 		}
 		return saved.id;
 	});
+}
 
 /**
  * The same line in the journal of each record. A cost is split among them in equal parts, to adjust
@@ -1281,7 +1292,10 @@ export async function operations({ until = '' } = {}): Promise<Operation[]> {
 	const [events, dated] = await Promise.all([
 		db().equipmentEvent.findMany({
 			where: { planned: true, equipment: present },
-			include: { equipment: { include: classed } }
+			include: {
+				equipment: { include: classed },
+				action: { select: { id: true, responsible: { select: { name: true } } } }
+			}
 		}),
 		db().equipment.findMany({ where: { ...present, dueDate: { not: '' } }, include: classed })
 	]);
@@ -1296,7 +1310,11 @@ export async function operations({ until = '' } = {}): Promise<Operation[]> {
 			eventId: event.id,
 			kind: event.kind,
 			label: event.label,
-			date: event.date
+			date: event.date,
+			action: event.action && {
+				id: event.action.id,
+				responsible: event.action.responsible?.name ?? ''
+			}
 		})),
 		...dated.map((item) => ({
 			...about(item),
@@ -1378,6 +1396,9 @@ export async function completeMaintenance(
 ) {
 	if (input.date > now) throw new BusinessError('La date ne peut pas être future.');
 	const others = together ? await plannedTogether(eventId) : [];
+	const planned = await db().equipmentEvent.findUnique({ where: { id: eventId } });
+	const actionIds = [planned, ...others].flatMap((line) => line?.actionId ?? []);
+	const board = actionIds.length ? await loadBoard(null, now) : null;
 	return db().$transaction(async (tx) => {
 		const current = await tx.equipmentEvent.findFirst({
 			where: { id: eventId, equipmentId, planned: true }
@@ -1392,6 +1413,7 @@ export async function completeMaintenance(
 			where: { id: { in: others.map((other) => other.id) }, planned: true },
 			data: { date: input.date, planned: false }
 		});
+		if (board) await finishFromInventory(tx, board, actionIds, input.date, now);
 		return others.length + 1;
 	});
 }

@@ -149,7 +149,20 @@
 				</dd>
 			</div>
 		{/if}
-		{#if action.equipment.length}{@render row('Matériel', action.equipment.join(', '))}{/if}
+		{#if data.equipment.length}
+			<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
+				<dt class="text-muted text-sm sm:text-base">Matériel</dt>
+				<dd>
+					<ul>
+						{#each data.equipment as item, index (index)}
+							<li>
+								{#if item.id}<a href="/inventaire/{item.id}">{item.name}</a>{:else}{item.name}{/if}
+							</li>
+						{/each}
+					</ul>
+				</dd>
+			</div>
+		{/if}
 		{#if action.repeatMonths}
 			{@render row('Répétition', repetitions[action.repeatMonths]!)}
 		{/if}

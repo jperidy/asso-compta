@@ -136,8 +136,13 @@ export function weekSummary(board: Board, memberId: number): WeekSummary {
 			['danger', 'watch', 'toClose'].includes(healthOf(seen, event).state)
 	);
 
-	const first = mine.find((action) => late(action) || risk(action) || thisWeek(action));
-	const relay = first ? relayOf(seen, first) : null;
+	// One person to answer when there is only one, else the direction passes the answers on
+	const relays = new Set(
+		mine
+			.filter((action) => late(action) || risk(action) || thisWeek(action))
+			.map((action) => relayOf(seen, action))
+	);
+	const [relay] = relays.size === 1 ? relays : [null];
 	const lead = typeof relay === 'number' ? seen.members.get(relay) : undefined;
 	const { title: teamTitle, lines } = section(
 		'Équipe : en retard, à risque ou sans responsable',
@@ -242,46 +247,93 @@ export function isSummaryTime(now: Date) {
 	return day === 1 || (day === 0 && hourInParis(now) >= 7);
 }
 
-/**
- * Called every few minutes. Each person is claimed before their message leaves, so that two calls at
- * the same time send one; a failure of the server gives the person back for the next call.
- */
+/** What is kept of a summary: the week once sent, or how many times it failed and since when */
+const failure = (week: string, tries: number, at: number) => `${week}!${tries}!${at}`;
+const maxTries = 3;
+const retryAfter = 60 * 60_000;
+/** The call also sends the other e-mails: the rest leaves with the next one */
+const budget = 40_000;
+
+/** Never throws: the same call makes the backup and sends the reminders */
 export async function sendWeeklySummaries(address: string, now = new Date()) {
 	const result = { sent: 0, failed: 0 };
-	if (!isSummaryTime(now) || !isEnabled('/actions', await disabledModules())) return result;
+	try {
+		if (isSummaryTime(now)) await sendDue(address, now, result);
+	} catch (error) {
+		console.error('The weekly summaries could not be sent', error);
+	}
+	return result;
+}
+
+/**
+ * Each person is claimed before their message leaves, so that two calls at the same time send one. A
+ * failure is tried again an hour later, and never holds the others back.
+ */
+async function sendDue(address: string, now: Date, result: { sent: number; failed: number }) {
+	if (!isEnabled('/actions', await disabledModules())) return;
 	const week = weekStart(currentDay(now));
-	if ((await summaryWeekDone()) === week) return result;
-	if (bulkRefusal(address) || !(await isMailConfigured())) return result;
+	if ((await summaryWeekDone()) === week) return;
+	if (bulkRefusal(address) || !(await isMailConfigured())) return;
 	const board = await loadBoard(null, currentDay(now));
 	const { email: office } = await db().organization.findUniqueOrThrow({
 		where: { id: 1 },
 		select: { email: true }
 	});
+	const kept = new Map(
+		(await db().teamMember.findMany({ select: { id: true, summaryWeek: true } })).map((row) => [
+			row.id,
+			row.summaryWeek
+		])
+	);
+	const started = Date.now();
+	let pending = false;
+	let inARow = 0;
 	for (const member of board.members.values()) {
 		if (!member.summary || !member.available || !member.email) continue;
-		const summary = weekSummary(board, member.id);
-		if (!summary.sections.length) continue;
-		const { count } = await db().teamMember.updateMany({
-			where: { id: member.id, NOT: { summaryWeek: week } },
-			data: { summaryWeek: week }
-		});
-		if (!count) continue;
-		const answer = await deliver({
-			to: member.email,
-			...summaryMail(summary, address),
-			headers: { 'Auto-Submitted': 'auto-generated' },
-			...(!member.hasAccount && { replyTo: summary.replyTo || office || undefined })
-		});
-		if ('messageId' in answer) {
-			result.sent++;
+		const before = kept.get(member.id) ?? '';
+		if (before === week) continue;
+		const [failedWeek, tries, at] = before.split('!');
+		const failures = failedWeek === week ? Number(tries) : 0;
+		if (failures >= maxTries) continue;
+		if (failures && now.getTime() - Number(at) < retryAfter) {
+			pending = true;
 			continue;
 		}
-		console.error('A weekly summary could not be sent', answer.message);
+		if (inARow >= maxTries || Date.now() - started > budget) {
+			pending = true;
+			break;
+		}
+		const claim = (from: string, to: string) =>
+			db().teamMember.updateMany({
+				where: { id: member.id, summaryWeek: from },
+				data: { summaryWeek: to }
+			});
+		try {
+			const summary = weekSummary(board, member.id);
+			if (!summary.sections.length) continue;
+			if (!(await claim(before, week)).count) {
+				pending = true;
+				continue;
+			}
+			const answer = await deliver({
+				to: member.email,
+				...summaryMail(summary, address),
+				headers: { 'Auto-Submitted': 'auto-generated' },
+				...(!member.hasAccount && { replyTo: summary.replyTo || office || undefined })
+			});
+			if ('messageId' in answer) {
+				result.sent++;
+				inARow = 0;
+				continue;
+			}
+			console.error('A weekly summary could not be sent', answer.message);
+			await claim(week, failure(week, failures + 1, now.getTime()));
+		} catch (error) {
+			console.error('A weekly summary could not be written', error);
+		}
 		result.failed++;
-		if (answer.permanent && !answer.senderRefused) continue;
-		await db().teamMember.update({ where: { id: member.id }, data: { summaryWeek: '' } });
-		return result;
+		inARow++;
+		pending = true;
 	}
-	await markSummaryWeek(week);
-	return result;
+	if (!pending) await markSummaryWeek(week);
 }

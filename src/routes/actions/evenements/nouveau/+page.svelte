@@ -55,7 +55,9 @@
 							<span>{one.title}</span>
 							<span class="flex flex-wrap items-center gap-2">
 								<span class="text-muted">
-									{offsetText(one.offset)}
+									{offsetText(one.offset)}{one.repeated
+										? ', ou sa date si elle est déjà prévue'
+										: ''}
 								</span>
 								{#if date}<strong>{shortDay(date)}</strong>{/if}
 								{#if date && date < data.today}<Badge tone="bad" text="Déjà passée" />{/if}

@@ -148,19 +148,22 @@ describe('the summary of the week', () => {
 	it('is sent once to each person who wants it, and again only to those a failure left out', async () => {
 		await setSummary(ids.robin, false);
 		await db().teamMember.updateMany({ where: { name: 'Admin' }, data: { summary: false } });
-		memoryMail.reject = (to) => (to.startsWith('yanis') ? { code: 421, message: 'later' } : null);
+		memoryMail.reject = (to) => (to.startsWith('noa') ? { code: 452, message: 'full' } : null);
 		const first = await sendWeeklySummaries(address, morning);
 		expect(first).toEqual({ sent: 1, failed: 1 });
 		memoryMail.reject = () => null;
-		expect(await sendWeeklySummaries(address, morning)).toEqual({ sent: 1, failed: 0 });
+		// Not at once: an hour later
 		expect(await sendWeeklySummaries(address, morning)).toEqual({ sent: 0, failed: 0 });
+		const later = new Date(morning.getTime() + 3_600_000);
+		expect(await sendWeeklySummaries(address, later)).toEqual({ sent: 1, failed: 0 });
+		expect(await sendWeeklySummaries(address, later)).toEqual({ sent: 0, failed: 0 });
 		expect(memoryMail.sent.map(({ to, replyTo }) => [to, replyTo])).toEqual([
-			['noa@exemple.test', 'yanis@exemple.test'],
-			['yanis@exemple.test', undefined]
+			['yanis@exemple.test', undefined],
+			['noa@exemple.test', 'yanis@exemple.test']
 		]);
-		expect(memoryMail.sent[1]).toMatchObject({ subject: 'Vos actions du 5 avr. au 11 avr.' });
-		expect(memoryMail.sent[1]!.text).toContain(`${address}/actions/fiche/`);
-		expect(memoryMail.sent[1]!.html).toContain('Noa &lt;Brizalec&gt;');
+		expect(memoryMail.sent[0]).toMatchObject({ subject: 'Vos actions du 5 avr. au 11 avr.' });
+		expect(memoryMail.sent[0]!.text).toContain(`${address}/actions/fiche/`);
+		expect(memoryMail.sent[0]!.html).toContain('Noa &lt;Brizalec&gt;');
 	});
 
 	it('is not sent when the part of the application is off, nor when nothing is to be said', async () => {

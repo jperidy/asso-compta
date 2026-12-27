@@ -12,9 +12,10 @@ const run = async ({ request, url }: { request: Request; url: URL }) => {
 	// The host calls this each day: the one moment where a backup is made even if nobody visits
 	const backup = await backupIfDue();
 	await backupWatch(url.origin);
+	const reminders = await sendEveningReminders(today(), url.origin);
 	// Already sent in the morning where the queue of e-mails is called every few minutes
 	const summaries = await sendWeeklySummaries(url.origin);
-	return json({ ...(await sendEveningReminders(today(), url.origin)), backup, summaries });
+	return json({ ...reminders, backup, summaries });
 };
 
 export const GET = run;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { actionNatures, repetitions } from '#lib/domain/actions';
 	import type { ActionFormData } from '#lib/server/team-pages';
+	import EquipmentPicker from '../EquipmentPicker.svelte';
 	import Field from '../ui/Field.svelte';
 	import { field } from '../ui/styles';
 	import CheckChips from './CheckChips.svelte';
@@ -105,7 +106,10 @@
 <Field label="Description" name="description" multiline value={values.description} />
 <details open={advanced}>
 	<summary class="text-primary-dark cursor-pointer py-2 font-medium underline">
-		{data.parent ? 'Dépendance' : 'Matériel, répétition, dépendance'}
+		{[data.equipment && 'Matériel', !data.parent && 'répétition', 'dépendance']
+			.filter(Boolean)
+			.join(', ')
+			.replace(/^./, (first) => first.toUpperCase())}
 	</summary>
 	<div class="mt-2 grid gap-4 sm:grid-cols-2">
 		{#if !data.parent}
@@ -127,4 +131,20 @@
 			value={values.afterId ?? ''}
 		/>
 	</div>
+	{#if data.equipment}
+		<div class="mt-4">
+			<input type="hidden" name="withEquipment" value="on" />
+			{#if data.maintenanceId}
+				<input type="hidden" name="maintenanceId" value={data.maintenanceId} />
+			{/if}
+			<EquipmentPicker
+				equipment={data.equipment}
+				selected={values.equipmentIds}
+				legend="Matériel concerné"
+				hint="Une maintenance est prévue à l’échéance sur chaque matériel coché. Quand l’action est faite, elle s’écrit dans leur journal. Un matériel décoché garde sa maintenance dans l’inventaire."
+			/>
+		</div>
+	{:else if values.equipmentIds.length}
+		<p class="text-muted mt-3 text-sm">Le matériel concerné se change avec l’accès au matériel.</p>
+	{/if}
 </details>

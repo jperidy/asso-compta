@@ -7,8 +7,8 @@ import { processQueue } from '#lib/server/services/mail-campaign';
 const run = async ({ request, url }: { request: Request; url: URL }) => {
 	const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
 	if (!given || !(await isReminderToken(given))) error(403, 'Jeton refusé.');
-	const summaries = await sendWeeklySummaries(url.origin);
-	return json({ ...(await processQueue()), summaries });
+	const queue = await processQueue();
+	return json({ ...queue, summaries: await sendWeeklySummaries(url.origin) });
 };
 
 export const GET = run;

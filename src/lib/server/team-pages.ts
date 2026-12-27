@@ -25,7 +25,11 @@ import {
 	required,
 	text
 } from './forms';
-import type { ActionInput } from './services/actions';
+import { freeMaintenances } from './services/action-maintenance';
+import { mayCoverEquipment, type ActionInput } from './services/actions';
+import { formChoices } from './services/inventory';
+import { disabledModules } from './organization';
+import { isEnabled } from '#lib/domain/modules';
 import {
 	canEdit,
 	choosable,
@@ -86,16 +90,47 @@ export function readAction(data: FormData): ActionInput {
 				.default('0')
 				.transform(Number)
 				.refine((months) => months in repetitions, 'Faites un choix.'),
-			afterId: optionalId
+			afterId: optionalId,
+			maintenanceId: optionalId.optional(),
+			// Empty lists are not sent: says that the equipment was asked
+			withEquipment: checkbox
 		},
 		data
 	);
+	const { withEquipment, ...rest } = input;
 	return {
-		...input,
+		...rest,
+		equipmentIds: withEquipment ? data.getAll('equipment').map(Number) : undefined,
 		dueDate: input.dueDate ?? '',
 		estimatedMinutes: effort(data, 'estimated', 'Durée estimée') ?? 0,
 		watcherIds: data.getAll('watcherIds').map(Number)
 	};
+}
+
+/** The records an action can take care of; null for someone who does not write in the inventory */
+export async function equipmentChoices(user: Reader, kept: number[] = []) {
+	if (!mayCoverEquipment(user) || !isEnabled('/inventaire', await disabledModules())) return null;
+	const { equipment } = await formChoices();
+	return equipment
+		.filter((item) => item.state !== 'DISPOSED' || kept.includes(item.id))
+		.map(({ id, name, reference, group }) => ({ id, name, reference, group }));
+}
+
+export type EquipmentChoices = Awaited<ReturnType<typeof equipmentChoices>>;
+
+/** The planned maintenance an action is made from, with the same one on other records */
+export async function maintenanceSource(id: number) {
+	const lines = id ? await freeMaintenances(id) : [];
+	const [first] = lines;
+	return first
+		? {
+				id,
+				title: first.label,
+				date: first.date,
+				notes: first.notes,
+				equipmentIds: lines.map((line) => line.equipmentId)
+			}
+		: null;
 }
 
 /** Everything the form of an action needs, for a new one or an existing one */
@@ -105,12 +140,16 @@ export function actionForm(
 		action,
 		parent,
 		eventId = null,
-		dueDate = ''
+		dueDate = '',
+		equipment = null,
+		maintenance = null
 	}: {
 		action?: BoardAction;
 		parent?: BoardAction;
 		eventId?: number | null;
 		dueDate?: string;
+		equipment?: EquipmentChoices;
+		maintenance?: Awaited<ReturnType<typeof maintenanceSource>>;
 	}
 ) {
 	const { viewer, members, events } = found;
@@ -141,10 +180,15 @@ export function actionForm(
 			.sort((a, b) => a.title.localeCompare(b.title, 'fr'))
 			.map(({ id, title }) => ({ id, title })),
 		parent: parent ? { id: parent.id, title: parent.title } : null,
+		equipment,
+		maintenanceId: maintenance?.id ?? null,
 		values: {
-			title: action?.title ?? '',
-			description: action?.description ?? '',
-			nature: action?.nature ?? parent?.nature ?? ('ORGANISATION' as ActionNature),
+			title: action?.title ?? maintenance?.title ?? '',
+			description: action?.description ?? maintenance?.notes ?? '',
+			nature:
+				action?.nature ??
+				(maintenance ? 'MAINTENANCE' : parent?.nature) ??
+				('ORGANISATION' as ActionNature),
 			personId: action
 				? (action.responsibleId ?? (leads ? action.proposedId : null))
 				: viewer.director
@@ -154,7 +198,7 @@ export function actionForm(
 				action?.proposedId && !action.responsibleId
 					? (members.get(action.proposedId)?.name ?? '')
 					: '',
-			dueDate: action ? action.dueDate : isIsoDate(dueDate) ? dueDate : '',
+			dueDate: action ? action.dueDate : (maintenance?.date ?? (isIsoDate(dueDate) ? dueDate : '')),
 			estimated: action ? formatEffort(action.estimatedMinutes) : '',
 			watcherIds: action?.watcherIds ?? [],
 			eventId: event ?? null,
@@ -169,7 +213,7 @@ export function actionForm(
 					: 'useful',
 			repeatMonths: action?.repeatMonths ?? 0,
 			afterId: action?.afterId ?? null,
-			equipmentIds: [] as number[]
+			equipmentIds: action?.equipmentIds ?? maintenance?.equipmentIds ?? []
 		}
 	};
 }

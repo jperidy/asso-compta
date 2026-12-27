@@ -29,6 +29,9 @@
 				</label>
 			</fieldset>
 		{/if}
+		{#if data.equipped}
+			<p>La maintenance reste prévue dans le planning du matériel, sans personne pour la suivre.</p>
+		{/if}
 		{#if data.children}
 			<p>
 				{plural(

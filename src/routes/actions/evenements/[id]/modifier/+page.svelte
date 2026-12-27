@@ -39,6 +39,7 @@
 						? `, de ${plural(Math.abs(days), 'jour')}`
 						: ''}
 				</legend>
+				<input type="hidden" name="asked" value="1" />
 				<ul class="divide-line divide-y">
 					{#each data.moving as one (one.id)}
 						{@const date = addDays(one.dueDate, days)}
@@ -53,7 +54,11 @@
 					{/each}
 				</ul>
 				<label class="flex min-h-11 items-center gap-2">
-					<input type="checkbox" name="shift" checked={lists ? Boolean(lists.shift) : true} />
+					<input
+						type="checkbox"
+						name="shift"
+						checked={lists?.asked ? Boolean(lists.shift) : true}
+					/>
 					Décaler ces échéances. Le travail déjà placé sera à replacer.
 				</label>
 			</fieldset>

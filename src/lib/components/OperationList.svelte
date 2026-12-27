@@ -9,6 +9,8 @@
 	import { access } from '#lib/components/access.svelte';
 	import { page } from '$app/state';
 	import { withOrigin } from '#lib/domain/navigation';
+	import { isEnabled } from '#lib/domain/modules';
+	import { levelOnApp } from '#lib/domain/permissions';
 	import Badge from './ui/Badge.svelte';
 	import Button from './ui/Button.svelte';
 
@@ -28,6 +30,18 @@
 	const origin = $derived(page.url.pathname);
 	const tones = { late: 'bad', soon: 'warning', later: 'neutral' } as const;
 
+	/** What the person may do in the team actions; nothing when that part is off */
+	const team = $derived(
+		isEnabled('/actions', page.data.disabledModules ?? [])
+			? levelOnApp(page.data.user?.access, 'actions')
+			: null
+	);
+	const follows = $derived(write && (team === 'write' || team === 'limited'));
+	const entrust = (item: Operation) =>
+		withOrigin(`/actions/nouvelle?maintenance=${item.eventId}`, origin);
+	const entrustLabel = $derived(team === 'write' ? 'Confier' : 'M’en charger');
+	const followed = (item: Operation) => (team ? item.action : null);
+
 	const done = (item: Operation) =>
 		withOrigin(`/inventaire/${item.equipmentId}/journal/${item.eventId}/faite`, origin);
 	const edit = (item: Operation) =>
@@ -37,15 +51,36 @@
 	const what = (item: Operation) => `${item.label}, ${item.equipment}, le ${formatDate(item.date)}`;
 </script>
 
-{#snippet buttons(item: Operation)}
+{#snippet who(item: Operation)}
+	{@const action = followed(item)}
+	{#if action}
+		<p class="text-sm">
+			<a href={withOrigin(`/actions/fiche/${action.id}`, origin)}>
+				{action.responsible
+					? `Confiée à ${action.responsible}`
+					: 'Dans les actions, sans responsable'}
+				<span class="sr-only">: {what(item)}</span>
+			</a>
+		</p>
+	{/if}
+{/snippet}
+
+{#snippet buttons(item: Operation, single = false)}
 	{#if write}
 		<span class="flex flex-wrap gap-2">
 			{#if item.eventId}
 				<Button href={done(item)} variant="secondary" aria-label="Fait : {what(item)}">Fait</Button>
 			{/if}
-			<Button href={edit(item)} variant="secondary" aria-label="Modifier : {what(item)}">
-				Modifier
-			</Button>
+			{#if single && follows && item.eventId && !item.action}
+				<Button href={entrust(item)} variant="secondary" aria-label="{entrustLabel} : {what(item)}">
+					{entrustLabel}
+				</Button>
+			{/if}
+			{#if !followed(item)}
+				<Button href={edit(item)} variant="secondary" aria-label="Modifier : {what(item)}">
+					Modifier
+				</Button>
+			{/if}
 		</span>
 	{/if}
 {/snippet}
@@ -74,8 +109,22 @@
 							<span class="text-muted text-sm">{group.group}</span>
 						</p>
 					{/if}
+					{#if group.items.length === 1}{@render who(group)}{/if}
 				</div>
-				{#if group.items.length === 1}{@render buttons(group)}{/if}
+				{#if group.items.length === 1}
+					{@render buttons(group, true)}
+				{:else if follows}
+					{@const free = group.items.find((item) => item.eventId && !item.action)}
+					{#if free}
+						<Button
+							href={entrust(free)}
+							variant="secondary"
+							aria-label="{entrustLabel} : {group.label}, {group.items.length} matériels"
+						>
+							{entrustLabel}
+						</Button>
+					{/if}
+				{/if}
 			</div>
 			{#if group.items.length > 1}
 				<details>
@@ -85,7 +134,10 @@
 					<ul class="divide-line divide-y pl-4">
 						{#each group.items as item (`${item.equipmentId}-${item.eventId}`)}
 							<li class="flex flex-wrap items-center justify-between gap-2 py-2">
-								<a href="/inventaire/{item.equipmentId}">{item.equipment}</a>
+								<div>
+									<a href="/inventaire/{item.equipmentId}">{item.equipment}</a>
+									{@render who(item)}
+								</div>
 								{@render buttons(item)}
 							</li>
 						{/each}

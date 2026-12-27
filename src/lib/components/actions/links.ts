@@ -11,7 +11,8 @@ const names: [RegExp, string][] = [
 	[/^\/actions\/resume/, 'Résumé de la semaine'],
 	[/^\/actions\/fiche/, 'Action'],
 	[/^\/actions\/personnes/, 'Personnes'],
-	[/^\/actions/, 'Mon agenda']
+	[/^\/actions/, 'Mon agenda'],
+	[/^\/inventaire/, 'Matériel']
 ];
 
 /** The way back: where the person came from, else the given page */

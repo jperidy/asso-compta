@@ -152,6 +152,8 @@ export interface Operation {
 	kind: string;
 	label: string;
 	date: string;
+	/** The team action that follows it */
+	action?: { id: number; responsible: string } | null;
 }
 
 export const operationStatus = (date: string, today: string) =>

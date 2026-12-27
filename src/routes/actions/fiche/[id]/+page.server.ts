@@ -1,3 +1,4 @@
+import { canSee } from '#lib/domain/permissions';
 import { redirectWith } from '#lib/server/flash';
 import { action, keepOrigin } from '#lib/server/forms';
 import {
@@ -19,6 +20,10 @@ export const load = async ({ locals, params }) => {
 		contributes: board.viewer.contributes,
 		action: viewAction(board, action),
 		description: action.description,
+		equipment: action.equipment.map((name, index) => ({
+			id: canSee(locals.user!.access, '/inventaire') ? action.equipmentIds[index]! : null,
+			name
+		})),
 		watchers: action.watcherIds.flatMap((id) => personView(board, id) ?? []),
 		children: childrenOf(board, action.id).map((child) => viewAction(board, child)),
 		notes: notes.map(({ id, at, authorName, text }) => ({ id, at, authorName, text }))
