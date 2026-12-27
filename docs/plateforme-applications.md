@@ -9,6 +9,9 @@ dit **comment** on construit, dans quel ordre, et ce qui reste risqué.
 - Tout le monde arrive sur l'**accueil** ; la barre du haut permet de changer d'application.
 - **10 applications** : Caisse, Dépenses, Ventes, Adhésions, Trésorerie, Budget, Comptabilité, Matériel, Équipe,
   Partenaires, plus Administration pour les administrateurs. Définies dans `src/lib/domain/apps.ts`.
+- **Regroupées le 27/12/2026** (0.1.45) : Caisse entre dans **Ventes** (bouton « Ouvrir la caisse »), Adhésions et Partenaires
+  deviennent **Contacts**. Les droits gardent un niveau par partie (`accessAreas` dans `apps.ts`) ; les accès déjà
+  enregistrés ne changent pas.
 - **Pas de rôle enregistré** : un niveau d'accès par application (Complet, Saisie limitée, Lecture seule, Aucun).
   Les « rôles » ne sont que des modèles qui pré-remplissent le tableau à la création.
 - **Caisse** : l'accueil a la _saisie limitée_ (encaisser, clôturer, compter) ; **seule la direction** modifie les

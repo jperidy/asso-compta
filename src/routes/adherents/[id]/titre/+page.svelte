@@ -9,7 +9,10 @@
 	let { data } = $props();
 </script>
 
-<PageHeader back={[`/adherents/${data.person.id}`, data.person.name]} title="Ajouter un titre" />
+<PageHeader
+	back={[`/adherents/${data.person.id}`, data.person.name]}
+	title="Ajouter une cotisation ou licence"
+/>
 <Card
 	description="Une cotisation ou une licence payée en dehors d’OuiRésa (au guichet, par exemple)."
 >

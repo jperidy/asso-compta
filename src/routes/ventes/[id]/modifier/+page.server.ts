@@ -6,7 +6,7 @@ import { getSale, updateDraft, updateDraftDetails } from '#lib/server/services/s
 export const load = async ({ params }) => {
 	const sale = await getSale(Number(params.id));
 	if (!sale || sale.status !== 'DRAFT') error(404, 'Brouillon introuvable.');
-	return { sale, ...(await saleOptions()) };
+	return { sale, ...(await saleOptions(sale.contactId)) };
 };
 
 export const actions = {

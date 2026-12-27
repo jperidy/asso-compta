@@ -34,9 +34,9 @@ export const manual: ManualChapter[] = [
 				title: 'Se repérer',
 				text: 'L’application est une suite d’applications. L’accueil les présente et rappelle ce qui reste à faire : commencez toujours par là. Le bouton en forme de grille, en haut à gauche, passe d’une application à l’autre ; la loupe cherche un contact, une dépense, une facture ou un matériel.',
 				points: [
-					'Caisse, Dépenses, Ventes, Adhésions : l’accueil de l’association et les factures.',
+					'Dépenses, Ventes (avec la caisse enregistreuse), Contacts : les factures, l’accueil de l’association et toutes les personnes avec qui elle est en relation.',
 					'Trésorerie, Budget, Comptabilité : l’argent, de la banque aux comptes.',
-					'Matériel, Équipe, Mes heures, Partenaires : l’inventaire, le planning de l’équipe, ma saisie du temps, les contacts et conventions.',
+					'Matériel, Équipe, Mes heures, Communication : l’inventaire, le planning de l’équipe, ma saisie du temps, les courriels à plusieurs personnes.',
 					'Administration : les réglages, réservés aux administrateurs.',
 					'Une application absente est désactivée, ou vos accès ne l’ouvrent pas. Chaque application s’ouvre sur l’exercice en cours.',
 					'Dans un tableau, un clic n’importe où sur la ligne ouvre la fiche, comme le nom en début de ligne. Après avoir validé ou annulé, vous revenez à la page d’où vous veniez, au même endroit.',
@@ -258,14 +258,15 @@ export const manual: ManualChapter[] = [
 				]
 			},
 			{
-				title: 'La vente au comptoir (buvette, boutique)',
+				title: 'La caisse enregistreuse (buvette, boutique)',
 				steps: [
-					'Une fois le module activé, créez les articles par « Produits ».',
+					'Une fois le module « Caisse enregistreuse » activé, créez les articles dans « Ventes », onglet « Produits et tarifs », avec « En vente à la caisse ».',
+					'« Ouvrir la caisse », en haut de l’application « Ventes » : la caisse occupe tout l’écran. « Plein écran » cache aussi la barre du navigateur ; « Quitter la caisse » ramène aux ventes.',
 					'Touchez les articles, choisissez le moyen de paiement (espèces, carte, chèque, chèque vacances, virement ou autre), « Encaisser ».',
 					'Les cartes, chèques vacances et virements attendent la banque : « Banque › Encaissements » les rapproche des remises du relevé, comme pour un outil de vente externe. Les chèques passent par « Chèques en main », puis la remise en banque.',
-					'En fin de journée, « Clôturer la journée » puis comptez la caisse.'
+					'En fin de journée, onglet « Caisse du jour » : « Clôturer la journée » puis comptez la caisse.'
 				],
-				link: { href: '/comptoir', label: 'Ouvrir la vente au comptoir', write: true }
+				link: { href: '/comptoir', label: 'Ouvrir la caisse', write: true }
 			},
 			{
 				title: 'Subventions, cotisations, dons',
@@ -506,7 +507,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Contacts',
 				text: 'Clients, fournisseurs, adhérents, financeurs et prêteurs. Une même organisation n’est saisie qu’une fois : sa fiche affiche ses « Rôles » d’après ce qui est enregistré (dépenses, factures, cotisations, convention, financeur du budget, emprunt). « Ajouter un contact », ou créez-le au moment de saisir une dépense, une facture ou un emprunt. À l’enregistrement, un message prévient si un contact porte le même nom écrit autrement, ou le même SIRET : c’est peut-être la même organisation. Pour l’« Organisme » d’une convention, les contacts déjà financeurs ou prêteurs sont proposés en premier, avec la mention « financeur ».',
-				link: { href: '/contacts', label: 'Contacts' }
+				link: { href: '/repertoire', label: 'Contacts' }
 			},
 			{
 				title: 'Conventions',
@@ -552,27 +553,47 @@ export const manual: ManualChapter[] = [
 	},
 	{
 		slug: 'adherents-courriels',
-		title: 'Adhérents et courriels',
-		about: 'Le registre des adhérents et clients, et les courriels envoyés à plusieurs personnes.',
+		title: 'Contacts et courriels',
+		about:
+			'Toutes les personnes et structures avec qui l’association est en relation, et les courriels envoyés à plusieurs personnes.',
 		sections: [
 			{
-				title: 'Les adhérents',
-				text: 'Le registre réunit les personnes de l’association et les clients de la billetterie. Une personne est reconnue par son nom et sa date de naissance, jamais par son adresse : une famille peut partager une adresse sans que ses membres soient confondus. Tout fonctionne par année : on regarde qui a pris une cotisation ou une licence pour une année donnée.',
+				title: 'Une seule liste de contacts',
+				text: 'L’application « Contacts » réunit les adhérents, les clients, les fournisseurs, les partenaires et les donateurs. Chaque contact porte des étiquettes : c’est ce qu’il est pour l’association, et un même contact peut en porter plusieurs.',
 				points: [
-					'Pour filtrer la liste, « Ajouter un critère » (cotisation, licence, achat, personne, groupe, utilisateur), comme pour une audience de courriel. Il faut remplir tous les critères ; dans un critère, une seule des valeurs cochées suffit. Les types proposés sont ceux de vos données. « Retirer » enlève un critère.',
-					'Les encadrés du haut (« Cotisation à jour », « Cotisation expirée », « Adhérents à jour sans licence ») sont des filtres rapides : un clic filtre le tableau, un second clic enlève le filtre. Ils se combinent avec la recherche et les critères.',
-					'« Situation au » donne le jour où l’on juge les états et les années « en cours » ou « précédente ». Exemple, les clients non adhérents : « A acheté » et « N’a pas de cotisation », pour la même année. La marque bienfaiteur·rice se pose à la main sur la fiche.',
-					'« À jour » dépend des règles de validité (« Règles de validité ») : début et fin de la cotisation et de la licence (par exemple jusqu’au 31 décembre), et un délai de grâce, à zéro par défaut.',
-					'« Ajouter une personne » ou « Modifier » sur la fiche : une structure (école, entreprise) se saisit avec sa personne référente ; ses courriels vont à cette personne.',
-					'« Regrouper en foyer » relie les personnes qui partagent une adresse : leur facturation et leurs messages passent par la même personne payeuse.',
-					'Un titre ajouté à la main (« Ajouter un titre ») n’est jamais écrasé par un import.'
+					'Les boutons du haut montrent une partie de la liste : « Adhérents à jour », « Anciens adhérents », « Fournisseurs »… Un second clic ou « Tous » enlève le filtre. La recherche porte sur le nom, le courriel, le téléphone et la ville.',
+					'« Plus de filtres » ajoute des critères plus fins, comme pour une audience de courriel. Il faut remplir tous les critères ; dans un critère, une seule des valeurs cochées suffit. « Situation au » donne le jour où l’on juge les états et les années « en cours » ou « précédente ».',
+					'« Ajouter un contact » : une personne ou une structure (école, entreprise, avec sa personne référente), et ses étiquettes.',
+					'Pour proposer un contact dans les dépenses, cochez l’étiquette « Fournisseur » ; pour les devis et factures, « Client ». Cela se change ensuite par « Modifier la fiche ».',
+					'Le nom sur les factures peut différer du nom de la personne : il se change dans « Modifier la fiche ».'
 				],
-				link: { href: '/adherents', label: 'Adhérents' }
+				link: { href: '/repertoire', label: 'Contacts' }
+			},
+			{
+				title: 'Réunir les fiches en double',
+				text: 'Une personne pouvait avoir deux fiches : une dans le registre des adhérents, une pour ses factures. Un bandeau de la liste les signale.',
+				points: [
+					'« Réunir les fiches » montre les fiches de même nom, deux par deux. Celles qui ont aussi la même adresse e-mail se réunissent en une fois ; les autres se vérifient une par une.',
+					'Rien n’est supprimé : les factures, dépenses et cotisations restent, elles se lisent sur une seule fiche.',
+					'En cas d’erreur, « Ce n’est pas la même personne ? », dans le cadre « Facturation » de la fiche, rend les deux fiches.'
+				],
+				link: { href: '/repertoire/doublons', label: 'Fiches en double', write: true }
+			},
+			{
+				title: 'Cotisations et licences',
+				text: 'Une personne est reconnue par son nom et sa date de naissance, jamais par son adresse : une famille peut partager une adresse sans que ses membres soient confondus. Tout fonctionne par année : on regarde qui a pris une cotisation ou une licence pour une année donnée.',
+				points: [
+					'« À jour » dépend des règles de validité (« Régler les dates de validité des cotisations et licences », dans les filtres) : début et fin de la cotisation et de la licence (par exemple jusqu’au 31 décembre), et un délai de grâce, à zéro par défaut.',
+					'Les clients non adhérents : critères « A acheté » et « N’a pas de cotisation », pour la même année. La marque bienfaiteur·rice se pose à la main sur la fiche.',
+					'« Regrouper en foyer » relie les personnes qui partagent une adresse : leur facturation et leurs messages passent par la même personne payeuse.',
+					'Un titre ajouté à la main (« Ajouter une cotisation ou licence ») n’est jamais écrasé par un import.'
+				],
+				link: { href: '/operations/cotisations', label: 'Cotisations' }
 			},
 			{
 				title: 'Importer depuis OuiRésa',
 				steps: [
-					'« Importer » (administrateurs) : déposez la liste des clients, les titres achetés (cotisations et licences) et les commandes d’une année.',
+					'« Importer depuis OuiRésa » (administrateurs) : déposez la liste des clients, les titres achetés (cotisations et licences) et les commandes d’une année.',
 					'Lisez l’analyse : personnes et titres nouveaux, titres à classer (cotisation, licence ou autre), lignes à vérifier ou exclues. Rien n’est enregistré à ce stade.',
 					'« Importer » enregistre. Refaire l’import avec les mêmes fichiers ne crée aucun doublon, n’écrase pas ce que vous avez corrigé à la main et ne touche jamais aux désinscriptions.',
 					'Remontez année par année : 2024, 2025, puis chaque nouvelle année.'
@@ -583,7 +604,7 @@ export const manual: ManualChapter[] = [
 				title: 'Envoyer un courriel à plusieurs personnes',
 				text: 'Application « Communication », onglet « Envois ». Chaque message se prépare en trois étapes : le public, le message, l’envoi. Toute personne qui a l’accès complet à l’application peut envoyer (les profils en lecture seule consultent les envois sans pouvoir écrire).',
 				steps: [
-					'« Nouveau message », puis « Choisir le public » : cochez une ou plusieurs audiences (à créer d’abord dans l’onglet « Audiences »). Une adresse partagée par une famille ne reçoit qu’un message.',
+					'« Nouveau message », puis « Choisir le public » : cochez une ou plusieurs listes de diffusion ou audiences (elles se créent dans les onglets « Listes » et « Audiences »). Une adresse partagée par une famille ne reçoit qu’un message.',
 					'« Vérifier les adresses » : parcourez la liste. Retirez à la main celles qu’il ne faut pas, ajoutez une personne ou une adresse, mettez de côté une adresse douteuse avec son motif. Cela ne change pas l’audience. Terminez par « J’ai vérifié les adresses ».',
 					'« Modifier le message » : l’expéditeur (l’adresse affichée, à choisir parmi celles que vous avez le droit d’utiliser), l’objet, le texte d’aperçu et le message. Le message s’écrit directement avec sa mise en forme (mode « Visuel » : sélectionnez du texte puis Titre, Gras, Italique, Liste, Lien, Bouton, Encadré ou Citation ; un clic sur un bouton change son texte et son adresse) ou en Markdown (mode « Markdown », pour qui préfère). Les deux modes écrivent le même texte, le HTML n’est pas accepté, et l’aperçu se met à jour pendant la saisie. Les boutons « Mode clair » / « Mode sombre » au-dessus de l’aperçu montrent le message dans une messagerie en mode sombre (les couleurs du fond, du texte, des liens et des boutons y sont adaptées). Sans JavaScript, seul le mode Markdown est proposé.',
 					'« Envoyer un test » : à votre adresse ou à une autre de votre choix, avant tout envoi. Le test ne désinscrit personne et ne compte pas dans les envois.',
@@ -598,12 +619,26 @@ export const manual: ManualChapter[] = [
 				link: { href: '/communication', label: 'Communication' }
 			},
 			{
-				title: 'Audiences, groupes et adresses',
+				title: 'Listes de diffusion',
+				text: 'Une liste contient les personnes que vous choisissez une par une : le bureau, le conseil d’administration, les bénévoles d’une fête.',
+				steps: [
+					'Onglet « Listes », « Nouvelle liste » : donnez-lui un nom.',
+					'Cherchez des contacts et ajoutez-les, ou écrivez simplement des adresses, une par ligne. Une adresse n’a pas besoin d’être dans les contacts.',
+					'« Écrire à cette liste » prépare un message dont le public est déjà choisi.'
+				],
 				points: [
-					'Une audience est une règle que vous composez : « Nouvelle audience », puis « Ajouter un critère » (cotisation, licence, achat, personne, groupe, utilisateur). Il faut remplir tous les critères ; dans un critère, une seule des valeurs cochées suffit. Les types proposés sont ceux de vos données. Le nombre d’adresses s’affiche pendant la saisie, et la règle est recalculée pour chaque message.',
+					'« Ajouter des membres » et « Retirer » changent la liste ; les messages déjà envoyés ne changent pas.',
+					'Quand l’adresse d’un contact change, la liste suit : elle garde la personne, pas l’adresse.',
+					'Une liste sert aussi de critère dans une audience ou dans la liste des contacts.'
+				],
+				link: { href: '/communication/listes', label: 'Listes' }
+			},
+			{
+				title: 'Audiences et adresses',
+				points: [
+					'Une audience est une règle que vous composez : « Nouvelle audience », puis « Ajouter un critère » (cotisation, licence, achat, personne, liste de diffusion, utilisateur). Il faut remplir tous les critères ; dans un critère, une seule des valeurs cochées suffit. Les types proposés sont ceux de vos données. Le nombre d’adresses s’affiche pendant la saisie, et la règle est recalculée pour chaque message.',
 					'L’année peut être fixe ou suivre le calendrier. Pour relancer en début d’année : « A une cotisation », année précédente, et « N’a pas de cotisation », année en cours. Importez d’abord les derniers titres, sinon vous relanceriez des personnes déjà réinscrites.',
 					'Pour les clients qui ne font que louer : « A acheté » avec « location » dans « Nom du produit contenant », et « N’a pas de cotisation », pour la même année.',
-					'Un groupe est une liste de personnes choisies à la main (le bureau, les bénévoles) ; il sert de critère dans une audience.',
 					'« Adresses » liste les adresses qui ne reçoivent rien : mises de côté, douteuses, en erreur, désinscrites. « Modifier » corrige une adresse mal écrite dans la fiche des personnes qui l’utilisent et dans les messages pas encore envoyés, et un import ne remet pas l’ancienne ; « Déclarer bonne » remet une adresse en service ; « Enregistrer une désinscription » note une demande reçue par téléphone.',
 					'Une adresse est vérifiée gratuitement : forme, faute de frappe probable, adresse de club, domaine sans messagerie, adresse inventée (« blabla », « azerty »), adresse partagée par au moins cinq noms de famille. « Vérifier toutes les adresses » relance ces contrôles sur tout le registre ; un import les relance aussi, sauf celui des domaines. « À contrôler » liste à part les adresses à une lettre près du nom de la personne : elles reçoivent les messages, jusqu’à ce que vous les corrigiez ou les déclariez bonnes. Les doutes sont affichés, jamais cachés.'
 				],

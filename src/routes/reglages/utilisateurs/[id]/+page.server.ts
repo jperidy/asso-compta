@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { accessApps } from '#lib/domain/apps';
+import { accessAreas } from '#lib/domain/apps';
 import { redirectWith } from '#lib/server/flash';
 import { action, checkbox, parse } from '#lib/server/forms';
 import { isMailConfigured } from '#lib/server/services/mail';
@@ -19,7 +19,7 @@ export const actions = {
 	update: action(async (data, { params, cookies }) => {
 		const input = parse({ active: checkbox }, data);
 		const chosen = Object.fromEntries(
-			accessApps.map(({ id }) => [id, String(data.get(`app-${id}`) ?? '')])
+			accessAreas.map(({ id }) => [id, String(data.get(`app-${id}`) ?? '')])
 		);
 		await updateUser(Number(params.id), input.active, chosen);
 		redirectWith(cookies, '/reglages/utilisateurs', 'Utilisateur mis à jour.');

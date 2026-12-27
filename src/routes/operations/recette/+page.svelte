@@ -19,8 +19,8 @@
 
 <Card>
 	<p class="text-muted">
-		Une cotisation se saisit plutôt dans <a href="/operations/cotisations/nouvelle">Adhésions</a> : elle
-		garde la période et l’adhérent, et alimente la liste des adhérents à jour.
+		Une cotisation se saisit plutôt dans <a href="/operations/cotisations/nouvelle">Cotisations</a> :
+		elle garde la période et l’adhérent, et alimente la liste des adhérents à jour.
 	</p>
 	<Form>
 		<div class="grid gap-4 sm:grid-cols-2">

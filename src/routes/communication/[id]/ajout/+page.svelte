@@ -14,7 +14,7 @@
 	title="Ajouter une personne"
 />
 
-<Card title="Chercher dans les adhérents et clients">
+<Card title="Chercher dans les contacts">
 	<form method="GET" class="flex flex-wrap items-end gap-3">
 		<Field label="Nom, prénom ou adresse" name="q" value={data.q} />
 		<Button variant="secondary">Chercher</Button>

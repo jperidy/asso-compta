@@ -65,7 +65,7 @@
 {#if editable}
 	<p>
 		Parcourez la liste, puis validez avec « J’ai vérifié les adresses ». Retirer ou ajouter ici ne
-		change jamais l’audience.
+		change ni les listes ni les audiences.
 	</p>
 {/if}
 

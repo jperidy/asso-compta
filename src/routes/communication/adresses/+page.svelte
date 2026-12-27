@@ -6,6 +6,7 @@
 	import DataTable from '#lib/components/ui/DataTable.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { chip, chipOff, chipOn } from '#lib/components/ui/styles';
 
 	let { data } = $props();
 	const tabs = $derived([
@@ -41,10 +42,7 @@
 		<a
 			href="?filtre={value}"
 			aria-current={data.filter === value ? 'true' : undefined}
-			class="inline-flex min-h-11 items-center rounded-full border px-4 py-2 font-medium {data.filter ===
-			value
-				? 'border-primary bg-primary text-white'
-				: 'border-slate-300 bg-white text-primary-dark hover:bg-primary-soft'}"
+			class={[chip, data.filter === value ? chipOn : chipOff]}
 		>
 			{label} ({n})
 		</a>

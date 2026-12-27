@@ -1,7 +1,9 @@
 import { canSee } from '#lib/domain/permissions';
 import { matchesText } from '#lib/domain/search';
 import { saleReference } from '#lib/domain/sales';
+import { today } from '#lib/domain/dates';
 import { db } from '../db';
+import { listDirectory } from './directory-list';
 
 export interface SearchItem {
 	href: string;
@@ -28,13 +30,14 @@ export async function searchAll(query: string, access: string): Promise<SearchGr
 		if (items.length) found.push({ title, items });
 	};
 
-	if (canSee(access, '/contacts')) {
-		const contacts = first(await db().contact.findMany({ orderBy: { name: 'asc' } }), (c) =>
-			matchesText(q, c.name, c.email)
+	if (canSee(access, '/repertoire')) {
+		const { rows } = await listDirectory(
+			{ q, criteria: [], household: null, date: today(), view: null },
+			{ people: canSee(access, '/adherents'), partners: canSee(access, '/contacts') }
 		);
 		add(
 			'Contacts',
-			contacts.map((c) => ({ href: `/contacts/${c.id}`, label: c.name, note: c.email }))
+			rows.slice(0, shown).map((c) => ({ href: c.href, label: c.name, note: c.address }))
 		);
 	}
 	if (canSee(access, '/depenses')) {

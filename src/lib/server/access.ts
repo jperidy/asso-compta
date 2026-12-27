@@ -32,8 +32,9 @@ const formPages = [
 	/^\/exports\/validation$/,
 	/^\/emprunts\/(nouveau|\d+\/(modifier|supprimer|echeances|deblocages))$/,
 	/^\/contacts\/\d+\/modifier$/,
-	/^\/adherents\/(nouveau|regles|\d+\/(modifier|titre|foyer))$/,
-	/^\/communication\/(audiences\/(nouvelle|\d+\/modifier)|groupes\/(nouveau|\d+\/(membres|modifier))|adresses\/(marquer|desinscrire|\d+\/(modifier|reinscrire))|\d+\/(public|message|test|ajout|envoyer))$/,
+	/^\/repertoire\/(nouveau|doublons)$/,
+	/^\/adherents\/(nouveau|regles|\d+\/(modifier|titre|foyer|separer))$/,
+	/^\/communication\/(audiences\/(nouvelle|\d+\/modifier)|listes\/(nouvelle|\d+\/(ajouter|modifier))|adresses\/(marquer|desinscrire|\d+\/(modifier|reinscrire))|\d+\/(public|message|test|ajout|envoyer))$/,
 	/^\/budget\/(investissements|financeurs|hypotheses)\/(nouveau|\d+)$/,
 	/^\/budget\/hypotheses\/calculs\/nouveau$/,
 	/^\/budget\/versions\/valider$/,
@@ -60,7 +61,8 @@ const limitedWrites: LimitedRule[] = [
 	{ path: /^\/inventaire\/signalements$/ },
 	{ path: /^\/inventaire\/\d+\/journal\/\d+\/faite$/ },
 	{ path: /^\/operations\/cotisations\/nouvelle$/ },
-	{ path: /^\/contacts\/(nouveau|\d+\/modifier)$/ },
+	{ path: /^\/contacts\/\d+\/modifier$/ },
+	{ path: /^\/repertoire\/nouveau$/ },
 	{ path: /^\/adherents\/(nouveau|\d+\/(modifier|titre|foyer))$/ },
 	{ path: /^\/adherents\/\d+$/, actions: ['benefactor', 'leave'] }
 ];

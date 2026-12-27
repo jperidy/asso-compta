@@ -32,9 +32,9 @@ describe('user access', () => {
 			budget: 'none'
 		});
 		const stored = await db().user.findUniqueOrThrow({ where: { id: userId } });
-		expect(stored.access).toBe('caisse:limited,depenses:write,tresorerie:read');
+		expect(stored.access).toBe('depenses:write,caisse:limited,tresorerie:read');
 		const session = await sessionUser(await login('saisie@example.org', 'a long enough password'));
-		expect(session?.access).toBe('caisse:limited,depenses:write,tresorerie:read');
+		expect(session?.access).toBe('depenses:write,caisse:limited,tresorerie:read');
 		expect(levelForPath(session!.access, '/budget')).toBe('none');
 		expect(levelForPath(session!.access, '/banque/operations')).toBe('read');
 		expect(levelForPath(session!.access, '/depenses/nouvelle')).toBe('write');

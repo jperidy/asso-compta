@@ -12,7 +12,7 @@
 </script>
 
 <PageHeader
-	back={['/comptoir', 'Vente au comptoir']}
+	back={['/comptoir/journee', 'Caisse du jour']}
 	title="Produits de la caisse"
 	description="Leur nom, leur prix et l’image que voit la personne qui vend."
 >

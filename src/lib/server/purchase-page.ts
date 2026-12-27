@@ -3,7 +3,8 @@ import { axisChoices } from './services/axis';
 import { listCategories, listContacts } from './services/directory';
 import { getPurchase } from './services/purchases';
 
-export async function purchaseOptions() {
+/** `current`: the supplier already on the record stays offered, whatever became of its tags */
+export async function purchaseOptions(current?: number | null) {
 	const [contacts, categories, axis] = await Promise.all([
 		listContacts(),
 		listCategories('EXPENSE'),
@@ -11,7 +12,7 @@ export async function purchaseOptions() {
 	]);
 	return {
 		axis,
-		contacts: contacts.filter((c) => c.kind !== 'CLIENT' && c.active),
+		contacts: contacts.filter((c) => c.id === current || (c.kind !== 'CLIENT' && c.active)),
 		categories
 	};
 }

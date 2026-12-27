@@ -1,4 +1,4 @@
-import { accessApps, appById, appOf, platformApps } from './apps';
+import { accessAreas, appById, areasOf } from './apps';
 
 /** What a person may do in an application: nothing, read, fill in what they were asked for, or everything */
 export type Level = 'none' | 'read' | 'limited' | 'write';
@@ -21,7 +21,7 @@ export function parseAccess(value: string | null | undefined): Access {
 	const found: Access = {};
 	for (const part of (value ?? '').split(',')) {
 		const [id, level] = part.trim().split(':');
-		if (id && level && isLevel(level) && level !== 'none' && accessApps.some((a) => a.id === id)) {
+		if (id && level && isLevel(level) && level !== 'none' && accessAreas.some((a) => a.id === id)) {
 			found[id] = level;
 		}
 	}
@@ -29,7 +29,7 @@ export function parseAccess(value: string | null | undefined): Access {
 }
 
 export function serializeAccess(access: Record<string, string>) {
-	return accessApps
+	return accessAreas
 		.flatMap(({ id, limited }) => {
 			const chosen = access[id];
 			// An application with no limited access gives reading instead
@@ -43,15 +43,17 @@ export function levelOnApp(access: string | null | undefined, appId: string): Le
 	return parseAccess(access)[appById(appId)?.levelFrom ?? appId] ?? 'none';
 }
 
-/** The level that decides whether a path may be opened; a page outside the applications (aide, profil) gets the highest level the person has anywhere, and at least reading */
+/** The level that decides whether a path may be opened; a page outside the applications (aide, profil) gets the highest level the person has anywhere, and at least reading; a page shared by several areas, the highest of theirs */
 export function levelForPath(access: string | null | undefined, path: string): Level {
-	const app = appOf(path);
-	if (app) return levelOnApp(access, app.id);
-	const top = Object.values(parseAccess(access)).reduce<Level>(
-		(best, level) => (rank[level] > rank[best] ? level : best),
-		'read'
-	);
-	return top;
+	const highest = (found: Level[], floor: Level) =>
+		found.reduce((best, level) => (rank[level] > rank[best] ? level : best), floor);
+	const areas = areasOf(path);
+	if (areas.length)
+		return highest(
+			areas.map((id) => levelOnApp(access, id)),
+			'none'
+		);
+	return highest(Object.values(parseAccess(access)), 'read');
 }
 
 export const canSee = (access: string | null | undefined, path: string) =>
@@ -88,14 +90,14 @@ export const accessTemplates: AccessTemplate[] = [
 		id: 'administrateur',
 		label: 'Administrateur',
 		description: 'Tout, y compris les réglages',
-		levels: Object.fromEntries(accessApps.map((app) => [app.id, 'write' as Level]))
+		levels: Object.fromEntries(accessAreas.map((app) => [app.id, 'write' as Level]))
 	},
 	{
 		id: 'direction',
 		label: 'Direction',
 		description: 'Tout piloter, justifier les écarts de caisse',
 		levels: Object.fromEntries(
-			accessApps
+			accessAreas
 				.filter((app) => app.id !== 'administration')
 				.map((app) => [app.id, 'write' as Level])
 		)
@@ -170,7 +172,7 @@ export const accessTemplates: AccessTemplate[] = [
 		label: 'Lecture (bureau, CA)',
 		description: 'Consulte tout sauf les heures',
 		levels: Object.fromEntries(
-			platformApps
+			accessAreas
 				.filter((app) => !['administration', 'equipe'].includes(app.id))
 				.map((app) => [app.id, 'read' as Level])
 		)

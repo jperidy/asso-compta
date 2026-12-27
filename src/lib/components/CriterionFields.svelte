@@ -139,14 +139,15 @@
 {:else if c.kind === 'group'}
 	{#if choices.groups.length}
 		{@render checks(
-			'Groupes',
+			'Listes de diffusion',
 			`groups_${key}`,
 			choices.groups.map((g) => [g.id, g.name]),
 			(v) => c.groups.includes(Number(v))
 		)}
 	{:else}
 		<p class="text-muted text-sm">
-			Aucun groupe pour l’instant : créez-en un depuis la page « Audiences ».
+			Aucune liste pour l’instant : créez-en une dans « Communication », onglet « Listes de
+			diffusion ».
 		</p>
 	{/if}
 {/if}

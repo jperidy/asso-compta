@@ -46,13 +46,11 @@
 		<li class="grid">
 			<Card title="1. Public">
 				<p>
-					<strong>{data.counts.kept} adresse{data.counts.kept > 1 ? 's' : ''}</strong>{data
-						.audiences.length
-						? ` dans ${data.audiences.length} audience${data.audiences.length > 1 ? 's' : ''}`
-						: ''}
+					<strong>{data.counts.kept} adresse{data.counts.kept > 1 ? 's' : ''}</strong>
 				</p>
 				<p class="text-muted text-sm">
-					{#if data.audiences.length}{data.audiences.join(', ')}.{:else}Aucune audience choisie.{/if}
+					{#if data.publics.length}{data.publics.join(', ')}.{:else}Aucune liste ni audience
+						choisie.{/if}
 					{#if data.counts.blocked}{data.counts.blocked} adresse{data.counts.blocked > 1 ? 's' : ''} écartée{data
 							.counts.blocked > 1
 							? 's'

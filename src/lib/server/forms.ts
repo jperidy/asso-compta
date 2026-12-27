@@ -141,7 +141,7 @@ export function action<Event extends RequestEvent, Result>(
 			if (error instanceof BusinessError) {
 				return fail(400, {
 					message: error.message,
-					errors: {} as Record<string, string>,
+					errors: (error.field ? { [error.field]: error.message } : {}) as Record<string, string>,
 					values: values(data)
 				});
 			}

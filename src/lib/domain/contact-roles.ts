@@ -1,5 +1,35 @@
+type Kind = 'SUPPLIER' | 'CLIENT' | 'BOTH';
+
+/** What a contact is offered for: the expenses, the quotes and invoices */
+export interface Uses {
+	supplier: boolean;
+	client: boolean;
+}
+
+/** Offered nowhere, a contact keeps its former kind and what is recorded about it */
+export const kindFrom = ({ supplier, client }: Uses, before: Kind = 'CLIENT') => ({
+	kind: (supplier && client ? 'BOTH' : supplier ? 'SUPPLIER' : client ? 'CLIENT' : before) as Kind,
+	active: supplier || client
+});
+
+export const usesOf = (contact?: { kind: string; active: boolean } | null): Uses => ({
+	supplier: Boolean(contact?.active) && contact!.kind !== 'CLIENT',
+	client: Boolean(contact?.active) && contact!.kind !== 'SUPPLIER'
+});
+
+/** The lists a contact is offered in, in words */
+export function offeredIn(contact: { kind: string; active: boolean }) {
+	const { supplier, client } = usesOf(contact);
+	return (
+		[supplier && 'les dépenses', client && 'les devis et factures'].filter(Boolean).join(' et ') ||
+		'aucune liste'
+	);
+}
+
 export interface RoleFacts {
-	kind: 'SUPPLIER' | 'CLIENT' | 'BOTH';
+	kind: Kind;
+	/** Not offered any more: only what is recorded counts */
+	active?: boolean;
 	purchases: number;
 	sales: number;
 	memberships: number;
@@ -15,8 +45,9 @@ export interface RoleFacts {
  */
 export function contactRoles(facts: RoleFacts) {
 	const roles: string[] = [];
-	if (facts.kind !== 'CLIENT' || facts.purchases) roles.push('Fournisseur');
-	if (facts.kind !== 'SUPPLIER' || facts.sales) roles.push('Client');
+	const uses = usesOf({ kind: facts.kind, active: facts.active ?? true });
+	if (uses.supplier || facts.purchases) roles.push('Fournisseur');
+	if (uses.client || facts.sales) roles.push('Client');
 	if (facts.memberships) roles.push('Adhérent');
 	if (facts.funders || facts.fundingAgreements) roles.push('Financeur');
 	if (facts.loans) roles.push('Prêteur');

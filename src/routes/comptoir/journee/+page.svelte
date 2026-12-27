@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { access } from '#lib/components/access.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import DataTable from '#lib/components/ui/DataTable.svelte';
@@ -6,6 +7,9 @@
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { canSee } from '#lib/domain/permissions';
+	import { here } from '#lib/components/origin';
+	import { withOrigin } from '#lib/domain/navigation';
 	import { invoiceMethods } from '#lib/domain/labels';
 
 	let { data } = $props();
@@ -13,17 +17,24 @@
 </script>
 
 <PageHeader
-	back={['/comptoir', 'Vente au comptoir']}
-	title="Clôturer la journée"
-	description="Les ventes du jour par moyen de paiement. Les espèces attendues se comparent à celles que l’on compte."
-/>
+	title="Caisse du jour"
+	description="Les ventes du jour par moyen de paiement, à comparer aux espèces comptées le soir."
+>
+	<Button href={withOrigin('/caisse/comptage', here())} variant="secondary">
+		Compter la caisse
+	</Button>
+	{#if access.write && !canSee(data.user?.access, '/ventes')}
+		<Button href="/comptoir/produits" variant="secondary">Produits de la caisse</Button>
+	{/if}
+</PageHeader>
 
-<Card title="Journée du choix">
+<Card title="Total de la journée">
 	<FilterForm>
 		<Field label="Jour" name="date" type="date" value={data.date} />
 	</FilterForm>
 	<p>
-		{summary.count} vente(s) pour <strong><Money cents={summary.totalCents} /></strong>
+		{summary.count} vente{summary.count > 1 ? 's' : ''} pour
+		<strong><Money cents={summary.totalCents} /></strong>
 	</p>
 	<DataTable
 		caption="Totaux par moyen de paiement"
@@ -41,7 +52,6 @@
 			<Money cents={summary.cashCents} />
 		</strong>
 	</p>
-	<div><Button href="/caisse/comptage" variant="secondary">Compter la caisse</Button></div>
 </Card>
 
 <Card title="Tickets du jour">

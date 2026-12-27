@@ -7,11 +7,13 @@
 	import { rowLink } from '#lib/components/rows';
 	import QueueBanner from '#lib/components/QueueBanner.svelte';
 	import UnsavedGuard from '#lib/components/UnsavedGuard.svelte';
+	import { showCurrent } from '#lib/components/ui/slide';
 	import Toasts from '#lib/components/ui/Toasts.svelte';
 	import Icon, { type IconName } from '#lib/components/ui/Icon.svelte';
 	import { appOf, currentTab } from '#lib/domain/apps';
-	import { levelOnApp } from '#lib/domain/permissions';
-	import { appsOf, countersByApp } from '#lib/domain/platform';
+	import OpenTill from '#lib/components/OpenTill.svelte';
+	import { levelForPath } from '#lib/domain/permissions';
+	import { appsOf, countersByApp, mainOf } from '#lib/domain/platform';
 
 	let { data, children } = $props();
 
@@ -45,29 +47,34 @@
 	trackPages();
 	afterNavigate(closeMenus);
 
-	const apps = $derived(
-		appsOf(data.user, {
-			disabledModules: data.disabledModules,
-			hasArchives: data.hasArchives,
-			worktime: data.worktime,
-			ownTime: data.ownTime
-		})
-	);
+	const context = $derived({
+		disabledModules: data.disabledModules,
+		hasArchives: data.hasArchives,
+		worktime: data.worktime,
+		ownTime: data.ownTime
+	});
+	const apps = $derived(appsOf(data.user, context));
 	const waiting = $derived(countersByApp(counters));
 	const total = $derived(Object.values(waiting).reduce((sum, count) => sum + count, 0));
 	const here = $derived(apps.find((app) => app.id === appOf(page.url.pathname)?.id));
 	const shownTabs = $derived(
 		here?.tabs.filter(
-			(entry) => !entry.full || levelOnApp(data.user?.access, here.id) === 'write'
+			(entry) => !entry.full || levelForPath(data.user?.access, entry.href) === 'write'
 		) ?? []
 	);
-	const tab = $derived(here && currentTab(here.tabs, page.url.pathname, page.url.search));
+	// A document says itself whether it is a quote: its address does not
+	const asked = $derived(page.data.sale?.kind === 'QUOTE' ? '?type=devis' : page.url.search);
+	const tab = $derived(here && currentTab(here.tabs, page.url.pathname, asked));
+
+	const main = $derived(mainOf(here, data.user, context));
+	// The till takes the whole screen, with its own way out
+	const till = $derived(page.url.pathname === '/comptoir' && Boolean(data.user));
 
 	const onHome = $derived(page.url.pathname === '/');
 	const bare = $derived(!data.user || page.url.pathname === '/bienvenue');
 </script>
 
-<Toasts />
+{#if !till}<Toasts />{/if}
 <UnsavedGuard />
 
 <svelte:document
@@ -118,7 +125,7 @@
 {/snippet}
 
 <div class="min-h-screen">
-	{#if !bare}
+	{#if !bare && !till}
 		<header class="border-line sticky top-0 z-20 border-b bg-white print:hidden">
 			<div class="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 sm:px-8">
 				<details bind:this={appMenu} class="relative">
@@ -160,7 +167,8 @@
 					</div>
 				</details>
 
-				<a href="/" class="flex min-w-0 items-center gap-2 font-bold">
+				<!-- On a phone, inside an application, its name needs the room; the menu leads home -->
+				<a href="/" class={['flex min-w-0 items-center gap-2 font-bold', here && 'max-sm:hidden']}>
 					<span class="bg-primary grid size-9 shrink-0 place-items-center rounded-xl text-white">
 						<Icon name="chart" />
 					</span>
@@ -169,10 +177,10 @@
 				{#if here}
 					<a
 						href={here.home}
-						class="border-line flex min-w-0 items-center gap-2 border-l pl-3 font-bold"
+						class="border-line flex min-w-0 items-center gap-2 font-bold sm:border-l sm:pl-3"
 					>
 						<span
-							class="bg-primary-soft text-primary-dark grid size-9 shrink-0 place-items-center rounded-xl"
+							class="bg-primary-soft text-primary-dark grid size-9 shrink-0 place-items-center rounded-xl max-sm:hidden"
 						>
 							<Icon name={here.icon as IconName} />
 						</span>
@@ -237,22 +245,29 @@
 			</div>
 
 			{#if here && tab}
-				<nav aria-label={here.label} class="mx-auto max-w-6xl px-4 sm:px-8">
-					<ul class="-mb-px flex gap-1 overflow-x-auto">
-						{#each shownTabs as entry (entry.href)}
-							<li class="shrink-0">
-								<a
-									href={entry.href}
-									aria-current={entry.href === tab.href ? 'page' : undefined}
-									class="text-muted hover:text-ink aria-[current=page]:border-primary aria-[current=page]:text-primary-dark flex items-center gap-2 border-b-[3px] border-transparent px-3 py-2.5 font-semibold"
-								>
-									{entry.label}
-									{@render pastille(counters[entry.href], 'à traiter')}
-								</a>
-							</li>
-						{/each}
-					</ul>
-				</nav>
+				<div class="mx-auto flex max-w-6xl items-center gap-3 px-4 sm:px-8">
+					<nav aria-label={here.label} class="min-w-0 flex-1">
+						<!-- On a phone the cut edge fades: there is more to the right -->
+						<ul
+							class="-mb-px flex gap-1 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] max-sm:pr-8"
+							{@attach showCurrent(tab.href)}
+						>
+							{#each shownTabs as entry (entry.href)}
+								<li class="shrink-0">
+									<a
+										href={entry.href}
+										aria-current={entry.href === tab.href ? 'page' : undefined}
+										class="text-muted hover:text-ink aria-[current=page]:border-primary aria-[current=page]:text-primary-dark flex items-center gap-2 border-b-[3px] border-transparent px-3 py-2.5 font-semibold"
+									>
+										{entry.label}
+										{@render pastille(counters[entry.href], 'à traiter')}
+									</a>
+								</li>
+							{/each}
+						</ul>
+					</nav>
+					{#if main}<OpenTill href={main.href} label={main.label} />{/if}
+				</div>
 			{/if}
 		</header>
 	{/if}
@@ -261,10 +276,11 @@
 		id="content"
 		tabindex="-1"
 		class={[
-			'mx-auto flex w-full min-w-0 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8',
+			'mx-auto flex w-full min-w-0 flex-col',
+			till ? 'gap-4 p-3 sm:p-4' : 'gap-6 px-4 py-6 sm:px-8 sm:py-8',
 			// Rows that open a record on click show it
 			'[&_tbody_tr:has(>:first-child_a[href])]:cursor-pointer [&_tbody_tr:has(>:first-child_a[href]):hover]:bg-surface',
-			bare ? 'max-w-xl' : 'max-w-6xl'
+			bare ? 'max-w-xl' : !till && 'max-w-6xl'
 		]}
 	>
 		{#if data.queue}<QueueBanner {...data.queue} />{/if}

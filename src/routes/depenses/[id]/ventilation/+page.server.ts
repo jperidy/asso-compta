@@ -20,7 +20,7 @@ export const load = async ({ params, url }) => {
 	const purchase = await activePurchase(params.id);
 	const asked = Number(url.searchParams.get('lignes'));
 	const rows = Math.max(purchase.lines.length + spareRows, Number.isInteger(asked) ? asked : 0);
-	return { purchase, rows, ...(await purchaseOptions()) };
+	return { purchase, rows, ...(await purchaseOptions(purchase.contactId)) };
 };
 
 const rowShape = {

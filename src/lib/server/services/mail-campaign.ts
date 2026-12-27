@@ -11,6 +11,7 @@ import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import type { MailAddress, MailCampaign, MailRecipient } from '../generated/prisma/client';
 import { recordActivity } from './activity';
+import { syncBilling } from './contact-links';
 import { bulkRefusal, deliver } from './mail';
 import {
 	blockReason,
@@ -79,6 +80,20 @@ function editable(campaign: MailCampaign) {
 		throw new BusinessError('Un message envoyé ne se modifie plus : dupliquez-le.');
 }
 
+const idsOf = (list: string) => list.split(',').map(Number).filter(Boolean);
+/** The audiences and the mailing lists a message goes to */
+export const publicOf = (c: Pick<MailCampaign, 'audienceIds' | 'groupIds'>) => ({
+	audiences: idsOf(c.audienceIds),
+	lists: idsOf(c.groupIds)
+});
+
+/** A message to one mailing list, its addresses already in */
+export async function writeToList(authorId: number, listId: number) {
+	const created = await createCampaign(authorId);
+	await setPublic(created.id, [], [listId]);
+	return created;
+}
+
 export async function createCampaign(authorId: number) {
 	return db().$transaction(async (tx) => {
 		const created = await tx.mailCampaign.create({ data: { authorId } });
@@ -100,7 +115,8 @@ export async function duplicateCampaign(id: number, authorId: number) {
 			preview: source.preview,
 			body: source.body,
 			signer: source.signer,
-			audienceIds: source.audienceIds
+			audienceIds: source.audienceIds,
+			groupIds: source.groupIds
 		}
 	});
 	await recalculate(created.id);
@@ -214,14 +230,17 @@ function stateFor(address: MailAddress) {
 }
 
 /**
- * Computes the public of a draft from its audiences. People added or removed by hand stay as they are;
+ * Computes the public of a draft from its audiences and mailing lists. People added or removed by hand stay as they are;
  * those who joined or left the audience come or go. The check of the addresses has to be done again.
  */
 export async function recalculate(id: number) {
 	const campaign = await getCampaign(id);
 	editable(campaign);
-	const ids = campaign.audienceIds.split(',').map(Number).filter(Boolean);
-	const resolved = ids.length ? await resolveAudiences(ids) : { addresses: [], withoutAddress: 0 };
+	const { audiences, lists } = publicOf(campaign);
+	const resolved =
+		audiences.length || lists.length
+			? await resolveAudiences(audiences, lists)
+			: { addresses: [], withoutAddress: 0 };
 	await db().$transaction(async (tx) => {
 		const current = await tx.mailRecipient.findMany({
 			where: { campaignId: id },
@@ -308,10 +327,14 @@ export async function correctAddress(id: number, raw: string) {
 		for (const person of people) {
 			// An import must not bring the wrong address back
 			const edited = new Set(person.editedFields.split(',').filter(Boolean)).add('email');
-			await tx.person.update({
-				where: { id: person.id },
-				data: { email, editedFields: [...edited].join(',') }
-			});
+			await syncBilling(
+				tx,
+				await tx.person.update({
+					where: { id: person.id },
+					data: { email, editedFields: [...edited].join(',') }
+				}),
+				{ known: true }
+			);
 		}
 		const next = await ensureAddress(email, tx, {
 			surnames: (await surnamesByAddress(tx)).get(email)
@@ -373,12 +396,15 @@ export async function correctAddress(id: number, raw: string) {
 	});
 }
 
-export async function setAudiences(id: number, audienceIds: number[]) {
+export async function setPublic(id: number, audienceIds: number[], listIds: number[] = []) {
 	const campaign = await getCampaign(id);
 	editable(campaign);
 	await db().mailCampaign.update({
 		where: { id },
-		data: { audienceIds: [...new Set(audienceIds)].join(',') }
+		data: {
+			audienceIds: [...new Set(audienceIds)].join(','),
+			groupIds: [...new Set(listIds)].join(',')
+		}
 	});
 	return recalculate(id);
 }

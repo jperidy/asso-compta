@@ -106,7 +106,8 @@ export async function readSale(data: FormData): Promise<SaleInput> {
 	};
 }
 
-export async function saleOptions() {
+/** `current`: the client already on the record stays offered, whatever became of its tags */
+export async function saleOptions(current?: number | null) {
 	const [contacts, categories, issuer, axis] = await Promise.all([
 		listContacts(),
 		listCategories('INCOME'),
@@ -115,7 +116,7 @@ export async function saleOptions() {
 	]);
 	return {
 		axis,
-		contacts: contacts.filter((c) => c.kind !== 'SUPPLIER' && c.active),
+		contacts: contacts.filter((c) => c.id === current || (c.kind !== 'SUPPLIER' && c.active)),
 		categories,
 		issuer
 	};

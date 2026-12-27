@@ -314,3 +314,27 @@ export function maskEmail(email: string) {
 /** The list of addresses with the filter one came from; an unknown filter is left out */
 export const listPath = (filter: unknown) =>
 	`/communication/adresses${typeof filter === 'string' && /^[a-z]+$/.test(filter) && filter !== 'all' ? `?filtre=${filter}` : ''}`;
+
+export interface TypedAddress {
+	email: string;
+	name: string;
+}
+
+/** Addresses typed or pasted from a mail program: « Name <address> » or a bare address, one per line or separated by commas */
+export function parseAddresses(text: string) {
+	const found = new Map<string, TypedAddress>();
+	const invalid: string[] = [];
+	for (const part of text.split(/[\n;,]+/)) {
+		const entry = part.trim();
+		if (!entry) continue;
+		const named = /^(.*?)\s*<([^<>]+)>$/.exec(entry);
+		const email = normalizeEmail(named ? named[2]! : entry);
+		if (formatProblem(email)) {
+			invalid.push(entry);
+			continue;
+		}
+		const name = (named?.[1] ?? '').replace(/^["'«\s]+|["'»\s]+$/g, '');
+		if (!found.get(email)?.name) found.set(email, { email, name });
+	}
+	return { addresses: [...found.values()], invalid };
+}

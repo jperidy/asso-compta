@@ -71,7 +71,7 @@
 <Card title="Adhérents à jour aujourd’hui">
 	{#if data.inRegister}
 		<p>
-			<a href="/adherents?vue=a-jour">
+			<a href="/repertoire?vue=a-jour">
 				{data.inRegister} personne{data.inRegister > 1 ? 's' : ''} du registre des adhérents
 			</a>
 		</p>

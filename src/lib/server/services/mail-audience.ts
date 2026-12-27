@@ -6,11 +6,13 @@ import {
 	matchesCriteria,
 	onlyUsers,
 	parseCriteria,
+	reachesLists,
 	type Criterion,
 	type PersonFacts,
 	type TypesByCategory
 } from '#lib/domain/mail-audience';
 import { today } from '#lib/domain/dates';
+import { normalizeEmail } from '#lib/domain/mail-address';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import {
@@ -62,6 +64,33 @@ async function loadFacts(): Promise<Facts[]> {
 				firstName: p.firstName,
 				lastName: p.lastName || p.organisationName,
 				adult: age === undefined ? undefined : age >= 18
+			}
+		};
+	});
+}
+
+/** The members of the mailing lists who are not in the register: invoicing records and plain addresses */
+async function outsiders(): Promise<Facts[]> {
+	const members = await db().mailGroupMember.findMany({
+		where: { personId: null },
+		include: { contact: { select: { name: true, email: true } } }
+	});
+	return members.map((m) => {
+		const email = normalizeEmail(m.contact?.email ?? m.email ?? '');
+		return {
+			structure: false,
+			benefactor: false,
+			titles: [],
+			orders: [],
+			groupIds: [m.groupId],
+			user: '',
+			email,
+			person: {
+				id: null,
+				name: m.contact?.name || m.name || email,
+				firstName: '',
+				lastName: '',
+				adult: undefined
 			}
 		};
 	});
@@ -126,8 +155,9 @@ export type AudienceChoices = Awaited<ReturnType<typeof audienceChoices>>;
 
 /** Everything the criteria are checked against, read once for any number of audiences */
 async function audienceReader() {
-	const [facts, users, rules, former] = await Promise.all([
+	const [facts, outside, users, rules, former] = await Promise.all([
 		loadFacts(),
+		outsiders(),
 		userAddresses(),
 		validityRules(),
 		formerTypes()
@@ -143,23 +173,31 @@ async function audienceReader() {
 				const admin = criteria.some((c) => c.kind === 'user' && c.users === 'admin');
 				return users.filter((u) => u.admin || !admin);
 			}
-			return facts.filter((f) => matchesCriteria(f, criteria, { date, rules }));
+			const reached = reachesLists(criteria) ? [...facts, ...outside] : facts;
+			return reached.filter((f) => matchesCriteria(f, criteria, { date, rules }));
 		}
 	};
 }
 
-/** The addresses of one or several audiences, one entry per address with the people it stands for */
-export async function resolveAudiences(ids: number[]): Promise<Resolved> {
-	const [audiences, reader] = await Promise.all([
+const listRule = (id: number): Criterion[] => [{ kind: 'group', has: true, groups: [id] }];
+
+/** The addresses of audiences and mailing lists, one entry per address with the people it stands for */
+export async function resolveAudiences(ids: number[], listIds: number[] = []): Promise<Resolved> {
+	const [audiences, lists, reader] = await Promise.all([
 		db().mailAudience.findMany({ where: { id: { in: ids } } }),
+		db().mailGroup.findMany({ where: { id: { in: listIds } } }),
 		audienceReader()
 	]);
+	const sources = [
+		...audiences.map((a) => ({ name: a.name, criteria: reader.parse(a.criteria) })),
+		...lists.map((l) => ({ name: l.name, criteria: listRule(l.id) }))
+	];
 	const found = new Map<string, ResolvedAddress>();
-	const noAddress = new Set<number>();
-	for (const audience of audiences) {
-		for (const { email, person } of reader.select(reader.parse(audience.criteria))) {
+	const noAddress = new Set<number | string>();
+	for (const source of sources) {
+		for (const { email, person } of reader.select(source.criteria)) {
 			if (!email) {
-				noAddress.add(person.id!);
+				noAddress.add(person.id ?? person.name);
 				continue;
 			}
 			const entry = found.get(email) ?? { email, people: [], audiences: [] };
@@ -167,7 +205,7 @@ export async function resolveAudiences(ids: number[]): Promise<Resolved> {
 				person.id === null ? p.id === null && p.name === person.name : p.id === person.id
 			);
 			if (!known) entry.people.push(person);
-			if (!entry.audiences.includes(audience.name)) entry.audiences.push(audience.name);
+			if (!entry.audiences.includes(source.name)) entry.audiences.push(source.name);
 			found.set(email, entry);
 		}
 	}
@@ -185,6 +223,12 @@ const countSelected = (selected: { email: string }[]) => ({
 /** How many addresses criteria not saved yet designate */
 export async function countCriteria(criteria: Criterion[]) {
 	return countSelected((await audienceReader()).select(criteria));
+}
+
+/** How many addresses each mailing list reaches */
+export async function countLists(ids: number[]) {
+	const reader = await audienceReader();
+	return new Map(ids.map((id) => [id, countSelected(reader.select(listRule(id)))]));
 }
 
 export async function listAudiences() {
@@ -229,55 +273,4 @@ export async function saveAudience(name: string, criteria: Criterion[], id?: num
 export async function deleteAudience(id: number) {
 	await getAudience(id);
 	await db().mailAudience.delete({ where: { id } });
-}
-
-export const listGroups = () =>
-	db().mailGroup.findMany({
-		orderBy: { name: 'asc' },
-		include: {
-			members: {
-				include: {
-					person: {
-						select: {
-							id: true,
-							firstName: true,
-							lastName: true,
-							organisationName: true,
-							kind: true,
-							email: true
-						}
-					}
-				}
-			}
-		}
-	});
-
-export async function saveGroup(name: string, id?: number) {
-	if (!name.trim()) throw new BusinessError('Donnez un nom au groupe.');
-	if (
-		await db().mailGroup.findFirst({ where: { name: name.trim(), NOT: id ? { id } : undefined } })
-	) {
-		throw new BusinessError('Un groupe porte déjà ce nom.');
-	}
-	return id
-		? db().mailGroup.update({ where: { id }, data: { name: name.trim() } })
-		: db().mailGroup.create({ data: { name: name.trim() } });
-}
-
-export async function deleteGroup(id: number) {
-	await db().mailGroup.delete({ where: { id } });
-}
-
-export async function addToGroup(groupId: number, personIds: number[]) {
-	for (const personId of new Set(personIds)) {
-		await db().mailGroupMember.upsert({
-			where: { groupId_personId: { groupId, personId } },
-			update: {},
-			create: { groupId, personId }
-		});
-	}
-}
-
-export async function removeFromGroup(groupId: number, personId: number) {
-	await db().mailGroupMember.deleteMany({ where: { groupId, personId } });
 }

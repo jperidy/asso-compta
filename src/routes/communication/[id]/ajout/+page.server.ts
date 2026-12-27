@@ -42,7 +42,7 @@ export const actions = {
 		redirectWith(
 			cookies,
 			`/communication/${params.id}/destinataires`,
-			'Personne ajoutée à ce message (l’audience ne change pas).'
+			'Personne ajoutée à ce message (les listes et audiences ne changent pas).'
 		);
 	}),
 	email: action(async (data, { cookies, params }) => {

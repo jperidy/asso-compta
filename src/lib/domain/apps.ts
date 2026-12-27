@@ -2,8 +2,24 @@
 export interface AppTab {
 	href: string;
 	label: string;
+	/** Other pages, by prefix, on which this tab is the current one */
+	also?: string[];
+	/** The current one among tabs of the same page when the address does not say which */
+	usual?: boolean;
+	/** Left out for whoever may open this other page, which leads to it */
+	unless?: string;
 	/** Offered only to people with full access to the application */
 	full?: boolean;
+}
+
+/** A part of an application with an access of its own: each has its row in the table of accesses */
+export interface AccessArea {
+	id: string;
+	label: string;
+	/** Pages whose access this area decides, by prefix */
+	owns: string[];
+	/** What the limited access means here; absent when there is none */
+	limited?: string;
 }
 
 export interface PlatformApp {
@@ -16,6 +32,12 @@ export interface PlatformApp {
 	owns: string[];
 	/** What the limited access means here; absent when the application has none */
 	limited?: string;
+	/** Absent: the application is one area, under its own id */
+	areas?: AccessArea[];
+	/** Pages of several areas, open to whoever may open one of them; the page shows only what each area allows */
+	shared?: string[];
+	/** The gesture the application is opened for, offered on all its pages */
+	main?: { href: string; label: string };
 	/** Takes the access level of another application: no row of its own in the access table */
 	levelFrom?: string;
 	/** The pages offered as tabs, in order; the first one opens the application */
@@ -23,20 +45,6 @@ export interface PlatformApp {
 }
 
 export const platformApps: PlatformApp[] = [
-	{
-		id: 'caisse',
-		limited: 'Encaisser, compter et clôturer, sans modifier les produits ni les prix',
-		label: 'Vente au comptoir',
-		description: 'Vendre au comptoir, clôturer la journée, compter les espèces',
-		icon: 'wallet',
-		owns: ['/comptoir', '/caisse/comptage'],
-		tabs: [
-			{ href: '/comptoir', label: 'Encaisser' },
-			{ href: '/comptoir/journee', label: 'Journée' },
-			{ href: '/caisse/comptage', label: 'Comptages' },
-			{ href: '/comptoir/produits', label: 'Produits', full: true }
-		]
-	},
 	{
 		id: 'depenses',
 		limited: 'Proposer une dépense, sans la valider',
@@ -52,28 +60,62 @@ export const platformApps: PlatformApp[] = [
 	{
 		id: 'ventes',
 		label: 'Ventes',
-		description: 'Devis, factures clients, autres recettes',
+		description: 'Caisse, devis, factures clients et autres recettes',
 		icon: 'invoice',
-		owns: ['/ventes', '/operations'],
+		main: { href: '/comptoir', label: 'Ouvrir la caisse' },
+		owns: ['/ventes', '/operations', '/comptoir', '/caisse/comptage'],
+		areas: [
+			{ id: 'ventes', label: 'Ventes : devis et factures', owns: ['/ventes', '/operations'] },
+			{
+				id: 'caisse',
+				label: 'Ventes : caisse',
+				limited: 'Encaisser, compter et clôturer, sans modifier les produits ni les prix',
+				owns: ['/comptoir', '/caisse/comptage']
+			}
+		],
 		tabs: [
 			{ href: '/ventes?type=devis', label: 'Devis' },
-			{ href: '/ventes?type=factures', label: 'Factures' },
-			{ href: '/ventes/produits', label: 'Produits et tarifs' },
+			{ href: '/ventes?type=factures', label: 'Factures', usual: true },
+			{ href: '/comptoir/journee', label: 'Caisse du jour', also: ['/caisse/comptage'] },
+			{ href: '/caisse/comptage', label: 'Comptages', unless: '/comptoir/journee' },
+			{ href: '/ventes/produits', label: 'Produits et tarifs', also: ['/comptoir/produits'] },
 			{ href: '/operations', label: 'Autres recettes' },
 			{ href: '/ventes/chiffre-affaires', label: 'Chiffre d’affaires' }
 		]
 	},
 	{
-		id: 'adhesions',
-		limited: 'Ajouter et corriger, sans supprimer',
-		label: 'Adhésions',
-		description: 'Adhérents, cotisations et reçus fiscaux',
-		icon: 'card',
-		owns: ['/adherents', '/operations/cotisations', '/operations/recus'],
+		id: 'contacts',
+		label: 'Contacts',
+		description: 'Adhérents, clients, fournisseurs, partenaires et conventions',
+		icon: 'users',
+		owns: [
+			'/repertoire',
+			'/adherents',
+			'/operations/cotisations',
+			'/operations/recus',
+			'/contacts',
+			'/conventions'
+		],
+		shared: ['/repertoire'],
+		areas: [
+			{
+				id: 'adhesions',
+				label: 'Contacts : personnes et adhésions',
+				limited: 'Ajouter et corriger, sans supprimer',
+				owns: ['/adherents', '/operations/cotisations', '/operations/recus']
+			},
+			{
+				id: 'partenaires',
+				label: 'Contacts : fournisseurs, clients et conventions',
+				limited: 'Ajouter et corriger un contact, sans supprimer',
+				owns: ['/contacts', '/conventions']
+			}
+		],
 		tabs: [
-			{ href: '/adherents', label: 'Adhérents' },
+			{ href: '/repertoire', label: 'Contacts', also: ['/adherents', '/contacts'] },
 			{ href: '/operations/cotisations', label: 'Cotisations' },
-			{ href: '/operations/recus', label: 'Reçus fiscaux' }
+			{ href: '/operations/recus', label: 'Reçus fiscaux' },
+			{ href: '/conventions', label: 'Conventions' }
 		]
 	},
 	{
@@ -167,25 +209,14 @@ export const platformApps: PlatformApp[] = [
 	{
 		id: 'communication',
 		label: 'Communication',
-		description: 'Écrire aux adhérents et aux clients, choisir à qui, suivre les envois',
+		description: 'Écrire à une liste ou à une audience, suivre les envois',
 		icon: 'mail',
 		owns: ['/communication'],
 		tabs: [
 			{ href: '/communication', label: 'Envois' },
+			{ href: '/communication/listes', label: 'Listes de diffusion' },
 			{ href: '/communication/audiences', label: 'Audiences' },
 			{ href: '/communication/adresses', label: 'Adresses' }
-		]
-	},
-	{
-		id: 'partenaires',
-		limited: 'Ajouter et corriger un contact, sans supprimer',
-		label: 'Partenaires',
-		description: 'Contacts, conventions et subventions',
-		icon: 'users',
-		owns: ['/contacts', '/conventions'],
-		tabs: [
-			{ href: '/contacts', label: 'Contacts' },
-			{ href: '/conventions', label: 'Conventions' }
 		]
 	},
 	{
@@ -201,22 +232,37 @@ export const platformApps: PlatformApp[] = [
 const pathOf = (href: string) => href.split('?')[0]!;
 const within = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
-/** The application a page belongs to: the one with the longest matching prefix; none for the aide, profil... */
-export function appOf(path: string): PlatformApp | undefined {
+/** The entry whose longest prefix matches the path */
+function ownerOf<Owner extends { owns: string[] }>(owners: Owner[], path: string) {
 	const clean = pathOf(path);
-	let best: { app: PlatformApp; length: number } | undefined;
-	for (const app of platformApps) {
-		for (const prefix of app.owns) {
+	let best: { owner: Owner; length: number } | undefined;
+	for (const owner of owners) {
+		for (const prefix of owner.owns) {
 			if (within(clean, prefix) && (!best || prefix.length > best.length)) {
-				best = { app, length: prefix.length };
+				best = { owner, length: prefix.length };
 			}
 		}
 	}
-	return best?.app;
+	return best?.owner;
 }
 
-/** The applications that have a row in the table of accesses */
-export const accessApps = platformApps.filter((app) => !app.levelFrom);
+/** The application a page belongs to: the one with the longest matching prefix; none for the aide, profil... */
+export const appOf = (path: string): PlatformApp | undefined => ownerOf(platformApps, path);
+
+/** The rows of the table of accesses: the applications, or their areas when they have several */
+export const accessAreas: AccessArea[] = platformApps
+	.filter((app) => !app.levelFrom)
+	.flatMap((app) => app.areas ?? [app]);
+
+/** The areas that decide the access of a page: one, several for a shared page, none outside the applications */
+export function areasOf(path: string): string[] {
+	const app = appOf(path);
+	if (!app) return [];
+	if (app.levelFrom) return [app.levelFrom];
+	if (!app.areas) return [app.id];
+	if (app.shared?.some((prefix) => within(pathOf(path), prefix))) return app.areas.map((a) => a.id);
+	return [ownerOf(app.areas, path)!.id];
+}
 
 export const appById = (id: string) => platformApps.find((app) => app.id === id);
 
@@ -231,7 +277,9 @@ export interface OpenApp extends PlatformApp {
  */
 export function openApps(allowed: (href: string) => boolean): OpenApp[] {
 	return platformApps.flatMap((app) => {
-		const tabs = app.tabs.filter((tab) => allowed(tab.href));
+		const tabs = app.tabs.filter(
+			(tab) => allowed(tab.href) && !(tab.unless && allowed(tab.unless))
+		);
 		return tabs.length ? [{ ...app, tabs, home: tabs[0]!.href }] : [];
 	});
 }
@@ -244,8 +292,18 @@ const queryMatches = (href: string, search: string) => {
 
 /** The tab to highlight for a page: the longest matching path, then the one whose query is present */
 export function currentTab(tabs: AppTab[], path: string, search = '') {
-	const candidates = tabs.filter((tab) => within(path, pathOf(tab.href)));
-	const longest = Math.max(0, ...candidates.map((tab) => pathOf(tab.href).length));
-	const pool = candidates.filter((tab) => pathOf(tab.href).length === longest);
-	return pool.find((tab) => queryMatches(tab.href, search)) ?? pool[0];
+	const matched = tabs.map((tab) => ({
+		tab,
+		length: Math.max(
+			0,
+			...[pathOf(tab.href), ...(tab.also ?? [])]
+				.filter((prefix) => within(path, prefix))
+				.map((prefix) => prefix.length)
+		)
+	}));
+	const longest = Math.max(1, ...matched.map(({ length }) => length));
+	const pool = matched.filter(({ length }) => length === longest).map(({ tab }) => tab);
+	return (
+		pool.find((tab) => queryMatches(tab.href, search)) ?? pool.find((tab) => tab.usual) ?? pool[0]
+	);
 }

@@ -11,7 +11,7 @@
 	const product = $derived(data.product);
 </script>
 
-<PageHeader back={['/comptoir/produits', 'Produits']} title={product.name} />
+<PageHeader back={['/comptoir/produits', 'Produits et tarifs']} title={product.name} />
 
 <Card>
 	<Form action="?/save" upload>

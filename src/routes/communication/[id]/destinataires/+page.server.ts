@@ -65,7 +65,7 @@ export const actions = {
 		redirectWith(
 			cookies,
 			`/communication/${params.id}/destinataires`,
-			'Retiré de ce message (l’audience ne change pas).'
+			'Retiré de ce message (les listes et audiences ne changent pas).'
 		);
 	}),
 	restore: action(async (data, { cookies, params }) => {

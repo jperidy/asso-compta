@@ -25,7 +25,7 @@
 	const year = new Date().getFullYear();
 </script>
 
-<PageHeader back={['/adherents', 'Adhérents']} title="Règles de validité" />
+<PageHeader back={['/repertoire', 'Contacts']} title="Règles de validité" />
 <Form>
 	{#each [['m', 'Cotisation', data.rules.membership], ['l', 'Licence', data.rules.licence]] as const as [prefix, title, rule] (prefix)}
 		<Card {title} description={describeRule(year, rule)}>

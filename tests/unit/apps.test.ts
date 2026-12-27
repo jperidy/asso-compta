@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { levelOnApp, serializeAccess } from '#lib/domain/permissions';
-import { accessApps, appById, appOf, currentTab, openApps, platformApps } from '#lib/domain/apps';
+import { levelForPath, levelOnApp, serializeAccess } from '#lib/domain/permissions';
+import {
+	accessAreas,
+	appById,
+	appOf,
+	areasOf,
+	currentTab,
+	openApps,
+	platformApps
+} from '#lib/domain/apps';
 
 describe('platform applications', () => {
 	it('has unique identifiers and at least one tab each', () => {
@@ -15,7 +23,7 @@ describe('platform applications', () => {
 		expect(appById('mes-heures')?.levelFrom).toBe('equipe');
 		expect(levelOnApp('equipe:limited', 'mes-heures')).toBe('limited');
 		expect(levelOnApp('caisse:write', 'mes-heures')).toBe('none');
-		expect(accessApps.some((app) => app.id === 'mes-heures')).toBe(false);
+		expect(accessAreas.some((app) => app.id === 'mes-heures')).toBe(false);
 		expect(serializeAccess({ equipe: 'write', 'mes-heures': 'write' })).toBe('equipe:write');
 	});
 
@@ -24,10 +32,10 @@ describe('platform applications', () => {
 		expect(appOf('/banque/operations/4')?.id).toBe('tresorerie');
 		expect(appOf('/caisse')?.id).toBe('tresorerie');
 		expect(appOf('/caisse/controles')?.id).toBe('tresorerie');
-		expect(appOf('/caisse/comptage/2/proces-verbal')?.id).toBe('caisse');
+		expect(appOf('/caisse/comptage/2/proces-verbal')?.id).toBe('ventes');
 		expect(appOf('/operations/recette')?.id).toBe('ventes');
-		expect(appOf('/operations/cotisations/nouvelle')?.id).toBe('adhesions');
-		expect(appOf('/operations/recus/3')?.id).toBe('adhesions');
+		expect(appOf('/operations/cotisations/nouvelle')?.id).toBe('contacts');
+		expect(appOf('/operations/recus/3')?.id).toBe('contacts');
 		expect(appOf('/ventes?type=devis')?.id).toBe('ventes');
 		expect(appOf('/emprunts/3')?.id).toBe('tresorerie');
 		expect(appOf('/archives')?.id).toBe('comptabilite');
@@ -57,24 +65,51 @@ describe('platform applications', () => {
 
 	it('opens only the applications and tabs a person may open', () => {
 		const onlyCash = openApps((href) => href.startsWith('/comptoir'));
-		expect(onlyCash.map((app) => app.id)).toEqual(['caisse']);
-		expect(onlyCash[0]!.tabs.map((tab) => tab.label)).toEqual(['Encaisser', 'Journée', 'Produits']);
-		expect(onlyCash[0]!.home).toBe('/comptoir');
+		expect(onlyCash.map((app) => app.id)).toEqual(['ventes']);
+		expect(onlyCash[0]!.tabs.map((tab) => tab.label)).toEqual(['Caisse du jour']);
+		expect(onlyCash[0]!.home).toBe('/comptoir/journee');
 		expect(openApps(() => false)).toEqual([]);
 		expect(openApps(() => true).map((app) => app.id)).toEqual(platformApps.map((app) => app.id));
 		const noCounter = openApps((href) => !href.startsWith('/comptoir'));
-		expect(noCounter.find((app) => app.id === 'caisse')?.tabs.map((tab) => tab.label)).toEqual([
-			'Comptages'
-		]);
+		expect(
+			noCounter.find((app) => app.id === 'ventes')?.tabs.map((tab) => tab.label)
+		).not.toContain('Caisse du jour');
 		expect(appById('budget')?.label).toBe('Budget');
+	});
+
+	it('keeps an access of its own to each part of a merged application', () => {
+		expect(areasOf('/comptoir')).toEqual(['caisse']);
+		expect(areasOf('/ventes/3')).toEqual(['ventes']);
+		expect(areasOf('/adherents/3')).toEqual(['adhesions']);
+		expect(areasOf('/contacts/3')).toEqual(['partenaires']);
+		expect(areasOf('/repertoire')).toEqual(['adhesions', 'partenaires']);
+		expect(areasOf('/mes-heures')).toEqual(['equipe']);
+		expect(areasOf('/aide')).toEqual([]);
+		const till = 'caisse:limited';
+		expect(levelForPath(till, '/comptoir')).toBe('limited');
+		expect(levelForPath(till, '/ventes')).toBe('none');
+		// The directory opens with either part, and never opens the other one
+		expect(levelForPath('partenaires:read', '/repertoire')).toBe('read');
+		expect(levelForPath('partenaires:read', '/adherents/3')).toBe('none');
+		expect(levelForPath('partenaires:read,adhesions:write', '/repertoire')).toBe('write');
+		expect(levelForPath('depenses:write', '/repertoire')).toBe('none');
+	});
+
+	it('gives every page of a divided application to one of its areas', () => {
+		for (const app of platformApps) {
+			const own = (app.areas ?? []).flatMap((area) => area.owns);
+			if (app.areas) expect([...own, ...(app.shared ?? [])].sort()).toEqual([...app.owns].sort());
+		}
 	});
 
 	it('highlights the tab of the page being read', () => {
 		const tabs = appById('ventes')!.tabs;
 		expect(currentTab(tabs, '/ventes', '?type=factures')?.label).toBe('Factures');
 		expect(currentTab(tabs, '/ventes', '?type=devis')?.label).toBe('Devis');
-		expect(currentTab(tabs, '/ventes/12', '')?.label).toBe('Devis');
+		expect(currentTab(tabs, '/ventes/12', '')?.label).toBe('Factures');
 		expect(currentTab(tabs, '/ventes/produits/3', '')?.label).toBe('Produits et tarifs');
+		expect(currentTab(tabs, '/comptoir/produits/3', '')?.label).toBe('Produits et tarifs');
+		expect(currentTab(appById('contacts')!.tabs, '/adherents/3')?.label).toBe('Contacts');
 		expect(currentTab(tabs, '/operations/mouvement', '')?.label).toBe('Autres recettes');
 		const cash = appById('tresorerie')!.tabs;
 		expect(currentTab(cash, '/caisse/controles')?.label).toBe('Espèces et chèques');

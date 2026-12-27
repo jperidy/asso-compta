@@ -1,6 +1,6 @@
 import { appOf, openApps, type OpenApp } from './apps';
 import { isEnabled } from './modules';
-import { canSee, levelForPath, type Level } from './permissions';
+import { canSee, levelForPath, rank, type Level } from './permissions';
 
 export interface PlatformUser {
 	access: string;
@@ -31,6 +31,19 @@ export function canOpen(user: PlatformUser | null, context: PlatformContext, hre
 	return user ? canSee(user.access, path) : false;
 }
 
+/** The main gesture of an application, for whoever may do it */
+export const mainOf = (
+	app: OpenApp | undefined,
+	user: PlatformUser | null,
+	context: PlatformContext
+) =>
+	app?.main &&
+	user &&
+	canOpen(user, context, app.main.href) &&
+	rank[levelForPath(user.access, app.main.href)] >= rank.limited
+		? app.main
+		: undefined;
+
 export const appsOf = (user: PlatformUser | null, context: PlatformContext): OpenApp[] =>
 	openApps((href) => canOpen(user, context, href));
 
@@ -53,7 +66,7 @@ export interface Shortcut {
 
 /** The gestures people start the day with, in the order they are offered */
 export const shortcuts: Shortcut[] = [
-	{ href: '/comptoir', label: 'Encaisser une vente', needs: 'write' },
+	{ href: '/comptoir', label: 'Ouvrir la caisse', needs: 'limited' },
 	{ href: '/mes-heures', label: 'Saisir mes heures', needs: 'read' },
 	{ href: '/depenses/nouvelle', label: 'Ajouter une dépense', needs: 'write' },
 	{ href: '/ventes/nouveau?type=factures', label: 'Créer une facture client', needs: 'write' },
@@ -66,8 +79,6 @@ export function shortcutsFor(user: PlatformUser | null, context: PlatformContext
 	if (!user) return [];
 	return shortcuts.filter((shortcut) => {
 		if (!canOpen(user, context, shortcut.href)) return false;
-		const level = levelForPath(user.access, shortcut.href.split('?')[0]!);
-		if (level !== 'write' && shortcut.needs === 'write') return false;
-		return true;
+		return rank[levelForPath(user.access, shortcut.href.split('?')[0]!)] >= rank[shortcut.needs];
 	});
 }

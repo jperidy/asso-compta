@@ -142,7 +142,7 @@ les mêmes règles pures que le serveur ; sans JavaScript, il se met à jour à 
 
 ### Adhérents et courriels
 
-Module `adherents` (Adhésions) et module `communication`. Les règles sont pures, dans
+Module `adherents` (application Contacts) et module `communication`. Les règles sont pures, dans
 [members.ts](../src/lib/domain/members.ts) (période de validité, état à une date, catégories par année),
 [members-import.ts](../src/lib/domain/members-import.ts) (lecture et plan d’import des trois exports OuiRésa),
 [mail-address.ts](../src/lib/domain/mail-address.ts) (forme, faute de frappe, adresse partagée),
@@ -151,6 +151,8 @@ Module `adherents` (Adhésions) et module `communication`. Les règles sont pure
 [mail-editor.ts](../src/lib/components/mail-editor.ts) (éditeur visuel : lit et écrit les mêmes blocs ; `MailSender` : adresses d’expédition choisies par message),
 [mail-audience.ts](../src/lib/domain/mail-audience.ts) (critères JSON).
 
+- Répertoire (`/repertoire`, [ADR 0005](adr/0005-contacts-un-seul-repertoire.md)) : [directory-list.ts](../src/lib/server/services/directory-list.ts) réunit `Person` et `Contact` en une liste, chacun ne voyant que la partie ouverte par ses droits ; [contact-links.ts](../src/lib/server/services/contact-links.ts) relie, sépare et garde les coordonnées d’accord. [directory.ts](../src/lib/domain/directory.ts) porte les filtres et la recherche des doublons.
+- `MailGroup` → `MailGroupMember` : liste de diffusion. Un membre est une personne, un contact ou une simple adresse (une seule des trois colonnes) ; l’adresse est relue au moment de choisir le public. `MailCampaign.groupIds` garde les listes choisies à côté des audiences.
 - `MailAudience.criteria` : liste de critères `{ kind, has, … }` qui doivent tous être vrais ; dans un critère, les valeurs sont des alternatives. Les types viennent des titres et des achats importés, sans leur année ; les années peuvent être relatives (`current`, `previous`…). Aucune audience n’est créée par l’application. Un critère illisible rend l’audience vide, jamais plus large. L’ancien format (jusqu’à 0.1.41) est traduit à la lecture quand c’est possible.
 - `Person` : identité = mots du nom triés + date de naissance (`matchKey`), jamais l’e-mail. `Subscription` (un titre par année, avec sa nature ; `category`, comme dans `TitleRule`, n’est plus écrite depuis 0.1.42 : ses anciennes valeurs ne servent qu’à traduire les audiences d’avant), `PersonOrder` (achats, pour les clients non adhérents), `TitleRule`, `Household` (foyer, `payerId`). Les champs corrigés à la main (`editedFields`) ne sont jamais écrasés par un import ; le réimport est idempotent (`dedupeKey`).
 - `MailAddress` : la désinscription appartient à l’adresse (clé aléatoire de 32 caractères hexadécimaux dans le lien). Une personne qui prend l’adresse d’une autre désinscrite en hérite (`inheritUnsubscription`). `assess` repère sans service extérieur les adresses mal écrites, inventées ou partagées par au moins cinq noms ; `recheckAddresses` relance ces contrôles sur tout le registre (après chaque import, ou à la demande avec les domaines). `correctAddress` remplace une adresse dans les fiches (champ marqué corrigé à la main) et les brouillons. `nameSuggestion` signale, sans bloquer, une lettre d’écart avec le nom.

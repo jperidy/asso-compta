@@ -29,8 +29,9 @@
 		for (const line of rows.length ? table.tBodies[0]!.rows : []) {
 			for (const [index, cell] of [...line.cells].entries()) {
 				cell.setAttribute('role', 'cell');
-				// The first cell names the row, it needs no label
-				if (index && columns[index]) cell.dataset.label = columns[index];
+				// The first cell names the row and a button says what it does: no label for them
+				if (index && columns[index] && columns[index] !== 'Action')
+					cell.dataset.label = columns[index];
 			}
 		}
 	};

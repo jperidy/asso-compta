@@ -14,7 +14,7 @@
 </PageHeader>
 
 <Card
-	description="Une audience est une règle qui désigne des personnes ; elle se recalcule à chaque envoi. Créez les vôtres à partir de critères : cotisation, licence, achats, groupes…"
+	description="Une audience est une règle qui désigne des personnes ; elle se recalcule à chaque envoi. Créez les vôtres à partir de critères : cotisation, licence, achats, listes… Pour des personnes choisies une par une, faites plutôt une liste de diffusion."
 >
 	<DataTable
 		caption="Audiences"
@@ -37,37 +37,6 @@
 						action="?/deleteAudience"
 					>
 						<input type="hidden" name="id" value={a.id} />
-					</Confirm>
-				{/if}
-			</td>
-		{/snippet}
-	</DataTable>
-</Card>
-
-<PageHeader title="Groupes">
-	{#if access.write}<Button href="/communication/groupes/nouveau">Nouveau groupe</Button>{/if}
-</PageHeader>
-<Card
-	description="Un groupe est une liste de personnes choisies à la main (bureau, bénévoles…), utilisable comme critère d’une audience."
->
-	<DataTable
-		caption="Groupes"
-		columns={['Nom', 'Membres', '']}
-		rows={data.groups}
-		empty="Aucun groupe."
-	>
-		{#snippet cells(g)}
-			<td><a href="/communication/groupes/{g.id}/membres">{g.name}</a></td>
-			<td>{g.members.length}</td>
-			<td>
-				{#if access.write}
-					<Confirm
-						label="Supprimer"
-						context={g.name}
-						explanation="Le groupe disparaît ; les personnes restent dans le registre."
-						action="?/deleteGroup"
-					>
-						<input type="hidden" name="id" value={g.id} />
 					</Confirm>
 				{/if}
 			</td>

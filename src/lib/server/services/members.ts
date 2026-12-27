@@ -36,6 +36,7 @@ import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import type { Person, PersonOrder, Subscription } from '../generated/prisma/client';
 import { recordActivity } from './activity';
+import { joinTwins, syncBilling, writeBilling, type BillingInput } from './contact-links';
 import { ensureAddress, inheritUnsubscription, recheckAddresses } from './mail-address';
 
 type Client = Tx | ReturnType<typeof db>;
@@ -169,7 +170,8 @@ export function factsReader(accounts: { email: string; admin: boolean }[]) {
 	});
 }
 
-export async function listPeople(filter: PeopleFilter) {
+/** The people of the register who answer a search and criteria, with their states on the day asked */
+export async function peopleRows(filter: Omit<PeopleFilter, 'quick'>) {
 	const [people, rules, accounts] = await Promise.all([
 		db().person.findMany({
 			where: { active: true, householdId: filter.household ?? undefined },
@@ -222,6 +224,11 @@ export async function listPeople(filter: PeopleFilter) {
 				row.address
 			);
 		});
+	return { rows, rules };
+}
+
+export async function listPeople(filter: PeopleFilter) {
+	const { rows } = await peopleRows(filter);
 	const counters = Object.fromEntries(
 		Object.entries(quickFilters).map(([name, keeps]) => [name, rows.filter(keeps).length])
 	) as Record<QuickFilter, number>;
@@ -251,6 +258,7 @@ export async function getPerson(id: number) {
 			},
 			payer: true,
 			payees: { select: { id: true, firstName: true, lastName: true } },
+			contact: true,
 			groups: { include: { group: true } }
 		}
 	});
@@ -328,16 +336,16 @@ function cleaned(input: PersonInput): PersonInput {
 	const email = normalizeEmail(input.email);
 	if (email) {
 		const problem = formatProblem(email);
-		if (problem) throw new BusinessError(`Adresse e-mail : ${problem}`);
+		if (problem) throw new BusinessError(`Adresse e-mail : ${problem}`, 'email');
 	}
 	const birthDate = input.birthDate.trim() ? isoBirthDate(input.birthDate) : '';
 	if (input.birthDate.trim() && !birthDate)
-		throw new BusinessError('La date de naissance n’est pas valide.');
+		throw new BusinessError('La date de naissance n’est pas valide.', 'birthDate');
 	const organisation = input.kind === 'ORGANISATION';
 	if (organisation && !input.organisationName.trim())
-		throw new BusinessError('Indiquez le nom de la structure.');
+		throw new BusinessError('Indiquez le nom de la structure.', 'organisationName');
 	if (!organisation && !input.lastName.trim() && !input.firstName.trim()) {
-		throw new BusinessError('Indiquez le nom ou le prénom.');
+		throw new BusinessError('Indiquez le nom ou le prénom.', 'lastName');
 	}
 	const trimmed = Object.fromEntries(EDITABLE.map((f) => [f, String(input[f]).trim()])) as Record<
 		(typeof EDITABLE)[number],
@@ -355,13 +363,14 @@ function cleaned(input: PersonInput): PersonInput {
 	};
 }
 
-export async function savePerson(raw: PersonInput, id?: number) {
+/** `billing`: a new person used at once in the expenses or the invoices */
+export async function savePerson(raw: PersonInput, id?: number, billing?: BillingInput) {
 	const input = cleaned(raw);
 	const matchKey = keyOf(input);
 	return db().$transaction(async (tx) => {
 		const same = await tx.person.findUnique({ where: { matchKey } });
 		if (same && same.id !== id) {
-			throw new BusinessError('Cette personne existe déjà (même nom et même date de naissance).');
+			throw new BusinessError('Ce contact existe déjà (même nom et même date de naissance).');
 		}
 		if (!id) {
 			const created = await tx.person.create({ data: { ...input, matchKey, source: 'MANUAL' } });
@@ -372,6 +381,7 @@ export async function savePerson(raw: PersonInput, id?: number) {
 				entityId: created.id,
 				detail: displayName(created)
 			});
+			if (billing) await writeBilling(tx, created.id, billing);
 			return created;
 		}
 		const before = await tx.person.findUniqueOrThrow({ where: { id } });
@@ -386,6 +396,8 @@ export async function savePerson(raw: PersonInput, id?: number) {
 			if (before.email && input.email) await inheritUnsubscription(before.email, input.email, tx);
 			if (input.email) await ensureAddress(input.email, tx);
 		}
+		await syncBilling(tx, updated);
+		if (billing) await writeBilling(tx, id, billing);
 		await recordActivity(tx, {
 			action: 'Personne modifiée',
 			entityType: 'Person',
@@ -628,7 +640,9 @@ export async function applyImport(files: ImportFiles, decisions: Decisions, file
 					data[field] = value;
 				}
 				if (Object.keys(data).length) {
-					await tx.person.update({ where: { id: found.id }, data });
+					await syncBilling(tx, await tx.person.update({ where: { id: found.id }, data }), {
+						known: true
+					});
 					updated++;
 					if (data.email) {
 						if (found.email) await inheritUnsubscription(found.email, data.email, tx);
@@ -679,6 +693,8 @@ export async function applyImport(files: ImportFiles, decisions: Decisions, file
 	);
 	// Who shares an address is only known once everyone is in; the domains wait for the full check
 	await recheckAddresses({ domains: false });
+	// The clients of the sales already imported are often the same people
+	await joinTwins();
 	return summary;
 }
 

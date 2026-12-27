@@ -10,6 +10,7 @@ import {
 	deleteDraft,
 	duplicateCampaign,
 	getCampaign,
+	publicOf,
 	hashOf,
 	pauseSending,
 	processQueue,
@@ -22,6 +23,7 @@ import {
 	testStatus
 } from '#lib/server/services/mail-campaign';
 import { listAudiences } from '#lib/server/services/mail-audience';
+import { listMailingLists } from '#lib/server/services/mail-lists';
 import { senderOf } from '#lib/server/services/mail-sender';
 
 export const load = async ({ params, locals }) => {
@@ -35,8 +37,8 @@ export const load = async ({ params, locals }) => {
 		await processQueue({ seconds: 8 });
 		campaign = await getCampaign(id);
 	}
-	const audiences = await listAudiences();
-	const chosen = campaign.audienceIds.split(',').map(Number).filter(Boolean);
+	const chosen = publicOf(campaign);
+	const [audiences, lists] = await Promise.all([listAudiences(), listMailingLists()]);
 	const draft = campaign.state === 'DRAFT';
 	return {
 		campaign: {
@@ -52,7 +54,10 @@ export const load = async ({ params, locals }) => {
 				.slice(0, 120)
 		},
 		sender: await senderOf(campaign.senderId),
-		audiences: audiences.filter((a) => chosen.includes(a.id)).map((a) => a.name),
+		publics: [
+			...lists.filter((l) => chosen.lists.includes(l.id)),
+			...audiences.filter((a) => chosen.audiences.includes(a.id))
+		].map((p) => p.name),
 		counts: await recipientCounts(id),
 		password: campaign.state === 'PAUSED' && (await passwordRequired(id)),
 		test: await testStatus(campaign),

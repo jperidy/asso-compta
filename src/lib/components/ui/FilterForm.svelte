@@ -43,7 +43,11 @@
 
 <form
 	method="GET"
-	class="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+	class={[
+		'flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end',
+		// Whatever draws them, the labels share one line and the controls another
+		'[&>div]:grid-rows-[auto_auto] [&>div>div:last-child:empty]:hidden [&>label]:gap-1.5 [&>label>span:first-child]:text-sm'
+	]}
 	data-sveltekit-reset="false"
 	data-sveltekit-replacestate
 	{@attach auto}

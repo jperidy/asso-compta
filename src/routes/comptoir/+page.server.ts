@@ -1,7 +1,14 @@
+import { redirect } from '@sveltejs/kit';
 import { today } from '#lib/domain/dates';
 import { formatEuros } from '#lib/domain/money';
-import { redirectWith } from '#lib/server/flash';
-import { action, counterPaymentMethod, optionalId, parse, pastDate } from '#lib/server/forms';
+import {
+	action,
+	counterPaymentMethod,
+	optionalHundredths,
+	optionalId,
+	parse,
+	pastDate
+} from '#lib/server/forms';
 import { BusinessError } from '#lib/server/errors';
 import { counterSale, ticket } from '#lib/server/services/counter';
 import { listContacts } from '#lib/server/services/directory';
@@ -15,9 +22,14 @@ export const load = async ({ url }) => ({
 });
 
 export const actions = {
-	default: action(async (data, { cookies }) => {
-		const { date, method, contactId } = parse(
-			{ date: pastDate, method: counterPaymentMethod, contactId: optionalId },
+	default: action(async (data) => {
+		const { date, method, contactId, given } = parse(
+			{
+				date: pastDate,
+				method: counterPaymentMethod,
+				contactId: optionalId,
+				given: optionalHundredths
+			},
 			data
 		);
 		const items = [...data]
@@ -28,13 +40,14 @@ export const actions = {
 			}))
 			.filter((item) => Number.isFinite(item.quantity) && item.quantity > 0);
 		if (!items.length) throw new BusinessError('Ajoutez au moins un article.');
+		if (method === 'CASH' && given) {
+			const prices = new Map((await tillProducts()).map((p) => [p.id, p.unitPriceCents]));
+			const total = items.reduce((sum, i) => sum + (prices.get(i.productId) ?? 0) * i.quantity, 0);
+			if (given < total)
+				throw new BusinessError(`Il manque ${formatEuros(total - given)} en espèces.`, 'given');
+		}
 		const id = await counterSale({ date, items, method, contactId });
-		const sold = (await ticket(id))!;
-		// The till stays open for the next customer
-		redirectWith(
-			cookies,
-			`/comptoir?vente=${id}`,
-			`Vente ${sold.number} encaissée : ${formatEuros(sold.totalCents)}.`
-		);
+		// The till stays open for the next customer, and shows the last sale itself
+		redirect(303, `/comptoir?vente=${id}`);
 	})
 };

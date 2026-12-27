@@ -1342,8 +1342,9 @@ test('is accessible on the remaining pages', async () => {
 			'/ventes/produits',
 			'/profil',
 			'/operations',
-			'/contacts',
-			'/contacts/nouveau',
+			'/repertoire',
+			'/repertoire/nouveau',
+			'/repertoire/doublons',
 			'/contacts/1',
 			'/contacts/1/modifier',
 			'/depenses/1',
@@ -1837,13 +1838,18 @@ test('sells at the counter once the module is enabled', async () => {
 	// A disabled part is explained and leads somewhere, not to a bare code
 	await expect(page.getByRole('link', { name: 'Revenir à l’accueil' })).toBeVisible();
 	await page.goto('/reglages/modules');
-	await field('Vente au comptoir').check();
+	await field('Caisse enregistreuse').check();
 	await button('Enregistrer').click();
 	await expect(page.getByRole('status')).toContainText('enregistr');
-	await page.goto('/comptoir');
+	await page.goto('/ventes');
+	await page.getByRole('link', { name: 'Ouvrir la caisse' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Caisse' })).toBeVisible();
+	// The till has the whole page: the way out is its own
+	await expect(page.getByRole('navigation')).toHaveCount(0);
 	await accessible();
-	await page.getByRole('link', { name: 'Produits', exact: true }).click();
-	await page.getByRole('link', { name: 'Nouveau produit' }).click();
+	await page.getByRole('link', { name: /Quitter la caisse/ }).click();
+	await page.getByRole('link', { name: 'Produits et tarifs' }).click();
+	await page.getByRole('link', { name: 'Ajouter un produit' }).click();
 	await field(/^Nom du produit/).fill('Crêpe');
 	await field(/^Prix de vente/).fill('2');
 	await field('Image', { exact: true }).setInputFiles({
@@ -1858,17 +1864,22 @@ test('sells at the counter once the module is enabled', async () => {
 	await button('Ajouter le produit').click();
 	await expect(page.getByRole('status').first()).toContainText('Produit');
 	await accessible();
-	await page.getByRole('link', { name: 'Modifier : Crêpe' }).click();
+	await page.getByRole('link', { name: 'Crêpe', exact: true }).click();
 	await expect(page.getByRole('img', { name: 'Image actuelle : Crêpe' })).toBeVisible();
 	await field(/^Prix de vente/).fill('2,50');
 	await accessible();
 	await button('Enregistrer', { exact: true }).click();
-	await expect(page.getByRole('listitem').filter({ hasText: 'Crêpe' })).toContainText('2,50');
-	await page.getByRole('link', { name: 'Modifier : Initiation voile' }).click();
+	await expect(page.getByRole('row').filter({ hasText: 'Crêpe' })).toContainText('2,50');
+	await page.getByRole('link', { name: 'Initiation voile', exact: true }).click();
 	await field('En vente à la caisse').check();
 	await button('Enregistrer', { exact: true }).click();
 	await page.setViewportSize({ width: 320, height: 700 });
-	for (const path of ['/comptoir/produits', '/comptoir/produits/nouveau', '/comptoir']) {
+	for (const path of [
+		'/ventes/produits',
+		'/comptoir/produits/nouveau',
+		'/comptoir/journee',
+		'/comptoir'
+	]) {
 		await page.goto(path);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(320);
 	}
@@ -1881,17 +1892,22 @@ test('sells at the counter once the module is enabled', async () => {
 	await expect(page.getByLabel('Chèque vacances', { exact: true })).toBeVisible();
 	await expect(page.getByLabel('Autre', { exact: true })).toBeVisible();
 	await page.getByLabel('Espèces', { exact: true }).check();
+	// Less than the total is refused where it is typed
+	await page.getByLabel(/^Espèces reçues/).fill('10');
+	await button('Encaisser').click();
+	await expect(page.getByText(/^Il manque/)).toBeVisible();
+	await expect(page.getByLabel(/^Espèces reçues/)).toBeFocused();
 	await page.getByLabel(/^Espèces reçues/).fill('50');
 	await expect(page.getByRole('status').filter({ hasText: 'Monnaie' })).toContainText('2,00');
 	await expect(page.getByText('2 × Initiation voile')).toBeVisible();
 	await button('Encaisser').click();
-	await expect(page.getByRole('status').first()).toContainText('encaissée');
+	await expect(page.getByText('Dernière vente')).toBeVisible();
 	await expect(page.getByRole('status').filter({ hasText: 'Total' })).toContainText('0,00');
 	await page.getByRole('link', { name: 'Voir le ticket' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('T');
 	await page.goto('/comptoir/journee');
 	await accessible();
-	await expect(page.getByText('1 vente(s)')).toBeVisible();
+	await expect(page.getByText('1 vente pour')).toBeVisible();
 });
 
 test('imports a bank statement from a CSV file', async () => {
@@ -2369,7 +2385,7 @@ test('checks the stored files against the records', async () => {
 test('keeps the menu up to date while several people work', async () => {
 	const bills = page.getByRole('link', { name: /^À faire/ });
 	const count = async () => Number((await bills.innerText()).match(/\d+/)?.[0] ?? 0);
-	await page.goto('/contacts');
+	await page.goto('/repertoire');
 	const before = await count();
 
 	// The same account in another window records a bill: this one is not touched
@@ -2406,7 +2422,7 @@ test('filters the lists with a hint in the search boxes', async () => {
 	await search.fill('Station');
 	await expect(page.getByRole('link', { name: /^20\d\d-\d{4}$/ }).first()).toBeVisible();
 	await accessible();
-	for (const path of ['/contacts', '/ventes?type=devis', '/ventes/produits', '/operations']) {
+	for (const path of ['/repertoire', '/ventes?type=devis', '/ventes/produits', '/operations']) {
 		await page.goto(path);
 		await expect(field('Rechercher').first()).toHaveAttribute('placeholder', /.+/);
 	}
@@ -2520,34 +2536,42 @@ test('lands back on the row after saving from a long list, and gives no filled f
 });
 
 test('says what a new contact is close to, and enters several in a row', async () => {
-	await page.goto('/contacts/nouveau');
-	await field(/Nom/).fill('Lucie Serie');
+	const structure = () => page.getByRole('radio', { name: /Une structure/ }).check();
+	const name = field(/^Nom de la structure/);
+	await page.goto('/repertoire/nouveau', { waitUntil: 'networkidle' });
+	await structure();
+	await name.fill('Lucie Serie');
 	await button('Enregistrer et en ajouter un autre').click();
 	await expect(page.getByRole('status').first()).toContainText('Lucie Serie');
-	await expect(field(/Nom/)).toHaveValue('');
 	await page.waitForLoadState('networkidle');
-	await field(/Nom/).fill('SERIE Lucie');
+	await structure();
+	await expect(name).toHaveValue('');
+	await name.fill('SERIE Lucie');
 	await button('Enregistrer', { exact: true }).click();
 	await expect(
-		page
-			.getByRole('status')
-			.filter({ hasText: 'existe déjà (même nom écrit autrement ou même SIRET)' })
+		page.getByText('« Lucie Serie » existe déjà : est-ce le même contact ?')
 	).toBeVisible();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('SERIE Lucie');
+	await expect(page.getByRole('link', { name: 'Voir sa fiche' })).toBeVisible();
+	await accessible();
 
 	// The same registration number under another name is flagged too, spaces apart
-	await page.goto('/contacts/nouveau');
-	await field(/Nom/).fill('Association Siret Un');
+	await page.goto('/repertoire/nouveau', { waitUntil: 'networkidle' });
+	await structure();
+	await name.fill('Association Siret Un');
+	await expect(field('SIRET')).toBeHidden();
+	await page.getByRole('checkbox', { name: /Fournisseur/ }).check();
 	await field('SIRET').fill('11122233344455');
 	await button('Enregistrer', { exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Association Siret Un');
-	await page.goto('/contacts/nouveau');
-	await field(/Nom/).fill('Siret Deux');
+	await page.goto('/repertoire/nouveau', { waitUntil: 'networkidle' });
+	await structure();
+	await name.fill('Siret Deux');
+	await page.getByRole('checkbox', { name: /Fournisseur/ }).check();
 	await field('SIRET').fill('111 222 333 44455');
 	await button('Enregistrer', { exact: true }).click();
-	await expect(
-		page.getByRole('status').filter({ hasText: '« Association Siret Un » existe déjà' })
-	).toBeVisible();
+	await expect(page.getByText('« Association Siret Un » existe déjà : est-ce')).toBeVisible();
+	await button('Créer quand même').click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Siret Deux');
 
 	// An organisation that funds is offered first, marked, when choosing the organisation of an agreement
 	await page.goto('/conventions/nouvelle');
@@ -2565,6 +2589,30 @@ test('says what a new contact is close to, and enters several in a row', async (
 	await expect(
 		page.getByRole('option', { name: 'Association Siret Un · financeur', exact: true })
 	).toBeVisible();
+});
+
+test('offers a person as a supplier once tagged so', async () => {
+	await page.goto('/repertoire/nouveau', { waitUntil: 'networkidle' });
+	await field(/^Prénom/).fill('Odile');
+	await field('Nom', { exact: true }).fill('Farigol');
+	await accessible();
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Farigol');
+	const person = page.url();
+	await page.goto('/depenses/nouvelle', { waitUntil: 'networkidle' });
+	await field(/^Fournisseur/).fill('Farigol');
+	await expect(page.getByRole('option', { name: /Farigol/ })).toHaveCount(0);
+	await page.goto(`${person}/modifier`);
+	await page.getByRole('checkbox', { name: /Fournisseur/ }).check();
+	await accessible();
+	await button('Enregistrer', { exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Farigol');
+	await page.goto('/depenses/nouvelle', { waitUntil: 'networkidle' });
+	await field(/^Fournisseur/).fill('Farigol');
+	await expect(page.getByRole('option', { name: /Farigol/ })).toBeVisible();
+	// One line in the directory, under both filters
+	await page.goto('/repertoire?q=Farigol');
+	await expect(page.getByRole('row').filter({ hasText: 'Farigol' })).toHaveCount(1);
 });
 
 test('asks for a first line before a draft can be validated, and duplicates a document', async () => {
@@ -2656,9 +2704,9 @@ test('invites only once e-mail is configured', async () => {
 	await page.goto('/reglages/utilisateurs');
 	await page.getByRole('link', { name: 'Inviter une personne' }).click();
 	await expect(button('Envoyer l’invitation')).toBeVisible();
-	await expect(page.getByLabel('Vente au comptoir', { exact: true })).toHaveValue('none');
+	await expect(page.getByLabel('Ventes : caisse', { exact: true })).toHaveValue('none');
 	await page.getByRole('checkbox', { name: /Accueil/ }).check();
-	await expect(page.getByLabel('Vente au comptoir', { exact: true })).toHaveValue('limited');
+	await expect(page.getByLabel('Ventes : caisse', { exact: true })).toHaveValue('limited');
 	await accessible();
 });
 
@@ -2683,28 +2731,29 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await button('Importer').click();
 	await expect(page.getByText('Import terminé')).toBeVisible();
 
-	await page.goto('/adherents');
+	await page.goto('/repertoire');
 	await expect(page.getByRole('link', { name: /Alice/ }).first()).toBeVisible();
 	await page.getByRole('link', { name: /Sam/ }).click();
-	await page.getByRole('link', { name: 'Ajouter un titre' }).click();
+	await page.getByRole('link', { name: 'Ajouter une cotisation ou licence' }).click();
 	await field('Nature').selectOption('Licence');
 	await field('Libellé').fill('Licence du guichet');
 	await accessible();
 	await button('Enregistrer').click();
 	await expect(page.getByText('Licence du guichet').first()).toBeVisible();
-	await page.goto('/adherents');
-	const quick = page.getByRole('link', { name: /^Cotisation à jour/ });
+	await page.goto('/repertoire');
+	const quick = page.getByRole('link', { name: /^Adhérents à jour/ });
 	await quick.click();
 	await expect(quick).toHaveAttribute('aria-current', 'true');
 	await expect(page.getByRole('link', { name: /Sam/ })).toHaveCount(0);
-	await field('Chercher', { exact: true }).fill('Chloé');
+	await field('Rechercher', { exact: true }).fill('Chloé');
 	await expect(page.getByRole('link', { name: /Alice/ })).toHaveCount(0);
 	await expect(quick).toHaveAttribute('aria-current', 'true');
 	await accessible();
-	await field('Chercher', { exact: true }).fill('');
+	await field('Rechercher', { exact: true }).fill('');
 	await expect(page.getByRole('link', { name: /Alice/ })).toBeVisible();
 	await quick.click();
 	await expect(page.getByRole('link', { name: /Sam/ })).toBeVisible();
+	await page.getByText(/^Plus de filtres/).click();
 	await button('Cotisation').click();
 	await expect(field('Condition')).toBeFocused();
 	await field('Carte membre annuelle').check();
@@ -2716,8 +2765,8 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await button('Retirer le critère 2 : Personne').click();
 	await expect(page.getByText('cochez au moins une valeur')).toHaveCount(0);
 	// Enter searches, it does not press a button of the criteria
-	await field('Chercher', { exact: true }).fill('Bob');
-	await field('Chercher', { exact: true }).press('Enter');
+	await field('Rechercher', { exact: true }).fill('Bob');
+	await field('Rechercher', { exact: true }).press('Enter');
 	await expect(page.getByRole('link', { name: /Alice/ })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: /Bob/ })).toBeVisible();
 	await expect(button(/^Retirer le critère/)).toHaveCount(1);
@@ -2752,7 +2801,7 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await expect(page.getByText('Aucune cotisation ne correspond')).toBeVisible();
 	await accessible();
 	await page.getByRole('link', { name: /du registre des adhérents/ }).click();
-	await expect(page.getByRole('link', { name: /^Cotisation à jour/ })).toHaveAttribute(
+	await expect(page.getByRole('link', { name: /^Adhérents à jour/ })).toHaveAttribute(
 		'aria-current',
 		'true'
 	);
@@ -2870,7 +2919,16 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await page.goto(draft);
 	await page.getByRole('link', { name: 'Choisir le public' }).click();
 	await accessible();
-	await page.getByRole('checkbox', { name: /^Adhérents annuels/ }).check();
+	const audience = page.getByRole('checkbox', { name: /^Adhérents annuels/ });
+	await audience.check();
+	// A list created on the way comes back ticked, with what was already chosen
+	await button('Créer une liste').click();
+	await field(/^Nom de la liste/).fill('Régate');
+	await button('Créer la liste').click();
+	const created = page.getByRole('checkbox', { name: /^Régate/ });
+	await expect(created).toBeChecked();
+	await expect(audience).toBeChecked();
+	await created.uncheck();
 	await button('Valider le public').click();
 	await expect(page.getByRole('heading', { name: 'Vérifier les adresses' })).toBeVisible();
 	await accessible();
@@ -2902,6 +2960,32 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await expect(page.getByRole('heading', { name: 'Suivi de l’envoi' })).toBeVisible();
 	await accessible();
 
+	// A few people picked one by one, with an address that belongs to nobody known
+	await page.goto('/communication/listes');
+	await page.getByRole('link', { name: 'Nouvelle liste' }).click();
+	await page.waitForLoadState('networkidle');
+	await field(/^Nom de la liste/).fill('Bureau');
+	const picker = page.getByRole('searchbox', { name: 'Chercher un contact à ajouter' });
+	await picker.fill('Alice');
+	await button(/^Ajouter Alice/).click();
+	await expect(picker).toBeFocused();
+	await expect(button(/^Retirer Alice/)).toBeVisible();
+	await field('Ou saisir des adresses').fill('Dorvel <dorvel@exemple.test>');
+	await accessible();
+	await button('Créer la liste').click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Bureau' })).toBeVisible();
+	await expect(page.getByRole('row').filter({ hasText: 'dorvel@exemple.test' })).toBeVisible();
+	await accessible();
+	await page.setViewportSize({ width: 320, height: 700 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await button('Écrire à cette liste').click();
+	await expect(page.getByText('Bureau').first()).toBeVisible();
+	await page.goto('/communication/listes');
+	await page.getByRole('link', { name: 'Bureau', exact: true }).click();
+	await button('Retirer Dorvel').click();
+	await expect(page.getByText('dorvel@exemple.test')).toHaveCount(0);
+
 	await page.goto('/communication/adresses');
 	await button('Vérifier toutes les adresses').click();
 	await expect(page.getByRole('status').first()).toContainText(/adresses vérifiées/);
@@ -2919,12 +3003,14 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	for (const path of [
 		'/communication/audiences',
 		'/communication/audiences/nouvelle',
-		'/communication/groupes/nouveau',
+		'/communication/listes',
+		'/communication/listes/nouvelle',
 		'/communication/adresses',
 		'/communication/adresses?filtre=name',
 		'/communication/adresses/marquer',
 		'/communication/adresses/desinscrire',
-		'/adherents/nouveau',
+		'/repertoire/nouveau',
+		'/repertoire/doublons',
 		'/adherents/regles',
 		'/reglages/communication'
 	]) {

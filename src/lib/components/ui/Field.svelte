@@ -125,9 +125,14 @@
 			{/if}
 		</div>
 	{/if}
-	<div>
-		{#if hint}<p id="{uid}-hint" class="text-muted text-sm">{hint}</p>{/if}
-		{@render children?.()}
-		{#if error}<p id="{uid}-error" class="text-sm font-medium text-red-800">{error}</p>{/if}
-	</div>
+	{#if hint || children || error}
+		<div>
+			{#if hint}<p id="{uid}-hint" class="text-muted text-sm">{hint}</p>{/if}
+			{@render children?.()}
+			{#if error}<p id="{uid}-error" class="text-sm font-medium text-red-800">{error}</p>{/if}
+		</div>
+	{:else}
+		<!-- The help row is kept, so that neighbours line up -->
+		<div></div>
+	{/if}
 </div>

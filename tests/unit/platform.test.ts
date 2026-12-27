@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { accessTemplates, serializeAccess } from '#lib/domain/permissions';
-import { appsOf, canOpen, countersByApp, shortcutsFor } from '#lib/domain/platform';
+import { appsOf, canOpen, countersByApp, shortcutsFor, mainOf } from '#lib/domain/platform';
 
 const context = { disabledModules: [] as string[], hasArchives: true, worktime: true };
 const editor = {
@@ -26,8 +26,33 @@ describe('platform', () => {
 		expect(canOpen(editor, off, '/comptoir')).toBe(false);
 		expect(canOpen(editor, off, '/archives')).toBe(false);
 		expect(appsOf(editor, off).map((app) => app.id)).not.toContain('budget');
-		const caisse = appsOf(editor, off).find((app) => app.id === 'caisse');
-		expect(caisse?.tabs.map((tab) => tab.label)).toEqual(['Comptages']);
+		const sales = appsOf(editor, off).find((app) => app.id === 'ventes');
+		// Without the till, counting the cash keeps a tab of its own
+		expect(sales?.tabs.map((tab) => tab.label)).not.toContain('Caisse du jour');
+		expect(sales?.tabs.map((tab) => tab.label)).toContain('Comptages');
+		expect(
+			appsOf(editor, context)
+				.find((app) => app.id === 'ventes')
+				?.tabs.map((tab) => tab.label)
+		).not.toContain('Comptages');
+		expect(mainOf(sales, editor, off)).toBeUndefined();
+	});
+
+	it('offers to open the till to whoever may use it, on every page of the sales', () => {
+		const offered = (access: string) => {
+			const user = { access };
+			return mainOf(
+				appsOf(user, context).find((app) => app.id === 'ventes'),
+				user,
+				context
+			)?.href;
+		};
+		expect(offered('ventes:read,caisse:limited')).toBe('/comptoir');
+		expect(offered('ventes:write')).toBeUndefined();
+		expect(offered('ventes:write,caisse:read')).toBeUndefined();
+		expect(shortcutsFor({ access: 'caisse:limited' }, context).map((s) => s.href)).toEqual([
+			'/comptoir'
+		]);
 	});
 
 	it('gives an employee account its own hours only, not the team planning', () => {

@@ -384,9 +384,9 @@ Comptabilité > Subventions d'investissement : on déclare chaque aide reçue po
 
 Réglages > Soldes d'ouverture propose, en plus de la saisie manuelle, d'importer un fichier CSV (Compte, Libellé, Débit, Crédit), une ligne par compte, par exemple tiré du bilan détaillé du cabinet. Les comptes que le plan de l'application ne connaît pas sont créés avec leur libellé ; un écart d'arrondi se porte au compte 110 ou 119. L'écriture d'ouverture reste annulable.
 
-## Vente au comptoir
+## Caisse enregistreuse
 
-Module facultatif, désactivé par défaut : Réglages > Modules > Vente au comptoir. Les produits se gèrent dans le module (« Produits » : nom, prix, unité, image choisie ou photographiée au téléphone, « En vente à la caisse », « Proposé aussi dans les devis »). L'écran de vente les montre en tuiles avec leur image ; un appui ajoute un article, « − » le retire (le champ numérique fonctionne aussi sans JavaScript). Puis le moyen de paiement (espèces, carte, chèque, chèque vacances, virement, autre), la date (modifiable pour rattraper une vente) et un client facultatif (« Client de passage » par défaut). « Encaisser » crée un ticket numéroté dans la série T (distincte de la série F), déjà réglé, et l’on reste sur la caisse pour la vente suivante (« Voir le ticket » pour qui a accès aux ventes) : les espèces vont en caisse (53), les cartes, virements et « autre » sont comptés en banque dès la vente et attendent le relevé, les chèques vacances attendent le virement de l'ANCV au 5118 : « Banque › Encaissements » les rapproche des remises (une remise de carte couvre plusieurs tickets, comme pour un outil de vente externe) et les compte dans l'écart mensuel avec la banque ; les chèques restent en 5112 jusqu'à la remise. « Clôturer la journée » affiche les totaux du jour par moyen de paiement, les espèces attendues et un lien vers le comptage de caisse.
+Module facultatif de l’application **Ventes**, désactivé par défaut : Réglages > Modules > Caisse enregistreuse. « Ouvrir la caisse », en haut de chaque page de Ventes, montre la caisse sans la barre du haut ; « Plein écran » cache aussi le navigateur, « Quitter la caisse » ramène à « Caisse du jour ». Les produits se gèrent dans Ventes > Produits et tarifs, un seul catalogue pour les devis et la caisse ( nom, prix, unité, image choisie ou photographiée au téléphone, « En vente à la caisse », « Proposé aussi dans les devis »). L'écran de vente les montre en tuiles avec leur image ; un appui ajoute un article, « − » le retire (le champ numérique fonctionne aussi sans JavaScript). Puis le moyen de paiement (espèces, carte, chèque, chèque vacances, virement, autre), la date (modifiable pour rattraper une vente) et un client facultatif (« Client de passage » par défaut). « Encaisser » crée un ticket numéroté dans la série T (distincte de la série F), déjà réglé, et l’on reste sur la caisse pour la vente suivante (« Voir le ticket » pour qui a accès aux ventes) : les espèces vont en caisse (53), les cartes, virements et « autre » sont comptés en banque dès la vente et attendent le relevé, les chèques vacances attendent le virement de l'ANCV au 5118 : « Banque › Encaissements » les rapproche des remises (une remise de carte couvre plusieurs tickets, comme pour un outil de vente externe) et les compte dans l'écart mensuel avec la banque ; les chèques restent en 5112 jusqu'à la remise. « Clôturer la journée » affiche les totaux du jour par moyen de paiement, les espèces attendues et un lien vers le comptage de caisse.
 
 ## Chercher dans les listes
 
@@ -406,8 +406,8 @@ personnes connectées apparaissent en moins d’une minute.
 
 ## Droits des utilisateurs
 
-Réglages > Utilisateurs > choisir la personne : un tableau donne un niveau par application (Caisse, Dépenses,
-Ventes, Adhésions, Trésorerie, Budget, Comptabilité, Matériel, Équipe, Partenaires, Administration) : « Complet »,
+Réglages > Utilisateurs > choisir la personne : un tableau donne un niveau par application (Dépenses, Ventes,
+Ventes : caisse, Contacts : personnes et adhésions, Contacts : fournisseurs et partenaires, Trésorerie, Budget, Comptabilité, Matériel, Équipe, Administration) : « Complet »,
 « Saisie limitée », « Lecture seule » ou « Aucun ». Des modèles (Accueil, Direction, Salarié, Cabinet comptable…)
 préremplissent le tableau et se combinent. Saisie limitée : l'accueil encaisse en caisse, propose des dépenses et des
 adhésions ; un salarié saisit ses heures et complète les fiches d'inventaire. Une application sans accès disparaît de
@@ -443,10 +443,22 @@ Sous la semaine, le reste de l’équipe : la direction y saisit, le bureau cons
 Si le fait et le prévu dépassent le forfait, « Ajuster le reste » réduit les journées à venir après
 avoir montré l’effet mois par mois. La direction et le bureau déclarent les heures supplémentaires.
 
+## Contacts
+
+L’application **Contacts** (`/repertoire`) réunit adhérents, clients, fournisseurs, partenaires et donateurs, une ligne chacun.
+
+- **Trouver** : boutons du haut (Adhérents à jour, Anciens adhérents, Clients, Fournisseurs…), recherche, puis critères fins (cotisation, licence, achat, liste, compte).
+- **Proposer dans les dépenses ou les factures** : à la création, ou sur la fiche > « Modifier la fiche » > cocher Fournisseur ou Client.
+- **Réunir les fiches en double** : bandeau de la liste > « Réunir les fiches » > les paires de même nom et même adresse d’un coup, les autres une par une. « Ce n’est pas la même personne ? » (cadre Facturation de la fiche) défait.
+
 ## Adhérents
 
 Registre par année : une personne a des titres (cotisation, licence) qui donnent un état à une date (à jour, à venir, expiré, aucun) selon les règles de validité de l’association. Aucune catégorie n’est prédéfinie : la liste se filtre avec les mêmes critères que les audiences (« Ajouter un critère »), gardés dans l’adresse de la page et jugés au jour choisi (« Situation au ») ; les encadrés de compteurs sont des filtres rapides qui s’y ajoutent. Importer depuis OuiRésa se fait en deux temps (analyse puis import) et ne crée aucun doublon au réimport. Une fiche affiche, ses modifications ont leur page : « Modifier », « Ajouter un titre », « Regrouper en foyer ».
 
+## Listes de diffusion
+
+Communication > Listes > « Nouvelle liste » : un nom, des contacts cherchés et ajoutés un à un, ou des adresses écrites une par ligne (elles n’ont pas besoin d’être dans les contacts). La liste > « Écrire à cette liste » ouvre un message dont le public est choisi. « Ajouter des membres », « Retirer », « Renommer ou supprimer ». La liste garde la personne : si son adresse change, la liste suit.
+
 ## Envoyer un courriel à plusieurs personnes
 
-Réglages (une fois) : adresses d’expédition (pour chacune, le mot de passe de sa boîte et les personnes qui peuvent l’utiliser), puis « Contrôler le domaine d’envoi » (SPF, DKIM, DMARC) pour savoir quoi corriger chez l’hébergeur. Puis : public (audiences) → vérification des adresses (retirer, ajouter, mettre de côté) → message (expéditeur parmi les adresses permises, éditeur visuel ou Markdown, aperçu en direct) → test à une adresse de son choix → envoi par paquets, avec suivi, pause, reprise et annulation. Chaque message porte un lien de désinscription qui vaut pour l’adresse. Rien n’est modifié dans l’audience par les retraits et ajouts d’un message.
+Réglages (une fois) : adresses d’expédition (pour chacune, le mot de passe de sa boîte et les personnes qui peuvent l’utiliser), puis « Contrôler le domaine d’envoi » (SPF, DKIM, DMARC) pour savoir quoi corriger chez l’hébergeur. Puis : public (listes de diffusion et audiences) → vérification des adresses (retirer, ajouter, mettre de côté) → message (expéditeur parmi les adresses permises, éditeur visuel ou Markdown, aperçu en direct) → test à une adresse de son choix → envoi par paquets, avec suivi, pause, reprise et annulation. Chaque message porte un lien de désinscription qui vaut pour l’adresse. Rien n’est modifié dans l’audience par les retraits et ajouts d’un message.

@@ -62,6 +62,11 @@
 				}
 				const card = formElement.closest('section');
 				await update({ reset: false });
+				// The keyboard goes to what is to be corrected
+				if (result.type === 'failure') {
+					await tick();
+					formElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+				}
 				// What the server sent back is now the reference
 				if (result.type === 'success') {
 					await tick();

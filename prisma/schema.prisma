@@ -342,6 +342,7 @@ model Contact {
   funders           Funder[]
   loans             Loan[]
   persons           Person[]
+  mailLists         MailGroupMember[]
 }
 
 model Purchase {
@@ -1544,14 +1545,22 @@ model MailGroup {
   members MailGroupMember[]
 }
 
+/// Someone chosen by hand: a person, else an invoicing record, else a plain address
 model MailGroupMember {
-  id       Int       @id @default(autoincrement())
-  groupId  Int
-  group    MailGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  personId Int
-  person   Person    @relation(fields: [personId], references: [id])
+  id        Int       @id @default(autoincrement())
+  groupId   Int
+  group     MailGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  personId  Int?
+  person    Person?   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  contactId Int?
+  contact   Contact?  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  /// Only for a plain address
+  email     String?
+  name      String    @default("")
 
   @@unique([groupId, personId])
+  @@unique([groupId, contactId])
+  @@unique([groupId, email])
 }
 
 model MailAudience {
@@ -1573,6 +1582,8 @@ model MailCampaign {
   state               MailCampaignState @default(DRAFT)
   /// Ids of the audiences kept, separated by commas
   audienceIds         String            @default("")
+  /// Ids of the mailing lists kept (`MailGroup`), separated by commas
+  groupIds            String            @default("")
   addressesReviewedAt DateTime?
   addressesReviewedBy String            @default("")
   createdAt           DateTime          @default(now())

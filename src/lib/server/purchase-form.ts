@@ -14,7 +14,7 @@ import {
 import { BusinessError } from './errors';
 import { db } from './db';
 import type { ContactKind } from './generated/prisma/client';
-import { saveContact } from './services/directory';
+import { offerAs, saveContact } from './services/directory';
 import type { PurchaseInput } from './services/purchases';
 
 const details = {
@@ -34,7 +34,10 @@ export async function resolveContact(
 ) {
 	if (!newName) return contactId;
 	const existing = await db().contact.findUnique({ where: { name: newName } });
-	if (existing) return existing.id;
+	if (existing) {
+		await offerAs(existing, kind);
+		return existing.id;
+	}
 	const created = await saveContact({
 		...parse(details, data),
 		name: newName,

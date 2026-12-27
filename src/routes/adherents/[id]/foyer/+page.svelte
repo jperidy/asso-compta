@@ -32,11 +32,11 @@
 			value={data.person.lastName ? `Famille ${data.person.lastName}` : ''}
 			hint="Seulement pour un nouveau foyer."
 		/>
-		<fieldset class="flex flex-col gap-2">
+		<fieldset class="flex flex-col">
 			<legend class="font-medium">Ajouter ces personnes au foyer</legend>
 			{#each data.likely as other (other.id)}
-				<label class="flex items-center gap-2">
-					<input type="checkbox" name="with" value={other.id} checked={!other.householdId} />
+				<label class="flex min-h-11 items-center gap-2">
+					<input type="checkbox" name="with" value={other.id} />
 					{other.name}{#if other.householdId}<span class="text-muted ml-1.5 text-sm">
 							(déjà dans un foyer : elle le quitterait)
 						</span>{/if}

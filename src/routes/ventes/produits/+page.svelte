@@ -15,11 +15,10 @@
 </script>
 
 <PageHeader
-	back={['/ventes?type=devis', 'Devis']}
-	title="Produits"
-	description="Votre catalogue : prestations, stages, locations… à réutiliser dans les devis."
+	title="Produits et tarifs"
+	description="Un seul catalogue, pour les devis{data.till ? ' et pour la caisse' : ''}."
 >
-	{#if write}<Button href="/ventes/produits/nouveau">Ajouter un produit</Button>{/if}
+	{#if write}<Button href="{data.base}/nouveau">Ajouter un produit</Button>{/if}
 </PageHeader>
 
 <Card>
@@ -31,11 +30,14 @@
 		<FilterForm>
 			<SearchField label="Rechercher" placeholder="Nom du produit ou unité…" value={data.search} />
 			<label class="flex flex-col gap-1">
-				<span class="font-medium">Statut</span>
+				<span class="text-sm font-medium">Proposé</span>
 				<select name="etat" class={fullControl}>
 					<option value="">Tous</option>
-					<option value="actifs" selected={data.state === 'actifs'}>Proposés dans les devis</option>
-					<option value="masques" selected={data.state === 'masques'}>Masqués</option>
+					<option value="actifs" selected={data.state === 'actifs'}>Dans les devis</option>
+					{#if data.till}
+						<option value="caisse" selected={data.state === 'caisse'}>À la caisse</option>
+					{/if}
+					<option value="masques" selected={data.state === 'masques'}>Nulle part (masqués)</option>
 				</select>
 			</label>
 		</FilterForm>
@@ -43,20 +45,22 @@
 	{#if data.total}
 		<DataTable
 			caption="Catalogue des produits"
-			columns={['Produit', 'Unité', 'Prix unitaire', 'Statut']}
+			columns={['Produit', 'Unité', 'Prix unitaire', 'Proposé']}
 			rows={data.products}
 			empty="Aucun produit ne correspond."
 		>
 			{#snippet cells(product)}
 				<td>
-					{#if write}<a href="/ventes/produits/{product.id}">
+					{#if write}<a href="{data.base}/{product.id}">
 							{product.name}
 						</a>{:else}{product.name}{/if}
 				</td>
 				<td>{product.unit}</td>
 				<td class="text-right"><Money cents={product.unitPriceCents} /></td>
 				<td>
-					{#if !product.active}<Badge text="Masqué" />{/if}
+					{#if product.active}<Badge text="Devis" tone="info" />{/if}
+					{#if data.till && product.atCounter}<Badge text="Caisse" tone="good" />{/if}
+					{#if !product.active && !(data.till && product.atCounter)}<Badge text="Masqué" />{/if}
 				</td>
 			{/snippet}
 		</DataTable>

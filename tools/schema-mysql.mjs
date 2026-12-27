@@ -78,7 +78,8 @@ const long = {
 		body: 'MediumText',
 		renderedHtml: 'MediumText',
 		renderedText: 'MediumText',
-		audienceIds: 'VarChar(1000)'
+		audienceIds: 'VarChar(1000)',
+		groupIds: 'VarChar(1000)'
 	},
 	MailSender: { smtpPassword: 'VarChar(1000)' },
 	MailAudience: { criteria: 'VarChar(4000)' },

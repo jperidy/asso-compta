@@ -37,6 +37,20 @@ export interface ContactInput {
 	iban: string;
 	notes: string;
 	defaultCategoryId: number | null;
+	/** Offered in the lists; true when absent */
+	active?: boolean;
+}
+
+/** A contact known for one use and chosen for the other is offered for both from now on */
+export async function offerAs(
+	contact: { id: number; kind: ContactKind; active: boolean },
+	kind: ContactKind
+) {
+	if (contact.active && (contact.kind === 'BOTH' || contact.kind === kind)) return;
+	await db().contact.update({
+		where: { id: contact.id },
+		data: { active: true, kind: contact.active ? 'BOTH' : kind }
+	});
 }
 
 export async function saveContact(input: ContactInput, id?: number) {

@@ -48,7 +48,7 @@ export const criterionLabels: Record<CriterionKind, string> = {
 	licence: 'Licence',
 	purchase: 'Achat',
 	person: 'Personne',
-	group: 'Groupe',
+	group: 'Liste de diffusion',
 	user: 'Utilisateur de l’application'
 };
 
@@ -58,7 +58,7 @@ export const answerLabels: Record<CriterionKind, [yes: string, no: string]> = {
 	licence: ['A une licence', 'N’a pas de licence'],
 	purchase: ['A acheté', 'N’a pas acheté'],
 	person: ['Est', 'N’est pas'],
-	group: ['Est dans', 'N’est pas dans'],
+	group: ['Est dans la liste', 'N’est pas dans la liste'],
 	user: ['Est', 'N’est pas']
 };
 
@@ -178,7 +178,7 @@ export function criterionProblem(c: Criterion): string | null {
 	if (c.kind === 'person' && !c.traits.length)
 		return 'Critère « Personne » : cochez au moins une valeur.';
 	if (c.kind === 'group' && !c.groups.length)
-		return 'Critère « Groupe » : cochez au moins un groupe.';
+		return 'Critère « Liste de diffusion » : cochez au moins une liste.';
 	return null;
 }
 
@@ -315,6 +315,10 @@ function fromFormer(raw: Record<string, unknown>, types: TypesByCategory): Crite
 export const onlyUsers = (criteria: Criterion[]) =>
 	criteria.length > 0 && criteria.every((c) => c.kind === 'user' && c.has);
 
+/** Whoever is not in the register is only reached by a rule that names one of their lists */
+export const reachesLists = (criteria: Criterion[]) =>
+	criteria.some((c) => c.kind === 'group' && c.has);
+
 export interface PersonFacts {
 	structure: boolean;
 	benefactor: boolean;
@@ -406,7 +410,7 @@ export function describeCriteria(
 					parts.push(either(c.traits.map((t) => traitLabels[t].toLowerCase())));
 					break;
 				case 'group':
-					parts.push(`« ${either(c.groups.map((g) => groupNames[g] ?? 'groupe supprimé'))} »`);
+					parts.push(`« ${either(c.groups.map((g) => groupNames[g] ?? 'liste supprimée'))} »`);
 					break;
 				case 'user':
 					parts.push(`${userLabels[c.users].toLowerCase()} de l’application`);

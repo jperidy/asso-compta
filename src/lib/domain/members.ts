@@ -62,8 +62,8 @@ export interface Standing {
 export const standingLabels: Record<StandingState, string> = {
 	CURRENT: 'À jour',
 	UPCOMING: 'À venir',
-	EXPIRED: 'Expiré',
-	NONE: 'Aucun'
+	EXPIRED: 'Expirée',
+	NONE: 'Aucune'
 };
 
 /** Where a person stands for one kind of title on a day, from the years of the titles they hold */
@@ -201,11 +201,11 @@ export function ageOn(birthDate: string, date: string) {
 const fr = (date: string) => date.split('-').reverse().join('/');
 
 /** The state in words, with the date it rests on */
-export function standingText(s: Standing, none = 'Aucun') {
-	if (s.state === 'CURRENT') return `À jour jusqu’au ${fr(s.until!)}`;
-	if (s.state === 'UPCOMING') return `Valable dès le ${fr(s.from!)}`;
-	if (s.state === 'EXPIRED') return `Expiré depuis le ${fr(s.until!)}`;
-	return none;
+export function standingText(s: Standing) {
+	if (s.state === 'CURRENT') return `Jusqu’au ${fr(s.until!)}`;
+	if (s.state === 'UPCOMING') return `À partir du ${fr(s.from!)}`;
+	if (s.state === 'EXPIRED') return `Depuis le ${fr(s.until!)}`;
+	return '';
 }
 
 export const standingTone = (state: StandingState) =>

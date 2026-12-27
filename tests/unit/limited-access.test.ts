@@ -31,8 +31,10 @@ describe('limited access', () => {
 	});
 
 	it('lets contacts and membership fees be added and corrected only', () => {
-		expect(limitedAllows('/contacts/nouveau', 'POST')).toBe(true);
+		expect(limitedAllows('/repertoire/nouveau', 'POST')).toBe(true);
 		expect(limitedAllows('/contacts/3/modifier', 'POST')).toBe(true);
+		expect(limitedAllows('/adherents/3/separer', 'POST', '?/separate')).toBe(false);
+		expect(limitedAllows('/repertoire/doublons', 'POST', '?/all')).toBe(false);
 		expect(limitedAllows('/operations/cotisations/nouvelle', 'POST')).toBe(true);
 		expect(limitedAllows('/operations/recus/3/generer', 'POST')).toBe(false);
 	});
@@ -41,7 +43,7 @@ describe('limited access', () => {
 		const accueil = { access: 'caisse:limited,adhesions:limited,partenaires:limited' };
 		expect(canFollow(accueil, [], { href: '/comptoir', write: true })).toBe(true);
 		expect(canFollow(accueil, [], { href: '/comptoir/produits/nouveau', write: true })).toBe(false);
-		expect(canFollow(accueil, [], { href: '/contacts/nouveau', write: true })).toBe(true);
+		expect(canFollow(accueil, [], { href: '/repertoire/nouveau', write: true })).toBe(true);
 		expect(requiredAccess('/inventaire/completer', 'POST')).toBe('write');
 	});
 });

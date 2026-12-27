@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { localPath, originLabel, withOrigin } from '#lib/domain/navigation';
+import { localPath, originLabel, withChoice, withOrigin } from '#lib/domain/navigation';
 import { placeholderFor } from '#lib/domain/placeholders';
+
+describe('back to the public of a message', () => {
+	it('ticks what was just created, and leaves any other page alone', () => {
+		expect(withChoice('/communication/3/public?liste=1', 'liste', 7)).toBe(
+			'/communication/3/public?liste=1&liste=7'
+		);
+		expect(withChoice('/communication/3/public?', 'audience', 2)).toContain('audience=2');
+		expect(withChoice('/communication/audiences', 'audience', 2)).toBe('/communication/audiences');
+		expect(withChoice(null, 'liste', 7)).toBeNull();
+	});
+});
 
 describe('origin of a task', () => {
 	it('only accepts paths of this application', () => {

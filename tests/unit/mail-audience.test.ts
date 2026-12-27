@@ -119,7 +119,7 @@ describe('the other criteria', () => {
 	it('is everyone without criteria', () => expect(match(person(), [])).toBe(true));
 	it('says what is missing', () => {
 		expect(criterionProblem(rule('person'))).toMatch(/Personne/);
-		expect(criterionProblem(rule('group'))).toMatch(/Groupe/);
+		expect(criterionProblem(rule('group'))).toMatch(/Liste de diffusion/);
 		expect(criterionProblem(rule('membership'))).toBeNull();
 	});
 });
@@ -204,7 +204,7 @@ describe('criteria as text', () => {
 				{ 1: 'Bureau' }
 			)
 		).toBe(
-			'a une cotisation « Carte » expirée — année précédente (2025) · n’a pas acheté de produit · a acheté « Bon cadeau » un produit « kayak » · est structure · est dans « Bureau ou groupe supprimé » · est utilisateur de l’application'
+			'a une cotisation « Carte » expirée — année précédente (2025) · n’a pas acheté de produit · a acheté « Bon cadeau » un produit « kayak » · est structure · est dans la liste « Bureau ou liste supprimée » · est utilisateur de l’application'
 		);
 		expect(describeCriteria([], current)).toBe('Tout le monde');
 		expect(describeCriteria(null, current)).toMatch(/à refaire/);

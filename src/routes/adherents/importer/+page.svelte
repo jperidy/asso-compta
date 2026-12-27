@@ -18,7 +18,7 @@
 	const done = $derived(form && 'done' in form ? form.done : undefined);
 </script>
 
-<PageHeader back={['/adherents', 'Adhérents']} title="Importer depuis OuiRésa" />
+<PageHeader back={['/repertoire', 'Contacts']} title="Importer depuis OuiRésa" />
 
 {#if done}
 	<Card title="Import terminé">

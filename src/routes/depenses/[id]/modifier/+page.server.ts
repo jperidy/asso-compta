@@ -4,10 +4,10 @@ import { readPurchase } from '#lib/server/purchase-form';
 import { activePurchase, purchaseOptions } from '#lib/server/purchase-page';
 import { updatePurchase } from '#lib/server/services/purchases';
 
-export const load = async ({ params }) => ({
-	purchase: await activePurchase(params.id),
-	...(await purchaseOptions())
-});
+export const load = async ({ params }) => {
+	const purchase = await activePurchase(params.id);
+	return { purchase, ...(await purchaseOptions(purchase.contactId)) };
+};
 
 export const actions = {
 	update: action(async (data, { params, cookies }) => {

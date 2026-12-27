@@ -41,7 +41,7 @@ import {
 	saveMessage,
 	sendTest,
 	sendingStats,
-	setAudiences,
+	setPublic,
 	startSending,
 	testStatus,
 	blockers,
@@ -177,7 +177,7 @@ describe('audiences', () => {
 describe('the public of a message', () => {
 	it('groups people by address and sets the doubtful ones aside', async () => {
 		campaignId = (await createCampaign(userId)).id;
-		await setAudiences(campaignId, [
+		await setPublic(campaignId, [
 			await audienceByName('À l’année'),
 			await audienceByName('Saisonniers')
 		]);
@@ -684,7 +684,7 @@ describe('correcting an address', () => {
 		const one = await savePerson(input('Ana', 'corrige@gamil.com'));
 		const two = await savePerson(input('Eli', 'corrige@gamil.com'));
 		const draft = (await createCampaign(userId)).id;
-		await setAudiences(draft, [
+		await setPublic(draft, [
 			(await saveAudience('Tous', [{ kind: 'person', has: true, traits: ['INDIVIDUAL'] }])).id
 		]);
 		await markAddressesReviewed(draft);

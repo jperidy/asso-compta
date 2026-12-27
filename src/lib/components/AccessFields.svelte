@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { accessApps } from '#lib/domain/apps';
+	import { accessAreas } from '#lib/domain/apps';
 	import {
 		accessTemplates,
 		levels,
@@ -16,7 +16,7 @@
 
 	const initial = parseAccess(value);
 	let chosen = $state<Record<string, Level>>(
-		Object.fromEntries(accessApps.map((app) => [app.id, initial[app.id] ?? 'none']))
+		Object.fromEntries(accessAreas.map((app) => [app.id, initial[app.id] ?? 'none']))
 	);
 	let templates = $state<string[]>([]);
 
@@ -30,7 +30,7 @@
 		const merged = mergeAccess(
 			...templates.map((id) => accessTemplates.find((t) => t.id === id)!.levels)
 		);
-		for (const app of accessApps) {
+		for (const app of accessAreas) {
 			const level = merged[app.id] ?? 'none';
 			chosen[app.id] = level === 'limited' && !app.limited ? 'read' : level;
 		}
@@ -77,7 +77,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each accessApps as app (app.id)}
+				{#each accessAreas as app (app.id)}
 					<tr class="border-line border-t">
 						<td class="py-2 pr-4">
 							<label for="app-{app.id}" class="font-medium">{app.label}</label>

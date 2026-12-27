@@ -1,30 +1,17 @@
-import { contactOr404 } from '#lib/server/contact-page';
-import { contactRoles } from '#lib/domain/contact-roles';
-import { db } from '#lib/server/db';
-import { listCategories } from '#lib/server/services/directory';
+import { redirect } from '@sveltejs/kit';
+import { canSee } from '#lib/domain/permissions';
+import { billingOf, contactOr404 } from '#lib/server/contact-page';
+import { seenBy } from '#lib/server/directory-page';
+import { listsOfContact } from '#lib/server/services/mail-lists';
 
-export const load = async ({ params }) => {
+export const load = async ({ params, locals }) => {
 	const contact = await contactOr404(params.id);
-	const where = { contactId: contact.id };
-	const [purchases, sales, memberships, fundingAgreements, funders, loans] = await Promise.all([
-		db().purchase.count({ where }),
-		db().salesDocument.count({ where }),
-		db().membership.count({ where }),
-		db().agreement.count({ where: { ...where, incoming: true, cancelledAt: null } }),
-		db().funder.count({ where }),
-		db().loan.count({ where })
-	]);
+	// One contact, one page: the register's, which shows the invoices too
+	const person = contact.persons.find((p) => p.active);
+	if (person && seenBy(locals.user).people) redirect(307, `/adherents/${person.id}`);
 	return {
 		contact,
-		roles: contactRoles({
-			kind: contact.kind,
-			purchases,
-			sales,
-			memberships,
-			fundingAgreements,
-			funders,
-			loans
-		}),
-		categories: await listCategories('EXPENSE')
+		...(await billingOf(contact.id)),
+		lists: canSee(locals.user?.access, '/communication') ? await listsOfContact(contact.id) : []
 	};
 };

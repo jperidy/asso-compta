@@ -16,10 +16,16 @@ export const button = `${buttonShape} border-slate-300`;
 /** A row of buttons; on a phone they stack and share the same width */
 export const actions = 'flex flex-col gap-2 sm:flex-row sm:flex-wrap';
 
-/** Label, control and help of neighbouring fields share the same rows inside a grid */
+/** Label, control and help of neighbouring fields share the same rows inside a grid; elsewhere each has its own */
 export const field =
-	'row-span-3 grid min-w-0 grid-rows-subgrid content-start gap-y-1.5 [&>label]:self-end';
+	'row-span-3 grid min-w-0 grid-rows-[auto_auto_auto] content-start gap-y-1.5 [.grid>&]:grid-rows-subgrid [&>label]:self-end';
 
 /** A square icon button of a formatting bar */
 export const toolbarButton =
 	'inline-flex size-10 cursor-pointer items-center justify-center rounded-md text-slate-700 transition hover:bg-slate-200 hover:text-slate-950';
+
+/** Quick filters in a row, the current one filled in */
+export const chip =
+	'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-2 font-medium no-underline transition';
+export const chipOn = 'border-primary bg-primary text-white';
+export const chipOff = 'border-slate-300 bg-white text-primary-dark hover:bg-primary-soft';

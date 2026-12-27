@@ -21,7 +21,7 @@ describe('access by application', () => {
 			}
 		);
 		expect(serializeAccess({ depenses: 'write', caisse: 'limited', budget: 'none' })).toBe(
-			'caisse:limited,depenses:write'
+			'depenses:write,caisse:limited'
 		);
 		expect(parseAccess(null)).toEqual({});
 	});

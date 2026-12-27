@@ -11,6 +11,12 @@ export function withOrigin(href: string, origin: string | null) {
 	return `${href}${href.includes('?') ? '&' : '?'}${originParam}=${encodeURIComponent(origin)}`;
 }
 
+/** Back to choosing the public of a message, with what was just created ticked */
+export function withChoice(origin: string | null, name: 'liste' | 'audience', id: number) {
+	if (!origin || !/^\/communication\/\d+\/public\b/.test(origin)) return origin;
+	return `${origin}${origin.includes('?') ? '&' : '?'}${name}=${id}`;
+}
+
 export const originLabel = (origin: string) =>
 	origin === '/'
 		? 'Accueil'

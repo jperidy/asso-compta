@@ -14,8 +14,13 @@
 <svelte:head><title>{title} - Gestion</title></svelte:head>
 
 {#if back}
-	<nav aria-label="Retour" class="-mb-3">
-		<a href={back[0]} class="text-muted hover:text-primary-dark font-medium">← {back[1]}</a>
+	<nav aria-label="Retour" class="-my-3">
+		<a
+			href={back[0]}
+			class="text-muted hover:text-primary-dark inline-flex min-h-11 items-center gap-1 font-medium"
+		>
+			← {back[1]}
+		</a>
 	</nav>
 {/if}
 

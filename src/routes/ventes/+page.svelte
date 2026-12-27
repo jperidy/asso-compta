@@ -25,12 +25,12 @@
 </script>
 
 <PageHeader title={quotes ? 'Devis' : 'Factures clients et avoirs'}>
-	{#if !quotes && importing}
-		<Button href="/ventes/import" variant="secondary">Importer des ventes</Button>
-	{/if}
 	<Button href="/ventes/nouveau?type={type}">
 		{quotes ? 'Créer un devis' : 'Créer une facture client'}
 	</Button>
+	{#if !quotes && importing}
+		<Button href="/ventes/import" variant="secondary">Importer des ventes</Button>
+	{/if}
 </PageHeader>
 
 <Card>

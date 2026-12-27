@@ -36,12 +36,12 @@ export const help: { section: string; items: { question: string; steps: string[]
 		]
 	},
 	{
-		section: 'Vente au comptoir',
+		section: 'Caisse enregistreuse',
 		items: [
 			{
 				question: 'Ajouter ou modifier un article vendu',
 				steps: [
-					'Menu « Vente au comptoir », bouton « Produits ».',
+					'Application « Ventes », onglet « Produits et tarifs ».',
 					'« Nouveau produit » ou « Modifier » : nom, prix, et une image (sur téléphone, « Prendre une photo »).',
 					'Décochez « En vente à la caisse » pour le retirer sans le supprimer.'
 				]
@@ -266,7 +266,7 @@ export const help: { section: string; items: { question: string; steps: string[]
 			{
 				question: 'Je veux reprendre les adhérents d’OuiRésa',
 				steps: [
-					'Adhésions, « Adhérents », « Importer » (réservé aux administrateurs).',
+					'Application « Contacts », « Importer depuis OuiRésa » (réservé aux administrateurs).',
 					'Déposez les trois exports, lisez l’analyse, classez les titres inconnus, puis « Importer ».',
 					'À refaire avec des exports récents : rien n’est créé en double.'
 				]

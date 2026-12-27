@@ -7,7 +7,7 @@
 	import { actions } from '#lib/components/ui/styles';
 </script>
 
-<PageHeader back={['/comptoir/produits', 'Produits']} title="Nouveau produit" />
+<PageHeader back={['/comptoir/produits', 'Produits et tarifs']} title="Nouveau produit" />
 
 <Card>
 	<Form upload>

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accessApps } from '#lib/domain/apps';
+import { accessAreas } from '#lib/domain/apps';
 import { redirectWith } from '#lib/server/flash';
 import { action, parse, required } from '#lib/server/forms';
 import { isMailConfigured } from '#lib/server/services/mail';
@@ -9,7 +9,7 @@ export const load = async () => ({ mailReady: await isMailConfigured() });
 
 const readInvitation = (data: FormData) => ({
 	input: parse({ name: required, email: z.email('Adresse invalide.') }, data),
-	access: Object.fromEntries(accessApps.map(({ id }) => [id, String(data.get(`app-${id}`) ?? '')]))
+	access: Object.fromEntries(accessAreas.map(({ id }) => [id, String(data.get(`app-${id}`) ?? '')]))
 });
 
 export const actions = {

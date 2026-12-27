@@ -29,12 +29,6 @@ export const receiptMethods = {
 	CUSTOMER_CREDIT: 'Compte client'
 } as const;
 
-export const contactKinds = {
-	SUPPLIER: 'Fournisseur',
-	CLIENT: 'Client',
-	BOTH: 'Client et fournisseur'
-} as const;
-
 export const salesKinds = { QUOTE: 'Devis', INVOICE: 'Facture', CREDIT_NOTE: 'Avoir' } as const;
 /** Orders are never written here: they only come from an outside tool */
 export const documentKinds = { ...salesKinds, ORDER: 'Commande' } as const;

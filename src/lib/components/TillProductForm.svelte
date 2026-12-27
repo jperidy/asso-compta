@@ -59,11 +59,11 @@
 	shrink={800}
 />
 
-<label class="flex items-center gap-2">
+<label class="flex min-h-11 items-center gap-2">
 	<input type="checkbox" name="atCounter" checked={product?.atCounter ?? true} class="size-5" />
 	En vente à la caisse
 </label>
-<label class="flex items-center gap-2">
+<label class="flex min-h-11 items-center gap-2">
 	<input type="checkbox" name="active" checked={product?.active ?? false} class="size-5" />
 	Proposé aussi dans les devis
 </label>

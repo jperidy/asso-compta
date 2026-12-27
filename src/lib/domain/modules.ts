@@ -54,16 +54,16 @@ export const modules: AppModule[] = [
 	},
 	{
 		id: 'comptoir',
-		label: 'Vente au comptoir',
+		label: 'Caisse enregistreuse',
 		description:
-			'Ventes au comptoir (buvette, boissons, glaces) : une facture numérotée par vente.',
+			'Vendre au comptoir (buvette, boissons, glaces) : une facture numérotée par vente.',
 		paths: ['/comptoir']
 	},
 	{
 		id: 'communication',
 		label: 'Communication par e-mail',
 		description:
-			'Messages groupés aux adhérents et aux clients, audiences, adresses à surveiller, désinscription.',
+			'Messages groupés, listes de diffusion, audiences, adresses à surveiller, désinscription.',
 		paths: ['/communication']
 	},
 	{
