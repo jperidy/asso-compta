@@ -1,3 +1,4 @@
+import { capitalize, fullDay, longDay } from './day-names';
 import {
 	blockerOf,
 	daysBetween,
@@ -103,7 +104,7 @@ export function eventHealth(event: EventFacts, actions: ActionFacts[], around: A
 		if (margin === null) return say(`${name} n’a pas de date`);
 		if (action.status === 'WAIT') return say(`${name} : ${waitText(action, today)}`);
 		const blocker = blockerOf(action, byId);
-		if (blocker && blocker.dueDate > action.dueDate) {
+		if (blocker?.dueDate && blocker.dueDate > action.dueDate) {
 			return say(`${name} attend une action qui finit plus tard`);
 		}
 		const risk = riskOf(action, ctx);
@@ -181,3 +182,6 @@ export const offsetText = (offset: number) =>
 		: offset < 0
 			? `${plural(-offset, 'jour')} avant`
 			: `${plural(offset, 'jour')} après`;
+
+export const eventDates = ({ startDate, endDate }: Pick<EventFacts, 'startDate' | 'endDate'>) =>
+	endDate ? `Du ${longDay(startDate)} au ${fullDay(endDate)}` : capitalize(fullDay(startDate));

@@ -3,6 +3,7 @@ import {
 	isOpen,
 	movedDue,
 	nextDue,
+	repeatDayOf,
 	repetitions,
 	type ActionNature
 } from '#lib/domain/actions';
@@ -31,8 +32,8 @@ export interface ActionInput {
 	title: string;
 	description: string;
 	nature: ActionNature;
-	/** The person chosen: the lead of an event only proposes someone else */
-	personId: number | null;
+	/** The person chosen: the lead of an event only proposes someone else; undefined when not asked */
+	personId?: number | null | undefined;
 	dueDate: string;
 	estimatedMinutes: number;
 	watcherIds: number[];
@@ -55,6 +56,18 @@ export function editable(board: Board, id: number) {
 	const action = actionOf(board, id);
 	if (!canEdit(board, action)) refuse('Cette action est suivie par quelqu’un d’autre.');
 	return action;
+}
+
+const openOnly = { status: { in: ['TODO', 'DOING', 'WAIT'] as ('TODO' | 'DOING' | 'WAIT')[] } };
+
+/** Two people closing the same action at once: only the first one does it */
+async function change(
+	tx: Tx,
+	id: number,
+	data: Parameters<Tx['teamAction']['updateMany']>[0]['data']
+) {
+	const { count } = await tx.teamAction.updateMany({ where: { id, ...openOnly }, data });
+	if (!count) refuse('Cette action est déjà terminée.');
 }
 
 /** What has to be finished before an action can be */
@@ -85,7 +98,10 @@ export function waitsInCircle(
 /** Who is in charge once the form is sent, according to who sends it */
 function choosePerson(board: Board, input: ActionInput, current?: BoardAction) {
 	const { viewer, members } = board;
-	const { personId } = input;
+	const personId =
+		input.personId === undefined && !viewer.director
+			? (current?.responsibleId ?? viewer.memberId)
+			: (input.personId ?? null);
 	const kept = [current?.responsibleId, current?.proposedId];
 	if (personId && !kept.includes(personId) && !members.get(personId)?.available) {
 		refuse('Choisissez une personne de la liste.', 'personId');
@@ -125,8 +141,13 @@ function checkInput(
 		const event = events.get(input.eventId);
 		if (!event || !isEventOpen(event)) refuse('Cet événement est terminé ou annulé.', 'eventId');
 	}
-	if (input.role === 'required' && !viewer.director && !current?.required && input.eventId) {
-		refuse('Seule la direction rend une action indispensable.', 'role');
+	if (!viewer.director) {
+		if (current?.required && (input.role !== 'required' || input.eventId !== current.eventId)) {
+			refuse('Cette action est indispensable à son événement : voyez avec la direction.', 'role');
+		}
+		if (input.role === 'required' && !current?.required && input.eventId) {
+			refuse('Seule la direction rend une action indispensable.', 'role');
+		}
 	}
 	if (parent?.dueDate && input.dueDate > parent.dueDate) {
 		refuse(
@@ -199,13 +220,12 @@ export async function createAction(
 	});
 }
 
-/** The work planned from today on is taken back from someone who no longer has the action */
+/** The days planned were those of the former responsible; returns the work to be planned again */
 async function freeDays(tx: Tx, action: BoardAction, today: string) {
-	const coming = action.slots.filter((slot) => slot.date >= today);
-	if (coming.length) {
-		await tx.teamActionSlot.deleteMany({ where: { actionId: action.id, date: { gte: today } } });
-	}
-	return coming.reduce((sum, slot) => sum + slot.minutes, 0);
+	await tx.teamActionSlot.deleteMany({ where: { actionId: action.id } });
+	return action.slots
+		.filter((slot) => slot.date >= today)
+		.reduce((sum, slot) => sum + slot.minutes, 0);
 }
 
 export async function updateAction(
@@ -216,6 +236,7 @@ export async function updateAction(
 ) {
 	const board = await loadBoard(user, today);
 	const current = editable(board, id);
+	if (!isOpen(current)) refuse('Rouvrez l’action avant de la modifier.');
 	const parent = current.parentId ? actionOf(board, current.parentId) : null;
 	const eventId = parent ? parent.eventId : input.eventId;
 	checkInput(board, { ...input, eventId }, current, parent);
@@ -231,6 +252,7 @@ export async function updateAction(
 			: [])
 	];
 	return db().$transaction(async (tx) => {
+		await change(tx, id, { title: input.title });
 		const lost =
 			current.responsibleId !== people.responsibleId ? await freeDays(tx, current, today) : 0;
 		await tx.teamAction.update({
@@ -246,6 +268,7 @@ export async function updateAction(
 				...people,
 				...roleData(input.role, eventId),
 				...movedDue(current, input.dueDate),
+				...(current.dueDate !== input.dueDate && { repeatDay: 0 }),
 				watchers: {
 					deleteMany: {},
 					create: watchersOf(board, input.watcherIds, people.responsibleId).map((memberId) => ({
@@ -281,17 +304,20 @@ export async function assignActions(
 		let lostMinutes = 0;
 		for (const action of chosen) {
 			lostMinutes += await freeDays(tx, action, today);
-			await give(tx, action.id, memberId, member!.name);
+			await give(tx, action, memberId, member!.name);
 		}
 		return { count: chosen.length, name: member!.name, lostMinutes };
 	});
 }
 
-export async function give(tx: Tx, id: number, memberId: number, name: string) {
-	await tx.teamAction.update({
-		where: { id },
+/** Only if nobody received it or closed it in the meantime */
+export async function give(tx: Tx, action: BoardAction, memberId: number, name: string) {
+	const { id, responsibleId } = action;
+	const { count } = await tx.teamAction.updateMany({
+		where: { id, responsibleId, ...openOnly },
 		data: { responsibleId: memberId, proposedId: null }
 	});
+	if (!count) refuse(`« ${action.title} » vient de changer de responsable ou d’être terminée.`);
 	await tx.teamActionWatcher.deleteMany({ where: { actionId: id, memberId } });
 	await note(tx, id, `Responsable : ${name}`);
 }
@@ -301,25 +327,13 @@ export async function takeAction(user: Reader, id: number) {
 	const action = actionOf(board, id);
 	if (!canTake(board, action)) refuse('Cette action a déjà un responsable.');
 	const { memberId } = board.viewer;
-	await db().$transaction((tx) => give(tx, id, memberId!, board.members.get(memberId!)!.name));
+	await db().$transaction((tx) => give(tx, action, memberId!, board.members.get(memberId!)!.name));
 }
 
 export async function confirmProposal(user: Reader, id: number) {
 	const action = actionOf(await loadBoard(user), id);
 	if (!action.proposedId || action.responsibleId) refuse('Personne n’est proposé.');
 	return assignActions(user, [id], action.proposedId!);
-}
-
-const openOnly = { status: { in: ['TODO', 'DOING', 'WAIT'] as ('TODO' | 'DOING' | 'WAIT')[] } };
-
-/** Two people closing the same action at once: only the first one does it */
-async function change(
-	tx: Tx,
-	id: number,
-	data: Parameters<Tx['teamAction']['updateMany']>[0]['data']
-) {
-	const { count } = await tx.teamAction.updateMany({ where: { id, ...openOnly }, data });
-	if (!count) refuse('Cette action est déjà terminée.');
 }
 
 export async function startAction(user: Reader, id: number) {
@@ -348,24 +362,28 @@ export async function waitAction(
 }
 
 /** The next one of a repeated action, created once whatever happens to this one */
-async function repeat(tx: Tx, action: BoardAction, today: string) {
+async function repeat(tx: Tx, { members }: Board, action: BoardAction, today: string) {
 	if (!action.repeatMonths) return null;
 	const { count } = await tx.teamAction.updateMany({
 		where: { id: action.id, repeated: false },
 		data: { repeated: true }
 	});
 	if (!count) return null;
+	// Someone who left does not receive the next one
+	const still = (id: number | null) => (id && members.get(id)?.available ? id : null);
+	const planned = action.dueDate || action.doneDate || today;
 	const next = await tx.teamAction.create({
 		data: {
 			title: action.title,
 			description: action.description,
 			nature: action.nature,
-			responsibleId: action.responsibleId,
-			proposedId: action.proposedId,
+			responsibleId: still(action.responsibleId),
+			proposedId: still(action.proposedId),
 			dueDate: nextDue(action, today),
 			estimatedMinutes: action.estimatedMinutes,
 			repeatMonths: action.repeatMonths,
-			watchers: { create: action.watcherIds.map((memberId) => ({ memberId })) }
+			repeatDay: repeatDayOf(action, planned),
+			watchers: { create: action.watcherIds.filter(still).map((memberId) => ({ memberId })) }
 		}
 	});
 	await note(tx, next.id, 'Créée par répétition');
@@ -402,7 +420,7 @@ export async function finishAction(
 		});
 		await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: { gt: today } } });
 		await note(tx, id, `Faite${comment.trim() ? ` : ${comment.trim()}` : ''}`);
-		const next = await repeat(tx, { ...action, doneDate }, today);
+		const next = await repeat(tx, board, { ...action, doneDate }, today);
 		return { nextDate: next?.dueDate ?? '' };
 	});
 }
@@ -417,31 +435,24 @@ export async function cancelAction(
 	const action = editable(board, id);
 	if (!reason.trim()) refuse('Dites pourquoi.', 'reason');
 	return db().$transaction(async (tx) => {
-		const next = await cancelIn(tx, board, action, reason.trim(), today, skip);
+		// With its unfinished sub-actions, which make no sense without it
+		for (const one of [action, ...childrenOf(board, id).filter(isOpen)]) {
+			await cancelOne(tx, one.id, reason.trim(), today);
+		}
+		const next = skip ? await repeat(tx, board, action, today) : null;
 		return { nextDate: next?.dueDate ?? '' };
 	});
 }
 
-/** With its unfinished sub-actions, which make no sense without it */
-export async function cancelIn(
-	tx: Tx,
-	board: Board,
-	action: BoardAction,
-	reason: string,
-	today: string,
-	skip = false
-) {
-	for (const one of [action, ...childrenOf(board, action.id).filter(isOpen)]) {
-		await change(tx, one.id, {
-			status: 'CANCELLED',
-			cancelReason: reason,
-			waitReason: '',
-			remindDate: ''
-		});
-		await tx.teamActionSlot.deleteMany({ where: { actionId: one.id, date: { gte: today } } });
-		await note(tx, one.id, `Annulée : ${reason}`);
-	}
-	return skip ? repeat(tx, action, today) : null;
+export async function cancelOne(tx: Tx, id: number, reason: string, today: string) {
+	await change(tx, id, {
+		status: 'CANCELLED',
+		cancelReason: reason,
+		waitReason: '',
+		remindDate: ''
+	});
+	await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: { gte: today } } });
+	await note(tx, id, `Annulée : ${reason}`);
 }
 
 export async function reopenAction(user: Reader, id: number) {
@@ -479,7 +490,7 @@ export const unassignedDays = 30;
 
 /** What waits in the menu: mine and those I follow for someone, then the rest for the direction */
 export async function actionCounters(user: Reader, today = currentDay()) {
-	const people = await listMembers();
+	const people = await listMembers({ refresh: false });
 	const viewer = viewerAmong(people, user);
 	if (!viewer.contributes) return {};
 	const members = new Map(people.map((member) => [member.id, member]));

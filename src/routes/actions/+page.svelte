@@ -129,7 +129,9 @@
 						<li class="py-2.5">
 							<a href={task(`/actions/fiche/${action.id}`)}>{action.title}</a>
 							<p class="text-muted text-sm">
-								Reste {formatEffort(action.minutesLeft)}, pour le {shortDay(action.dueDate)}
+								Reste {formatEffort(action.minutesLeft)}, {action.dueDate
+									? `pour le ${shortDay(action.dueDate)}`
+									: 'sans date'}{action.late ? ', en retard' : ''}
 							</p>
 						</li>
 					{/each}
@@ -138,6 +140,11 @@
 			{:else}
 				<p class="text-muted">Tout est placé pour les 60 prochains jours.</p>
 			{/if}
+			<p>
+				<a href="/actions/pilotage?responsable={data.memberId}">
+					Toutes mes actions
+				</a>{data.laterCount ? `, dont ${data.laterCount} pour plus tard` : ''}
+			</p>
 		</Card>
 		<Card title="Je suis informé·e">
 			<ActionList actions={data.watched.slice(0, 7)} empty="Aucune action suivie." />

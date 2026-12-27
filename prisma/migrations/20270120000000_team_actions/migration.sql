@@ -47,6 +47,7 @@ CREATE TABLE "TeamAction" (
     "doneDate" TEXT NOT NULL DEFAULT '',
     "cancelReason" TEXT NOT NULL DEFAULT '',
     "repeatMonths" INTEGER NOT NULL DEFAULT 0,
+    "repeatDay" INTEGER NOT NULL DEFAULT 0,
     "repeated" BOOLEAN NOT NULL DEFAULT false,
     "eventId" INTEGER,
     "required" BOOLEAN NOT NULL DEFAULT false,
@@ -207,3 +208,6 @@ CREATE UNIQUE INDEX "SchoolHoliday_zone_startDate_key" ON "SchoolHoliday"("zone"
 UPDATE "User" SET "access" = "access" || ',actions:write' WHERE ',' || "access" || ',' LIKE '%,equipe:write,%';
 UPDATE "User" SET "access" = "access" || ',actions:limited' WHERE ',' || "access" || ',' LIKE '%,equipe:limited,%';
 UPDATE "User" SET "access" = "access" || ',actions:read' WHERE ',' || "access" || ',' LIKE '%,equipe:read,%';
+
+-- An optional part: an installation already in use turns it on in the settings
+UPDATE "Organization" SET "disabledModules" = CASE "disabledModules" WHEN '' THEN 'actions' ELSE "disabledModules" || ',actions' END;

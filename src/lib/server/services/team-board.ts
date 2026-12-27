@@ -72,7 +72,7 @@ export async function loadBoard(user: Reader, today = currentDay()): Promise<Boa
 		])
 	);
 	const away = new Set(absences.map((day) => `${day.employeeId}|${day.date}`));
-	return {
+	const board: Board = {
 		today,
 		viewer: viewerAmong(people, user),
 		members,
@@ -81,9 +81,11 @@ export async function loadBoard(user: Reader, today = currentDay()): Promise<Boa
 		around: {
 			today,
 			byId: actions,
-			isAway: (memberId, date) => away.has(`${members.get(memberId)?.employeeId}|${date}`)
+			isAway: (memberId, date) => away.has(`${members.get(memberId)?.employeeId}|${date}`),
+			isPrivate: (action) => !seesTime(board, action)
 		}
 	};
+	return board;
 }
 
 type People = Pick<Board, 'viewer' | 'members'> & {
@@ -109,7 +111,7 @@ export const leadsEvent = ({ viewer, events }: Board, eventId: number | null) =>
 	viewer.memberId !== null &&
 	events.get(eventId)?.responsibleId === viewer.memberId;
 
-const isMine = ({ viewer }: Board, action: BoardAction) =>
+const isMine = ({ viewer }: Board, action: Owned) =>
 	viewer.memberId !== null && action.responsibleId === viewer.memberId;
 
 export function canEdit(board: Board, action: BoardAction) {
@@ -123,7 +125,7 @@ export function canEdit(board: Board, action: BoardAction) {
 }
 
 /** Planned work and time spent say how someone works: colleagues do not see them */
-export const seesTime = (board: Board, action: BoardAction) =>
+export const seesTime = (board: Board, action: Owned) =>
 	board.viewer.director || isMine(board, action) || isRelay(board, action);
 
 /** Someone may take an action nobody has */
@@ -167,7 +169,7 @@ export function viewAction(board: Board, action: BoardAction) {
 		late: isLate(action, today),
 		doneLate: wasDoneLate(action),
 		risk: riskOf(action, around),
-		pressing: isPressing(action, today),
+		pressing: time && isPressing(action, today),
 		dueDate: action.dueDate,
 		firstDueDate: action.firstDueDate,
 		dueMoves: action.dueMoves,

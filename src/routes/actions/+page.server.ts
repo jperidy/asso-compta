@@ -42,14 +42,14 @@ export const load = async ({ locals, url }) => {
 			all.filter((action) => isOpen(action) && isRelay(board, action))
 		),
 		toPlace: mine
-			.filter(
-				(action) =>
-					minutesLeft(action) > 0 &&
-					action.dueDate >= today &&
-					action.dueDate <= addDays(today, placeDays)
-			)
+			.filter((action) => minutesLeft(action) > 0 && action.dueDate <= addDays(today, placeDays))
 			.sort(byDue)
 			.map((action) => viewAction(board, action)),
+		/** Due later than that, only counted: the list is in Pilotage */
+		laterCount: mine.filter(
+			(action) => isOpen(action) && action.dueDate > addDays(today, placeDays)
+		).length,
+		memberId: me.id,
 		watched: viewActions(board, watched),
 		days: datesBetween(from, to).map((date) => {
 			const day = hours.find((entry) => entry.date === date);

@@ -20,7 +20,7 @@ import { paginate } from '#lib/domain/pages';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, id, parse } from '#lib/server/forms';
 import { assignActions } from '#lib/server/services/actions';
-import { choosable, viewAction, type BoardAction } from '#lib/server/services/team-board';
+import { choosable, seesTime, viewAction, type BoardAction } from '#lib/server/services/team-board';
 import { board as boardFor, reader } from '#lib/server/team-pages';
 
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -86,7 +86,8 @@ export const load = async ({ locals, url }) => {
 				(!situation || inSituation(action, situation, around)) &&
 				(!filters.nature || action.nature === filters.nature) &&
 				(!filters.event || String(action.eventId ?? 'aucun') === filters.event) &&
-				inPeriod(action, { ...bounds, by })
+				inPeriod(action, { ...bounds, by }) &&
+				(by !== 'travail' || !(bounds.from || bounds.to) || seesTime(board, action))
 			);
 		})
 		.sort((a, b) => order[sort](a, b) || byDue(a, b));

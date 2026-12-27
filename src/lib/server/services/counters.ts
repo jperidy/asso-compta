@@ -48,11 +48,28 @@ export async function cachedMenuCounters(since = 0) {
 
 export const forgetMenuCounters = () => {
 	remembered = null;
+	own.clear();
 };
 
 /** Whether the person only has the team application: what waits in the others is none of their business */
 export const teamOnly = (access: string) =>
 	!Object.keys(parseAccess(access)).some((id) => id !== 'equipe' && id !== 'actions');
+
+const own = new Map<number, { at: number; value: Record<string, number> }>();
+
+/** Kept a few seconds like the others; the menu does without them rather than fail with them */
+async function ownCounters(user: Reader, since: number) {
+	const kept = own.get(user.id);
+	if (kept && kept.at > since && Date.now() - kept.at < freshFor) return kept.value;
+	try {
+		const value = await actionCounters(user);
+		own.set(user.id, { at: Date.now(), value });
+		return value;
+	} catch (error) {
+		console.error('The counters of the actions could not be read', error);
+		return {};
+	}
+}
 
 /** The counters of the entries a person may open, and what waits for that person in particular */
 export async function countersFor(user: Reader, since = 0): Promise<Record<string, number>> {
@@ -61,6 +78,6 @@ export async function countersFor(user: Reader, since = 0): Promise<Record<strin
 	const follows = canSee(access, '/actions') && isEnabled('/actions', await disabledModules());
 	return {
 		...Object.fromEntries(Object.entries(all).filter(([href]) => canSee(access, href))),
-		...(follows && (await actionCounters(user)))
+		...(follows && (await ownCounters(user, since)))
 	};
 }

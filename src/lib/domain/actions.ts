@@ -48,6 +48,8 @@ export interface ActionFacts {
 	remindDate: string;
 	doneDate: string;
 	repeatMonths: number;
+	/** 0: the day of its due date */
+	repeatDay: number;
 	eventId: number | null;
 	required: boolean;
 	afterEvent: boolean;
@@ -62,7 +64,11 @@ export interface Around {
 	byId: Map<number, ActionFacts>;
 	/** Whether the person is on leave or absent that day */
 	isAway: (memberId: number, date: string) => boolean;
+	/** Leave and planned work are nobody else's business: the reader is only told to ask */
+	isPrivate?: (action: ActionFacts) => boolean;
 }
+
+const askThem = 'à vérifier avec son responsable';
 
 /** An action close to its due date is watched from this many days before */
 export const riskDays = 14;
@@ -75,8 +81,8 @@ export const daysBetween = (from: string, to: string) =>
 	Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
 /** The same day some months later, or the last day of a shorter month */
-export function addMonths(date: string, months: number) {
-	const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+export function addMonths(date: string, months: number, day = Number(date.slice(8))) {
+	const [year, month] = date.split('-').map(Number) as [number, number];
 	const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
 	return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last)))
 		.toISOString()
@@ -133,20 +139,26 @@ export function blockerOf(action: Pick<ActionFacts, 'afterId'>, byId: Around['by
 }
 
 /** Why an action which is not late yet may become so; empty when nothing says it will */
-export function riskOf(action: ActionFacts, { today, byId, isAway }: Around): string {
+export function riskOf(action: ActionFacts, around: Around): string {
+	const { today, byId, isAway } = around;
 	const { dueDate, slots } = action;
+	const own = (reason: string) => (around.isPrivate?.(action) ? askThem : reason);
 	if (!isOpen(action) || !dueDate || isLate(action, today)) return '';
 	if (dueDate > addDays(today, riskDays)) return '';
 	if (action.status === 'WAIT') return waitText(action, today);
 	if (!action.responsibleId) return 'sans responsable';
 	const blocker = blockerOf(action, byId);
-	if (blocker && (isLate(blocker, today) || blocker.dueDate > dueDate)) {
+	if (blocker && (isLate(blocker, today) || !blocker.dueDate || blocker.dueDate > dueDate)) {
 		return `attend « ${blocker.title} »`;
 	}
-	if (isAway(action.responsibleId, dueDate)) return 'échéance pendant une absence';
-	if (slots.some((slot) => slot.date > dueDate)) return 'du travail est placé après l’échéance';
+	if (isAway(action.responsibleId, dueDate)) return own('échéance pendant une absence');
+	if (slots.some((slot) => slot.date > dueDate)) {
+		return own('du travail est placé après l’échéance');
+	}
 	const coming = slots.some((slot) => slot.date >= today);
-	if (slots.length && !coming) return 'le travail prévu est passé, où en est-on ?';
+	if (slots.length && !coming) {
+		return own('le travail prévu est passé, où en est-on ?');
+	}
 	const days = daysBetween(today, dueDate);
 	if (action.status === 'TODO' && days <= startDays && !coming) {
 		return `pas commencée, ${days ? `à ${plural(days, 'jour')} de l’échéance` : 'échéance aujourd’hui'}`;
@@ -194,10 +206,17 @@ export function movedDue(
 }
 
 /** The due date of the next one: counted from the planned date, not from the day it was done */
-export const nextDue = (
-	action: Pick<ActionFacts, 'dueDate' | 'doneDate' | 'repeatMonths'>,
+export function nextDue(
+	action: Pick<ActionFacts, 'dueDate' | 'doneDate' | 'repeatMonths' | 'repeatDay'>,
 	today: string
-) => addMonths(action.dueDate || action.doneDate || today, action.repeatMonths);
+) {
+	const date = action.dueDate || action.doneDate || today;
+	return addMonths(date, action.repeatMonths, repeatDayOf(action, date));
+}
+
+/** The day of the month it is repeated on, which a shorter month must not change for the next ones */
+export const repeatDayOf = ({ repeatDay }: Pick<ActionFacts, 'repeatDay'>, date: string) =>
+	repeatDay || Number(date.slice(8));
 
 export type Situation = 'open' | 'late' | 'risk' | 'week' | 'unassigned' | 'undated' | ActionStatus;
 

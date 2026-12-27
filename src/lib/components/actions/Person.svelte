@@ -26,7 +26,7 @@
 </script>
 
 {#if person}
-	<span class="inline-flex min-w-0 items-center gap-2">
+	<span class={['inline-flex items-center gap-2', bare ? 'relative shrink-0' : 'min-w-0']}>
 		<span
 			class="{circle} text-white {colours[person.id % colours.length]}"
 			title={person.name}

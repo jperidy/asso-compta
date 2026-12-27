@@ -146,6 +146,28 @@ describe('the people of the team', () => {
 		await updateEmployee(employee.id, { name: 'Lou Brizalec', userId: null, active: false });
 	});
 
+	it('follows an account moved from one employee to another without mixing them up', async () => {
+		const account = await user('Alix', serializeAccess({ actions: 'limited' }));
+		const make = (name: string, userId: number | null) =>
+			createEmployee({ name, userId, active: true }, contract);
+		const wrong = await make('Dany Dorvel', account.id);
+		const memberOf = async (id: number) =>
+			(await listMembers()).find((member) => member.employeeId === id)!;
+		const dany = await memberOf(wrong.id);
+		const action = await createAction(director, input({ personId: dany.id }));
+		await updateEmployee(wrong.id, { name: 'Dany Dorvel', userId: null, active: true });
+		expect((await memberOf(wrong.id)).userId).toBeNull();
+		const right = await make('Alix Verdugon', account.id);
+		expect(await memberOf(right.id)).toMatchObject({ userId: account.id, name: 'Alix Verdugon' });
+		expect(await memberOf(wrong.id)).toMatchObject({ id: dany.id, hasAccount: false });
+		expect((await get(action.id)).responsibleId).toBe(dany.id);
+		// Straight from one to the other
+		await db().employee.update({ where: { id: right.id }, data: { userId: null } });
+		await updateEmployee(wrong.id, { name: 'Dany Dorvel', userId: account.id, active: true });
+		expect(await memberOf(wrong.id)).toMatchObject({ id: dany.id, userId: account.id });
+		expect((await memberOf(right.id)).userId).toBeNull();
+	});
+
 	it('gathers the volunteer and the account they receive', async () => {
 		const volunteer = await addMember({
 			name: 'Max Verdugon',
@@ -212,6 +234,12 @@ describe('who may do what', () => {
 		await takeAction(camille, free.id);
 		expect((await get(free.id)).responsibleId).toBe(ids.camille);
 		await expect(takeAction(yanis, free.id)).rejects.toThrow('responsable');
+		const race = await createAction(director, input());
+		const both = await Promise.allSettled([
+			takeAction(yanis, race.id),
+			takeAction(camille, race.id)
+		]);
+		expect(both.map((one) => one.status).sort()).toEqual(['fulfilled', 'rejected']);
 	});
 
 	it('hides the planned work and the time spent from colleagues', async () => {
@@ -263,6 +291,19 @@ describe('who may do what', () => {
 		await expect(
 			createAction(camille, input({ eventId: event.id, role: 'required' }))
 		).rejects.toThrow('indispensable');
+		const vital = await createAction(
+			director,
+			input({ personId: ids.yanis, eventId: event.id, role: 'required' })
+		);
+		await expect(updateAction(yanis, vital.id, input({ eventId: event.id }))).rejects.toThrow(
+			'indispensable'
+		);
+		await expect(updateAction(yanis, vital.id, input({ role: 'required' }))).rejects.toThrow(
+			'indispensable'
+		);
+		// A form that showed the name without a choice: the action is theirs
+		const own = await createAction(camille, input({ personId: undefined, eventId: event.id }));
+		expect((await get(own.id)).responsibleId).toBe(ids.camille);
 	});
 });
 
@@ -285,6 +326,7 @@ describe('the life of an action', () => {
 		expect(await get(id)).toMatchObject({ status: 'DONE', spentMinutes: 90, waitReason: '' });
 		await expect(finishAction(yanis, id, done, today)).rejects.toThrow('déjà terminée');
 		await expect(startAction(yanis, id)).rejects.toThrow('déjà terminée');
+		await expect(updateAction(yanis, id, input())).rejects.toThrow('Rouvrez');
 		await reopenAction(yanis, id);
 		expect(await get(id)).toMatchObject({ status: 'TODO', doneDate: '', spentMinutes: null });
 		const notes = await notesOf(id);
@@ -386,7 +428,7 @@ describe('the life of an action', () => {
 			firstDueDate: '2027-04-20',
 			dueMoves: 1
 		});
-		expect(await db().teamActionSlot.count({ where: { actionId: id } })).toBe(1);
+		expect(await db().teamActionSlot.count({ where: { actionId: id } })).toBe(0);
 		expect((await notesOf(id))[0]!.text).toBe(
 			'Modifiée : échéance du 20 avr. au 30 avr., responsable : Camille Dorvel'
 		);
@@ -442,6 +484,11 @@ it('sees a due date falling on a day off as a risk', async () => {
 	);
 	const loaded = await loadBoard(director, today);
 	expect(viewAction(loaded, loaded.actions.get(id)!).risk).toBe('échéance pendant une absence');
+	const colleague = await loadBoard(yanis, today);
+	expect(viewAction(colleague, colleague.actions.get(id)!)).toMatchObject({
+		risk: 'à vérifier avec son responsable',
+		pressing: false
+	});
 });
 
 it('keeps everything through a backup', async () => {

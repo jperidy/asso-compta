@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import ActionBadge from '#lib/components/actions/ActionBadge.svelte';
 	import Person from '#lib/components/actions/Person.svelte';
@@ -32,7 +33,7 @@
 
 	/** The same list with something else asked for; the page number starts again */
 	const link = (changes: Record<string, string>) => {
-		const query = new URLSearchParams(page.url.search);
+		const query = new SvelteURLSearchParams(page.url.search);
 		query.delete('page');
 		for (const [name, value] of Object.entries(changes)) {
 			if (value) query.set(name, value);
@@ -72,6 +73,7 @@
 							type="checkbox"
 							name="action"
 							value={action.id}
+							checked={page.form?.lists?.action?.includes(String(action.id)) ?? false}
 							aria-label="Choisir : {action.title}"
 							class="mt-1 size-5 shrink-0"
 						/>

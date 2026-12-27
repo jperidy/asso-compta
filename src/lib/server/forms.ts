@@ -91,6 +91,14 @@ export function values(data: FormData) {
 	return result;
 }
 
+/** Every value of the boxes ticked under one name, to tick them again after an error */
+const lists = (data: FormData) =>
+	Object.fromEntries(
+		[...new Set(data.keys())]
+			.filter((key) => !key.toLowerCase().includes('password'))
+			.map((key) => [key, data.getAll(key).filter((value) => typeof value === 'string')])
+	) as Record<string, string[]>;
+
 export function parse<T extends z.ZodRawShape>(shape: T, data: FormData) {
 	const entries = Object.fromEntries([...data].filter(([, value]) => typeof value === 'string'));
 	return z.object(shape).parse(entries);
@@ -127,7 +135,8 @@ export function action<Event extends RequestEvent, Result>(
 				return fail(400, {
 					message: 'Certains champs sont à corriger.',
 					errors,
-					values: values(data)
+					values: values(data),
+					lists: lists(data)
 				});
 			}
 			// Another change was saved at the same moment and the database refused this one
@@ -135,14 +144,16 @@ export function action<Event extends RequestEvent, Result>(
 				return fail(409, {
 					message: 'Une autre modification était en cours : recommencez.',
 					errors: {} as Record<string, string>,
-					values: values(data)
+					values: values(data),
+					lists: lists(data)
 				});
 			}
 			if (error instanceof BusinessError) {
 				return fail(400, {
 					message: error.message,
 					errors: (error.field ? { [error.field]: error.message } : {}) as Record<string, string>,
-					values: values(data)
+					values: values(data),
+					lists: lists(data)
 				});
 			}
 			throw error;

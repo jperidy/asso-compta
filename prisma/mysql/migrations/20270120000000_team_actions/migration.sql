@@ -60,6 +60,7 @@ CREATE TABLE `TeamAction` (
     `doneDate` VARCHAR(191) NOT NULL DEFAULT '',
     `cancelReason` VARCHAR(500) NOT NULL DEFAULT '',
     `repeatMonths` INTEGER NOT NULL DEFAULT 0,
+    `repeatDay` INTEGER NOT NULL DEFAULT 0,
     `repeated` BOOLEAN NOT NULL DEFAULT false,
     `eventId` INTEGER NULL,
     `required` BOOLEAN NOT NULL DEFAULT false,
@@ -186,3 +187,6 @@ ALTER TABLE `ReservedTime` ADD CONSTRAINT `ReservedTime_memberId_fkey` FOREIGN K
 UPDATE `User` SET `access` = CONCAT(`access`, ',actions:write') WHERE CONCAT(',', `access`, ',') LIKE '%,equipe:write,%';
 UPDATE `User` SET `access` = CONCAT(`access`, ',actions:limited') WHERE CONCAT(',', `access`, ',') LIKE '%,equipe:limited,%';
 UPDATE `User` SET `access` = CONCAT(`access`, ',actions:read') WHERE CONCAT(',', `access`, ',') LIKE '%,equipe:read,%';
+
+-- An optional part: an installation already in use turns it on in the settings
+UPDATE `Organization` SET `disabledModules` = CASE `disabledModules` WHEN '' THEN 'actions' ELSE CONCAT(`disabledModules`, ',actions') END;

@@ -36,6 +36,7 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	remindDate: '',
 	doneDate: '',
 	repeatMonths: 0,
+	repeatDay: 0,
 	eventId: null,
 	required: false,
 	afterEvent: false,
@@ -80,6 +81,9 @@ describe('durations and dates of the actions', () => {
 		const done = make({ dueDate: '2027-04-01', doneDate: '2027-04-05', repeatMonths: 6 });
 		expect(nextDue(done, today)).toBe('2027-10-01');
 		expect(nextDue({ ...done, dueDate: '' }, today)).toBe('2027-10-05');
+		// A short month does not pull the next ones back
+		const february = make({ dueDate: '2027-02-28', repeatMonths: 1, repeatDay: 31 });
+		expect(nextDue(february, today)).toBe('2027-03-31');
 	});
 
 	it('bounds the periods on whole weeks and months', () => {
@@ -131,6 +135,11 @@ describe('late or about to be', () => {
 		const before = make({ id: 2, title: 'Commander', dueDate: '2027-04-15' });
 		expect(risk({ afterId: 2 }, around([before]))).toBe('attend « Commander »');
 		expect(risk({ afterId: 2 }, around([{ ...before, status: 'DONE' }]))).toBe('');
+		expect(risk({ afterId: 2 }, around([{ ...before, dueDate: '' }]))).toContain('attend');
+		// A colleague learns that something is wrong, not that someone is away
+		const seen = { ...around([], ['2027-04-10']), isPrivate: () => true };
+		expect(risk({}, seen)).toBe('à vérifier avec son responsable');
+		expect(risk({ responsibleId: null }, seen)).toBe('sans responsable');
 	});
 
 	it('brings back what needs someone today', () => {

@@ -1769,6 +1769,8 @@ model TeamAction {
   doneDate         String              @default("")
   cancelReason     String              @default("")
   repeatMonths     Int                 @default(0)
+  /// Day of the month it is repeated on, 0 for the one of its due date: 31 January, 28 February, 31 March
+  repeatDay        Int                 @default(0)
   /// The next one of a repeated action exists already
   repeated         Boolean             @default(false)
   eventId          Int?

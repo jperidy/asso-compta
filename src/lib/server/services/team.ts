@@ -61,82 +61,98 @@ async function absorb(tx: Tx, keepId: number, dropId: number) {
 	await tx.teamMember.delete({ where: { id: dropId } });
 }
 
-/**
- * Accounts that follow actions and employees are part of the team without anyone typing them again:
- * what is missing is added, and an employee who receives an account stays one person.
- */
-async function refreshMembers() {
-	const [members, employees, users] = await Promise.all([
-		db().teamMember.findMany(),
+const readPeople = () =>
+	Promise.all([
+		db().teamMember.findMany({ include: { user: true, employee: true } }),
 		db().employee.findMany(),
 		db().user.findMany()
 	]);
-	const levels = new Map(
+
+const levelsOf = async (users: { id: number; access: string | null }[]) =>
+	new Map(
 		await Promise.all(
-			users.map(async (user) => [user.id, levelOf(await accessOfAccount(user))] as const)
+			users.map(
+				async (user) =>
+					[
+						user.id,
+						levelOf(await accessOfAccount(user as Parameters<typeof accessOfAccount>[0]))
+					] as const
+			)
 		)
 	);
-	const contributes = (userId: number) => ['limited', 'write'].includes(levels.get(userId)!);
+
+const contributes = (level: string | undefined) => level === 'limited' || level === 'write';
+
+/**
+ * Accounts that follow actions and employees are part of the team without anyone typing them again:
+ * what is missing is added. The employee record says which account is theirs: a link corrected there
+ * is followed here, and never makes one person out of two employees.
+ */
+async function refreshMembers() {
+	const [members, employees, users] = await readPeople();
+	const levels = await levelsOf(users);
 	const byEmployee = new Map(members.map((m) => [m.employeeId, m]));
 	const byUser = new Map(members.map((m) => [m.userId, m]));
-	const work: ((tx: Tx) => Promise<unknown>)[] = [];
+	const detach: ((tx: Tx) => Promise<unknown>)[] = [];
+	const attach: ((tx: Tx) => Promise<unknown>)[] = [];
 
-	for (const employee of employees) {
-		const own = byEmployee.get(employee.id);
-		const account = employee.userId ? byUser.get(employee.userId) : undefined;
-		const { id: employeeId, name, userId } = employee;
+	for (const { id: employeeId, name, userId, active } of employees) {
+		const own = byEmployee.get(employeeId);
+		const account = userId ? byUser.get(userId) : undefined;
+		// The record an account brought by itself, not yet anyone's of the working time
+		const alone = account?.employeeId === null ? account : undefined;
 		if (own) {
-			const other = account && account.id !== own.id ? account : undefined;
-			if (other) work.push((tx) => absorb(tx, own.id, other.id));
-			if (own.name !== name || (userId && own.userId !== userId)) {
-				const data = { name, ...(userId && { userId }) };
-				work.push((tx) => tx.teamMember.update({ where: { id: own.id }, data }));
+			if (own.userId !== userId) {
+				if (own.userId !== null) {
+					const data = { userId: null };
+					detach.push((tx) => tx.teamMember.update({ where: { id: own.id }, data }));
+				}
+				if (alone) attach.push((tx) => absorb(tx, own.id, alone.id));
 			}
-		} else if (account) {
+			if (own.userId !== userId || own.name !== name) {
+				attach.push((tx) =>
+					tx.teamMember.update({ where: { id: own.id }, data: { name, userId } })
+				);
+			}
+		} else if (alone) {
 			const data = { name, employeeId };
-			work.push((tx) => tx.teamMember.update({ where: { id: account.id }, data }));
-		} else if (employee.active) {
-			const data = { name, employeeId, userId };
-			work.push((tx) => tx.teamMember.create({ data }));
+			attach.push((tx) => tx.teamMember.update({ where: { id: alone.id }, data }));
+		} else if (active || (userId && contributes(levels.get(userId)))) {
+			attach.push((tx) => tx.teamMember.create({ data: { name, employeeId, userId } }));
 		}
 	}
 	const employed = new Set(employees.map((employee) => employee.userId));
-	for (const user of users) {
-		if (employed.has(user.id)) continue;
-		const own = byUser.get(user.id);
-		if (own) {
-			if (own.name !== user.name && !own.employeeId) {
-				const data = { name: user.name };
-				work.push((tx) => tx.teamMember.update({ where: { id: own.id }, data }));
-			}
-		} else if (user.active && contributes(user.id)) {
-			const data = { name: user.name, userId: user.id };
-			work.push((tx) => tx.teamMember.create({ data }));
+	for (const { id: userId, name, active } of users) {
+		if (employed.has(userId)) continue;
+		const own = byUser.get(userId);
+		if (own?.employeeId === null) {
+			if (own.name === name) continue;
+			attach.push((tx) => tx.teamMember.update({ where: { id: own.id }, data: { name } }));
+		} else if (active && contributes(levels.get(userId))) {
+			attach.push((tx) => tx.teamMember.create({ data: { name, userId } }));
 		}
 	}
-	if (work.length) {
-		try {
-			await db().$transaction(async (tx) => {
-				for (const change of work) await change(tx);
-			});
-		} catch (error) {
-			// Another page added the same people at the same moment: they are there
-			if (!['P2002', 'P2025', 'P2034'].includes((error as { code?: string }).code ?? '')) {
-				throw error;
-			}
-		}
+	const work = [...detach, ...attach];
+	if (!work.length) return;
+	try {
+		await db().$transaction(async (tx) => {
+			for (const change of work) await change(tx);
+		});
+	} catch (error) {
+		// Another page added the same people at the same moment: they are there
+		if (!['P2002', 'P2025', 'P2034'].includes((error as { code?: string }).code ?? '')) throw error;
 	}
-	return levels;
 }
 
-export async function listMembers(): Promise<Member[]> {
-	const levels = await refreshMembers();
-	const rows = await db().teamMember.findMany({ include: { user: true, employee: true } });
+/** `refresh` adds the people who arrived since: left out where only a count is wanted */
+export async function listMembers({ refresh = true } = {}): Promise<Member[]> {
+	if (refresh) await refreshMembers();
+	const [rows, , users] = await readPeople();
+	const levels = await levelsOf(users);
 	return rows
 		.map((row) => {
 			const level = row.user?.active ? levels.get(row.user.id) : undefined;
-			const hasAccount = level === 'limited' || level === 'write';
-			const linked = row.userId !== null || row.employeeId !== null;
+			const hasAccount = contributes(level);
 			return {
 				id: row.id,
 				name: row.name,
@@ -148,7 +164,8 @@ export async function listMembers(): Promise<Member[]> {
 				personId: row.personId,
 				hidden: row.hidden,
 				summary: row.summary,
-				available: !row.hidden && (!linked || hasAccount || (row.employee?.active ?? false))
+				// A former employee is no longer offered, unless their account still follows the actions
+				available: !row.hidden && (hasAccount || (row.employee?.active ?? true))
 			};
 		})
 		.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -161,7 +178,7 @@ export function viewerAmong(members: Member[], user: Reader): Viewer {
 		memberId: own?.id ?? null,
 		name: user.name,
 		director: level === 'write',
-		contributes: level === 'write' || level === 'limited'
+		contributes: contributes(level)
 	};
 }
 
@@ -225,6 +242,10 @@ export async function linkAccount(id: number, userId: number) {
 			}
 		}
 		await tx.teamMember.update({ where: { id }, data: { userId } });
+		// The record of the working time is what says whose account it is
+		if (member.employeeId) {
+			await tx.employee.update({ where: { id: member.employeeId }, data: { userId } });
+		}
 	});
 }
 

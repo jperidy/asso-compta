@@ -14,7 +14,17 @@ import { canSee } from '#lib/domain/permissions';
 import { isEventOpen } from '#lib/domain/team-events';
 import { BusinessError } from './errors';
 import { db } from './db';
-import { checkbox, email, optionalDate, optionalId, parse, required, text } from './forms';
+import {
+	checkbox,
+	date,
+	email,
+	id,
+	optionalDate,
+	optionalId,
+	parse,
+	required,
+	text
+} from './forms';
 import type { ActionInput } from './services/actions';
 import {
 	canEdit,
@@ -25,6 +35,7 @@ import {
 	type BoardAction
 } from './services/team-board';
 import type { Reader } from './services/team';
+import type { EventInput } from './services/team-events';
 
 export function reader(user: Reader | null): Reader {
 	if (!user) error(403, 'Connectez-vous.');
@@ -66,7 +77,7 @@ export function readAction(data: FormData): ActionInput {
 			title: required,
 			description: text,
 			nature: z.enum(Object.keys(actionNatures) as [ActionNature, ...ActionNature[]]),
-			personId: optionalId,
+			personId: optionalId.optional(),
 			dueDate: optionalDate,
 			eventId: optionalId,
 			role: z.enum(['required', 'useful', 'after']).default('useful'),
@@ -173,7 +184,9 @@ export async function contactChoices(user: Reader, found: Board, kept: number | 
 	const allowed = canSee(user.access, '/adherents');
 	const taken = new Set([...found.members.values()].map((member) => member.personId));
 	const people = await db().person.findMany({
-		where: allowed ? { active: true, kind: 'INDIVIDUAL' } : { id: kept ?? 0 },
+		where: {
+			OR: [...(allowed ? [{ active: true, kind: 'INDIVIDUAL' as const }] : []), { id: kept ?? 0 }]
+		},
 		select: { id: true, firstName: true, lastName: true },
 		orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }]
 	});
@@ -181,3 +194,22 @@ export async function contactChoices(user: Reader, found: Board, kept: number | 
 		.filter((person) => person.id === kept || !taken.has(person.id))
 		.map(({ id, firstName, lastName }) => ({ id, name: `${lastName} ${firstName}`.trim() }));
 }
+
+export async function eventPage(
+	user: Reader | null,
+	id: string,
+	need: 'read' | 'director' = 'read'
+) {
+	const found = need === 'director' ? await directorBoard(user) : await board(user);
+	const event = found.events.get(Number(id));
+	if (!event) error(404, 'Cet événement n’existe pas.');
+	return { board: found, event };
+}
+
+export const readEvent = (data: FormData): EventInput => {
+	const input = parse(
+		{ name: required, startDate: date, endDate: optionalDate, responsibleId: id },
+		data
+	);
+	return { ...input, endDate: input.endDate ?? '' };
+};
