@@ -52,6 +52,7 @@ export interface ActionFacts {
 	repeatDay: number;
 	eventId: number | null;
 	required: boolean;
+	waived: boolean;
 	afterEvent: boolean;
 	parentId: number | null;
 	afterId: number | null;
@@ -159,7 +160,10 @@ export function riskOf(action: ActionFacts, around: Around): string {
 	const own = (reason: string) => (around.isPrivate?.(action) ? askThem : reason);
 	if (!isOpen(action) || isLate(action, today)) return '';
 	const misplaced = slots.some((slot) => isMisplaced(action, slot.date, around));
-	if (misplaced) return own('du travail est placé un jour sans heures ou d’absence, à replacer');
+	// Without a close due date, only an absence would explain that a colleague is told to ask
+	const guessable = !dueDate || dueDate > addDays(today, riskDays);
+	if (misplaced && !(guessable && around.isPrivate?.(action)))
+		return own('du travail est placé un jour sans heures ou d’absence, à replacer');
 	if (!dueDate) return '';
 	if (dueDate > addDays(today, riskDays)) return '';
 	if (action.status === 'WAIT') return waitText(action, today);

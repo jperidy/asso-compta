@@ -29,6 +29,7 @@ export interface BoardAction extends ActionFacts {
 	assignedOn: string;
 	movedOn: string;
 	formerId: number | null;
+	formerOn: string;
 	repeated: boolean;
 	watcherIds: number[];
 	/** Names of the equipment the action takes care of */
@@ -85,7 +86,9 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 		])
 	);
 	const days = new Map(workDays.map((day) => [`${day.employeeId}|${day.date}`, day]));
-	const known = new Set(workDays.map((day) => day.employeeId));
+	const known = new Set(
+		workDays.filter((day) => day.plannedMinutes > 0).map((day) => day.employeeId)
+	);
 	const dayOf = (memberId: number, date: string) =>
 		days.get(`${members.get(memberId)?.employeeId}|${date}`);
 	/** Someone whose hours are not planned yet has no known limit */
@@ -235,7 +238,7 @@ export function viewAction(board: Board, action: BoardAction) {
 		contact: isRelay(board, action)
 			? (board.members.get(action.responsibleId ?? 0)?.email ?? '')
 			: '',
-		canWaive: viewer.director && action.status === 'CANCELLED' && action.required,
+		canWaive: viewer.director && action.status === 'CANCELLED' && action.required && !action.waived,
 		relay: relay === 'direction' ? 'La direction' : relay ? board.members.get(relay)!.name : '',
 		event: event ? { id: event.id, name: event.name, startDate: event.startDate } : null,
 		parent: parent ? { id: parent.id, title: parent.title } : null,

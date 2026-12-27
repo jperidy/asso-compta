@@ -40,11 +40,14 @@ const levelOf = (access: string) => levelOnApp(access, 'actions');
 
 /** Everything written about someone follows them when two records turn out to be the same person */
 async function absorb(tx: Tx, keepId: number, dropId: number) {
+	const keep = await tx.teamMember.findUniqueOrThrow({ where: { id: keepId } });
+	const drop = await tx.teamMember.findUniqueOrThrow({ where: { id: dropId } });
 	await tx.teamAction.updateMany({
 		where: { responsibleId: dropId },
 		data: { responsibleId: keepId }
 	});
 	await tx.teamAction.updateMany({ where: { proposedId: dropId }, data: { proposedId: keepId } });
+	await tx.teamAction.updateMany({ where: { formerId: dropId }, data: { formerId: keepId } });
 	await tx.teamEvent.updateMany({
 		where: { responsibleId: dropId },
 		data: { responsibleId: keepId }
@@ -59,6 +62,16 @@ async function absorb(tx: Tx, keepId: number, dropId: number) {
 		data: { memberId: keepId }
 	});
 	await tx.teamMember.delete({ where: { id: dropId } });
+	await tx.teamMember.update({
+		where: { id: keepId },
+		data: {
+			email: keep.email || drop.email,
+			personId: keep.personId ?? drop.personId,
+			// Refused once is refused
+			summary: keep.summary && drop.summary,
+			summaryWeek: keep.summaryWeek > drop.summaryWeek ? keep.summaryWeek : drop.summaryWeek
+		}
+	});
 }
 
 const readPeople = () =>
@@ -164,8 +177,8 @@ export async function listMembers({ refresh = true } = {}): Promise<Member[]> {
 				personId: row.personId,
 				hidden: row.hidden,
 				summary: row.summary,
-				// A former employee is no longer offered, unless their account still follows the actions
-				available: !row.hidden && (hasAccount || (row.employee?.active ?? true))
+				// Whoever left is no longer offered, unless their account still follows the actions
+				available: !row.hidden && (hasAccount || (row.employee?.active ?? row.user?.active ?? true))
 			};
 		})
 		.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -226,20 +239,25 @@ export async function updateMember(id: number, input: MemberInput) {
 	return db().teamMember.update({ where: { id }, data });
 }
 
+/** The account of an employee opens their hours: it takes the right to manage those */
+export const mayLinkEmployee = ({ access }: Reader) => levelOnApp(access, 'equipe') === 'write';
+
 /** The volunteer received an account: the one the account brought is the same person */
-export async function linkAccount(id: number, userId: number) {
+export async function linkAccount(user: Reader, id: number, userId: number) {
 	const member = await getMember(id);
 	if (!member || member.userId !== null) throw new BusinessError('Personne introuvable.');
+	if (member.employeeId && !mayLinkEmployee(user)) {
+		throw new BusinessError('Le compte d’un salarié se choisit dans Temps de travail.');
+	}
 	await db().$transaction(async (tx) => {
 		const other = await tx.teamMember.findUnique({ where: { userId } });
-		if (other?.employeeId && member.employeeId) {
+		if (!other) throw new BusinessError('Choisissez un compte de la liste.', 'userId');
+		if (other.employeeId && member.employeeId) {
 			throw new BusinessError('Ce compte est déjà celui d’une autre personne de l’équipe.');
 		}
-		if (other) {
-			await absorb(tx, id, other.id);
-			if (other.employeeId) {
-				await tx.teamMember.update({ where: { id }, data: { employeeId: other.employeeId } });
-			}
+		await absorb(tx, id, other.id);
+		if (other.employeeId) {
+			await tx.teamMember.update({ where: { id }, data: { employeeId: other.employeeId } });
 		}
 		await tx.teamMember.update({ where: { id }, data: { userId } });
 		// The record of the working time is what says whose account it is

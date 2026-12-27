@@ -38,6 +38,7 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	repeatMonths: 0,
 	repeatDay: 0,
 	eventId: 1,
+	waived: false,
 	required: true,
 	afterEvent: false,
 	parentId: null,

@@ -1,3 +1,4 @@
+import { misplacedText } from '#lib/server/services/planning';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import { addDays, isIsoDate, today } from '#lib/domain/dates';
@@ -64,7 +65,9 @@ export const actions = {
 		redirectWith(
 			cookies,
 			`/mes-heures?jour=${date}`,
-			changed ? 'Journée enregistrée.' : 'Rien n’a changé.'
+			changed
+				? `Journée enregistrée.${await misplacedText(locals.user, access.employeeId)}`
+				: 'Rien n’a changé.'
 		);
 	})
 };

@@ -38,6 +38,7 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	repeatMonths: 0,
 	repeatDay: 0,
 	eventId: null,
+	waived: false,
 	required: false,
 	afterEvent: false,
 	parentId: null,
@@ -151,6 +152,10 @@ describe('late or about to be', () => {
 		const seen = { ...around([], ['2027-04-10']), isPrivate: () => true };
 		expect(risk({}, seen)).toBe('à vérifier avec son responsable');
 		expect(risk({ responsibleId: null }, seen)).toBe('sans responsable');
+		// Alone, the warning would give the absence away
+		const away = { slots: [{ date: '2027-04-10', minutes: 30 }], dueDate: '' };
+		expect(risk(away, seen)).toBe('');
+		expect(risk({ ...away, dueDate: '2027-04-11' }, seen)).toBe('à vérifier avec son responsable');
 	});
 
 	it('brings back what needs someone today', () => {

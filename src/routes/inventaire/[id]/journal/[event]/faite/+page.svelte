@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { isEnabled } from '#lib/domain/modules';
+	import { page } from '$app/state';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
@@ -51,7 +53,7 @@
 				</span>
 			</label>
 		{/if}
-		{#if event.action}
+		{#if event.action && isEnabled('/actions', page.data.disabledModules ?? [])}
 			<p class="text-muted">
 				Cette maintenance est confiée à quelqu’un dans Équipe : son action sera terminée aussi.
 			</p>

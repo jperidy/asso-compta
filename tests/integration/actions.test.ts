@@ -186,7 +186,7 @@ describe('the people of the team', () => {
 			director,
 			input({ personId: ids.yanis, watcherIds: [account.id, volunteer.id] })
 		);
-		await linkAccount(volunteer.id, max.id);
+		await linkAccount(director, volunteer.id, max.id);
 		const members = (await listMembers()).filter((m) => m.name.startsWith('Max'));
 		expect(members).toHaveLength(1);
 		expect(members[0]).toMatchObject({ id: volunteer.id, userId: max.id, hasAccount: true });
@@ -194,6 +194,21 @@ describe('the people of the team', () => {
 		expect(loaded.viewer.memberId).toBe(volunteer.id);
 		expect(loaded.actions.get(other.id)!.watcherIds).toEqual([volunteer.id]);
 		expect(canEdit(loaded, loaded.actions.get(watched.id)!)).toBe(true);
+	});
+
+	it('opens the hours of an employee only to whoever manages them', async () => {
+		const employee = await db().employee.create({ data: { name: 'Ana Plumevance' } });
+		const nosy = await user('Ugo', serializeAccess({ actions: 'write', equipe: 'limited' }));
+		const record = (await listMembers()).find((one) => one.employeeId === employee.id)!;
+		await expect(linkAccount(nosy, record.id, nosy.id)).rejects.toThrow('Temps de travail');
+		expect(await db().employee.findUnique({ where: { id: employee.id } })).toMatchObject({
+			userId: null
+		});
+		// Whoever left with an account and no contract is no longer offered
+		await db().user.update({ where: { id: nosy.id }, data: { active: false } });
+		const left = (await listMembers()).find((one) => one.userId === nosy.id)!;
+		expect(left.available).toBe(false);
+		await db().employee.update({ where: { id: employee.id }, data: { active: false } });
 	});
 
 	it('no longer offers someone hidden, whose actions stay', async () => {
@@ -304,6 +319,23 @@ describe('who may do what', () => {
 		// A form that showed the name without a choice: the action is theirs
 		const own = await createAction(camille, input({ personId: undefined, eventId: event.id }));
 		expect((await get(own.id)).responsibleId).toBe(ids.camille);
+	});
+});
+
+describe('what the next summary tells', () => {
+	it('names the first person it was taken from, and nobody who chose it alone', async () => {
+		const members = await listMembers();
+		const [a, b, c] = members.filter((one) => one.available).map((one) => one.id);
+		const row = await db().teamAction.create({
+			data: { title: 'Relais', estimatedMinutes: 60, responsibleId: a }
+		});
+		const read = () => db().teamAction.findUniqueOrThrow({ where: { id: row.id } });
+		const own = (await loadBoard(director, today)).viewer.memberId;
+		for (const next of [b, c]) await assignActions(director, [row.id], next!, today);
+		const { formerId, assignedOn } = await read();
+		expect(formerId).toBe(a === own ? (b === own ? null : b) : a);
+		expect(assignedOn).toBe(c === own ? '' : today);
+		await db().teamAction.delete({ where: { id: row.id } });
 	});
 });
 

@@ -136,7 +136,7 @@ export function weekSummary(board: Board, memberId: number): WeekSummary {
 	);
 	const handedOver = all.filter(
 		(action) =>
-			action.formerId === memberId && action.responsibleId !== memberId && lately(action.assignedOn)
+			action.formerId === memberId && action.responsibleId !== memberId && lately(action.formerOn)
 	);
 	const relayed = all.filter(
 		(action) =>

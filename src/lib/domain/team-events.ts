@@ -60,7 +60,9 @@ export function eventHealth(event: EventFacts, actions: ActionFacts[], around: A
 	const kept = actions.filter((action) => action.status !== 'CANCELLED');
 	const before = kept.filter((action) => !action.afterEvent);
 	/** Called off by someone else than the direction, although the event cannot do without them */
-	const dropped = actions.filter((action) => action.status === 'CANCELLED' && action.required);
+	const dropped = actions.filter(
+		(action) => action.status === 'CANCELLED' && action.required && !action.waived
+	);
 	const concerns = isEventOpen(event)
 		? before
 				.filter(isOpen)

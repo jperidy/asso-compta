@@ -215,7 +215,8 @@ async function moveAction(
 	days: number,
 	from: string,
 	text: string,
-	today: string
+	today: string,
+	viewerId: number | null
 ) {
 	const dueDate = action.dueDate ? addDays(action.dueDate, days) : '';
 	// It follows its event: nobody put it off
@@ -227,7 +228,7 @@ async function moveAction(
 			dueFollows: false,
 			repeatDay: 0,
 			firstDueDate: firstDueDate && addDays(firstDueDate, days),
-			movedOn: today
+			...(dueDate && action.responsibleId !== viewerId && { movedOn: today })
 		}
 	});
 	await followAction(tx, { ...action, dueDate });
@@ -253,7 +254,15 @@ export async function updateEvent(
 		if (!days) return;
 		if (move.shift) {
 			for (const action of moving) {
-				await moveAction(tx, action, days, today, 'Échéance décalée avec l’événement', today);
+				await moveAction(
+					tx,
+					action,
+					days,
+					today,
+					'Échéance décalée avec l’événement',
+					today,
+					board.viewer.memberId
+				);
 			}
 		}
 		// A sub-action to do again also leaves its main action unfinished
@@ -263,7 +272,15 @@ export async function updateEvent(
 		);
 		for (const action of again) {
 			await reopenIn(tx, action.id);
-			await moveAction(tx, action, days, '', 'À refaire : événement déplacé', today);
+			await moveAction(
+				tx,
+				action,
+				days,
+				'',
+				'À refaire : événement déplacé',
+				today,
+				board.viewer.memberId
+			);
 		}
 	});
 	return { moved: days && move.shift ? moving.length : 0 };

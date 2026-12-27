@@ -77,7 +77,9 @@ export async function refreshSchoolHolidaysIfDue(today = currentDay()) {
 		if (!readConfig().schoolCalendarUrl) return;
 		if (!isEnabled('/actions', await disabledModules())) return;
 		const { schoolHolidaysDay } = await config();
-		if (schoolHolidaysDay && addDays(schoolHolidaysDay, everyDays) > today) return;
+		// A backup made before the first reading brings none back
+		const known = (await db().schoolHoliday.count()) > 0;
+		if (known && schoolHolidaysDay && addDays(schoolHolidaysDay, everyDays) > today) return;
 		await refreshSchoolHolidays(today);
 	} catch (error) {
 		if (!(error instanceof BusinessError)) console.error(error);

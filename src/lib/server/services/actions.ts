@@ -1,3 +1,4 @@
+import { weekStart } from '#lib/domain/worktime';
 import {
 	isLate,
 	isOpen,
@@ -313,7 +314,8 @@ export async function updateAction(
 				afterId: input.afterId,
 				eventId,
 				...people,
-				...(current.responsibleId !== people.responsibleId && handed(board, current, today)),
+				...(current.responsibleId !== people.responsibleId &&
+					handed(board, current, people.responsibleId, today)),
 				...roleData(input.role, eventId),
 				...movedDue(current, input.dueDate),
 				...(current.dueDate !== input.dueDate &&
@@ -337,11 +339,25 @@ export async function updateAction(
 	});
 }
 
-/** Whoever receives it and whoever had it read it in their next summary, unless they did it themselves */
-const handed = ({ viewer }: Board, { responsibleId }: BoardAction, today: string) => ({
-	assignedOn: today,
-	formerId: responsibleId === viewer.memberId ? null : responsibleId
-});
+/**
+ * Whoever receives it and whoever had it read it in their next summary, unless they did it themselves.
+ * Given twice before that summary, it was taken from the first one: the second never knew they had it
+ */
+function handed(
+	{ viewer }: Board,
+	action: Pick<BoardAction, 'responsibleId' | 'formerId' | 'formerOn'>,
+	toId: number | null,
+	today: string
+) {
+	const untold = action.formerId && action.formerOn >= weekStart(today);
+	const formerId = untold ? action.formerId : action.responsibleId;
+	const told = formerId === toId || formerId === viewer.memberId ? null : formerId;
+	return {
+		assignedOn: toId && toId !== viewer.memberId ? today : '',
+		formerId: told,
+		formerOn: told ? today : ''
+	};
+}
 
 /** Gives several actions to one person, from the steering page or a proposal */
 export async function assignActions(
@@ -374,7 +390,11 @@ export async function give(tx: Tx, board: Board, action: BoardAction, memberId: 
 	const nameOf = (member: number) => board.members.get(member)!.name;
 	const { count } = await tx.teamAction.updateMany({
 		where: { id, responsibleId, ...openOnly },
-		data: { responsibleId: memberId, proposedId: null, ...handed(board, action, board.today) }
+		data: {
+			responsibleId: memberId,
+			proposedId: null,
+			...handed(board, action, memberId, board.today)
+		}
 	});
 	if (!count) refuse(`« ${action.title} » vient de changer de responsable ou d’être terminée.`);
 	await tx.teamActionWatcher.deleteMany({ where: { actionId: id, memberId } });
@@ -510,7 +530,7 @@ export async function cancelAction(
 		if (board.viewer.director) {
 			await tx.teamAction.updateMany({
 				where: { id: { in: dropped.map((one) => one.id) } },
-				data: { required: false }
+				data: { waived: true }
 			});
 		}
 		const next = skip ? await repeat(tx, board, action, today) : null;
@@ -537,7 +557,7 @@ export async function waiveAction(user: Reader, id: number) {
 		refuse('Seule la direction décide de se passer d’une action indispensable.');
 	}
 	await db().$transaction(async (tx) => {
-		await tx.teamAction.update({ where: { id }, data: { required: false } });
+		await tx.teamAction.update({ where: { id }, data: { waived: true } });
 		await note(tx, id, 'L’événement peut s’en passer');
 	});
 }
@@ -558,7 +578,7 @@ export async function reopenIn(tx: Tx, id: number) {
 	await reopenMaintenances(tx, id);
 	await tx.teamAction.update({
 		where: { id },
-		data: { status: 'TODO', doneDate: '', spentMinutes: null, cancelReason: '' }
+		data: { status: 'TODO', doneDate: '', spentMinutes: null, cancelReason: '', waived: false }
 	});
 }
 

@@ -83,7 +83,11 @@ export async function writeJournal(tx: Tx, actionId: number, date: string, comme
 	for (const { id, notes } of lines) {
 		await tx.equipmentEvent.update({
 			where: { id },
-			data: { planned: false, date, notes: [notes, comment.trim()].filter(Boolean).join('\n') }
+			data: {
+				planned: false,
+				date,
+				notes: [notes, comment.trim()].filter(Boolean).join('\n').slice(0, 2000)
+			}
 		});
 	}
 }

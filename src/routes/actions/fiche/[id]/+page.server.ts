@@ -1,4 +1,6 @@
 import { isOpen, minutesLeft } from '#lib/domain/actions';
+import { isEnabled } from '#lib/domain/modules';
+import { disabledModules } from '#lib/server/organization';
 import { mayPlan } from '#lib/server/services/planning';
 import { canSee } from '#lib/domain/permissions';
 import { redirectWith } from '#lib/server/flash';
@@ -19,6 +21,8 @@ import { actionPage, reader } from '#lib/server/team-pages';
 export const load = async ({ locals, params }) => {
 	const { board, action } = await actionPage(locals.user, params.id);
 	const notes = await notesOf(action.id);
+	const inventory =
+		canSee(locals.user!.access, '/inventaire') && isEnabled('/inventaire', await disabledModules());
 	return {
 		today: board.today,
 		contributes: board.viewer.contributes,
@@ -30,7 +34,7 @@ export const load = async ({ locals, params }) => {
 		action: viewAction(board, action),
 		description: action.description,
 		equipment: action.equipment.map((name, index) => ({
-			id: canSee(locals.user!.access, '/inventaire') ? action.equipmentIds[index]! : null,
+			id: inventory ? action.equipmentIds[index]! : null,
 			name
 		})),
 		watchers: action.watcherIds.flatMap((id) => personView(board, id) ?? []),

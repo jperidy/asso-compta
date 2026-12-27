@@ -136,6 +136,7 @@ describe('the summary of the week', () => {
 				responsibleId: ids.noa,
 				formerId: ids.yanis,
 				assignedOn: '2027-04-01',
+				formerOn: '2027-04-01',
 				dueDate: '2027-06-20',
 				estimatedMinutes: 60
 			}

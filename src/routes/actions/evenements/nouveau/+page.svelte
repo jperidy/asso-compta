@@ -40,6 +40,13 @@
 			]}
 			bind:value={chosen}
 		/>
+		<!-- Without JavaScript, nothing tells which due dates have passed -->
+		<noscript>
+			<label>
+				<input type="checkbox" name="catchUp" checked />
+				Mettre à aujourd’hui les échéances déjà passées
+			</label>
+		</noscript>
 		{#if model}
 			{#if model.changeNote}
 				<p class="rounded-xl border border-amber-300 bg-amber-50 p-3 whitespace-pre-line">
