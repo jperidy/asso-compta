@@ -226,7 +226,10 @@ tout, avec les filtres « montant exact » et « cité dans le libellé », et l
 Suivi de l’argent > Caisse : le montant en caisse est calculé à partir des mouvements. « Espèces reçues » (règlement d’une
 facture, recette sans facture, ou « à rattacher » si l’on ne sait pas encore) et « Espèces versées » (paiement d’une dépense ou
 d’une note de frais, ou « à rattacher » en attendant le justificatif). Les espèces à rattacher se rattachent plus tard depuis la
-Caisse ou le accueil. « Versement ou retrait en banque » se rapproche ensuite d’une ligne du relevé. « Compter la
+Caisse ou le accueil. « Versement ou retrait en banque » se rapproche ensuite d’une ligne du relevé : seul à l’import si
+le montant est le même à 1 € près (celui du relevé est gardé : la saisie est contre-passée puis repassée à sa date ; si la caisse a été comptée, verrouillée ou clôturée depuis, la saisie reste et l’écart va en 658 ou 758), que la banque l’a compté le jour saisi ou dans les 30 jours suivants et qu’aucun autre ne convient ; sinon il
+est proposé sous « Déjà saisis à la main, à rapprocher ». « Valider », « Tout valider » et le classement en caisse ne comptent pas une
+seconde fois un tel mouvement, et la saisie à la main prévient quand il est déjà en caisse. Défaire le rapprochement rétablit le montant saisi. Les mouvements saisis que le relevé ne montre pas figurent dans les contrôles de la caisse et dans la liste de clôture. « Compter la
 caisse » remet le montant à ce qui est réellement en main : l’écart est enregistré (charge ou produit divers) et reste « à
 justifier » jusqu’à ce qu’on l’explique. Un comptage se refait ou s’annule à tout moment.
 Les mots qui font reconnaître un dépôt ou un retrait d’espèces dans un libellé de banque (VERST, DEPOT, RETRAIT, AUTOMATE…) se règlent dans Réglages > Caisse ; la liste d’origine peut être rétablie. Une opération proposée à tort se refuse avec « Pas des espèces ».

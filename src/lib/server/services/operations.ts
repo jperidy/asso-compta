@@ -62,6 +62,62 @@ export const recordCashDeposit = (input: OperationInput) =>
 export const recordCashWithdrawal = (input: OperationInput) =>
 	record(input, 'CA', accounts.cash, accounts.bank);
 
+const correctedMark = ' (montant corrigé d’après le relevé)';
+
+/** Entries are never rewritten: the movement keeps its number and its day, reversed then posted again */
+async function repost(tx: Tx, id: number, amountCents: number, labelOf: (label: string) => string) {
+	const entry = await tx.journalEntry.findFirstOrThrow({
+		where: { sourceType: 'OPERATION', sourceId: id, reversesId: null, reversedBy: null },
+		include: { lines: true }
+	});
+	const side = (debit: boolean) => entry.lines.find((line) => line.debitCents > 0 === debit)!;
+	await reverseSource(tx, { type: 'OPERATION', id });
+	await post(
+		tx,
+		{
+			journal: entry.journal as 'BQ' | 'CA',
+			date: entry.date,
+			label: labelOf(entry.label),
+			pieceRef: entry.pieceRef,
+			pieceDate: entry.pieceDate,
+			lines: transfer(
+				{ accountCode: side(true).accountCode },
+				{ accountCode: side(false).accountCode },
+				amountCents
+			)
+		},
+		{ type: 'OPERATION', id }
+	);
+}
+
+export const correctAmount = (tx: Tx, id: number, amountCents: number) =>
+	repost(
+		tx,
+		id,
+		amountCents,
+		(label) => label.slice(0, 500 - correctedMark.length) + correctedMark
+	);
+
+/** The amount typed by hand before it was corrected from the statement, or null */
+export async function amountBeforeCorrection(tx: Tx, id: number) {
+	const own = { sourceType: 'OPERATION', sourceId: id, reversesId: null };
+	const current = await tx.journalEntry.findFirst({ where: { ...own, reversedBy: null } });
+	if (!current?.label.endsWith(correctedMark)) return null;
+	const former = await tx.journalEntry.findFirst({
+		where: { ...own, id: { lt: current.id } },
+		include: { lines: true },
+		orderBy: { id: 'desc' }
+	});
+	if (!former) return null;
+	return {
+		date: current.date,
+		amountCents: former.lines.reduce((sum, line) => sum + line.debitCents, 0)
+	};
+}
+
+export const restoreAmount = (tx: Tx, id: number, amountCents: number) =>
+	repost(tx, id, amountCents, (label) => label.slice(0, -correctedMark.length));
+
 export interface ChequeDepositInput {
 	date: string;
 	paymentIds: number[];

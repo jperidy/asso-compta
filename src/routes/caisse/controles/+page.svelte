@@ -71,6 +71,27 @@
 	{/if}
 </Card>
 
+<Card
+	title="Saisis à la main, absents du relevé ({controls.unseen.length})"
+	description="Dépôts et retraits que vous avez saisis et qu’aucune opération de la banque n’a confirmés. Au-delà de 30 jours, vérifiez le montant, la date et le bordereau, ou importez le relevé."
+>
+	{#if controls.unseen.length}
+		<ul class="flex flex-col gap-2">
+			{#each controls.unseen as move (move.operationId)}
+				<li class="flex flex-wrap items-center gap-3">
+					<a class="flex-1" href="/operations/{move.operationId}">
+						{formatDate(move.date)} · {move.label}
+					</a>
+					{#if move.late}<Badge tone="bad" text="En retard" />{/if}
+					<Money cents={move.amountCents} />
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="text-muted">Tous retrouvés.</p>
+	{/if}
+</Card>
+
 <Card title="Écarts de comptage non expliqués ({controls.unexplainedCounts.length})">
 	{#if controls.unexplainedCounts.length}
 		<ul class="flex flex-col gap-2">

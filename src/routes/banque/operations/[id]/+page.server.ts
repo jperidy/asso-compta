@@ -63,7 +63,10 @@ export const actions = {
 		const number = lineId(params);
 		const line = await bank.getTransaction(number);
 		if (!line) error(404, 'Opération introuvable.');
-		const { remember, pattern } = parse({ remember: checkbox, pattern: text }, data);
+		const { remember, pattern, separate } = parse(
+			{ remember: checkbox, pattern: text, separate: checkbox },
+			data
+		);
 		const parts = [];
 		for (const index of ['1', '2', '3']) {
 			const { target, code, amount } = parse(
@@ -82,7 +85,7 @@ export const actions = {
 		if (remember && pattern.length < 3) {
 			throw new BusinessError('Le texte de la règle doit compter au moins 3 caractères.');
 		}
-		await bank.classify(number, parts);
+		await bank.classify(number, parts, separate);
 		if (remember) {
 			// The rule is only saved once the operations it would change have been seen
 			const query = new URLSearchParams({

@@ -1,4 +1,5 @@
 import { accounts, transfer } from '#lib/domain/accounting';
+import { cashPairDays, isNearMove } from '#lib/domain/cash-pairs';
 import { looksLikeCash, parseCashWords } from '#lib/domain/cash-words';
 import { addDays, formatDate } from '#lib/domain/dates';
 import { db, type Tx } from '../db';
@@ -19,10 +20,16 @@ export type MovementKind =
 	| 'count'
 	| 'other';
 
+/** The balance brought into a new year repeats the movements of the years before, which are summed too */
+const notCarried = { sourceType: { not: 'CARRYFORWARD' } };
+
 /** What the cash account holds on a day: the sum of its journal lines, cancelled entries included */
 export async function cashBalance(tx: Tx, upTo?: string) {
 	const lines = await tx.journalLine.findMany({
-		where: { accountCode: accounts.cash, ...(upTo && { entry: { date: { lte: upTo } } }) },
+		where: {
+			accountCode: accounts.cash,
+			entry: { ...notCarried, ...(upTo && { date: { lte: upTo } }) }
+		},
 		select: { debitCents: true, creditCents: true }
 	});
 	return lines.reduce((sum, line) => sum + line.debitCents - line.creditCents, 0);
@@ -68,28 +75,95 @@ export const refusedProposals = () =>
 export const clearIdentification = (id: number) =>
 	db().bankTransaction.update({ where: { id }, data: { cashTransfer: false } });
 
-/** Every bank line still to be handled that reads like cash: the deposit machine, a withdrawal... */
-export async function cashTransferSuggestions() {
+/** Deposits and withdrawals written by hand, with the day of the line of the statement linked to each */
+async function handCashMoves(inside?: Tx) {
+	const client = inside ?? db();
+	const [entries, matches] = await Promise.all([
+		client.journalEntry.findMany({
+			where: {
+				sourceType: 'OPERATION',
+				reversesId: null,
+				reversedBy: null,
+				AND: [
+					{ lines: { some: { accountCode: accounts.cash } } },
+					{ lines: { some: { accountCode: accounts.bank } } }
+				]
+			},
+			include: { lines: true },
+			orderBy: [{ date: 'asc' }, { id: 'asc' }]
+		}),
+		client.bankMatch.findMany({
+			where: { operationId: { not: null } },
+			select: { operationId: true, transaction: { select: { date: true } } }
+		})
+	]);
+	const linked = new Map(matches.map((match) => [match.operationId, match.transaction.date]));
+	return entries.map((entry) => ({
+		operationId: entry.sourceId,
+		date: entry.date,
+		label: entry.label,
+		linkedOn: linked.get(entry.sourceId) ?? null,
+		amountCents: entry.lines
+			.filter((line) => line.accountCode === accounts.bank)
+			.reduce((sum, line) => sum + line.debitCents - line.creditCents, 0)
+	}));
+}
+
+/** Those that no line of the statement has been linked to yet */
+export const unlinkedCashMoves = async (inside?: Tx) =>
+	(await handCashMoves(inside)).filter((move) => move.linkedOn === null);
+
+/** Written in the books by that day, and not yet on the statement that day */
+export const cashInTransit = async (day: string) =>
+	(await handCashMoves()).filter(
+		(move) => move.date <= day && (move.linkedOn === null || move.linkedOn > day)
+	);
+
+/** The latest count made that day or after: it proved the balance, which an earlier entry changes */
+export const countSince = (date: string, inside?: Tx) =>
+	(inside ?? db()).cashCount.findFirst({
+		where: { cancelledAt: null, date: { gte: date } },
+		orderBy: { date: 'desc' }
+	});
+
+/** Movements between the cash and the bank already in the books that may be the one being entered */
+export async function sameCashMoves(move: { date: string; amountCents: number }) {
+	const { movements } = await cashBook();
+	return movements.filter(
+		(m) =>
+			(m.kind === 'deposit' || m.kind === 'withdrawal') &&
+			isNearMove({ date: m.date, amountCents: -m.cents }, move)
+	);
+}
+
+/**
+ * Every bank line still to be handled that reads like cash: the deposit machine, a withdrawal...
+ * `also`: lines asked for by number, whatever their label.
+ */
+export async function cashTransferSuggestions(also: number[] = []) {
 	const lines = await db().bankTransaction.findMany({
 		where: {
 			posted: false,
 			ignored: false,
 			cashTransfer: false,
-			cashRefused: false,
+			OR: [{ cashRefused: false }, { id: { in: also } }],
 			matches: { none: {} },
 			account: { accountCode: accounts.bank }
 		},
 		orderBy: [{ date: 'desc' }, { id: 'desc' }]
 	});
 	const words = parseCashWords(await cashWordsText());
+	const moves = await unlinkedCashMoves();
 	return lines
-		.filter((line) => looksLikeCash(line.label, words))
+		.filter((line) => also.includes(line.id) || looksLikeCash(line.label, words))
 		.map((line) => ({
 			id: line.id,
 			date: line.date,
 			label: line.label,
 			amountCents: line.amountCents,
-			history: line.archived
+			history: line.archived,
+			/** Written by hand already: linked to the line, not booked a second time */
+			moves: line.archived ? [] : moves.filter((move) => isNearMove(line, move))
 		}));
 }
 
@@ -124,6 +198,7 @@ export async function cashBook() {
 	const [entries, counts, balanceCents] = await Promise.all([
 		db().journalEntry.findMany({
 			where: {
+				...notCarried,
 				lines: { some: { accountCode: accounts.cash } },
 				reversesId: null,
 				reversedBy: null
@@ -277,7 +352,12 @@ export async function openForCash() {
 
 /** What the cash book still owes an explanation for, and since when it is too long */
 export async function cashControls(now: string, upTo?: string) {
-	const [book, days] = await Promise.all([cashBook(), cashAlertDays()]);
+	const [book, days, moves, banks] = await Promise.all([
+		cashBook(),
+		cashAlertDays(),
+		unlinkedCashMoves(),
+		db().bankAccount.count()
+	]);
 	const limit = addDays(now, -days);
 	const within = <T extends { date: string }>(rows: T[]) =>
 		upTo ? rows.filter((row) => row.date <= upTo) : rows;
@@ -291,6 +371,10 @@ export async function cashControls(now: string, upTo?: string) {
 		entries,
 		exits,
 		waitingBank,
+		/** Written by hand and never seen by the bank: a slip, a deposit made elsewhere, or money lost */
+		unseen: banks
+			? within(moves).map((move) => ({ ...move, late: move.date < addDays(now, -cashPairDays) }))
+			: [],
 		unexplainedCounts: within(book.counts.filter((c) => c.needsNote)),
 		late: [...entries, ...exits].filter((row) => row.late).length
 	};

@@ -17,6 +17,8 @@
 	import { isEnabled } from '#lib/domain/modules';
 	import { receiptMethods } from '#lib/domain/labels';
 
+	import { page } from '$app/state';
+
 	let { data } = $props();
 	const mounted = useMounted();
 	let remember = $state(false);
@@ -257,6 +259,23 @@
 			</label>
 			{#if !mounted.current || remember}
 				<Field label="Texte à reconnaître" name="pattern" value={suggestPattern(data.line.label)} />
+			{/if}
+			{#if page.form?.errors?.separate}
+				<div class="flex flex-col gap-2 rounded-md border-2 border-amber-700 bg-amber-50 p-3">
+					<p id="separate-reason">{page.form.errors.separate}</p>
+					<a href="/operations/mouvement?operation={data.line.id}">
+						Ouvrir « Versement ou retrait en banque »
+					</a>
+					<label class="flex items-center gap-2">
+						<input
+							type="checkbox"
+							name="separate"
+							aria-invalid="true"
+							aria-describedby="separate-reason"
+						/>
+						C’est un autre mouvement
+					</label>
+				</div>
 			{/if}
 			<div><Button>Classer l’opération</Button></div>
 		</Form>
