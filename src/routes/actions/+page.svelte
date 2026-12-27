@@ -16,7 +16,8 @@
 	const why = (action: ActionView) =>
 		action.status === 'WAIT' ? waitText(action, data.today) : action.risk;
 	const busy = (day: (typeof data.days)[number]) =>
-		day.events.length + day.blocks.length + day.slots.length + day.due.length > 0;
+		day.events.length + day.blocks.length + day.coming.length + day.slots.length + day.due.length >
+		0;
 	const planned = (day: (typeof data.days)[number]) =>
 		day.absence
 			? absences[day.absence as Absence]
@@ -122,6 +123,13 @@
 							<li>
 								<strong>{formatEffort(slot.minutes)}</strong>
 								<a href={task(`/actions/fiche/${slot.id}`)}>{slot.title}</a>
+							</li>
+						{/each}
+						{#each day.coming as one (one.id)}
+							<li class="text-muted">
+								<span aria-hidden="true">↻</span>
+								{formatEffort(one.minutes)}
+								{one.title}, à venir
 							</li>
 						{/each}
 						{#each day.due as due (due.id)}

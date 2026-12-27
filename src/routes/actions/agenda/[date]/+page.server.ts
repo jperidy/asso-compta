@@ -1,8 +1,9 @@
 import { error } from '@sveltejs/kit';
+import { comingDates } from '#lib/domain/actions';
 import { isIsoDate } from '#lib/domain/dates';
 import { schoolOn, schoolText } from '#lib/domain/school-holidays';
 import { coversDay } from '#lib/domain/team-events';
-import { seesTime, viewActions } from '#lib/server/services/team-board';
+import { comesBack, seesTime, viewActions } from '#lib/server/services/team-board';
 import { board as boardFor, calendarOf } from '#lib/server/team-pages';
 
 export const load = async ({ locals, params: { date } }) => {
@@ -23,6 +24,9 @@ export const load = async ({ locals, params: { date } }) => {
 			board,
 			actions.filter((action) => action.dueDate === date)
 		),
+		coming: actions
+			.filter((action) => comesBack(action) && comingDates(action, [date], board.today).length)
+			.map(({ id, title }) => ({ id, title })),
 		work: viewActions(
 			board,
 			actions.filter((action) => seesTime(board, action) && slotOn(action.id))

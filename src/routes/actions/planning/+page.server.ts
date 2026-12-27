@@ -3,7 +3,7 @@ import { byDue, isLate, isOpen, minutesLeft } from '#lib/domain/actions';
 import { addDays, isIsoDate } from '#lib/domain/dates';
 import { capitalize } from '#lib/domain/day-names';
 import { withOrigin } from '#lib/domain/navigation';
-import { isTray, roomOf, trayOf, trays, type Tray } from '#lib/domain/planning';
+import { isMovable, isTray, roomOf, trayOf, trays, type Tray } from '#lib/domain/planning';
 import { schoolOn, schoolText } from '#lib/domain/school-holidays';
 import { datesBetween, weekStart } from '#lib/domain/worktime';
 import { BusinessError } from '#lib/server/errors';
@@ -141,7 +141,7 @@ export const load = async ({ locals, url }) => {
 										title: one.title,
 										nature: one.nature,
 										minutes: slot.minutes,
-										movable: isOpen(one) && canEdit(board, one)
+										movable: isOpen(one) && canEdit(board, one) && isMovable(one, day.date, today)
 									}))
 					),
 					due: own

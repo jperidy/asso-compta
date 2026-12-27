@@ -2,7 +2,9 @@ import { weekStart } from '#lib/domain/worktime';
 import {
 	isLate,
 	isOpen,
+	missedDates,
 	movedDue,
+	nextSlots,
 	repeatDayOf,
 	repeats,
 	repetitions,
@@ -460,6 +462,13 @@ export async function waitAction(
 	});
 }
 
+const missedText = (dates: string[]) =>
+	!dates.length
+		? ''
+		: dates.length === 1
+			? `. Non faite le ${shortDay(dates[0]!)}`
+			: `. Non faite ${dates.length} fois, du ${shortDay(dates[0]!)} au ${shortDay(dates.at(-1)!)}`;
+
 /** The next one of a repeated action, created once whatever happens to this one */
 export async function repeat(tx: Tx, board: Board, action: BoardAction, today: string) {
 	const { members } = board;
@@ -471,16 +480,17 @@ export async function repeat(tx: Tx, board: Board, action: BoardAction, today: s
 	if (!count) return null;
 	// Someone who left does not receive the next one
 	const still = (id: number | null) => (id && members.get(id)?.available ? id : null);
-	const planned = action.dueDate || action.doneDate || today;
+	const planned = action.rhythmDate || action.dueDate || action.doneDate || today;
 	const responsibleId = still(action.responsibleId);
 	const dueDate = nextDate({ ...board, today }, { ...action, responsibleId });
 	// Placing a short action again every day or every week would take longer than doing it
-	const placed =
-		action.repeatDays > 0 &&
-		action.slots.length > 0 &&
-		responsibleId !== null &&
-		board.around.hoursOn?.(responsibleId, dueDate) !== 0 &&
-		!board.around.isAway(responsibleId, dueDate);
+	const slots =
+		action.repeatDays > 0 && action.slots.length > 0 && responsibleId !== null
+			? nextSlots(action, dueDate, today, (date) => board.worksOn(responsibleId, date))
+			: [];
+	const missed = missedDates(action, dueDate, today, (date) =>
+		board.worksOn(action.responsibleId, date)
+	);
 	const next = await tx.teamAction.create({
 		data: {
 			title: action.title,
@@ -493,12 +503,12 @@ export async function repeat(tx: Tx, board: Board, action: BoardAction, today: s
 			repeatDays: action.repeatDays,
 			repeatMonths: action.repeatMonths,
 			repeatDay: repeatDayOf(action, planned),
-			...(placed && { slots: { create: { date: dueDate, minutes: usualMinutes(action) } } }),
+			slots: { create: slots },
 			watchers: { create: action.watcherIds.filter(still).map((memberId) => ({ memberId })) }
 		}
 	});
 	await passMaintenances(tx, action.id, next);
-	await note(tx, next.id, 'Créée par répétition');
+	await note(tx, next.id, `Créée par répétition${missedText(missed)}`);
 	return next;
 }
 

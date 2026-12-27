@@ -1,6 +1,8 @@
 import {
 	byDue,
-	comingDates,
+	comingWork,
+	latenessText,
+	longestRest,
 	isLate,
 	isMisplaced,
 	isOpen,
@@ -10,7 +12,6 @@ import {
 	repeats,
 	repetitionOf,
 	repetitions,
-	usualMinutes,
 	riskDays,
 	riskOf,
 	wasDoneLate,
@@ -56,6 +57,8 @@ export interface Board {
 	members: Map<number, Member>;
 	actions: Map<number, BoardAction>;
 	events: Map<number, BoardEvent>;
+	/** Whether someone has hours that day, as far as it is known */
+	worksOn: (memberId: number | null, date: string) => boolean;
 	around: Around;
 }
 
@@ -64,6 +67,8 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 	const people = await listMembers();
 	const worktime = isEnabled('/temps', await disabledModules());
 	const soon = { gte: today, lte: addDays(today, riskDays) };
+	// Behind, to say which turns were missed; ahead, to find the return of someone
+	const known = { gte: addDays(today, -31), lte: addDays(today, longestRest) };
 	const [rows, events, workDays, reserved] = await Promise.all([
 		db().teamAction.findMany({
 			include: {
@@ -74,7 +79,7 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 		}),
 		db().teamEvent.findMany({ orderBy: { startDate: 'asc' } }),
 		db().workDay.findMany({
-			where: { date: soon, ...(!worktime && { id: -1 }) },
+			where: { date: known, ...(!worktime && { id: -1 }) },
 			select: { employeeId: true, date: true, plannedMinutes: true, absence: true }
 		}),
 		db().reservedTime.findMany({ where: { date: soon } })
@@ -92,15 +97,24 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 		])
 	);
 	const days = new Map(workDays.map((day) => [`${day.employeeId}|${day.date}`, day]));
-	const known = new Set(
-		workDays.filter((day) => day.plannedMinutes > 0).map((day) => day.employeeId)
+	const isSoon = (date: string) => date >= soon.gte && date <= soon.lte;
+	const planned = new Set(
+		workDays
+			.filter((day) => day.plannedMinutes > 0 && isSoon(day.date))
+			.map((day) => day.employeeId)
 	);
+	const lastKnown = new Map<number, string>();
+	for (const { employeeId, date, plannedMinutes, absence } of workDays) {
+		if ((plannedMinutes > 0 || absence) && date > (lastKnown.get(employeeId) ?? '')) {
+			lastKnown.set(employeeId, date);
+		}
+	}
 	const dayOf = (memberId: number, date: string) =>
 		days.get(`${members.get(memberId)?.employeeId}|${date}`);
 	/** Someone whose hours are not planned yet has no known limit */
 	const hoursOn = (memberId: number, date: string) => {
-		if (date < soon.gte || date > soon.lte) return null;
-		if (!known.has(members.get(memberId)?.employeeId ?? 0)) return null;
+		if (!isSoon(date)) return null;
+		if (!planned.has(members.get(memberId)?.employeeId ?? 0)) return null;
 		const day = dayOf(memberId, date);
 		return day && !day.absence ? day.plannedMinutes : 0;
 	};
@@ -114,14 +128,20 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 		if (!responsibleId || status === 'CANCELLED') continue;
 		for (const { date, minutes } of slots) take(responsibleId, date, minutes);
 	}
-	const works = (memberId: number, date: string) =>
-		hoursOn(memberId, date) !== 0 && !isLeave(dayOf(memberId, date)?.absence ?? '');
+	/** Every day for a volunteer, and beyond the days already planned */
+	const worksOn = (memberId: number | null, date: string) => {
+		const until = lastKnown.get(members.get(memberId ?? 0)?.employeeId ?? 0);
+		if (!memberId || !until || date > until || date < known.gte) return true;
+		const day = dayOf(memberId, date);
+		return Boolean(day && !day.absence && day.plannedMinutes > 0);
+	};
 	const soonDates = datesBetween(soon.gte, soon.lte);
 	for (const action of actions.values()) {
 		const { responsibleId, repeated } = action;
 		if (!responsibleId || repeated) continue;
-		for (const date of comingDates(action, soonDates, today, (day) => works(responsibleId, day))) {
-			take(responsibleId, date, usualMinutes(action));
+		const works = (date: string) => worksOn(responsibleId, date);
+		for (const { date, minutes } of comingWork(action, soonDates, today, works)) {
+			take(responsibleId, date, minutes);
 		}
 	}
 	const board: Board = {
@@ -130,6 +150,7 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 		members,
 		actions,
 		events: new Map(events.map((event) => [event.id, event])),
+		worksOn,
 		around: {
 			today,
 			byId: actions,
@@ -175,15 +196,8 @@ export function isRelay(board: People, action: Owned) {
 /** Its next one is still to be created */
 export const comesBack = (action: BoardAction) => repeats(action) && !action.repeated;
 
-export const nextDate = ({ around, today }: Board, action: BoardAction) =>
-	nextDue(
-		action,
-		today,
-		(date) =>
-			!action.responsibleId ||
-			(around.hoursOn?.(action.responsibleId, date) !== 0 &&
-				!around.isAway(action.responsibleId, date))
-	);
+export const nextDate = ({ worksOn, today }: Board, action: BoardAction) =>
+	nextDue(action, today, (date) => worksOn(action.responsibleId, date));
 
 export const leadsEvent = ({ viewer, events }: Board, eventId: number | null) =>
 	eventId !== null &&
@@ -259,6 +273,7 @@ export function viewAction(board: Board, action: BoardAction) {
 		firstDueDate: action.firstDueDate,
 		dueMoves: action.dueMoves,
 		lateSince: action.lateSince,
+		lateText: isLate(action, today) ? latenessText(action, today, time) : '',
 		doneDate: action.doneDate,
 		estimatedMinutes: action.estimatedMinutes,
 		firstEstimatedMinutes: action.firstEstimatedMinutes,

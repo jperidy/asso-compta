@@ -793,7 +793,7 @@ export const manual: ManualChapter[] = [
 					'« C’est fait » : la date de réalisation, et une observation si besoin. Le temps passé est facultatif : il n’est vu que du responsable, de la personne qui le relaie et de la direction, et ne remplit jamais les heures travaillées.',
 					'« Mettre en attente » : dites ce qu’on attend et quand relancer. L’action revient ce jour-là.',
 					'« Annuler l’action » demande pourquoi. Pour une action répétée, vous choisissez de sauter cette fois ou d’arrêter la répétition.',
-					'« Reporter » : l’application demande si l’action a déjà commencé, et combien de temps il reste. Pas commencée, elle change simplement de date. Commencée, elle reste notée en retard, et seul le temps restant prend de la place dans l’agenda.',
+					'« Reporter l’échéance », ou « Déplacer » pour le travail d’une journée : l’application demande si l’action a déjà commencé, et combien de temps il reste. Pas commencée, elle change simplement de date. Commencée, elle reste notée en retard, et seul le temps restant prend de la place dans l’agenda. En cas d’erreur, la direction peut corriger la réponse.',
 					'« En retard » et « risque de retard » se calculent tout seuls. Le motif est toujours écrit à côté.',
 					'Un travail placé un jour d’absence, ou un reste à placer plus long que le temps libre avant l’échéance, est aussi un risque de retard.',
 					'Le responsable n’a pas de compte ? Le responsable de l’événement, sinon la direction, note l’avancement à sa place. La fiche propose alors « Écrire à… » et « Noter une relance ».'
@@ -803,9 +803,10 @@ export const manual: ManualChapter[] = [
 				title: 'Répéter une action',
 				text: 'Dans la fiche de l’action, « Répétition » : tous les jours, toutes les semaines, tous les mois, tous les 3 ou 6 mois, tous les ans. La suivante est créée quand celle-ci est faite ou sautée, à partir de l’échéance prévue.',
 				points: [
-					'« Tous les jours » suit le planning d’un salarié : seulement les jours où des heures sont prévues.',
-					'Les fois manquées ne s’accumulent pas : la suivante est la prochaine à venir.',
-					'Une action de tous les jours ou de toutes les semaines déjà placée dans l’agenda y est replacée toute seule. Les fois suivantes s’affichent en pointillé et sont retirées du temps libre.'
+					'« Tous les jours » suit le planning d’un salarié : seulement les jours où des heures sont prévues. S’il part en congé, l’action l’attend à son retour ; confiez-la à quelqu’un d’autre si elle doit être faite entre-temps.',
+					'Les fois manquées ne s’accumulent pas : la suivante est la prochaine à venir, et son suivi dit combien n’ont pas été faites.',
+					'Reporter une fois ne change pas le rythme : une réunion du lundi reportée au mercredi revient le lundi. Pour changer le rythme, modifiez l’échéance.',
+					'Une action de tous les jours ou de toutes les semaines déjà placée dans l’agenda y est replacée toute seule, aux mêmes jours de la semaine. Les fois suivantes s’affichent en pointillé et sont retirées du temps libre.'
 				]
 			},
 			{

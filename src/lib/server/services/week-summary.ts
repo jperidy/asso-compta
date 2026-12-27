@@ -23,6 +23,7 @@ import {
 	isRelay,
 	loadBoard,
 	relayOf,
+	seesTime,
 	seenBy,
 	type Board,
 	type BoardAction,
@@ -69,7 +70,7 @@ export function weekSummary(board: Board, memberId: number): WeekSummary {
 		(action.status === 'WAIT' && action.remindDate !== '' && action.remindDate <= end);
 
 	const lateness = (action: BoardAction) =>
-		`${latenessText(action, today)}${
+		`${latenessText(action, today, seesTime(seen, action))}${
 			action.status === 'WAIT' ? `, ${waitText(action, today)}` : ''
 		}`;
 	const when = (action: BoardAction) => {

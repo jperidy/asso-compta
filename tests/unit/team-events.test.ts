@@ -36,6 +36,7 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	remindDate: '',
 	doneDate: '',
 	repeatDays: 0,
+	rhythmDate: '',
 	repeatMonths: 0,
 	firstEstimatedMinutes: 0,
 	lateSince: '',

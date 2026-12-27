@@ -41,6 +41,7 @@
 							? ` · ${action.event.name}`
 							: ''}
 					</p>
+					{#if action.lateText}<p class="text-sm">{capitalize(action.lateText)}</p>{/if}
 					{#if extra}<p class="text-sm">{capitalize(extra)}</p>{/if}
 				</div>
 				<ActionBadge {action} />

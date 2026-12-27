@@ -4,6 +4,7 @@ import { serializeAccess } from '#lib/domain/permissions';
 import { db } from '#lib/server/db';
 import {
 	daysOfMembers,
+	followHours,
 	freeReserved,
 	loadUntil,
 	moveSlot,
@@ -245,9 +246,13 @@ describe('placing work in the days', () => {
 		expect(isLate(action, today)).toBe(true);
 		expect((await actionCounters(yanis, today))['/actions']).toBeGreaterThan(0);
 
-		// Said by mistake: it was not started after all
+		// It stays late whatever the person answers next
+		const no = { from: '', to: '2027-05-02', started: false, remainingMinutes: null };
+		await expect(postponeAction(yanis, id, no, today)).rejects.toThrow('combien de temps');
+
+		// The direction corrects a mistake: it was not started after all
 		await postponeAction(
-			yanis,
+			director,
 			id,
 			{ from: '', to: '2027-05-02', started: false, remainingMinutes: null },
 			today
@@ -281,6 +286,50 @@ describe('placing work in the days', () => {
 		);
 		expect(await get(id)).toMatchObject({ lateSince: '2027-04-10', dueMoves: 1 });
 		await db().teamAction.deleteMany({ where: { id: { in: [id, parent.id] } } });
+	});
+
+	it('takes the due date along, or gives the days back, when nothing was started', async () => {
+		const past = { slots: { create: { date: '2027-04-05', minutes: 60 } } };
+		const make60 = (data: object) =>
+			make({ responsibleId: ids.yanis, dueDate: '2027-04-05', estimatedMinutes: 60, ...data });
+		const no = { to: '2027-04-08', started: false, remainingMinutes: null };
+		const work = await make60({ ...past, repeatDays: 7 });
+		expect(
+			await postponeAction(yanis, work.id, { ...no, from: '2027-04-05', moveDue: true }, today)
+		).toContain('l’échéance aussi');
+		expect(await get(work.id)).toMatchObject({
+			dueDate: '2027-04-08',
+			rhythmDate: '2027-04-05',
+			lateSince: '',
+			slots: [{ date: '2027-04-08', minutes: 60 }]
+		});
+		const due = await make60(past);
+		expect(await postponeAction(yanis, due.id, { ...no, from: '' }, today)).toBe(
+			'échéance reportée au jeudi 8 avril, 1 h à replacer'
+		);
+		expect((await get(due.id)).slots).toEqual([]);
+	});
+
+	it('makes a daily action wait for the return of someone on leave', async () => {
+		await db().teamAction.deleteMany({});
+		const { id } = await make({
+			title: 'Relever le courrier',
+			responsibleId: ids.yanis,
+			dueDate: '2027-04-07',
+			estimatedMinutes: 30,
+			repeatDays: 1,
+			slots: { create: { date: '2027-04-07', minutes: 30 } }
+		});
+		const { employeeId } = (await listMembers()).find((one) => one.id === ids.yanis)!;
+		const where = { employeeId_date: { employeeId: employeeId!, date: '2027-04-07' } };
+		await db().workDay.update({ where, data: { absence: 'LEAVE' } });
+		expect(await followHours(employeeId!, today)).toBe(1);
+		expect(await get(id)).toMatchObject({
+			dueDate: '2027-04-08',
+			slots: [{ date: '2027-04-08', minutes: 30 }]
+		});
+		await db().workDay.update({ where, data: { absence: '' } });
+		expect(await followHours(employeeId!, today)).toBe(0);
 	});
 
 	it('brings a daily action back in the days with hours, already placed', async () => {

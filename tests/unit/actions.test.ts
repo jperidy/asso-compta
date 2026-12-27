@@ -1,3 +1,4 @@
+import { addDays } from '#lib/domain/dates';
 import { describe, expect, it } from 'vitest';
 import {
 	addMonths,
@@ -5,9 +6,10 @@ import {
 	inPeriod,
 	inSituation,
 	initials,
-	comingDates,
+	comingWork,
 	isLate,
 	latenessText,
+	missedDates,
 	isPressing,
 	minutesLeft,
 	movedDue,
@@ -38,6 +40,7 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	remindDate: '',
 	doneDate: '',
 	repeatDays: 0,
+	rhythmDate: '',
 	repeatMonths: 0,
 	firstEstimatedMinutes: 0,
 	lateSince: '',
@@ -106,29 +109,62 @@ describe('durations and dates of the actions', () => {
 		expect(nextDue(yearly, '2027-04-14')).toBe('2027-05-01');
 	});
 
-	it('announces the days a short repetition will take', () => {
-		const dates = ['2027-04-06', '2027-04-07', '2027-04-13', '2027-04-20'];
-		const weekly = make({ dueDate: '2027-04-06', repeatDays: 7 });
-		expect(comingDates(weekly, dates, '2027-04-06', () => true)).toEqual([
-			'2027-04-13',
-			'2027-04-20'
+	it('keeps its rhythm when put off once, and says which turns were missed', () => {
+		const monday = make({ dueDate: '2027-04-07', rhythmDate: '2027-04-05', repeatDays: 7 });
+		expect(nextDue(monday, '2027-04-07')).toBe('2027-04-12');
+		const rent = make({ dueDate: '2027-04-27', rhythmDate: '2027-04-05', repeatMonths: 1 });
+		expect(nextDue(rent, '2027-04-27')).toBe('2027-05-05');
+		const daily = make({ dueDate: '2027-04-01', repeatDays: 1 });
+		const worked = (date: string) => date !== '2027-04-03';
+		expect(missedDates(daily, '2027-04-05', '2027-04-05', worked)).toEqual([
+			'2027-04-02',
+			'2027-04-04'
 		]);
-		expect(comingDates({ ...weekly, dueDate: '' }, dates, today, () => true)).toEqual([]);
-		expect(comingDates(weekly, dates, today, () => false)).toEqual([]);
+		expect(missedDates(monday, '2027-04-12', '2027-04-07', worked)).toEqual([]);
+	});
+
+	it('announces the work a short repetition will bring back', () => {
+		const week = Array.from({ length: 7 }, (_, index) => addDays('2027-04-12', index));
+		const works = (date: string) => date !== '2027-04-12';
+		const weekly = make({
+			dueDate: '2027-04-09',
+			estimatedMinutes: 240,
+			repeatDays: 7,
+			slots: [
+				{ date: '2027-04-06', minutes: 120 },
+				{ date: '2027-04-07', minutes: 120 }
+			]
+		});
+		// The same days a week later
+		expect(comingWork(weekly, week, today, works)).toEqual([
+			{ date: '2027-04-13', minutes: 120 },
+			{ date: '2027-04-14', minutes: 120 }
+		]);
+		// Due on a day off: the last day with hours before it
+		const monday = make({ dueDate: '2027-04-12', estimatedMinutes: 60, repeatDays: 7 });
+		const rest = (date: string) => date !== '2027-04-19' && date !== '2027-04-18';
+		expect(comingWork(monday, week, today, rest)).toEqual([{ date: '2027-04-17', minutes: 60 }]);
+		const daily = make({ dueDate: '2027-04-09', estimatedMinutes: 30, repeatDays: 1 });
+		expect(comingWork(daily, week, today, works)).toHaveLength(6);
+		expect(comingWork({ ...daily, dueDate: '' }, week, today, works)).toEqual([]);
 	});
 
 	it('stays late once put off after being started', () => {
 		const action = make({ status: 'DOING', dueDate: '2027-04-30', lateSince: '2027-04-01' });
 		expect(isLate(action, '2027-04-06')).toBe(true);
 		expect(latenessText(action, '2027-04-06')).toBe(
-			'5 jours de retard, reportée après avoir été commencée'
+			'5 jours de retard, commencée puis reportée, prévue au départ le 1er avr., échéance le 30 avr.'
 		);
-		expect(latenessText({ ...action, lateSince: '2027-04-07' }, '2027-04-06')).toContain(
-			'prévue au départ le'
+		const planned = {
+			...action,
+			lateSince: '2027-04-07',
+			estimatedMinutes: 120,
+			slots: [{ date: '2027-04-08', minutes: 90 }]
+		};
+		expect(latenessText(planned, '2027-04-06', true)).toBe(
+			'commencée puis reportée du 7 avr. au 8 avr., reste 2 h, échéance le 30 avr.'
 		);
-		expect(latenessText({ dueDate: '2027-04-04', lateSince: '' }, '2027-04-06')).toBe(
-			'2 jours de retard'
-		);
+		expect(latenessText(make({ dueDate: '2027-04-04' }), '2027-04-06')).toBe('2 jours de retard');
 		expect(wasDoneLate({ ...action, status: 'DONE', doneDate: '2027-04-08' })).toBe(true);
 	});
 
@@ -226,7 +262,8 @@ describe('due date, work left and filters', () => {
 		expect(movedDue(make({ dueDate: '' }), '2027-05-01')).toEqual({
 			dueDate: '2027-05-01',
 			dueFollows: false,
-			repeatDay: 0
+			repeatDay: 0,
+			rhythmDate: ''
 		});
 	});
 

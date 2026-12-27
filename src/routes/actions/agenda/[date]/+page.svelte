@@ -43,3 +43,12 @@
 		more={(action) => `${formatEffort(minutes.get(action.id) ?? 0)} ce jour-là`}
 	/>
 </Card>
+{#if data.coming.length}
+	<Card title="Répétitions à venir">
+		<ul class="divide-line divide-y">
+			{#each data.coming as one (one.id)}
+				<li class="py-2.5"><a href={task(`/actions/fiche/${one.id}`)}>{one.title}</a></li>
+			{/each}
+		</ul>
+	</Card>
+{/if}

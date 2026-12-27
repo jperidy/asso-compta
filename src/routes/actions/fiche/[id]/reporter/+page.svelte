@@ -10,11 +10,13 @@
 	let { data } = $props();
 	const back = $derived(backLink([`/actions/fiche/${data.id}`, data.title]));
 	let started = $derived(data.started ? 'oui' : '');
+	let to = $derived(data.to);
+	const beyond = $derived(data.dueDate !== '' && to > data.dueDate);
 </script>
 
 <PageHeader
 	{back}
-	title={data.from ? 'Reporter ce travail' : 'Reporter l’échéance'}
+	title={data.from ? 'Déplacer ce travail' : 'Reporter l’échéance'}
 	description={data.title}
 />
 
@@ -28,29 +30,40 @@
 			type="date"
 			required
 			min={data.least}
-			value={data.to}
+			bind:value={to}
 		/>
-		<fieldset class="flex flex-col gap-2">
-			<legend class="mb-1 text-sm font-medium">L’action a-t-elle déjà commencé ?</legend>
-			<label class="flex min-h-11 items-center gap-2">
-				<input type="radio" name="started" value="non" bind:group={started} required />
-				Non, rien n’est fait
-			</label>
-			<label class="flex min-h-11 items-center gap-2">
-				<input type="radio" name="started" value="oui" bind:group={started} />
-				Oui : elle restera notée en retard
-			</label>
-		</fieldset>
+		{#if data.asks}
+			<fieldset class="flex flex-col gap-2">
+				<legend class="mb-1 text-sm font-medium">L’action a-t-elle déjà commencé ?</legend>
+				<label class="flex min-h-11 items-center gap-2">
+					<input type="radio" name="started" value="non" bind:group={started} required />
+					Non, rien n’est fait
+				</label>
+				<label class="flex min-h-11 items-center gap-2">
+					<input type="radio" name="started" value="oui" bind:group={started} />
+					Oui : elle restera notée en retard
+				</label>
+			</fieldset>
+		{:else}
+			<input type="hidden" name="started" value="oui" />
+			<p>Elle avait déjà commencé : elle reste notée en retard.</p>
+		{/if}
 		<!-- Without JavaScript the answer is not known yet: the field stays, and is ignored for a no -->
 		{#if started !== 'non'}
 			<Field
-				label="Temps restant, si elle a commencé"
+				label={data.asks ? 'Temps restant, si elle a commencé' : 'Temps restant'}
 				name="remaining"
 				required={started === 'oui'}
 				placeholder="Estimé au total : {data.estimate}"
 				hint="Par exemple 45 min, 1 h 30. C’est la place qu’elle prendra encore dans l’agenda."
 			/>
 		{/if}
-		<FormEnd submit="Reporter" back={back[0]} />
+		{#if beyond && started !== 'oui'}
+			<label class="flex min-h-11 items-center gap-2">
+				<input type="checkbox" name="moveDue" checked />
+				Reporter aussi l’échéance, prévue le {longDay(data.dueDate)}
+			</label>
+		{/if}
+		<FormEnd submit={data.from ? 'Déplacer' : 'Reporter'} back={back[0]} />
 	</Form>
 </Card>

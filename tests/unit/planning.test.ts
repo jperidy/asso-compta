@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
 	asksIfStarted,
 	freeOf,
+	isMovable,
 	minutesToPlace,
 	replan,
 	roomOf,
@@ -92,4 +93,15 @@ it('asks whether the work was started only when it may have been', () => {
 	expect(asks('2027-04-08', '2027-04-09', { slots: [{ date: '2027-04-05', minutes: 30 }] })).toBe(
 		true
 	);
+});
+
+it('leaves the past days of an action already put off where they are', () => {
+	const today = '2027-04-06';
+	const slots = [
+		{ date: '2027-04-04', minutes: 60 },
+		{ date: '2027-04-05', minutes: 60 }
+	];
+	expect(isMovable({ lateSince: '', slots }, '2027-04-04', today)).toBe(true);
+	expect(isMovable({ lateSince: '2027-04-04', slots }, '2027-04-04', today)).toBe(false);
+	expect(isMovable({ lateSince: '2027-04-04', slots }, '2027-04-05', today)).toBe(true);
 });

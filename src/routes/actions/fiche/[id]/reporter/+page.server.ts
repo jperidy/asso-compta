@@ -27,7 +27,10 @@ export const load = async ({ locals, params, url }) => {
 		planned,
 		least,
 		to: isIsoDate(asked) && asked >= least ? asked : least,
-		started: action.status === 'DOING',
+		started: action.status === 'DOING' || action.lateSince !== '',
+		/** Already late for that reason: only the time left is asked, unless the direction corrects it */
+		asks: !action.lateSince || board.viewer.director,
+		dueDate: slot && !action.dueFollows ? action.dueDate : '',
 		estimate: formatEffort(action.estimatedMinutes)
 	};
 };
@@ -43,6 +46,7 @@ export const actions = {
 			from: String(data.get('from') ?? ''),
 			to,
 			started: started === 'oui',
+			moveDue: data.has('moveDue'),
 			remainingMinutes: started === 'oui' ? effort(data, 'remaining', 'Temps restant') : null
 		});
 		redirectWith(cookies, cameFrom(data, `/actions/fiche/${id}`), `${capitalize(done)}.`);

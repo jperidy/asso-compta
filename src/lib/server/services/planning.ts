@@ -1,10 +1,13 @@
 import {
 	byDue,
-	comingDates,
+	comingWork,
+	firstWorked,
 	formatEffort,
 	isOpen,
 	minutesLeft,
 	movedDue,
+	plural,
+	repeats,
 	usualMinutes
 } from '#lib/domain/actions';
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
@@ -57,28 +60,46 @@ export async function daysOfMembers(board: Board, members: Member[], from: strin
 	}
 	const dates = datesBetween(from, to);
 	const returning = [...board.actions.values()].filter(comesBack);
+	function withComing(member: Member, dayOn: (date: string) => Omit<MemberDay, 'coming'>) {
+		const days = new Map(dates.map((date) => [date, dayOn(date)]));
+		const works = (date: string) => {
+			const day = days.get(date);
+			return day ? day.planned !== 0 : board.worksOn(member.id, date);
+		};
+		const work = returning
+			.filter((one) => one.responsibleId === member.id)
+			.flatMap((one) =>
+				comingWork(one, dates, board.today, works).map((slot) => ({
+					...slot,
+					id: one.id,
+					title: one.title
+				}))
+			);
+		return [...days.values()].map((day): MemberDay => {
+			const coming = work.filter((one) => one.date === day.date);
+			return {
+				...day,
+				coming: coming.map(({ id, title, minutes }) => ({ id, title, minutes })),
+				reserved: coming.reduce((sum, one) => sum + one.minutes, day.reserved)
+			};
+		});
+	}
 	return new Map(
 		members.map((member) => [
 			member.id,
-			dates.map((date): MemberDay => {
+			withComing(member, (date): Omit<MemberDay, 'coming'> => {
 				const day = planned.find(
 					(one) => one.employeeId === member.employeeId && one.date === date
 				);
 				const blocks = reserved.filter((one) => one.memberId === member.id && one.date === date);
 				const limited = worktime && member.employeeId !== null;
-				const works = !limited || Boolean(day && !day.absence && day.plannedMinutes);
-				const coming = returning
-					.filter((one) => one.responsibleId === member.id)
-					.filter((one) => comingDates(one, [date], board.today, () => works).length)
-					.map((one) => ({ id: one.id, title: one.title, minutes: usualMinutes(one) }));
 				return {
 					date,
-					coming,
 					hasPlan: Boolean(limited && day?.plannedMinutes),
 					// A day off is a rest day, not an absence
 					absent: Boolean(limited && day && isLeave(day.absence)),
 					planned: limited ? (day && !day.absence ? day.plannedMinutes : 0) : null,
-					reserved: [...blocks, ...coming].reduce((sum, one) => sum + one.minutes, 0),
+					reserved: blocks.reduce((sum, block) => sum + block.minutes, 0),
 					placed: placed.get(`${member.id}|${date}`) ?? 0,
 					blocks: blocks.map(({ id, label, minutes }) => ({ id, label, minutes }))
 				};
@@ -250,6 +271,8 @@ export interface PostponeInput {
 	to: string;
 	started: boolean;
 	remainingMinutes: number | null;
+	/** Not started, and its new day is after the due date: the due date goes along */
+	moveDue?: boolean;
 }
 
 /** Whether moving this work has to go through the page which asks if it was started */
@@ -263,12 +286,14 @@ export async function mustAsk(user: Reader, id: number, from: string, to: string
 export async function postponeAction(
 	user: Reader,
 	id: number,
-	{ from, to, started, remainingMinutes }: PostponeInput,
+	{ from, to, remainingMinutes, moveDue = false, ...input }: PostponeInput,
 	today = currentDay()
 ) {
 	const board = await loadBoard(user, today);
 	const action = editable(board, id);
 	if (!isOpen(action)) throw new BusinessError('Cette action est déjà terminée.');
+	// Late for that reason, only the direction can say that it was a mistake
+	const started = input.started || (action.lateSince !== '' && !board.viewer.director);
 	if (started && !remainingMinutes) {
 		throw new BusinessError(
 			remainingMinutes === 0
@@ -293,7 +318,7 @@ export async function postponeAction(
 		}
 	} else if (to <= from) throw new BusinessError('Choisissez un jour après celui-là.', 'to');
 	const day = from ? (await dayOf(board, action.responsibleId!, to)).day : null;
-	const { moved, dueDate, left } = await db().$transaction(async (tx) => {
+	const { moved, dueDate, left, unplaced, kept } = await db().$transaction(async (tx) => {
 		const slots = from
 			? await hold(tx, action, action.responsibleId!)
 			: await tx.teamActionSlot.findMany({ where: { actionId: id }, orderBy: { date: 'asc' } });
@@ -333,18 +358,33 @@ export async function postponeAction(
 				: { status: action.status === 'DOING' ? 'TODO' : action.status, lateSince: '' }
 		});
 		if (!count) throw new BusinessError('Cette action vient de changer : rechargez la page.');
-		let dueDate = to;
-		if (from) dueDate = await followPlaced(tx, action, board.viewer.memberId);
-		else {
+		const past = started || from ? [] : slots.filter((one) => one.date < today);
+		if (past.length) {
+			await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: { lt: today } } });
+		}
+		// Within the main action, which must not end before
+		const latest = parent?.dueDate && to > parent.dueDate ? parent.dueDate : to;
+		const goesAlong = moveDue && !started && !action.dueFollows && latest > action.dueDate;
+		let dueDate = latest;
+		if (from && !goesAlong) {
+			dueDate = await followPlaced(tx, action, board.viewer.memberId);
+		} else {
 			await tx.teamAction.update({
 				where: { id },
 				data: {
-					...movedDue(action, to),
+					...movedDue(action, dueDate),
 					...(action.responsibleId &&
 						action.responsibleId !== board.viewer.memberId && { movedOn: today })
 				}
 			});
-			await followAction(tx, { ...action, dueDate: to });
+			await followAction(tx, { ...action, dueDate });
+		}
+		// Put off once: the next ones keep their rhythm
+		if (repeats(action) && action.dueDate && dueDate !== action.dueDate) {
+			await tx.teamAction.update({
+				where: { id },
+				data: { rhythmDate: action.rhythmDate || action.dueDate, repeatDay: action.repeatDay }
+			});
 		}
 		await note(
 			tx,
@@ -357,7 +397,9 @@ export async function postponeAction(
 		return {
 			moved,
 			dueDate,
-			left: started ? minutesLeft({ ...action, estimatedMinutes, slots: now }) : 0
+			left: started ? minutesLeft({ ...action, estimatedMinutes, slots: now }) : 0,
+			unplaced: past.reduce((sum, one) => sum + one.minutes, 0),
+			kept: !from && now.some((one) => one.date >= today)
 		};
 	});
 	return [
@@ -365,7 +407,10 @@ export async function postponeAction(
 			? `${formatEffort(moved)} reportées au ${longDay(to)}`
 			: `échéance reportée au ${longDay(to)}`,
 		...(day ? warnings(dueDate, to, day, moved) : []),
+		from && dueDate !== action.dueDate && dueDate === to && 'l’échéance aussi',
 		left > 0 && `reste ${formatEffort(left)} à placer`,
+		unplaced > 0 && `${formatEffort(unplaced)} à replacer`,
+		kept && 'le travail placé garde ses jours',
 		started && 'l’action reste notée en retard'
 	]
 		.filter(Boolean)
@@ -498,12 +543,51 @@ export async function firstDay(board: Board, { responsibleId }: BoardAction) {
 	return days.get(member.id)!.find((day) => day.planned !== 0)?.date ?? board.today;
 }
 
+/** A daily action whose day has no hours any more waits for the return of the person */
+export async function followHours(employeeId: number, today = currentDay()) {
+	const board = await loadBoard(null, today);
+	const member = [...board.members.values()].find((one) => one.employeeId === employeeId);
+	if (!member) return 0;
+	const works = (date: string) => board.worksOn(member.id, date);
+	const away = [...board.actions.values()].filter(
+		(action) =>
+			action.responsibleId === member.id &&
+			action.repeatDays === 1 &&
+			action.status === 'TODO' &&
+			!action.lateSince &&
+			action.dueDate >= today &&
+			!works(action.dueDate) &&
+			works(firstWorked(action.dueDate, works))
+	);
+	await db().$transaction(async (tx) => {
+		for (const action of away) {
+			const dueDate = firstWorked(action.dueDate, works);
+			const { count } = await tx.teamAction.updateMany({
+				where: { id: action.id, status: 'TODO', dueDate: action.dueDate },
+				data: { dueDate }
+			});
+			if (!count) continue;
+			const minutes = action.slots
+				.filter((slot) => slot.date >= today)
+				.reduce((sum, slot) => sum + slot.minutes, 0);
+			await tx.teamActionSlot.deleteMany({ where: { actionId: action.id, date: { gte: today } } });
+			if (minutes) await addSlot(tx, action.id, dueDate, minutes);
+			await followAction(tx, { ...action, dueDate });
+			await note(tx, action.id, `Reprend le ${shortDay(dueDate)} : pas d’heures avant`);
+		}
+	});
+	return away.length;
+}
+
 /** Said once the hours of someone were changed; empty when no action is concerned */
 export async function misplacedText(user: Reader | null, employeeId: number) {
-	if (!user || !canSee(user.access, '/actions')) return '';
 	if (!isEnabled('/actions', await disabledModules())) return '';
-	const minutes = await misplacedMinutes(user, employeeId);
-	return minutes
-		? ` ${formatEffort(minutes)} d’actions sont placées des jours sans heures : replacez-les dans Équipe, « Agenda et temps ».`
+	const shifted = await followHours(employeeId);
+	if (!user || !canSee(user.access, '/actions')) return '';
+	const back = shifted
+		? ` ${plural(shifted, 'action')} de tous les jours ${shifted > 1 ? 'reprennent' : 'reprend'} au retour.`
 		: '';
+	const minutes = await misplacedMinutes(user, employeeId);
+	if (!minutes) return back;
+	return `${back} ${formatEffort(minutes)} d’actions sont placées des jours sans heures : replacez-les dans Équipe, « Agenda et temps ».`;
 }

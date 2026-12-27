@@ -426,12 +426,11 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await field(/^Ce qu’il faut faire/).fill('Relever le courrier');
 	await field(/^Durée estimée/).fill('30 min');
 	await field('Échéance').fill(new Date().toISOString().slice(0, 10));
-	await page.getByText('répétition, dépendance').click();
 	await field('Répétition').selectOption('Tous les jours');
 	await button('Créer l’action').click();
 	await page.goto('/actions/pilotage');
 	await page.getByRole('link', { name: 'Relever le courrier' }).first().click();
-	await page.getByRole('link', { name: 'Reporter' }).click();
+	await page.getByRole('link', { name: 'Reporter l’échéance' }).click();
 	await accessible();
 	await page.getByRole('radio', { name: /^Oui/ }).check();
 	await field(/^Temps restant/).fill('20 min');

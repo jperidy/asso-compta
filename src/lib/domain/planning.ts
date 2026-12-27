@@ -65,6 +65,13 @@ export function replan(
 	};
 }
 
+/** Its past days are over once it was put off, unless the last one was not finished either */
+export const isMovable = (
+	{ lateSince, slots }: Pick<ActionFacts, 'lateSince' | 'slots'>,
+	date: string,
+	today: string
+) => date >= today || !lateSince || !slots.some((slot) => slot.date > date);
+
 /** Putting off work that may have begun: its day has come, or some was done already */
 export const asksIfStarted = (
 	action: Pick<ActionFacts, 'status' | 'slots'>,

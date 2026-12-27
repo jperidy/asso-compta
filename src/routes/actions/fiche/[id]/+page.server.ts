@@ -1,4 +1,5 @@
 import { isOpen, minutesLeft } from '#lib/domain/actions';
+import { isMovable } from '#lib/domain/planning';
 import { isEnabled } from '#lib/domain/modules';
 import { disabledModules } from '#lib/server/organization';
 import { mayPlan } from '#lib/server/services/planning';
@@ -31,11 +32,16 @@ export const load = async ({ locals, params }) => {
 			isOpen(action) &&
 			minutesLeft(action) > 0 &&
 			(action.responsibleId ? mayPlan(board, action.responsibleId) : board.viewer.contributes),
-		mayMove:
+		/** The placed days that can still go to another one */
+		movable:
 			isOpen(action) &&
 			canEdit(board, action) &&
 			action.responsibleId !== null &&
-			mayPlan(board, action.responsibleId),
+			mayPlan(board, action.responsibleId)
+				? action.slots
+						.map((slot) => slot.date)
+						.filter((date) => isMovable(action, date, board.today))
+				: [],
 		action: viewAction(board, action),
 		description: action.description,
 		equipment: action.equipment.map((name, index) => ({

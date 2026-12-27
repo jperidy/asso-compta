@@ -45,7 +45,7 @@
 				{action.status === 'WAIT' ? 'Changer la relance' : 'Mettre en attente'}
 			</Button>
 			{#if action.dueDate}
-				<Button href={task(`${base}/reporter`)} variant="secondary">Reporter</Button>
+				<Button href={task(`${base}/reporter`)} variant="secondary">Reporter l’échéance</Button>
 			{/if}
 			<Button href={task(`${base}/modifier`)} variant="secondary">Modifier</Button>
 			<Button href={task(`${base}/annuler`)} variant="danger">Annuler l’action</Button>
@@ -72,12 +72,8 @@
 			</Form>
 		{/if}
 	</div>
-{:else if action.lateSince && action.open}
-	<p class={noticeClass}>
-		<strong>En retard :</strong> elle était commencée quand elle a été reportée. Prévue au départ le {longDay(
-			action.lateSince
-		)}.
-	</p>
+{:else if action.late}
+	<p class={noticeClass}><strong>En retard :</strong> {action.lateText}</p>
 {:else if action.risk}
 	<p class={noticeClass}><strong>Risque de retard :</strong> {action.risk}.</p>
 {/if}
@@ -215,13 +211,13 @@
 						<span>
 							{#if slot.misplaced}<strong class="text-red-800">À replacer :</strong>{/if}
 							<strong>{formatEffort(slot.minutes)}</strong>
-							{#if data.mayMove}
+							{#if data.movable.includes(slot.date)}
 								<a
 									class="text-primary-dark ml-3 underline"
 									href={task(`${base}/reporter?du=${slot.date}`)}
-									aria-label="Reporter le travail du {longDay(slot.date)}"
+									aria-label="Déplacer le travail du {longDay(slot.date)}"
 								>
-									Reporter
+									Déplacer
 								</a>
 							{/if}
 						</span>

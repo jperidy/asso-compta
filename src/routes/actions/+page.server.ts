@@ -66,6 +66,7 @@ export const load = async ({ locals, url }) => {
 				plannedMinutes: day && !day.absence ? day.plannedMinutes : null,
 				worktime,
 				blocks: cells.find((cell) => cell.date === date)?.blocks ?? [],
+				coming: cells.find((cell) => cell.date === date)?.coming ?? [],
 				absence: day?.absence ?? '',
 				holiday: calendar.holidays[date] ?? '',
 				school: schoolText(schoolOn(calendar.school, date)),

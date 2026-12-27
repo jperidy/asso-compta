@@ -1,10 +1,10 @@
-import { actionNatures } from '#lib/domain/actions';
+import { actionNatures, comingDates } from '#lib/domain/actions';
 import { addDays, today as currentDay } from '#lib/domain/dates';
 import { groupPeriods, schoolOn, schoolText, schoolZones } from '#lib/domain/school-holidays';
 import { coversDay } from '#lib/domain/team-events';
 import { monthWeeks } from '#lib/domain/worktime';
 import { firstSchoolHolidays } from '#lib/server/services/school-holidays';
-import { choosable, seesTime } from '#lib/server/services/team-board';
+import { choosable, comesBack, seesTime } from '#lib/server/services/team-board';
 import { board as boardFor, calendarOf } from '#lib/server/team-pages';
 
 const kinds = ['evenements', ...Object.keys(actionNatures), 'travail'];
@@ -61,6 +61,18 @@ export const load = async ({ locals, url }) => {
 					nature: action.nature,
 					minutes: 0,
 					state: action.status === 'DONE' ? 'faite' : date < board.today ? 'en retard' : ''
+				})),
+			// Every day would fill the month: only the weekly ones
+			...actions
+				.filter((action) => action.repeatDays === 7 && comesBack(action))
+				.filter((action) => comingDates(action, [date], board.today).length)
+				.map((action) => ({
+					key: `r${action.id}`,
+					href: `/actions/fiche/${action.id}`,
+					text: action.title,
+					nature: action.nature,
+					minutes: 0,
+					state: 'à venir'
 				})),
 			...(shown.includes('travail')
 				? actions

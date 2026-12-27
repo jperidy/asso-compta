@@ -103,7 +103,9 @@
 			<td class="whitespace-nowrap max-sm:hidden!">{formatEffort(action.estimatedMinutes)}</td>
 			<td>
 				<ActionBadge {action} />
-				{#if action.risk}<p class="text-sm">{action.risk}</p>{/if}
+				{#if action.lateText || action.risk}
+					<p class="text-sm">{action.lateText || action.risk}</p>
+				{/if}
 			</td>
 			<td class="max-sm:hidden!">
 				{#if action.event}

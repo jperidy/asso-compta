@@ -229,6 +229,7 @@ async function moveAction(
 			dueDate,
 			dueFollows: false,
 			lateSince: '',
+			rhythmDate: '',
 			repeatDay: 0,
 			firstDueDate: firstDueDate && addDays(firstDueDate, days),
 			...(dueDate && action.responsibleId !== viewerId && { movedOn: today })

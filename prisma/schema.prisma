@@ -1783,6 +1783,8 @@ model TeamAction {
   /// 1 every day, 7 every week; `repeatMonths` for longer ones, never both
   repeatDays            Int                 @default(0)
   repeatMonths          Int                 @default(0)
+  /// The date it had before being put off once, which the next ones count from; empty for its due date
+  rhythmDate            String              @default("")
   /// Day of the month it is repeated on, 0 for the one of its due date: 31 January, 28 February, 31 March
   repeatDay             Int                 @default(0)
   /// The next one of a repeated action exists already

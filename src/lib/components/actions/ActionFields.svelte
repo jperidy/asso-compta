@@ -20,9 +20,7 @@
 				: 'Vide : l’action attend quelqu’un.'
 	);
 	const people = $derived(data.people.map((p): [number, string] => [p.id, p.name]));
-	const advanced = $derived(
-		Boolean(values.repetition !== 'non' || values.afterId || values.equipmentIds.length)
-	);
+	const advanced = $derived(Boolean(values.afterId || values.equipmentIds.length));
 </script>
 
 <Field label="Ce qu’il faut faire" name="title" required maxlength={200} value={values.title} />
@@ -57,6 +55,15 @@
 		placeholder="2 h"
 		hint="Par exemple 45 min, 2 h, 3 h 30."
 	/>
+	{#if !data.parent}
+		<Field
+			label="Répétition"
+			name="repetition"
+			options={repetitionKeys.map((key): [string, string] => [key, repetitions[key].label])}
+			value={values.repetition}
+			hint="La suivante est créée quand celle-ci est faite. Tous les jours : seulement ceux avec des heures prévues, pour un salarié."
+		/>
+	{/if}
 </div>
 <CheckChips
 	legend="Personnes informées de l’avancement"
@@ -108,21 +115,12 @@
 <Field label="Description" name="description" multiline value={values.description} />
 <details open={advanced}>
 	<summary class="text-primary-dark cursor-pointer py-2 font-medium underline">
-		{[data.equipment && 'Matériel', !data.parent && 'répétition', 'dépendance']
+		{[data.equipment && 'Matériel', 'dépendance']
 			.filter(Boolean)
 			.join(', ')
 			.replace(/^./, (first) => first.toUpperCase())}
 	</summary>
 	<div class="mt-2 grid gap-4 sm:grid-cols-2">
-		{#if !data.parent}
-			<Field
-				label="Répétition"
-				name="repetition"
-				options={repetitionKeys.map((key): [string, string] => [key, repetitions[key].label])}
-				value={values.repetition}
-				hint="La suivante est créée quand celle-ci est faite. Tous les jours : seulement ceux avec des heures prévues, pour un salarié."
-			/>
-		{/if}
 		<Field
 			label="Attend la fin de"
 			name="afterId"

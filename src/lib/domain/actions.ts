@@ -73,6 +73,8 @@ export interface ActionFacts {
 	doneDate: string;
 	repeatDays: number;
 	repeatMonths: number;
+	/** Its date before being put off once: the next ones keep that rhythm */
+	rhythmDate: string;
 	/** 0: the day of its due date */
 	repeatDay: number;
 	eventId: number | null;
@@ -155,14 +157,33 @@ export const isLate = (
 	today: string
 ) => isOpen(action) && (action.lateSince !== '' || isOverdue(action, today));
 
-/** How late it is: days past the date, or that it was put off after having been started */
-export function latenessText(action: Pick<ActionFacts, 'dueDate' | 'lateSince'>, today: string) {
-	const { dueDate, lateSince } = action;
-	const since =
-		lateSince && (!isOverdue(action, today) || lateSince < dueDate) ? lateSince : dueDate;
-	return since < today
-		? `${plural(daysBetween(since, today), 'jour')} de retard${lateSince ? ', reportée après avoir été commencée' : ''}`
-		: `en retard, reportée après avoir été commencée, prévue au départ le ${shortDay(since)}`;
+/**
+ * Why it is late: days past its date, or put off after having been started. The new day and the time
+ * left are only told to those who see the work of the person
+ */
+export function latenessText(
+	action: Pick<ActionFacts, 'status' | 'dueDate' | 'lateSince' | 'estimatedMinutes' | 'slots'>,
+	today: string,
+	detailed = false
+) {
+	const { dueDate, lateSince, slots } = action;
+	const overdue = isOverdue(action, today);
+	const since = lateSince && (!overdue || lateSince < dueDate) ? lateSince : dueDate;
+	const days = since < today ? `${plural(daysBetween(since, today), 'jour')} de retard` : '';
+	if (!lateSince) return days;
+	const coming = slots.filter((slot) => slot.date >= today);
+	const next = coming.map((slot) => slot.date).sort()[0];
+	const left = coming.reduce((sum, slot) => sum + slot.minutes, minutesLeft(action));
+	return [
+		days,
+		detailed && next && next !== lateSince
+			? `commencée puis reportée du ${shortDay(lateSince)} au ${shortDay(next)}`
+			: `commencée puis reportée, prévue au départ le ${shortDay(lateSince)}`,
+		detailed && left > 0 && `reste ${formatEffort(left)}`,
+		dueDate && !overdue && `échéance le ${shortDay(dueDate)}`
+	]
+		.filter(Boolean)
+		.join(', ');
 }
 
 export const wasDoneLate = (
@@ -273,56 +294,133 @@ export function movedDue(
 ) {
 	if (action.dueDate === dueDate) return {};
 	// The day of the month it is repeated on is the one of the new date
-	if (!action.dueDate || !dueDate) return { dueDate, dueFollows: false, repeatDay: 0 };
+	const rhythm = { repeatDay: 0, rhythmDate: '' };
+	if (!action.dueDate || !dueDate) return { dueDate, dueFollows: false, ...rhythm };
 	return {
 		dueDate,
-		repeatDay: 0,
+		...rhythm,
 		dueFollows: false,
 		firstDueDate: action.firstDueDate || action.dueDate,
 		dueMoves: action.dueMoves + 1
 	};
 }
 
-const longestRest = 31;
+/** How many days off in a row a daily action waits for the return of someone */
+export const longestRest = 62;
+
+type Rhythm = Pick<ActionFacts, 'dueDate' | 'doneDate' | 'repeatDay' | 'rhythmDate'> & Repetition;
+
+const rhythmOf = (action: Rhythm, today: string) =>
+	action.rhythmDate || action.dueDate || action.doneDate || today;
+
+const occurrence = (action: Rhythm, today: string, count: number) => {
+	const date = rhythmOf(action, today);
+	return action.repeatDays
+		? addDays(date, action.repeatDays * count)
+		: addMonths(date, action.repeatMonths * count, repeatDayOf(action, date));
+};
+
+/** The first day someone works from that one; the day itself when they are not back for long */
+export function firstWorked(date: string, works: (date: string) => boolean) {
+	for (let rest = 0; rest < longestRest; rest++) {
+		if (works(addDays(date, rest))) return addDays(date, rest);
+	}
+	return date;
+}
 
 /**
  * The due date of the next one, counted from the planned date and not from the day it was done. Those
  * missed are not caught up. Every day means every day with hours, for someone who has a planning
  */
 export function nextDue(
-	action: Pick<ActionFacts, 'dueDate' | 'doneDate' | 'repeatDay'> & Repetition,
+	action: Rhythm,
 	today: string,
 	works: (date: string) => boolean = () => true
 ) {
-	const date = action.dueDate || action.doneDate || today;
-	const day = repeatDayOf(action, date);
-	const after = (count: number) =>
-		action.repeatDays
-			? addDays(date, action.repeatDays * count)
-			: addMonths(date, action.repeatMonths * count, day);
 	let count = 1;
-	while (after(count) < today) count++;
-	const first = after(count);
-	if (action.repeatDays !== 1) return first;
-	for (let rest = 0; rest < longestRest; rest++) {
-		if (works(addDays(first, rest))) return addDays(first, rest);
-	}
-	return first;
+	while (occurrence(action, today, count) < today) count++;
+	const first = occurrence(action, today, count);
+	return action.repeatDays === 1 ? firstWorked(first, works) : first;
 }
 
-/** The days a daily or weekly action will come back on, though the next ones do not exist yet */
-export function comingDates(
-	action: Pick<ActionFacts, 'status' | 'dueDate' | 'repeatDays'>,
-	dates: string[],
+/** The turns nobody did between this one and the next */
+export function missedDates(
+	action: Rhythm,
+	next: string,
 	today: string,
 	works: (date: string) => boolean
 ) {
+	const dates: string[] = [];
+	for (let count = 1; occurrence(action, today, count) < next; count++) {
+		const date = occurrence(action, today, count);
+		if (date > action.dueDate && date < today && (action.repeatDays !== 1 || works(date))) {
+			dates.push(date);
+		}
+	}
+	return dates;
+}
+
+/** The dates among these a daily or weekly action will come back on: the next ones do not exist yet */
+export function comingDates(action: ActionFacts, dates: string[], today: string) {
 	const { dueDate, repeatDays } = action;
 	if (!isOpen(action) || !repeatDays || !dueDate) return [];
+	const from = rhythmOf(action, today);
 	return dates.filter(
-		(date) =>
-			date > dueDate && date > today && daysBetween(dueDate, date) % repeatDays === 0 && works(date)
+		(date) => date > dueDate && date > today && daysBetween(from, date) % repeatDays === 0
 	);
+}
+
+const weekDays = 7;
+
+/**
+ * The days of the next one of a daily or weekly action: those of this one a week later. On a day
+ * without hours, the work goes to the last day with some before it
+ */
+export function nextSlots(
+	action: ActionFacts,
+	due: string,
+	today: string,
+	works: (date: string) => boolean
+): Slot[] {
+	const asPlanned =
+		action.repeatDays === weekDays &&
+		action.slots.length > 0 &&
+		action.dueDate !== '' &&
+		!action.lateSince &&
+		!action.rhythmDate &&
+		!action.firstEstimatedMinutes;
+	const shift = asPlanned ? daysBetween(action.dueDate, due) : 0;
+	const wanted = asPlanned
+		? action.slots.map((slot) => ({ date: addDays(slot.date, shift), minutes: slot.minutes }))
+		: [{ date: due, minutes: usualMinutes(action) }];
+	const days = new Map<string, number>();
+	for (const { date, minutes } of wanted) {
+		for (let back = 0; back < action.repeatDays; back++) {
+			const day = addDays(date, -back);
+			if (day < today) break;
+			if (!works(day)) continue;
+			days.set(day, (days.get(day) ?? 0) + minutes);
+			break;
+		}
+	}
+	return [...days].map(([date, minutes]) => ({ date, minutes }));
+}
+
+/** The work a daily or weekly action will bring back on these consecutive days */
+export function comingWork(
+	action: ActionFacts,
+	dates: string[],
+	today: string,
+	works: (date: string) => boolean
+): Slot[] {
+	if (!action.repeatDays || !dates.length) return [];
+	// The work of a week can be placed some days before its due date
+	const later = Array.from({ length: action.repeatDays === 1 ? 0 : 2 * weekDays }, (_, index) =>
+		addDays(dates.at(-1)!, index + 1)
+	);
+	return comingDates(action, [...dates, ...later], today)
+		.flatMap((due) => nextSlots(action, due, today, works))
+		.filter((slot) => slot.date > today && dates.includes(slot.date));
 }
 
 /** The day of the month it is repeated on, which a shorter month must not change for the next ones */
