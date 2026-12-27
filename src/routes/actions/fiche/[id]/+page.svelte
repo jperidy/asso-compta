@@ -1,0 +1,225 @@
+<script lang="ts">
+	import ActionBadge from '#lib/components/actions/ActionBadge.svelte';
+	import ActionList from '#lib/components/actions/ActionList.svelte';
+	import Person from '#lib/components/actions/Person.svelte';
+	import { backLink, task } from '#lib/components/actions/links';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
+	import Form from '#lib/components/ui/Form.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import {
+		actionNatures,
+		daysBetween,
+		formatEffort,
+		plural,
+		repetitions,
+		waitText
+	} from '#lib/domain/actions';
+	import { capitalize, longDay, shortDay } from '#lib/domain/day-names';
+	import { offsetText } from '#lib/domain/team-events';
+
+	let { data } = $props();
+	const action = $derived(data.action);
+	const base = $derived(`/actions/fiche/${action.id}`);
+	const back = $derived(
+		backLink(
+			action.event
+				? [`/actions/evenements/${action.event.id}`, action.event.name]
+				: ['/actions/pilotage', 'Pilotage']
+		)
+	);
+	const openChildren = $derived(data.children.filter((child) => child.open).length);
+	const noticeClass = 'rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950';
+</script>
+
+<PageHeader {back} title={action.title}>
+	{#if action.canTake}
+		<Form action="?/take" class="contents">
+			<Button variant={action.canEdit ? 'secondary' : 'primary'}>Je la prends</Button>
+		</Form>
+	{/if}
+	{#if action.canEdit}
+		{#if action.open}
+			<Button href={task(`${base}/fait`)}>C’est fait</Button>
+			{#if action.status !== 'DOING'}
+				<Form action="?/start" class="contents">
+					<Button variant="secondary">
+						{action.status === 'WAIT' ? 'Reprendre' : 'Commencer'}
+					</Button>
+				</Form>
+			{/if}
+			<Button href={task(`${base}/attente`)} variant="secondary">
+				{action.status === 'WAIT' ? 'Changer la relance' : 'Mettre en attente'}
+			</Button>
+			<Button href={task(`${base}/modifier`)} variant="secondary">Modifier</Button>
+			<Button href={task(`${base}/annuler`)} variant="danger">Annuler l’action</Button>
+		{:else}
+			<Form action="?/reopen" class="contents">
+				<Button variant="secondary">Rouvrir</Button>
+			</Form>
+		{/if}
+	{/if}
+</PageHeader>
+
+{#if action.parent}
+	<p>Sous-action de <a href="/actions/fiche/{action.parent.id}">{action.parent.title}</a></p>
+{/if}
+{#if action.status === 'WAIT'}
+	<p class={noticeClass}>{capitalize(waitText(action, data.today))}.</p>
+{:else if action.status === 'CANCELLED'}
+	<p class={noticeClass}><strong>Annulée :</strong> {action.cancelReason}</p>
+{:else if action.risk}
+	<p class={noticeClass}><strong>Risque de retard :</strong> {action.risk}.</p>
+{/if}
+{#if action.blocker && action.open}
+	<p class={noticeClass}>
+		Cette action attend la fin de <a href="/actions/fiche/{action.blocker.id}">
+			{action.blocker.title}
+		</a>{action.blocker.dueDate
+			? `, prévue le ${shortDay(action.blocker.dueDate)}`
+			: ', sans date'}.
+	</p>
+{/if}
+
+{#snippet row(label: string, value: string)}
+	<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
+		<dt class="text-muted text-sm sm:text-base">{label}</dt>
+		<dd>{value}</dd>
+	</div>
+{/snippet}
+
+<Card title="L’essentiel">
+	<dl class="divide-line divide-y">
+		<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
+			<dt class="text-muted text-sm sm:text-base">Statut</dt>
+			<dd><ActionBadge {action} /></dd>
+		</div>
+		<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
+			<dt class="text-muted text-sm sm:text-base">Responsable</dt>
+			<dd class="flex flex-col items-start gap-2">
+				<Person person={action.responsible} />
+				{#if action.relay}
+					<p class="text-muted text-sm">
+						Sans compte : {action.relay} note l’avancement à sa place.
+					</p>
+				{/if}
+				{#if action.proposed && !action.responsible}
+					<p>
+						Proposition : {action.proposed.name}{action.canConfirm
+							? ''
+							: ', à valider par la direction'}
+					</p>
+					{#if action.canConfirm}
+						<Form action="?/confirm">
+							<Button variant="secondary">Valider cette personne</Button>
+						</Form>
+					{/if}
+				{/if}
+			</dd>
+		</div>
+		<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
+			<dt class="text-muted text-sm sm:text-base">Échéance</dt>
+			<dd>
+				{capitalize(longDay(action.dueDate))}{action.event && action.dueDate
+					? ` (${offsetText(daysBetween(action.event.startDate, action.dueDate))})`
+					: ''}
+				{#if action.dueMoves}
+					<p class="text-muted text-sm">
+						Reportée {action.dueMoves} fois, prévue au départ le {shortDay(action.firstDueDate)}
+					</p>
+				{/if}
+			</dd>
+		</div>
+		{#if action.status === 'DONE'}{@render row('Faite le', longDay(action.doneDate))}{/if}
+		{@render row(
+			'Durée estimée',
+			`${formatEffort(action.estimatedMinutes)}${action.spentMinutes ? `, faite en ${formatEffort(action.spentMinutes)}` : ''}`
+		)}
+		{@render row('Nature', actionNatures[action.nature])}
+		{#if action.event}
+			<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
+				<dt class="text-muted text-sm sm:text-base">Événement</dt>
+				<dd>
+					<a href="/actions/evenements/{action.event.id}">{action.event.name}</a>,
+					{action.afterEvent
+						? 'à faire après'
+						: action.required
+							? 'indispensable, à faire avant'
+							: 'utile, à faire avant'}
+				</dd>
+			</div>
+		{/if}
+		{#if action.equipment.length}{@render row('Matériel', action.equipment.join(', '))}{/if}
+		{#if action.repeatMonths}
+			{@render row('Répétition', repetitions[action.repeatMonths]!)}
+		{/if}
+		<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
+			<dt class="text-muted text-sm sm:text-base">Personnes informées</dt>
+			<dd class="flex flex-wrap gap-x-4 gap-y-2">
+				{#each data.watchers as person (person.id)}<Person {person} />{:else}Personne{/each}
+			</dd>
+		</div>
+		{#if data.description}
+			<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
+				<dt class="text-muted text-sm sm:text-base">Description</dt>
+				<dd class="whitespace-pre-line">{data.description}</dd>
+			</div>
+		{/if}
+	</dl>
+</Card>
+
+{#if action.seesTime}
+	<Card title="Travail placé">
+		{#if action.slots.length}
+			<ul class="divide-line divide-y">
+				{#each action.slots as slot (slot.date)}
+					<li class="flex justify-between gap-3 py-2">
+						<span>{capitalize(longDay(slot.date))}</span>
+						<strong>{formatEffort(slot.minutes)}</strong>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="text-muted">Aucune journée réservée pour cette action.</p>
+		{/if}
+		{#if action.minutesLeft}
+			<p>Reste {formatEffort(action.minutesLeft)} à placer.</p>
+		{/if}
+	</Card>
+{/if}
+
+{#if !action.parent}
+	<Card
+		title="Sous-actions"
+		description={openChildren && action.open
+			? `${plural(openChildren, 'sous-action')} à finir avant de terminer l’action.`
+			: undefined}
+	>
+		<ActionList actions={data.children} empty="Aucune sous-action." />
+		{#if action.canEdit && action.open}
+			<div>
+				<Button href={task(`/actions/nouvelle?parent=${action.id}`)} variant="secondary">
+					Ajouter une sous-action
+				</Button>
+			</div>
+		{/if}
+	</Card>
+{/if}
+
+<Card title="Suivi">
+	{#if data.contributes}
+		<div><Button href={task(`${base}/note`)} variant="secondary">Ajouter une note</Button></div>
+	{/if}
+	<ul class="divide-line divide-y">
+		{#each data.notes as entry (entry.id)}
+			<li class="py-2.5">
+				<p class="whitespace-pre-line">{entry.text}</p>
+				<p class="text-muted text-sm">
+					{entry.authorName || 'Application'}, le {entry.at.toLocaleDateString('fr-FR', {
+						timeZone: 'Europe/Paris'
+					})}
+				</p>
+			</li>
+		{/each}
+	</ul>
+</Card>

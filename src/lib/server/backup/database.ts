@@ -62,6 +62,16 @@ export const models = [
 	'assetLine',
 	'externalAsset',
 	'assetShare',
+	'household',
+	'person',
+	'teamMember',
+	'teamEvent',
+	'teamAction',
+	'teamActionWatcher',
+	'teamActionSlot',
+	'teamActionNote',
+	'reservedTime',
+	'schoolHoliday',
 	'equipmentEvent',
 	'equipmentReport',
 	'costAllocation',
@@ -77,8 +87,6 @@ export const models = [
 	'activityAccount',
 	'activityBudget',
 	'landingAdjustment',
-	'household',
-	'person',
 	'subscription',
 	'personOrder',
 	'titleRule',
@@ -95,12 +103,15 @@ export const models = [
 ] as const;
 
 // Rows may reference an earlier row of their own table
-const selfReferencing: Partial<Record<(typeof models)[number], string>> = {
-	salesDocument: 'sourceId',
-	journalEntry: 'reversesId',
-	assembly: 'parentId',
-	person: 'payerId'
+const selfReferencing: Partial<Record<(typeof models)[number], string[]>> = {
+	salesDocument: ['sourceId'],
+	journalEntry: ['reversesId'],
+	assembly: ['parentId'],
+	person: ['payerId'],
+	teamAction: ['parentId', 'afterId']
 };
+
+const cleared = (columns: string[]) => Object.fromEntries(columns.map((column) => [column, null]));
 
 interface Table {
 	findMany(args?: object): Promise<Row[]>;
@@ -163,6 +174,7 @@ const accountLinks: Partial<
 	Record<(typeof models)[number], { column: string; missing: 'empty' | 'drop' | 'keepAuthor' }>
 > = {
 	employee: { column: 'userId', missing: 'empty' },
+	teamMember: { column: 'userId', missing: 'empty' },
 	activityLog: { column: 'userId', missing: 'empty' },
 	mailSenderUser: { column: 'userId', missing: 'drop' },
 	mailTestAddress: { column: 'userId', missing: 'drop' },
@@ -208,7 +220,7 @@ export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 			const replaced = models.filter((model) => !keepAccounts || !accounts.includes(model));
 			for (const model of [...replaced].reverse()) {
 				const self = selfReferencing[model];
-				if (self) await table(tx, model).updateMany({ data: { [self]: null } });
+				if (self) await table(tx, model).updateMany({ data: cleared(self) });
 				await table(tx, model).deleteMany();
 			}
 			const account = keepAccounts ? await accountsByEmail(tx, dump) : null;
@@ -226,14 +238,21 @@ export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 				// A row may point to one with a higher number (a payer added after the child, an ensemble
 				// put in one created later): every row goes in without that link, then the links are set
 				const links = self
-					? rows.flatMap((row) => (row[self] == null ? [] : [{ id: row.id, to: row[self] }]))
+					? rows.flatMap((row) =>
+							self
+								.filter((column) => row[column] != null)
+								.map((column) => ({ id: row.id, column, to: row[column] }))
+						)
 					: [];
-				const data = self ? rows.map((row) => ({ ...row, [self]: null })) : rows;
+				const data = self ? rows.map((row) => ({ ...row, ...cleared(self) })) : rows;
 				for (let start = 0; start < data.length; start += 500) {
 					await table(tx, model).createMany({ data: data.slice(start, start + 500) });
 				}
 				for (const link of links) {
-					await table(tx, model).updateMany({ where: { id: link.id }, data: { [self!]: link.to } });
+					await table(tx, model).updateMany({
+						where: { id: link.id },
+						data: { [link.column]: link.to }
+					});
 				}
 			}
 		},

@@ -1,0 +1,41 @@
+import { redirectWith } from '#lib/server/flash';
+import { action, keepOrigin } from '#lib/server/forms';
+import {
+	confirmProposal,
+	notesOf,
+	reopenAction,
+	startAction,
+	takeAction
+} from '#lib/server/services/actions';
+import type { Reader } from '#lib/server/services/team';
+import { childrenOf, personView, viewAction } from '#lib/server/services/team-board';
+import { actionPage, reader } from '#lib/server/team-pages';
+
+export const load = async ({ locals, params }) => {
+	const { board, action } = await actionPage(locals.user, params.id);
+	const notes = await notesOf(action.id);
+	return {
+		today: board.today,
+		contributes: board.viewer.contributes,
+		action: viewAction(board, action),
+		description: action.description,
+		watchers: action.watcherIds.flatMap((id) => personView(board, id) ?? []),
+		children: childrenOf(board, action.id).map((child) => viewAction(board, child)),
+		notes: notes.map(({ id, at, authorName, text }) => ({ id, at, authorName, text }))
+	};
+};
+
+/** A button of the page: it stays on the page, with its way back */
+const press = (run: (user: Reader, id: number) => Promise<unknown>, done: string) =>
+	action(async (data, { locals, params, cookies }) => {
+		const id = Number((params as { id: string }).id);
+		await run(reader((locals as App.Locals).user), id);
+		redirectWith(cookies, keepOrigin(data, `/actions/fiche/${id}`), done);
+	});
+
+export const actions = {
+	start: press(startAction, 'Action en cours.'),
+	take: press(takeAction, 'Vous êtes responsable de cette action.'),
+	confirm: press(confirmProposal, 'Responsable validé.'),
+	reopen: press(reopenAction, 'Action rouverte.')
+};

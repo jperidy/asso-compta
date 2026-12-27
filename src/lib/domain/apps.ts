@@ -186,12 +186,36 @@ export const platformApps: PlatformApp[] = [
 	},
 	{
 		id: 'equipe',
-		limited: 'Saisir ses propres heures seulement',
 		label: 'Équipe',
-		description: 'Planning annuel de l’équipe, retards de saisie, contrats',
+		description: 'Actions, événements et agendas, temps de travail',
 		icon: 'users',
-		owns: ['/temps'],
-		tabs: [{ href: '/temps', label: 'Planning de l’équipe' }]
+		owns: ['/temps', '/actions'],
+		areas: [
+			{
+				id: 'equipe',
+				label: 'Équipe : temps de travail',
+				limited: 'Saisir ses propres heures seulement',
+				owns: ['/temps']
+			},
+			{
+				id: 'actions',
+				label: 'Équipe : actions et événements',
+				limited: 'Créer et faire avancer ses propres actions, sans en confier aux autres',
+				owns: ['/actions']
+			}
+		],
+		tabs: [
+			{ href: '/actions', label: 'Mon agenda' },
+			{ href: '/actions/agenda', label: 'Agenda' },
+			{ href: '/actions/planning', label: 'Agenda et temps' },
+			{
+				href: '/actions/pilotage',
+				label: 'Pilotage',
+				also: ['/actions/fiche', '/actions/nouvelle', '/actions/personnes']
+			},
+			{ href: '/actions/evenements', label: 'Événements' },
+			{ href: '/temps', label: 'Temps de travail' }
+		]
 	},
 	{
 		id: 'mes-heures',

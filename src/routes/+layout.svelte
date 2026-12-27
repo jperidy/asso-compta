@@ -249,7 +249,7 @@
 					<nav aria-label={here.label} class="min-w-0 flex-1">
 						<!-- On a phone the cut edge fades: there is more to the right -->
 						<ul
-							class="-mb-px flex gap-1 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] max-sm:pr-8"
+							class="relative -mb-px flex gap-1 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] max-sm:pr-8"
 							{@attach showCurrent(tab.href)}
 						>
 							{#each shownTabs as entry (entry.href)}

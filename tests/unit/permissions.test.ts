@@ -101,7 +101,9 @@ describe('conversion of the legacy roles', () => {
 	});
 
 	it('keeps an employee account to the team application', () => {
-		expect(legacyAccess({ ...account, role: 'STAFF', hasEmployee: true })).toBe('equipe:limited');
+		expect(legacyAccess({ ...account, role: 'STAFF', hasEmployee: true })).toBe(
+			'equipe:limited,actions:limited'
+		);
 	});
 
 	it('follows the working-time access', () => {

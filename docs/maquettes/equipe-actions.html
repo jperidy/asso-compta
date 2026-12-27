@@ -1,0 +1,3288 @@
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Actions de l'équipe</title>
+		<meta
+			name="claude:search"
+			content="Prototype cliquable d'un suivi des actions et des événements pour une équipe associative, données fictives. On y consulte un agenda personnel et partagé, on place les actions dans les heures prévues, on filtre un tableau de pilotage et on suit la préparation des événements. Interface claire, indigo et blanc, proche d'un gestionnaire de tâches."
+		/>
+		<link rel="stylesheet" href="style.css" />
+		<style>
+			:root {
+				color-scheme: light;
+				--ev: #6d28d9;
+			}
+			html {
+				background: var(--surface);
+			}
+			* {
+				min-width: 0;
+			}
+			body {
+				overflow-x: clip;
+			}
+			h2 {
+				margin: 0 0 0.6rem;
+			}
+			h3 {
+				font-size: 1rem;
+				margin: 0;
+			}
+			.lead {
+				color: var(--muted);
+				margin: 0.25rem 0 0;
+				max-width: 46rem;
+			}
+			.grow {
+				flex: 1 1 18rem;
+			}
+			.row {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem;
+				align-items: center;
+			}
+			.btn {
+				min-height: 2.75rem;
+			}
+			.btn.small {
+				padding: 0.25rem 0.7rem;
+				font-size: 0.9rem;
+				min-height: 2.25rem;
+			}
+			.btn[aria-pressed='true'] {
+				background: var(--primary-soft);
+				border-color: var(--primary);
+				color: var(--primary-dark);
+			}
+			.av {
+				display: inline-grid;
+				place-items: center;
+				flex: none;
+				width: 1.7rem;
+				height: 1.7rem;
+				border-radius: 50%;
+				font-size: 0.7rem;
+				font-weight: 700;
+				color: #fff;
+				background: var(--p, #64748b);
+			}
+			.av.none {
+				background: #fff;
+				color: var(--bad);
+				border: 2px dashed var(--bad);
+			}
+			.who {
+				display: inline-flex;
+				gap: 0.4rem;
+				align-items: center;
+			}
+			.badge {
+				white-space: nowrap;
+			}
+			.badge.info {
+				background: #e0f2fe;
+				color: #075985;
+			}
+			/* calendrier du mois */
+			.month {
+				display: grid;
+				grid-template-columns: repeat(7, minmax(0, 1fr));
+				border: 1px solid var(--line);
+				border-radius: 1rem;
+				overflow: hidden;
+				background: var(--line);
+				gap: 1px;
+			}
+			.month .dow {
+				background: #fff;
+				padding: 0.4rem 0.5rem;
+				font-weight: 700;
+				font-size: 0.85rem;
+				color: var(--muted);
+			}
+			.day {
+				background: #fff;
+				min-height: 7.2rem;
+				padding: 0.35rem;
+				display: flex;
+				flex-direction: column;
+				gap: 0.2rem;
+			}
+			.day.out {
+				background: #f8fafc;
+			}
+			.day.out .num {
+				color: #94a3b8;
+			}
+			.day.we {
+				background: #fbfbfe;
+			}
+			.num {
+				font-weight: 700;
+				font-size: 0.85rem;
+				color: var(--ink);
+				text-decoration: none;
+				align-self: flex-start;
+				padding: 0.1rem 0.4rem;
+				border-radius: 99px;
+			}
+			.num:hover {
+				background: var(--primary-soft);
+			}
+			.is-today .num {
+				background: var(--primary);
+				color: #fff;
+			}
+			.num .long {
+				display: none;
+			}
+			.it {
+				display: flex;
+				gap: 0.3rem;
+				align-items: center;
+				font-size: 0.82rem;
+				line-height: 1.25;
+				padding: 0.2rem 0.35rem;
+				border-radius: 0.4rem;
+				text-decoration: none;
+				color: var(--ink);
+				background: var(--t-s, #f1f5f9);
+				border: 1px solid transparent;
+			}
+			.it:hover {
+				border-color: var(--t);
+			}
+			.it > span:first-of-type {
+				flex: 1;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.it .av {
+				width: 1.3rem;
+				height: 1.3rem;
+				font-size: 0.58rem;
+			}
+			.it.ev {
+				background: var(--ev);
+				color: #fff;
+				font-weight: 700;
+			}
+			.it.late {
+				background: #fee2e2;
+				color: #7f1d1d;
+				font-weight: 600;
+			}
+			.it.done {
+				color: var(--muted);
+				text-decoration: line-through;
+				background: #f8fafc;
+			}
+			.it.slot {
+				background: #fff;
+				border: 1px dashed #94a3b8;
+			}
+			.more {
+				font-size: 0.82rem;
+				font-weight: 600;
+			}
+			.key {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.4rem 1rem;
+				font-size: 0.85rem;
+				color: var(--muted);
+				align-items: center;
+			}
+			.key .it {
+				display: inline-flex;
+			}
+			@media (max-width: 760px) {
+				.month {
+					grid-template-columns: 1fr;
+					background: var(--line);
+				}
+				.month .dow,
+				.day.empty,
+				.day.out {
+					display: none;
+				}
+				.day {
+					min-height: 0;
+					padding: 0.6rem;
+				}
+				.num .long {
+					display: inline;
+				}
+				.num .short {
+					display: none;
+				}
+				.it {
+					font-size: 0.95rem;
+					padding: 0.5rem;
+				}
+				.it > span:first-of-type {
+					white-space: normal;
+				}
+			}
+			/* agenda et temps */
+			.load {
+				display: grid;
+				grid-template-columns: 9.5rem repeat(7, minmax(0, 1fr));
+				gap: 1px;
+				background: var(--line);
+				border: 1px solid var(--line);
+				border-radius: 1rem;
+				overflow: hidden;
+			}
+			.load > div {
+				background: #fff;
+				padding: 0.5rem;
+			}
+			.load .hd {
+				font-weight: 700;
+				font-size: 0.88rem;
+			}
+			.load .hd.t {
+				color: var(--primary-dark);
+				background: var(--primary-soft);
+			}
+			.load .per small,
+			.load .cell small {
+				color: var(--muted);
+				display: block;
+				font-size: 0.82rem;
+			}
+			.cell {
+				display: flex;
+				flex-direction: column;
+				gap: 0.3rem;
+				min-height: 6.5rem;
+			}
+			.cell.off {
+				background: repeating-linear-gradient(135deg, #f8fafc 0 6px, #eef2f7 6px 12px) !important;
+			}
+			.cell .dl {
+				display: none;
+			}
+			.cell.can {
+				background: var(--primary-soft) !important;
+			}
+			.bar {
+				height: 0.5rem;
+				border-radius: 99px;
+				background: #e2e8f0;
+				overflow: hidden;
+			}
+			.bar i {
+				display: block;
+				height: 100%;
+				background: var(--primary);
+			}
+			.bar.over i {
+				background: var(--bad);
+			}
+			.sl {
+				display: flex;
+				align-items: flex-start;
+				gap: 0.2rem;
+				font-size: 0.82rem;
+				line-height: 1.25;
+				background: var(--t-s);
+				border-radius: 0.4rem;
+				padding: 0.2rem 0.3rem;
+			}
+			.sl a {
+				flex: 1;
+				color: var(--ink);
+				text-decoration: none;
+				overflow-wrap: anywhere;
+			}
+			.sl a:hover {
+				text-decoration: underline;
+			}
+			.sl button {
+				border: 0;
+				background: none;
+				font: inherit;
+				cursor: pointer;
+				color: var(--muted);
+				padding: 0 0.3rem;
+				min-height: 1.5rem;
+				min-width: 1.5rem;
+			}
+			.due {
+				font-size: 0.8rem;
+				font-weight: 700;
+				color: var(--ev);
+			}
+			.due.bad {
+				color: var(--bad);
+			}
+			.put {
+				border: 2px dashed var(--primary);
+				background: #fff;
+				color: var(--primary-dark);
+				font: inherit;
+				font-size: 0.85rem;
+				font-weight: 700;
+				border-radius: 0.5rem;
+				cursor: pointer;
+				min-height: 2.4rem;
+				width: 100%;
+			}
+			.tray {
+				display: grid;
+				gap: 0.6rem;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+			}
+			.tk {
+				border: 1px solid var(--line);
+				border-radius: 0.8rem;
+				padding: 0.6rem 0.7rem;
+				background: #fff;
+				display: flex;
+				gap: 0.6rem;
+				align-items: center;
+				cursor: grab;
+			}
+			.tk.on {
+				border-color: var(--primary);
+				background: var(--primary-soft);
+			}
+			.tk div {
+				flex: 1;
+			}
+			.tk small {
+				display: block;
+				color: var(--muted);
+			}
+			@media (max-width: 860px) {
+				.load {
+					grid-template-columns: 1fr;
+				}
+				.load .hd {
+					display: none;
+				}
+				.load .per {
+					background: var(--primary-soft);
+				}
+				.cell {
+					min-height: 0;
+				}
+				.cell .dl {
+					display: block;
+					font-weight: 700;
+					font-size: 0.9rem;
+				}
+			}
+			/* evenements */
+			.evs {
+				display: grid;
+				gap: 1rem;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+			}
+			.ev h2 {
+				margin: 0;
+			}
+			.ev h2 a {
+				text-decoration: none;
+			}
+			.ev h2 a:hover {
+				text-decoration: underline;
+			}
+			.seg {
+				display: flex;
+				height: 0.9rem;
+				border-radius: 99px;
+				overflow: hidden;
+				background: #e2e8f0;
+				margin: 0.8rem 0 0.4rem;
+				gap: 2px;
+			}
+			.seg i {
+				display: block;
+			}
+			.s-ok {
+				background: #16a34a;
+			}
+			.s-lok {
+				background: #86a83a;
+			}
+			.s-bad {
+				background: #dc2626;
+			}
+			.s-w {
+				background: #d97706;
+			}
+			.s-n {
+				background: #cbd5e1;
+			}
+			ul.why {
+				margin: 0.5rem 0 0;
+				padding-left: 1.1rem;
+			}
+			.why li {
+				margin: 0.15rem 0;
+			}
+			.gantt {
+				display: grid;
+				gap: 0;
+				position: relative;
+			}
+			.g {
+				display: grid;
+				grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+				gap: 1rem;
+				align-items: center;
+				border-top: 1px solid var(--line);
+				padding: 0.4rem 0;
+			}
+			.g.axis {
+				border: 0;
+				padding: 0;
+				color: var(--muted);
+				font-size: 0.82rem;
+			}
+			.g .n {
+				display: flex;
+				gap: 0.5rem;
+				align-items: center;
+			}
+			.g .n a {
+				color: var(--ink);
+				text-decoration: none;
+				font-weight: 500;
+			}
+			.g .n a:hover {
+				text-decoration: underline;
+			}
+			.g.sub .n {
+				padding-left: 1.4rem;
+			}
+			.g small {
+				display: block;
+				color: var(--muted);
+			}
+			.tr {
+				position: relative;
+				height: 2.1rem;
+				margin-right: 2.5rem;
+			}
+			.tr::before {
+				content: '';
+				position: absolute;
+				left: 0;
+				right: 0;
+				top: 50%;
+				border-top: 1px solid var(--line);
+			}
+			.axis .tr {
+				height: 1.4rem;
+			}
+			.axis .tr::before {
+				display: none;
+			}
+			.axis span {
+				position: absolute;
+				transform: translateX(-50%);
+				white-space: nowrap;
+			}
+			.axis .d0 {
+				transform: none;
+				font-weight: 600;
+			}
+			.axis .dn {
+				color: var(--ev);
+				font-weight: 700;
+			}
+			.axis .tt {
+				color: var(--muted);
+				font-weight: 700;
+			}
+			.tl {
+				position: absolute;
+				top: -0.5rem;
+				bottom: -0.5rem;
+				border-left: 2px dashed #64748b;
+			}
+			.tl.e {
+				border-color: var(--ev);
+			}
+			.pt {
+				position: absolute;
+				top: 50%;
+				width: 1rem;
+				height: 1rem;
+				margin: -0.5rem 0 0 -0.5rem;
+				border-radius: 50%;
+				border: 2px solid #fff;
+				box-shadow: 0 0 0 1px #64748b;
+			}
+			.pt.sq {
+				border-radius: 0.2rem;
+				width: 0.65rem;
+				height: 0.65rem;
+				margin: -0.33rem 0 0 -0.33rem;
+				background: #fff;
+				border-color: var(--primary);
+				box-shadow: none;
+			}
+			.tr em {
+				position: absolute;
+				top: 50%;
+				height: 4px;
+				margin-top: -2px;
+				background: #dc2626;
+			}
+			@media (max-width: 760px) {
+				.tl {
+					top: 0;
+					bottom: 0;
+				}
+				.g {
+					grid-template-columns: 1fr;
+					gap: 0.1rem;
+				}
+				.axis .tt {
+					display: none;
+				}
+			}
+			/* listes, fiche */
+			.li {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+			}
+			.li li {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.4rem 0.7rem;
+				align-items: center;
+				padding: 0.6rem 0;
+				border-top: 1px solid var(--line);
+			}
+			.li li:first-child {
+				border-top: 0;
+			}
+			.li .m {
+				flex: 1 1 14rem;
+			}
+			.li .m a {
+				font-weight: 600;
+				color: var(--ink);
+				text-decoration: none;
+			}
+			.li .m a:hover {
+				text-decoration: underline;
+			}
+			.li small {
+				display: block;
+				color: var(--muted);
+			}
+			.wk {
+				display: grid;
+				gap: 0;
+			}
+			.wd {
+				display: grid;
+				grid-template-columns: 8.5rem 1fr;
+				gap: 1rem;
+				padding: 0.7rem 0;
+				border-top: 1px solid var(--line);
+			}
+			.wd:first-child {
+				border-top: 0;
+			}
+			.wd.t {
+				background: var(--primary-soft);
+				margin: 0 -0.6rem;
+				padding: 0.7rem 0.6rem;
+				border-radius: 0.7rem;
+				border-color: transparent;
+			}
+			.wd.p {
+				opacity: 0.72;
+			}
+			.wd > div:last-child {
+				display: flex;
+				flex-direction: column;
+				gap: 0.35rem;
+			}
+			.wd small {
+				display: block;
+				color: var(--muted);
+			}
+			@media (max-width: 560px) {
+				.wd {
+					grid-template-columns: 1fr;
+					gap: 0.3rem;
+				}
+			}
+			.wd .it {
+				font-size: 0.95rem;
+				padding: 0.4rem 0.6rem;
+			}
+			.wd .it > span:first-of-type {
+				white-space: normal;
+			}
+			dl {
+				display: grid;
+				grid-template-columns: minmax(7rem, 11rem) 1fr;
+				gap: 0.55rem 1rem;
+				margin: 0;
+			}
+			dt {
+				color: var(--muted);
+			}
+			dd {
+				margin: 0;
+			}
+			form.card {
+				display: grid;
+				gap: 1.1rem;
+			}
+			.two {
+				display: grid;
+				gap: 1rem;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+			}
+			.field textarea {
+				min-height: 6rem;
+			}
+			fieldset {
+				border: 0;
+				padding: 0;
+				margin: 0;
+			}
+			legend {
+				font-weight: 600;
+				font-size: 0.9rem;
+				padding: 0;
+				margin-bottom: 0.4rem;
+			}
+			.ck {
+				display: flex;
+				gap: 0.6rem;
+				align-items: flex-start;
+			}
+			.ck input {
+				width: 1.2rem;
+				height: 1.2rem;
+				margin-top: 0.15rem;
+				flex: none;
+			}
+			.stat a {
+				text-decoration: none;
+				color: inherit;
+				display: block;
+			}
+			.stat b {
+				font-size: 1.9rem;
+				line-height: 1.2;
+			}
+			.stat .bad {
+				color: var(--bad);
+			}
+			th button {
+				all: unset;
+				cursor: pointer;
+				font-weight: 700;
+			}
+			th button:focus-visible {
+				outline: 3px solid var(--primary);
+			}
+			th {
+				text-transform: none;
+				font-size: 0.88rem;
+			}
+			tbody tr:hover {
+				background: #f8fafc;
+			}
+			td a {
+				color: var(--ink);
+				font-weight: 600;
+				text-decoration: none;
+			}
+			td a:hover {
+				text-decoration: underline;
+			}
+			td small {
+				display: block;
+				color: var(--muted);
+			}
+			#toast {
+				position: fixed;
+				left: 50%;
+				bottom: 1rem;
+				transform: translateX(-50%);
+				background: #0f172a;
+				color: #fff;
+				border-radius: 0.8rem;
+				padding: 0.6rem 1rem;
+				display: flex;
+				gap: 1rem;
+				align-items: center;
+				z-index: 30;
+				width: max-content;
+				max-width: calc(100vw - 2rem);
+			}
+			#toast button {
+				background: none;
+				border: 0;
+				color: #c7d2fe;
+				font: inherit;
+				font-weight: 700;
+				cursor: pointer;
+				min-height: 2.2rem;
+			}
+			.mock button {
+				font: inherit;
+				background: none;
+				border: 1px solid #64748b;
+				color: #e2e8f0;
+				border-radius: 0.4rem;
+				cursor: pointer;
+			}
+			.tabs a {
+				min-height: 2.75rem;
+				flex: none;
+			}
+
+			main:has(.board) {
+				max-width: 100rem;
+			}
+			.board {
+				display: grid;
+				gap: 1.5rem;
+				grid-template-columns: 18rem minmax(0, 1fr);
+				align-items: start;
+			}
+			.plan {
+				display: grid;
+				gap: 1rem;
+			}
+			.side {
+				position: sticky;
+				top: 7.5rem;
+				max-height: calc(100vh - 8.5rem);
+				overflow-y: auto;
+			}
+			@media (max-width: 1100px) {
+				.board {
+					grid-template-columns: minmax(0, 1fr);
+				}
+				.side {
+					position: static;
+					max-height: none;
+				}
+			}
+			[data-drag] {
+				cursor: grab;
+				user-select: none;
+				-webkit-user-select: none;
+				-webkit-touch-callout: none;
+			}
+			.sl[data-drag]:hover,
+			.tk:hover {
+				box-shadow: 0 0 0 1px var(--primary);
+			}
+			.lifted {
+				opacity: 0.4;
+			}
+			.ghost {
+				position: fixed;
+				left: 0;
+				top: 0;
+				z-index: 40;
+				pointer-events: none;
+				box-shadow: 0 12px 28px -8px rgb(15 23 42/0.45);
+				rotate: 1.5deg;
+			}
+			.dragging,
+			.dragging * {
+				cursor: grabbing !important;
+			}
+			.cell.can {
+				outline: 2px dashed var(--primary);
+				outline-offset: -3px;
+			}
+			.cell.over,
+			.side.over {
+				background: #c7d2fe !important;
+				outline: 3px solid var(--primary);
+				outline-offset: -3px;
+			}
+			.drophint {
+				display: none;
+				margin: 0.8rem 0 0;
+				font-weight: 600;
+			}
+			.side.can .drophint {
+				display: block;
+			}
+
+			.sl {
+				display: block;
+				overflow-wrap: break-word;
+				hyphens: auto;
+			}
+			.sl a {
+				overflow-wrap: break-word;
+			}
+			.sl button {
+				float: right;
+				margin: -0.1rem -0.2rem 0 0.1rem;
+			}
+			.due {
+				overflow-wrap: break-word;
+				hyphens: auto;
+			}
+			.board {
+				grid-template-columns: 16rem minmax(0, 1fr);
+			}
+			.side .tk {
+				flex-wrap: wrap;
+			}
+			.side .tk .btn {
+				margin-left: 2.3rem;
+			}
+			summary {
+				cursor: pointer;
+				font-weight: 600;
+				min-height: 2.2rem;
+			}
+			.pickbox {
+				float: left;
+				padding: 0.15rem 0.7rem 0.6rem 0;
+			}
+			.pickbox input {
+				width: 1.2rem;
+				height: 1.2rem;
+			}
+			.tabs a {
+				position: relative;
+			}
+			.side .tk {
+				align-items: flex-start;
+			}
+			@media (max-width: 1100px) {
+				.board {
+					grid-template-columns: minmax(0, 1fr);
+				}
+			}
+			@media (max-width: 640px) {
+				.wd.p {
+					display: none;
+				}
+				#rows table.cards tr {
+					display: flex;
+					flex-wrap: wrap;
+					gap: 0.2rem 0.9rem;
+					align-items: center;
+				}
+				#rows table.cards td {
+					width: auto;
+					padding: 0;
+				}
+				#rows table.cards td:first-child {
+					width: 100%;
+				}
+				#rows table.cards td::before {
+					display: none;
+				}
+			}
+			.gh {
+				margin: 1.1rem 0 0.4rem;
+			}
+			.gd {
+				margin: -0.3rem 0 0.5rem;
+				font-size: 0.88rem;
+			}
+			.sets {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0.4rem;
+				margin-bottom: 0.8rem;
+			}
+			.sets .btn {
+				justify-content: space-between;
+			}
+			.nbr {
+				font-variant-numeric: tabular-nums;
+				color: var(--muted);
+			}
+			@media (max-width: 1100px) {
+				.sets {
+					display: flex;
+					flex-wrap: wrap;
+				}
+			}
+			.tray .tk {
+				flex-wrap: wrap;
+				align-items: flex-start;
+			}
+			.tray .tk > div {
+				flex: 1 1 calc(100% - 3rem);
+			}
+			.tray .tk .btn {
+				margin-left: 2.3rem;
+			}
+			.sets .btn {
+				white-space: nowrap;
+				padding-inline: 0.55rem;
+				gap: 0.3rem;
+				font-size: 0.85rem;
+			}
+			.sl {
+				position: relative;
+				padding-right: 1.4rem;
+			}
+			.sl button {
+				position: absolute;
+				right: 0;
+				top: 0;
+				float: none;
+				margin: 0;
+			}
+			.hol,
+			.vac {
+				display: block;
+				font-size: 0.76rem;
+				font-weight: 600;
+				line-height: 1.25;
+				border-radius: 0.3rem;
+				padding: 0.1rem 0.35rem;
+				overflow-wrap: break-word;
+			}
+			.hol {
+				background: #fee2e2;
+				color: #7f1d1d;
+			}
+			.vac {
+				background: #fef3c7;
+				color: #78350f;
+			}
+			.hd .hol,
+			.hd .vac,
+			.dl .hol,
+			.dl .vac {
+				margin-top: 0.2rem;
+			}
+			.wd .hol,
+			.wd .vac {
+				width: max-content;
+				max-width: 100%;
+				margin-top: 0.2rem;
+			}
+			.blk {
+				background: #e2e8f0;
+				color: var(--muted);
+			}
+			.nw {
+				white-space: nowrap;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="mock">
+			<b>Maquette</b
+			><label
+				>Voir comme
+				<select id="me"></select></label
+			><span>Nous sommes le mardi 6 avril 2027. Personnes et chiffres fictifs.</span
+			><button id="reset">Remettre les données de départ</button>
+		</div>
+		<header class="top">
+			<div class="top-row">
+				<span class="logo">A</span><span class="appname" id="appname"></span
+				><span class="spacer"></span><span id="user" class="who"></span>
+			</div>
+			<nav class="tabs" id="tabs" aria-label="Équipe"></nav>
+		</header>
+		<main id="main"></main>
+		<div id="toast" role="status" hidden></div>
+		<script>
+			{
+				const $ = (s) => document.querySelector(s),
+					esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+				/* dates : chaînes AAAA-MM-JJ, calculées à midi UTC */
+				const TODAY = '2027-04-06',
+					D = (s) => new Date(s + 'T12:00:00Z'),
+					iso = (d) => d.toISOString().slice(0, 10);
+				const add = (s, n) => {
+						const d = D(s);
+						d.setUTCDate(d.getUTCDate() + n);
+						return iso(d);
+					},
+					diff = (a, b) => Math.round((D(b) - D(a)) / 864e5);
+				const addM = (s, n) => {
+					const [y, m, d] = s.split('-').map(Number),
+						l = new Date(Date.UTC(y, m - 1 + n + 1, 0, 12)).getUTCDate();
+					return iso(new Date(Date.UTC(y, m - 1 + n, Math.min(d, l), 12)));
+				};
+				const dow = (s) => (D(s).getUTCDay() + 6) % 7,
+					monday = (s) => add(s, -dow(s));
+				const F = (s, o) =>
+					new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...o }).format(D(s));
+				const short = (s) => (!s ? 'sans date' : F(s, { day: 'numeric', month: 'short' })),
+					long = (s) =>
+						!s ? 'sans date' : F(s, { weekday: 'long', day: 'numeric', month: 'long' }),
+					wday = (s) => F(s, { weekday: 'short', day: 'numeric' });
+				const dur = (m) => {
+					if (!m) return '0 h';
+					const h = Math.floor(m / 60),
+						r = m % 60;
+					return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min';
+				};
+				const parseDur = (v) => {
+					v = v.trim().toLowerCase().replace(',', '.');
+					let m = v.match(/^(\d+)\s*h\s*(\d{1,2})?$/);
+					if (m) return m[1] * 60 + +(m[2] || 0);
+					m = v.match(/^(\d+)\s*min$/);
+					if (m) return +m[1];
+					return /^\d+(\.\d+)?$/.test(v) ? Math.round(v * 60) : null;
+				};
+				const pl = (n, a, b) => n + ' ' + (n > 1 ? b || a + 's' : a);
+
+				/* w : complet, c : saisie limitée. week : heures prévues du lundi au dimanche ; acc : false pour une personne sans compte */
+				const PEOPLE = {
+					robin: {
+						n: 'Robin Lefèvre',
+						r: 'Direction',
+						c: '#4338ca',
+						lv: 'w',
+						week: [7, 7, 7, 7, 7, 0, 0]
+					},
+					yanis: {
+						n: 'Yanis Dorvel',
+						r: 'Responsable technique',
+						c: '#0f766e',
+						lv: 'c',
+						week: [7, 7, 7, 7, 7, 0, 0]
+					},
+					lea: {
+						n: 'Léa Bernard',
+						r: 'Monitrice',
+						c: '#be185d',
+						lv: 'c',
+						week: [0, 7, 7, 7, 7, 7, 0],
+						off: ['2027-04-22', '2027-04-23', '2027-04-24']
+					},
+					camille: {
+						n: 'Camille Roux',
+						r: 'Accueil',
+						c: '#b45309',
+						lv: 'c',
+						week: [0, 0, 7, 7, 7, 7, 0]
+					},
+					sam: { n: 'Sam Martin', r: 'Trésorier·ère bénévole', c: '#475569', lv: 'c', week: null },
+					noa: {
+						n: 'Noa Farigol',
+						r: 'Bénévole sans compte',
+						c: '#9f1239',
+						lv: 'c',
+						week: null,
+						acc: false
+					}
+				};
+				const HOL = {
+					'2026-11-01': 'Toussaint',
+					'2026-11-11': 'Armistice 1918',
+					'2026-12-25': 'Noël',
+					'2027-01-01': 'Jour de l’an',
+					'2027-03-29': 'Lundi de Pâques',
+					'2027-05-01': 'Fête du travail',
+					'2027-05-06': 'Ascension',
+					'2027-05-08': 'Victoire 1945',
+					'2027-05-17': 'Lundi de Pentecôte',
+					'2027-07-14': 'Fête nationale',
+					'2027-08-15': 'Assomption',
+					'2027-11-01': 'Toussaint',
+					'2027-11-11': 'Armistice 1918',
+					'2027-12-25': 'Noël'
+				};
+				/* Vraies dates, lues le 27/12/2026 sur data.education.gouv.fr (Licence Ouverte) : premier et dernier jour sans classe */
+				const VAC = [
+					['ABC', '2026-10-17', '2026-11-01', 'Toussaint'],
+					['ABC', '2026-12-19', '2027-01-03', 'Noël'],
+					['C', '2027-02-06', '2027-02-21', 'Hiver'],
+					['A', '2027-02-13', '2027-02-28', 'Hiver'],
+					['B', '2027-02-20', '2027-03-07', 'Hiver'],
+					['C', '2027-04-03', '2027-04-18', 'Printemps'],
+					['A', '2027-04-10', '2027-04-25', 'Printemps'],
+					['B', '2027-04-17', '2027-05-02', 'Printemps'],
+					['ABC', '2027-05-07', '2027-05-07', 'Pont de l’Ascension'],
+					['ABC', '2027-07-03', '2027-09-01', 'Été'],
+					['ABC', '2027-10-23', '2027-11-07', 'Toussaint'],
+					['ABC', '2027-12-18', '2028-01-02', 'Noël']
+				];
+				const vacOn = (d) => {
+					const l = VAC.filter(([, a, b]) => d >= a && d <= b),
+						z = [...U.zones].filter((x) => l.some(([y]) => y.includes(x)));
+					return z.length ? { z, t: l[0][3] } : null;
+				};
+				const vacText = (d) => {
+					const v = vacOn(d);
+					return v ? `Vacances ${v.z.length > 1 ? 'zones' : 'zone'} ${v.z.join(', ')}` : '';
+				};
+				/* Ce que le jour a de particulier : férié, vacances scolaires */
+				const marks = (d) =>
+					(HOL[d] ? `<span class="hol">${HOL[d]}, férié</span>` : '') +
+					(vacOn(d) ? `<span class="vac" title="${vacOn(d).t}">${vacText(d)}</span>` : '');
+				const dayInfo = (d) =>
+					[
+						HOL[d] ? 'jour férié (' + HOL[d] + ')' : '',
+						vacText(d)
+							.toLowerCase()
+							.replace(/zones? .*/, (m) =>
+								m.toUpperCase().replace(/ZONES?/, (w) => w.toLowerCase())
+							)
+					]
+						.filter(Boolean)
+						.join(', ') || 'hors vacances scolaires et jours fériés';
+				const TYPES = {
+					maintenance: ['Maintenance', '#0369a1', '#e0f2fe'],
+					organisation: ['Organisation', '#7c3aed', '#f3edff'],
+					communication: ['Communication', '#03797e', '#d9f5f5']
+				};
+				const ST = {
+					todo: 'À faire',
+					doing: 'En cours',
+					wait: 'En attente',
+					done: 'Faite',
+					cancel: 'Annulée'
+				};
+				const REP = {
+					0: 'Ne se répète pas',
+					1: 'Tous les mois',
+					6: 'Tous les 6 mois',
+					12: 'Tous les ans'
+				};
+				const TPL = {
+					'Ouverture de saison': [
+						['Révision des moteurs', 'maintenance', -10, 360],
+						['Vérifier les trousses de secours', 'maintenance', -15, 60],
+						['Remettre les bouées du chenal', 'maintenance', -2, 300],
+						['Annoncer l’ouverture aux adhérents', 'communication', -7, 60]
+					],
+					Régate: [
+						['Déclarer la régate et réserver le plan d’eau', 'organisation', -44, 120],
+						['Publier l’avis de course', 'communication', -29, 120],
+						['Recruter les bénévoles', 'organisation', -15, 180],
+						['Commander les lots et le ravitaillement', 'organisation', -12, 90],
+						['Contrôler les bouées de parcours', 'maintenance', -8, 120],
+						['Faire le bilan', 'organisation', 7, 60]
+					],
+					'Assemblée générale': [
+						['Réserver la salle', 'organisation', -56, 30],
+						['Arrêter les comptes à présenter', 'organisation', -28, 600],
+						['Rédiger le rapport d’activité', 'organisation', -21, 480],
+						['Envoyer les convocations', 'communication', -21, 60]
+					]
+				};
+				const seed = () => {
+					const A = (id, t, type, resp, inf, due, est, st, o = {}) => ({
+						id,
+						t,
+						type,
+						resp,
+						inf,
+						due: '2027-' + due,
+						est,
+						st,
+						req: true,
+						slots: [],
+						desc: '',
+						why: '',
+						rep: 0,
+						...o,
+						done: o.done ? (o.done.length > 5 ? o.done : '2027-' + o.done) : '',
+						log: o.log || [['2027-03-15', 'robin', 'Action créée']]
+					});
+					const s = (...x) => x.map(([d, m]) => ({ d: '2027-' + d, m }));
+					return {
+						next: 40,
+						blocks: ['12', '13', '14', '15', '16'].map((n) => ({
+							p: 'lea',
+							d: '2027-04-' + n,
+							m: 360,
+							t: 'Encadrement du stage'
+						})),
+						events: [
+							{ id: 'e6', t: 'Formation premiers secours', d: '2027-04-03', resp: 'robin' },
+							{
+								id: 'e5',
+								t: 'Régate d’automne',
+								d: '2026-10-10',
+								resp: 'lea',
+								closed: {
+									keep: 'Le briefing des bénévoles la veille.',
+									change:
+										'Réserver le plan d’eau un mois plus tôt. Prévoir 2 bénévoles de plus au parking.'
+								}
+							},
+							{
+								id: 'e4',
+								t: 'Stage de printemps',
+								d: '2027-04-12',
+								end: '2027-04-16',
+								resp: 'lea'
+							},
+							{ id: 'e1', t: 'Ouverture de saison', d: '2027-04-17', resp: 'robin' },
+							{ id: 'e2', t: 'Régate de printemps', d: '2027-05-22', resp: 'lea' },
+							{ id: 'e3', t: 'Assemblée générale', d: '2027-06-25', resp: 'sam' }
+						],
+						actions: [
+							A(36, 'Ranger le local à voiles', 'maintenance', '', ['robin'], '', 180, 'todo', {
+								due: ''
+							}),
+							A(
+								37,
+								'Mettre à jour le livret d’accueil des bénévoles',
+								'organisation',
+								'camille',
+								['sam'],
+								'',
+								90,
+								'todo',
+								{ due: '' }
+							),
+							A(
+								30,
+								'Réserver la salle de formation',
+								'organisation',
+								'robin',
+								[],
+								'03-20',
+								30,
+								'done',
+								{ ev: 'e6', done: '03-18', spent: 30 }
+							),
+							A(
+								31,
+								'Envoyer les attestations',
+								'organisation',
+								'camille',
+								['robin'],
+								'04-12',
+								60,
+								'todo',
+								{ ev: 'e6', post: true, slots: s(['04-08', 60]) }
+							),
+							A(
+								32,
+								'Déclarer la régate et réserver le plan d’eau',
+								'organisation',
+								'lea',
+								['robin'],
+								'',
+								120,
+								'done',
+								{ ev: 'e5', due: '2026-08-27', done: '2026-09-10', spent: 150 }
+							),
+							A(33, 'Recruter les bénévoles', 'organisation', 'sam', ['lea'], '', 180, 'done', {
+								ev: 'e5',
+								due: '2026-09-25',
+								done: '2026-09-24',
+								spent: 180
+							}),
+							A(
+								34,
+								'Contrôler les bouées de parcours',
+								'maintenance',
+								'yanis',
+								['lea'],
+								'',
+								120,
+								'done',
+								{
+									ev: 'e5',
+									due: '2026-10-02',
+									done: '2026-10-01',
+									spent: 90,
+									mat: 'Bouées de parcours'
+								}
+							),
+							A(
+								35,
+								'Commander les lots et le ravitaillement',
+								'organisation',
+								'camille',
+								['lea'],
+								'',
+								90,
+								'done',
+								{ ev: 'e5', due: '2026-09-28', done: '2026-09-28', spent: 90 }
+							),
+							A(
+								1,
+								'Révision du moteur, bateau de sécurité 1',
+								'maintenance',
+								'yanis',
+								['robin'],
+								'04-14',
+								360,
+								'doing',
+								{
+									ev: 'e1',
+									mat: 'Bateau de sécurité 1',
+									rep: 12,
+									slots: s(['04-06', 180], ['04-08', 180]),
+									desc: 'Vidange, bougies, turbine, essai sur l’eau.',
+									log: [
+										['2027-03-15', 'robin', 'Action créée'],
+										['2027-04-05', 'yanis', 'Statut : en cours']
+									]
+								}
+							),
+							A(
+								26,
+								'Commander le kit d’entretien',
+								'maintenance',
+								'yanis',
+								[],
+								'03-30',
+								30,
+								'done',
+								{ ev: 'e1', up: 1, done: '03-29', spent: 20 }
+							),
+							A(
+								2,
+								'Révision du moteur, bateau de sécurité 2',
+								'maintenance',
+								'',
+								['robin'],
+								'04-16',
+								360,
+								'todo',
+								{ ev: 'e1', prop: 'yanis', mat: 'Bateau de sécurité 2', rep: 12 }
+							),
+							A(
+								3,
+								'Vérifier les trousses de secours des bateaux',
+								'maintenance',
+								'camille',
+								['robin', 'yanis'],
+								'04-02',
+								60,
+								'todo',
+								{ ev: 'e1', mat: 'Bateaux de sécurité 1 et 2', rep: 6 }
+							),
+							A(
+								4,
+								'Remettre les bouées du chenal en place',
+								'maintenance',
+								'yanis',
+								['robin'],
+								'04-15',
+								300,
+								'todo',
+								{ ev: 'e1', after: 1, slots: s(['04-13', 180]) }
+							),
+							A(
+								5,
+								'Contrôler les 48 gilets de sauvetage',
+								'maintenance',
+								'lea',
+								['yanis'],
+								'04-09',
+								240,
+								'todo',
+								{
+									ev: 'e4',
+									mat: 'Gilets de sauvetage',
+									rep: 12,
+									slots: s(['04-07', 120], ['04-08', 120])
+								}
+							),
+							A(
+								6,
+								'Établir le planning des moniteurs',
+								'organisation',
+								'lea',
+								['robin', 'camille'],
+								'04-01',
+								120,
+								'done',
+								{ ev: 'e4', done: '03-30', spent: 150 }
+							),
+							A(
+								7,
+								'Confirmer les inscriptions et les fiches sanitaires',
+								'organisation',
+								'camille',
+								['lea'],
+								'04-10',
+								180,
+								'doing',
+								{ ev: 'e4', slots: s(['04-07', 90], ['04-09', 90]) }
+							),
+							A(
+								8,
+								'Préparer les groupes de niveau',
+								'organisation',
+								'lea',
+								[],
+								'04-10',
+								60,
+								'todo',
+								{ ev: 'e4', slots: s(['04-09', 60]) }
+							),
+							A(
+								9,
+								'Mettre à jour les tarifs affichés',
+								'communication',
+								'camille',
+								['sam'],
+								'04-14',
+								90,
+								'todo',
+								{ ev: 'e1', req: false }
+							),
+							A(
+								10,
+								'Annoncer l’ouverture aux adhérents',
+								'communication',
+								'camille',
+								['robin'],
+								'04-10',
+								60,
+								'todo',
+								{ ev: 'e1', slots: s(['04-10', 60]) }
+							),
+							A(
+								11,
+								'Nettoyer l’aire de mise à l’eau',
+								'maintenance',
+								'yanis',
+								[],
+								'03-31',
+								240,
+								'done',
+								{ ev: 'e1', done: '04-02', spent: 300 }
+							),
+							A(
+								12,
+								'Réparer l’étrave du catamaran 3',
+								'maintenance',
+								'yanis',
+								['lea'],
+								'04-02',
+								180,
+								'wait',
+								{
+									mat: 'Catamaran 3',
+									why: 'Résine commandée, livraison annoncée le 9 avril',
+									relance: '2027-04-09',
+									log: [
+										['2027-03-24', 'lea', 'Action créée depuis un signalement'],
+										[
+											'2027-03-31',
+											'yanis',
+											'En attente : résine commandée, livraison annoncée le 9 avril'
+										]
+									]
+								}
+							),
+							A(
+								13,
+								'Faire vérifier les extincteurs',
+								'maintenance',
+								'robin',
+								['sam'],
+								'04-30',
+								60,
+								'todo',
+								{ mat: 'Extincteurs', rep: 12, slots: s(['04-07', 60]) }
+							),
+							A(
+								14,
+								'Préparer la demande de subvention matériel',
+								'organisation',
+								'sam',
+								['robin'],
+								'04-20',
+								480,
+								'doing',
+								{ slots: s(['04-10', 180]) }
+							),
+							A(
+								15,
+								'Déclarer la régate et réserver le plan d’eau',
+								'organisation',
+								'lea',
+								['robin'],
+								'04-08',
+								120,
+								'wait',
+								{ ev: 'e2', why: 'Réponse de la mairie attendue', relance: '2027-04-06' }
+							),
+							A(
+								16,
+								'Publier l’avis de course',
+								'communication',
+								'lea',
+								['camille'],
+								'04-23',
+								120,
+								'todo',
+								{ ev: 'e2', after: 15 }
+							),
+							A(
+								27,
+								'Préparer les panneaux de parking',
+								'organisation',
+								'noa',
+								['lea'],
+								'04-10',
+								120,
+								'todo',
+								{ ev: 'e4', req: false }
+							),
+							A(17, 'Recruter 8 bénévoles', 'organisation', 'sam', ['lea'], '05-07', 60, 'todo', {
+								ev: 'e2'
+							}),
+							A(
+								24,
+								'Relancer les bénévoles de l’an dernier',
+								'organisation',
+								'sam',
+								[],
+								'04-23',
+								60,
+								'todo',
+								{ ev: 'e2', up: 17 }
+							),
+							A(25, 'Attribuer les postes', 'organisation', 'lea', ['sam'], '05-05', 60, 'todo', {
+								ev: 'e2',
+								up: 17
+							}),
+							A(
+								18,
+								'Commander les lots et le ravitaillement',
+								'organisation',
+								'',
+								['lea', 'sam'],
+								'05-10',
+								90,
+								'todo',
+								{ ev: 'e2', prop: 'camille' }
+							),
+							A(
+								19,
+								'Contrôler les bouées de parcours',
+								'maintenance',
+								'yanis',
+								['lea'],
+								'05-14',
+								120,
+								'todo',
+								{ ev: 'e2', mat: 'Bouées de parcours' }
+							),
+							A(23, 'Réserver la salle', 'organisation', 'robin', [], '04-30', 30, 'done', {
+								ev: 'e3',
+								done: '03-22',
+								spent: 30
+							}),
+							A(
+								20,
+								'Arrêter les comptes à présenter',
+								'organisation',
+								'sam',
+								['robin'],
+								'05-28',
+								600,
+								'todo',
+								{ ev: 'e3' }
+							),
+							A(
+								21,
+								'Rédiger le rapport d’activité',
+								'organisation',
+								'robin',
+								['sam'],
+								'06-04',
+								480,
+								'todo',
+								{ ev: 'e3', slots: s(['04-08', 120], ['04-09', 120]) }
+							),
+							A(
+								22,
+								'Envoyer les convocations',
+								'communication',
+								'camille',
+								['robin', 'sam'],
+								'06-04',
+								60,
+								'todo',
+								{ ev: 'e3' }
+							)
+						]
+					};
+				};
+				const KEY = 'maquette-actions-v4';
+				let S;
+				try {
+					S = JSON.parse(localStorage.getItem(KEY));
+				} catch {}
+				S = S?.actions ? S : seed();
+				let me = 'robin';
+				try {
+					me = PEOPLE[localStorage.getItem(KEY + '-me')]?.lv
+						? localStorage.getItem(KEY + '-me')
+						: 'robin';
+				} catch {}
+				const save = () => {
+					try {
+						localStorage.setItem(KEY, JSON.stringify(S));
+					} catch {}
+				};
+				const U = {
+					zones: ['A', 'B', 'C'],
+					sel: new Set(),
+					month: '2027-04',
+					week: '2027-04-05',
+					mw: '2027-04-05',
+					who: '',
+					types: { events: 1, maintenance: 1, organisation: 1, communication: 1, slots: 0 },
+					pick: null,
+					f: {
+						by: 'due',
+						from: '',
+						to: '',
+						q: '',
+						resp: '',
+						st: 'open',
+						type: '',
+						ev: '',
+						sort: 'due',
+						dir: 1
+					}
+				};
+
+				/* regles */
+				const act = (id) => S.actions.find((a) => a.id === +id),
+					evt = (id) => S.events.find((e) => e.id === id);
+				const open = (a) => a.st !== 'done' && a.st !== 'cancel',
+					late = (a) => open(a) && !!a.due && a.due < TODAY,
+					doneLate = (a) => a.st === 'done' && !!a.due && a.done > a.due;
+				const left = (a) =>
+					open(a) ? Math.max(0, a.est - a.slots.reduce((s, x) => s + x.m, 0)) : 0;
+				const subs = (a) => S.actions.filter((b) => b.up === a.id),
+					live = () => S.events.filter((e) => !e.off),
+					kids = (e) => S.actions.filter((a) => a.ev === e.id && a.st !== 'cancel');
+				const blockedBy = (a) => {
+					const b = a.after && act(a.after);
+					return b && open(b) ? b : null;
+				};
+				const boss = () => PEOPLE[me].lv === 'w',
+					relay = (a) =>
+						a.resp && PEOPLE[a.resp].acc === false ? (a.ev && evt(a.ev).resp) || 'robin' : '',
+					leads = (a) => !!a.ev && evt(a.ev).resp === me,
+					mayEdit = (a) => boss() || a.resp === me || relay(a) === me || (!a.resp && leads(a));
+				/* Pourquoi une action pas encore en retard risque de l'être */
+				const risk = (a) => {
+					if (!open(a) || !a.due || late(a) || a.due > add(TODAY, 14)) return '';
+					const b = blockedBy(a),
+						next = a.slots.some((s) => s.d >= TODAY),
+						n = diff(TODAY, a.due);
+					if (a.st === 'wait')
+						return `en attente : ${a.why}${a.relance ? (a.relance <= TODAY ? ', relance à faire' : ', relance le ' + short(a.relance)) : ''}`;
+					if (!a.resp) return 'sans responsable';
+					if (b && (late(b) || b.due > a.due)) return 'attend « ' + b.t + ' »';
+					if (PEOPLE[a.resp].off?.includes(a.due)) return 'échéance pendant un congé';
+					if (a.slots.some((s) => s.d > a.due)) return 'du travail est placé après l’échéance';
+					if (a.slots.length && !next) return 'le travail prévu est passé, où en est-on ?';
+					return a.st === 'todo' && n <= 7 && !next
+						? `pas commencée, ${n ? 'à ' + pl(n, 'jour') + ' de l’échéance' : 'échéance aujourd’hui'}`
+						: '';
+				};
+				/* À traiter tout de suite par la personne */
+				const nowDo = (a) =>
+					open(a) &&
+					(late(a) ||
+						a.due === TODAY ||
+						a.slots.some((s) => s.d === TODAY) ||
+						(a.st === 'wait' && a.relance <= TODAY) ||
+						(a.slots.length && !a.slots.some((s) => s.d >= TODAY)));
+				const seesTime = (a) => boss() || a.resp === me || relay(a) === me;
+				const past = (e) => (e.end || e.d) < TODAY;
+				/* La suivante d'une action répétée, créée une seule fois */
+				function repeat(a) {
+					if (!a.rep || a.next) return;
+					a.next = S.next++;
+					S.actions.push({
+						...a,
+						id: a.next,
+						next: undefined,
+						due: addM(a.due || a.done || TODAY, a.rep),
+						auto: false,
+						first: undefined,
+						moves: 0,
+						st: 'todo',
+						done: '',
+						why: '',
+						spent: 0,
+						slots: [],
+						ev: '',
+						post: false,
+						up: undefined,
+						after: undefined,
+						log: [[TODAY, me, 'Créée par répétition']]
+					});
+				}
+				function moveDue(a, d) {
+					if (a.due === d) return;
+					a.auto = false;
+					if (!a.due || !d) return void (a.due = d);
+					a.first ??= a.due;
+					a.moves = (a.moves || 0) + 1;
+					a.due = d;
+				}
+				/* Heures prévues au planning, jour par jour : la semaine type, sauf les jours modifiés */
+				const PLAN = {
+					robin: { '2027-04-06': 8, '2027-04-09': 5, '2027-04-17': 8 },
+					yanis: { '2027-04-08': 8.5, '2027-04-09': 5.5, '2027-04-17': 6 },
+					lea: {
+						'2027-04-06': 4,
+						'2027-04-07': 6,
+						'2027-04-10': 8,
+						'2027-04-12': 9,
+						'2027-04-13': 9,
+						'2027-04-14': 9,
+						'2027-04-15': 9,
+						'2027-04-16': 9,
+						'2027-04-17': 0,
+						'2027-05-08': 7
+					},
+					camille: { '2027-04-10': 9, '2027-04-08': 5, '2027-05-06': 7, '2027-05-08': 7 }
+				};
+				const hours = (p, d) => {
+					const w = PEOPLE[p].week;
+					return !w
+						? null
+						: PEOPLE[p].off?.includes(d)
+							? 0
+							: (PLAN[p]?.[d] ?? (HOL[d] ? 0 : w[dow(d)])) * 60;
+				};
+				const blocksOn = (p, d) => S.blocks.filter((b) => b.p === p && b.d === d);
+				/* Temps disponible : heures prévues, moins les blocs s'il y en a ; null pour un bénévole */
+				const room = (p, d) =>
+					hours(p, d) === null
+						? null
+						: Math.max(0, hours(p, d) - blocksOn(p, d).reduce((n, b) => n + b.m, 0));
+				const slotsOn = (p, d) =>
+					S.actions
+						.filter((a) => a.resp === p && a.st !== 'cancel')
+						.flatMap((a) => a.slots.filter((s) => s.d === d).map((s) => ({ a, m: s.m })));
+				const placed = (p, d) => slotsOn(p, d).reduce((s, x) => s + x.m, 0);
+				function health(e) {
+					const all = kids(e),
+						k = all.filter((a) => !a.post),
+						post = all.filter((a) => a.post),
+						why = [],
+						q = (a) => '« ' + a.t + ' »',
+						ended = e.closed || e.off;
+					let lv = 0;
+					const say = (n, t, a) => {
+						lv = Math.max(lv, n);
+						n > 1 ? why.unshift([t, a]) : why.push([t, a]);
+					};
+					if (!ended)
+						for (const a of k.filter(open)) {
+							const b = blockedBy(a),
+								end = a.due ? diff(a.due, e.d) : 99;
+							if (late(a))
+								say(a.req ? 2 : 1, `${q(a)} a ${pl(diff(a.due, TODAY), 'jour')} de retard`, a);
+							else if (a.req && a.due && end < 0) say(2, `${q(a)} se termine après l’événement`, a);
+							else if (!a.resp) say(1, `${q(a)} n’a pas de responsable`, a);
+							else if (!a.due) say(1, `${q(a)} n’a pas de date`, a);
+							else if (a.st === 'wait')
+								say(1, `${q(a)} : ${risk(a) || 'en attente : ' + a.why}`, a);
+							else if (b && b.due > a.due)
+								say(1, `${q(a)} attend une action qui finit plus tard`, a);
+							else if (risk(a)) say(1, `${q(a)} : ${risk(a)}`, a);
+							else if (a.req && end < 2)
+								say(1, `${q(a)} finit ${end ? 'la veille' : 'le jour même'}, sans marge`, a);
+						}
+					const ready = k.length && k.every((a) => !open(a));
+					if (!ended && past(e)) lv = 1;
+					const label = e.off
+						? 'Annulé'
+						: e.closed
+							? 'Terminé'
+							: past(e)
+								? 'À clore'
+								: !k.length
+									? 'Aucune action'
+									: ready
+										? 'Prêt'
+										: ['Dans les temps', 'À surveiller', 'En danger'][lv];
+					return {
+						k,
+						post,
+						why,
+						lv,
+						dropped: S.actions.filter((a) => a.ev === e.id && a.st === 'cancel' && a.req),
+						done: k.filter((a) => !open(a)).length,
+						label,
+						cls: ended
+							? ''
+							: label === 'Prêt' || (!lv && k.length)
+								? 'ok'
+								: lv === 2
+									? 'bad'
+									: 'warn'
+					};
+				}
+				/* petits morceaux */
+				const av = (p) =>
+					p
+						? `<span class="av" style="--p:${PEOPLE[p].c}" title="${PEOPLE[p].n}">${PEOPLE[p].n
+								.split(' ')
+								.map((x) => x[0])
+								.join('')}</span>`
+						: '<span class="av none" title="Sans responsable">?</span>';
+				const propo = (a) =>
+					open(a) && !a.resp && a.prop ? `Proposition : ${PEOPLE[a.prop].n}` : '';
+				const who = (p) =>
+					`<span class="who">${av(p)}${p ? PEOPLE[p].n : '<span class="badge bad">Sans responsable</span>'}</span>`;
+				const tc = (a) => `--t:${TYPES[a.type][1]};--t-s:${TYPES[a.type][2]}`;
+				const stB = (a) =>
+					late(a)
+						? `<span class="badge bad">${a.st === 'wait' ? 'En attente, en retard' : 'En retard'}</span>`
+						: doneLate(a)
+							? '<span class="badge ok">Faite en retard</span>'
+							: `<span class="badge ${{ done: 'ok', doing: 'info', wait: 'warn' }[a.st] || ''}">${ST[a.st]}</span>`;
+				const lk = (a) => `<a href="#action-${a.id}">${esc(a.t)}</a>`;
+				const chip = (a, m) =>
+					`<a class="it ${m ? 'slot' : late(a) ? 'late' : a.st === 'done' ? 'done' : ''}" style="${tc(a)}" href="#action-${a.id}" title="${esc(a.t)}"><span>${m ? dur(m) + ' · ' : ''}${esc(a.t)}</span>${av(a.resp)}</a>`;
+				const evChip = (e) =>
+					`<a class="it ev" href="#evenement-${e.id}" title="${esc(e.t)}"><span>${esc(e.t)}</span></a>`;
+				const item = (a, extra = '', more = '') =>
+					`<li>${av(a.resp)}<div class="m">${lk(a)}<small>${a.st === 'done' ? 'Faite le ' + short(a.done) : a.due ? 'Pour le ' + short(a.due) : 'Sans date'} · ${dur(a.est)}${a.ev ? ' · ' + esc(evt(a.ev).t) : ''}${more ? '<br>' + esc(more[0].toUpperCase() + more.slice(1)) : ''}</small></div>${stB(a)}${extra}</li>`;
+				const head = (t, lead, btns = '', crumb = '') =>
+					`<div>${crumb ? `<p class="crumb"><a href="${crumb[0]}">← ${esc(crumb[1])}</a></p>` : ''}<div class="head"><div class="grow"><h1 tabindex="-1">${esc(t)}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}</div>${btns}</div></div>`;
+				const opts = (o, v) =>
+					o
+						.map(
+							([k, t]) =>
+								`<option value="${k}"${String(k) === String(v ?? '') ? ' selected' : ''}>${esc(t)}</option>`
+						)
+						.join('');
+				const pOpts = (v) =>
+					opts(
+						Object.entries(PEOPLE).map(([k, p]) => [k, p.n]),
+						v
+					);
+				const nav = (kind, label) =>
+					`<div class="row"><button class="btn" data-go="${kind}:-1" aria-label="Précédent">‹</button><button class="btn" data-go="${kind}:0">Aujourd’hui</button><button class="btn" data-go="${kind}:1" aria-label="Suivant">›</button><b>${label}</b></div>`;
+				const newBtn = '<a class="btn primary" href="#nouvelle">Nouvelle action</a>';
+				const weekLabel = (w) => `Du ${short(w)} au ${short(add(w, 6))}`;
+
+				const V = {
+					'mon-agenda'() {
+						const mine = S.actions.filter((a) => a.resp === me),
+							inf = S.actions.filter(
+								(a) => a.inf.includes(me) && a.resp !== me && a.st !== 'cancel'
+							),
+							l = mine.filter(nowDo).sort((a, b) => (a.due < b.due ? -1 : 1)),
+							for_ = S.actions.filter((a) => open(a) && relay(a) === me),
+							p = mine
+								.filter((a) => left(a) && !late(a) && a.due <= add(TODAY, 60))
+								.sort((a, b) => (a.due < b.due ? -1 : 1));
+						const days = [...Array(7)].map((_, i) => add(U.mw, i));
+						const day = (d) => {
+							const h = hours(me, d),
+								sl = slotsOn(me, d),
+								du = mine.filter((a) => a.due === d),
+								ev = live().filter((e) => d >= e.d && d <= (e.end || e.d));
+							return `<div class="wd ${d === TODAY ? 't' : d < TODAY && U.mw === monday(TODAY) ? 'p' : ''}"><div><b>${wday(d)}</b><small>${h === null ? '' : h ? dur(h) + ' prévues' : HOL[d] ? 'Férié' : 'Pas de travail prévu'}</small>${marks(d)}</div><div>${ev.map(evChip).join('')}${sl.map((x) => chip(x.a, x.m)).join('')}${du.map((a) => `<span class="due ${late(a) ? 'bad' : ''}">Échéance : <a href="#action-${a.id}">${esc(a.t)}</a></span>`).join('') || (!ev.length && !sl.length ? '<span class="muted">Rien de placé</span>' : '')}</div></div>`;
+						};
+						return (
+							head(
+								'Mon agenda',
+								`Ce que ${PEOPLE[me].n} doit faire, et ce dont on tient cette personne informée.`,
+								'<a class="btn" href="#resume">Mon résumé de la semaine</a>' + newBtn
+							) +
+							(l.length
+								? `<section class="card"><h2>À faire maintenant</h2><ul class="li">${l.map((a) => item(a, `${a.st === 'wait' ? `<a class="btn small" href="#attente-${a.id}">Changer la relance</a>` : ''}<a class="btn small" href="#fini-${a.id}">C’est fait</a>`, late(a) ? (a.why ? 'En attente : ' + a.why : '') : risk(a))).join('')}</ul></section>`
+								: '') +
+							(for_.length
+								? `<section class="card"><h2>À suivre pour les personnes sans compte</h2><ul class="li">${for_.map((a) => item(a, `<a class="btn small" href="#fini-${a.id}">C’est fait</a>`, PEOPLE[a.resp].n + (risk(a) ? ', ' + risk(a) : ''))).join('')}</ul></section>`
+								: '') +
+							`<div class="cols"><section class="card">${nav('mw', weekLabel(U.mw))}<div class="wk" style="margin-top:.8rem">${days.map(day).join('')}</div></section>
+									 <div style="display:grid;gap:1.5rem;align-content:start"><section class="card"><h2>À placer dans mes journées</h2>${p.length ? `<ul class="li">${p.map((a) => `<li><div class="m">${lk(a)}<small>Reste ${dur(left(a))}, ${a.due ? 'pour le ' : ''}${short(a.due)}</small></div></li>`).join('')}</ul><p><a class="btn" href="#agenda-temps">Placer</a></p>` : '<p class="muted">Tout est placé pour les 60 prochains jours.</p>'}</section>
+									 <section class="card"><h2>Je suis informé·e</h2>${
+											inf.length
+												? `<ul class="li">${inf
+														.filter(open)
+														.sort((a, b) => (a.due < b.due ? -1 : 1))
+														.slice(0, 7)
+														.map((a) => item(a))
+														.join('')}</ul>`
+												: '<p class="muted">Aucune action suivie.</p>'
+										}</section></div></div>`
+						);
+					},
+					resume(x) {
+						const p = boss() && PEOPLE[x] ? x : me,
+							end = add(monday(TODAY), 6),
+							sort = (l) => l.sort((a, b) => (a.due < b.due ? -1 : 1)),
+							mine = sort(S.actions.filter((a) => a.resp === p && open(a))),
+							lt = mine.filter(late),
+							rk = mine.filter(risk),
+							inWeek = (a) => a.slots.filter((s) => s.d >= TODAY && s.d <= end),
+							wk = mine.filter(
+								(a) => !late(a) && !risk(a) && ((a.due && a.due <= end) || inWeek(a).length)
+							),
+							fw = sort(
+								S.actions.filter(
+									(a) =>
+										a.inf.includes(p) &&
+										a.resp !== p &&
+										((PEOPLE[p].lv !== 'w' && (late(a) || risk(a))) ||
+											(a.st === 'done' && a.done >= add(TODAY, -7)))
+								)
+							),
+							part = (t, l, why) =>
+								l.length
+									? `<h2 style="margin-top:1.2rem">${t}</h2><ul class="li">${l.map((a) => `<li><div class="m">${PEOPLE[p].acc === false ? `<b>${esc(a.t)}</b>` : lk(a)}<small>${why(a)}</small></div></li>`).join('')}</ul>`
+									: '',
+							plan = (a) =>
+								inWeek(a).length
+									? ', travail placé ' +
+										inWeek(a)
+											.map((s) => `${wday(s.d)} (${dur(s.m)})`)
+											.join(', ')
+									: '',
+							days = (a) => (a.due ? 'Pour le ' + long(a.due) : 'Sans date') + plan(a),
+							lateBy = (a) => pl(diff(a.due, TODAY), 'jour') + ' de retard',
+							state = (a) =>
+								`${a.resp ? PEOPLE[a.resp].n + ', ' : ''}${a.st === 'done' ? 'faite le ' + short(a.done) : late(a) ? lateBy(a) : esc(risk(a))}`,
+							chief = PEOPLE[p].lv === 'w',
+							team = chief
+								? sort(
+										S.actions.filter(
+											(a) =>
+												open(a) &&
+												a.resp !== p &&
+												(late(a) || risk(a) || (!a.resp && a.due <= add(TODAY, 30)))
+										)
+									)
+								: [],
+							rel = sort(S.actions.filter((a) => open(a) && relay(a) === p)),
+							evs = S.events
+								.filter((e) => health(e).lv && (e.resp === p || chief))
+								.sort((a, b) => (a.d < b.d ? -1 : 1)),
+							body =
+								part(
+									'En retard',
+									lt,
+									(a) => lateBy(a) + (a.why ? ', en attente : ' + esc(a.why) : '')
+								) +
+								part('Risque de retard', rk, (a) => days(a) + ', ' + esc(risk(a))) +
+								part('Prévu cette semaine', wk, days) +
+								(evs.length
+									? `<h2 style="margin-top:1.2rem">Événements à surveiller</h2><ul class="li">${evs.map((e) => `<li><div class="m"><a href="#evenement-${e.id}">${esc(e.t)}</a><small>${long(e.d)}</small></div><span class="badge ${health(e).cls}">${health(e).label}</span></li>`).join('')}</ul>`
+									: '') +
+								part(
+									'À suivre pour les personnes sans compte',
+									rel,
+									(a) => PEOPLE[a.resp].n + ', ' + days(a).toLowerCase()
+								) +
+								part(
+									'Équipe : en retard, à risque ou sans responsable',
+									team.slice(0, 10),
+									(a) => state(a) || 'sans responsable'
+								) +
+								(team.length > 10
+									? `<p>Et ${team.length - 10} de plus dans <a href="#pilotage">Pilotage</a>.</p>`
+									: '') +
+								part(
+									chief ? 'Actions suivies, faites depuis 7 jours' : 'Actions que vous suivez',
+									fw,
+									state
+								);
+						return (
+							head(
+								'Résumé de la semaine',
+								'Envoyé par e-mail chaque lundi matin, aussi aux personnes sans compte. Aperçu avec la situation du jour.',
+								boss()
+									? `<label class="field">Résumé de<select id="rs-who">${pOpts(p)}</select></label>`
+									: '',
+								['#mon-agenda', 'Mon agenda']
+							) +
+							`<section class="card" style="max-width:44rem"><p class="muted" style="margin:0">Objet : Vos actions du ${short(monday(TODAY))} au ${short(end)}</p><p>Bonjour ${PEOPLE[p].n.split(' ')[0]},</p>${body || '<p>Rien de prévu ni en retard. Dans ce cas, aucun e-mail n’est envoyé.</p>'}${PEOPLE[p].acc === false ? `<p style="margin-top:1.2rem">Merci pour votre aide. Répondez simplement à cet e-mail : « c’est fait », « j’ai besoin d’aide » ou « je ne peux pas ». ${PEOPLE[mine[0] ? relay(mine[0]) : 'robin'].n} recevra votre réponse.</p>` : ''}</section>`
+						);
+					},
+					agenda() {
+						const first = U.month + '-01',
+							start = monday(first),
+							n = Math.ceil((dow(first) + diff(first, addM(first, 1))) / 7) * 7,
+							T = U.types;
+						const as = S.actions.filter(
+							(a) =>
+								a.st !== 'cancel' &&
+								T[a.type] &&
+								(!U.who || (U.who === '?' ? !a.resp : a.resp === U.who || a.inf.includes(U.who)))
+						);
+						const cells = [...Array(n)].map((_, i) => {
+							const d = add(start, i),
+								ev = T.events ? live().filter((e) => d >= e.d && d <= (e.end || e.d)) : [];
+							const it = [
+								...ev.map(evChip),
+								...as.filter((a) => a.due === d).map((a) => chip(a)),
+								...(T.slots
+									? as
+											.filter(seesTime)
+											.flatMap((a) => a.slots.filter((s) => s.d === d).map((s) => chip(a, s.m)))
+									: [])
+							];
+							return `<div class="day ${d.slice(0, 7) !== U.month ? 'out' : ''} ${dow(d) > 4 ? 'we' : ''} ${d === TODAY ? 'is-today' : ''} ${it.length || HOL[d] ? '' : 'empty'}"><a class="num" href="#jour-${d}"><span class="short">${+d.slice(8)}</span><span class="long">${long(d)}</span></a>${marks(d)}${it.slice(0, 4).join('')}${it.length > 4 ? `<a class="more" href="#jour-${d}">et ${it.length - 4} de plus</a>` : ''}</div>`;
+						});
+						const names = {
+							events: 'Événements',
+							maintenance: 'Maintenance',
+							organisation: 'Organisation',
+							communication: 'Communication',
+							slots: 'Créneaux de travail'
+						};
+						return (
+							head(
+								'Agenda de l’équipe',
+								'Événements et échéances de tout le monde. Choisir une personne montre ses actions et celles dont elle est informée.',
+								newBtn
+							) +
+							`<div class="row" style="justify-content:space-between">${nav('month', F(first, { month: 'long', year: 'numeric' }))}<select class="sel" style="width:auto" id="ag-who" aria-label="Personne">${opts([['', 'Tout le monde'], ...Object.entries(PEOPLE).map(([k, p]) => [k, p.n]), ['?', 'Sans responsable']], U.who)}</select></div>
+									 <div class="chips">${Object.entries(names)
+											.map(
+												([k, t]) =>
+													`<label><input type="checkbox" data-type="${k}"${T[k] ? ' checked' : ''}>${t}</label>`
+											)
+											.join('')}</div>
+									 <div class="row"><b>Vacances scolaires</b><div class="chips">${['A', 'B', 'C'].map((z) => `<label><input type="checkbox" data-zone="${z}"${U.zones.includes(z) ? ' checked' : ''}>Zone ${z}</label>`).join('')}</div></div><div class="month">${['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'].map((d) => `<div class="dow">${d}</div>`).join('')}${cells.join('')}</div>`
+						);
+					},
+					jour(d) {
+						const as = S.actions.filter((a) => a.due === d && a.st !== 'cancel'),
+							sl = S.actions.filter(
+								(a) => seesTime(a) && a.st !== 'cancel' && a.slots.some((s) => s.d === d)
+							),
+							ev = live().filter((e) => d >= e.d && d <= (e.end || e.d));
+						return (
+							head(
+								F(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+								'',
+								`<a class="btn primary" href="#nouvelle-${d}">Ajouter une action pour ce jour</a>`,
+								['#agenda', 'Agenda']
+							) +
+							(ev.length
+								? `<section class="card"><h2>Événements</h2>${ev.map(evChip).join('')}</section>`
+								: '') +
+							`<section class="card"><h2>Échéances</h2><ul class="li">${as.map((a) => item(a)).join('') || '<li class="muted">Aucune.</li>'}</ul></section><section class="card"><h2>Travail placé ce jour</h2><ul class="li">${sl.map((a) => item(a)).join('') || '<li class="muted">Aucun.</li>'}</ul></section>`
+						);
+					},
+					'agenda-temps'() {
+						const ps = boss() ? Object.keys(PEOPLE) : [me],
+							days = [...Array(7)].map((_, i) => add(U.week, i)),
+							end = days[6];
+						const tray = S.actions
+								.filter((a) => left(a) && (!a.resp || ps.includes(a.resp)))
+								.sort((a, b) => (a.due < b.due ? -1 : 1)),
+							pick = U.pick && act(U.pick);
+						const tk = (a) =>
+							`<div class="tk ${pick === a ? 'on' : ''}" data-drag="${a.id}">${av(a.resp)}<div><b>${esc(a.t)}</b><small>${propo(a) ? propo(a) + '<br>' : ''}Reste ${dur(left(a))}, ${a.due ? 'pour le ' : ''}${short(a.due)}${late(a) ? ' <b style="color:var(--bad)">(en retard)</b>' : ''}</small></div><button class="btn small" data-pick="${a.id}">${pick === a ? 'Annuler' : 'Placer'}</button></div>`;
+						const SETS = [
+							[
+								'give',
+								'À confier',
+								'Pour cette semaine ou en retard, sans responsable. La personne chez qui on dépose l’action en devient responsable.',
+								(a) => a.due && a.due <= end && !a.resp
+							],
+							[
+								'week',
+								'Confiées',
+								'Pour cette semaine ou en retard, avec un responsable.',
+								(a) => a.due && a.due <= end && a.resp
+							],
+							[
+								'nodate',
+								'Sans date',
+								'Le jour où on dépose l’action devient son échéance.',
+								(a) => !a.due
+							],
+							[
+								'later',
+								'Plus tard',
+								'Pour après cette semaine, avec ou sans responsable.',
+								(a) => a.due > end
+							]
+						].map(([k, t, d, f]) => ({ k, t, d, l: tray.filter(f) }));
+						const set = SETS.find((x) => x.k === U.tray) || SETS.find((x) => x.l.length) || SETS[0];
+						const groups = `<div class="sets" role="group" aria-label="Actions à montrer">${SETS.map((x) => `<button class="btn small" data-tray="${x.k}" aria-pressed="${x === set}">${x.t} <span class="nbr">${x.l.length}</span></button>`).join('')}</div><p class="muted gd">${set.d}</p>${set.l.length ? `<div class="tray">${set.l.map(tk).join('')}</div>` : '<p class="muted">Aucune action ici.</p>'}`;
+						const cell = (p, d) => {
+							const h = hours(p, d),
+								r = room(p, d),
+								m = placed(p, d),
+								can = pick && canPut(pick, p, d),
+								over = r !== null && m > r;
+							return `<div class="cell ${h === 0 ? 'off' : ''} ${can ? 'can' : ''}" data-cell="${p}|${d}"><span class="dl">${wday(d)}${marks(d)}</span>${h === 0 ? `<small>${PEOPLE[p].off?.includes(d) ? 'Congé' : HOL[d] ? 'Férié, non travaillé' : 'Repos'}</small>` : h === null ? (m ? `<small>${dur(m)} placées</small>` : '') : `<small><span class="nw">${m >= r ? 'Complet' : dur(r - m) + ' libres'}</span> <span class="nw">sur ${dur(h)}</span>${HOL[d] ? ', férié travaillé' : ''}</small><div class="bar ${over ? 'over' : ''}"><i style="width:${Math.min(100, r ? (m / r) * 100 : 0)}%"></i></div>${over ? `<small style="color:var(--bad);font-weight:700">${dur(m - r)} de trop</small>` : ''}`}
+									  ${blocksOn(p, d)
+											.map(
+												(b) =>
+													`<div class="sl blk"><span>${dur(b.m)} · ${esc(b.t)}</span>${d >= TODAY && (boss() || p === me) ? `<button data-unblock="${p}|${d}|${esc(b.t)}" aria-label="Retirer ${esc(b.t)} du ${short(d)}">×</button>` : ''}</div>`
+											)
+											.join('')}${slotsOn(p, d)
+											.map(
+												(x) =>
+													`<div class="sl" style="${tc(x.a)}"${open(x.a) && d >= TODAY && mayEdit(x.a) ? ` data-drag="${x.a.id}|${d}"` : ''}><a href="#action-${x.a.id}">${dur(x.m)} · ${esc(x.a.t)}</a>${open(x.a) && d >= TODAY && mayEdit(x.a) ? `<button data-unslot="${x.a.id}|${d}" aria-label="Retirer ${esc(x.a.t)} du ${short(d)}">×</button>` : ''}</div>`
+											)
+											.join('')}
+									  ${S.actions
+											.filter((a) => a.resp === p && a.due === d && open(a))
+											.map(
+												(a) =>
+													`<span class="due ${late(a) ? 'bad' : ''}">Échéance : ${esc(a.t)}</span>`
+											)
+											.join(
+												''
+											)}${can ? `<button class="put" data-put="${p}|${d}">Placer ici</button>` : ''}</div>`;
+						};
+						return (
+							head(
+								'Agenda et temps',
+								'Le temps libre d’un salarié est celui prévu ce jour-là dans son planning, moins ce qui y est déjà placé. Les bénévoles n’ont pas de contrat : leur charge s’affiche sans limite.',
+								newBtn
+							) +
+							(boss()
+								? ''
+								: '<p class="note">Avec une saisie limitée, on ne voit que ses propres heures.</p>') +
+							`<div class="board"><section class="card side"><h2>À placer${pick ? ` : choisissez un jour pour « ${esc(pick.t)} »` : ''}</h2>${tray.length ? `<p class="muted" style="margin-top:0">Glissez une action sur un jour, ou touchez « Placer ». Au doigt, appuyez un instant avant de glisser.</p>${groups}` : '<p class="muted">Tout est placé jusqu’à cette semaine.</p>'}<p class="muted drophint">Déposer ici pour retirer du planning</p></section><div class="plan">${nav('week', weekLabel(U.week))}
+									 <div class="load"><div class="hd"></div>${days.map((d) => `<div class="hd ${d === TODAY ? 't' : ''}">${wday(d)}${marks(d)}</div>`).join('')}${ps
+											.map((p) => {
+												const h = days.reduce((s, d) => s + (hours(p, d) || 0), 0),
+													m = days.reduce((s, d) => s + placed(p, d), 0),
+													free = days.reduce(
+														(s, d) => s + Math.max(0, (room(p, d) || 0) - placed(p, d)),
+														0
+													);
+												return `<div class="per">${who(p)}<small>${PEOPLE[p].week ? `${dur(h)} prévues au planning, ${dur(free)} libres` : PEOPLE[p].r + ', pas de contrat'}</small><small><b>${dur(m)} placées</b></small></div>${days.map((d) => cell(p, d)).join('')}`;
+											})
+											.join(
+												''
+											)}</div><p style="margin:0"><a href="#bloc">Réserver du temps pour des cours ou de l’encadrement</a> <span class="muted">(facultatif)</span></p></div></div>`
+						);
+					},
+					pilotage() {
+						const A = S.actions,
+							o = A.filter(open),
+							wk = add(monday(TODAY), 6),
+							c = [
+								['late', 'En retard', o.filter(late).length, 1],
+								['risk', 'Risque de retard', o.filter(risk).length],
+								[
+									'week',
+									'À finir cette semaine',
+									o.filter((a) => a.due >= TODAY && a.due <= wk).length
+								],
+								['wait', 'En attente', o.filter((a) => a.st === 'wait').length],
+								['none', 'Sans responsable', o.filter((a) => !a.resp).length, 1],
+								['nodate', 'Sans date', o.filter((a) => !a.due).length]
+							],
+							f = U.f;
+						return (
+							head('Pilotage', 'Toutes les actions, à filtrer et à trier.', newBtn) +
+							`<div class="stats">${c.map(([k, t, n, b]) => `<button class="card stat btn" style="display:block;text-align:left" data-preset="${k}" aria-pressed="${f.st === k}"><b class="${b && n ? 'bad' : ''}">${n}</b><span class="muted">${t}</span></button>`).join('')}</div>
+									 <section class="card"><div class="filters"><label class="field">Rechercher<input id="f-q" value="${esc(f.q)}" placeholder="Action, matériel"></label>
+									 <label class="field">Responsable<select id="f-resp">${opts([['', 'Tous'], ...Object.entries(PEOPLE).map(([k, p]) => [k, p.n])], f.resp)}</select></label>
+									 <label class="field">Situation<select id="f-st">${opts(
+											[
+												['', 'Toutes'],
+												['open', 'Non terminées'],
+												['late', 'En retard'],
+												['risk', 'Risque de retard'],
+												['week', 'À finir cette semaine'],
+												['none', 'Sans responsable'],
+												['nodate', 'Sans date'],
+												...Object.entries(ST)
+											],
+											f.st
+										)}</select></label>
+									 <label class="field">Nature<select id="f-type">${opts([['', 'Toutes'], ...Object.entries(TYPES).map(([k, t]) => [k, t[0]])], f.type)}</select></label>
+									 <label class="field">Événement<select id="f-ev">${opts([['', 'Tous'], ['-', 'Hors événement'], ...S.events.map((e) => [e.id, e.t])], f.ev)}</select></label></div>
+									 <fieldset style="margin-top:1rem"><legend>Période</legend><div class="row">${PERIODS.map(([k, t]) => `<button type="button" class="btn small" data-period="${k}">${t}</button>`).join('')}</div>
+									<div class="filters" style="margin-top:.75rem"><label class="field">Du<input type="date" id="f-from"></label><label class="field">Au<input type="date" id="f-to"></label><label class="field">Date prise en compte<select id="f-by">${opts(
+										[
+											['due', 'Échéance'],
+											['done', 'Date de réalisation'],
+											['slots', 'Travail placé']
+										],
+										f.by
+									)}</select></label></div></fieldset>
+									${boss() ? `<form id="bulk" class="row note" data-form="confier" style="margin-top:1rem" hidden><b></b><label class="row">Confier à <select class="sel" style="width:auto" name="to" id="bulk-to">${pOpts('')}</select></label><button class="btn primary">Confier</button></form>` : ''}<div id="rows" style="margin-top:1rem"></div></section>`
+						);
+					},
+					evenements() {
+						const by = (l) => l.sort((a, b) => (a.d < b.d ? -1 : 1)),
+							es = by(S.events.filter((e) => !e.closed && !e.off)),
+							old = by(S.events.filter((e) => e.closed || e.off)).reverse();
+						const card = (e) => {
+							const h = health(e),
+								n = diff(TODAY, e.d);
+							return `<section class="card ev"><div class="row" style="justify-content:space-between"><h2><a href="#evenement-${e.id}">${esc(e.t)}</a></h2><span class="badge ${h.cls}">${h.label}</span></div><p class="muted" style="margin:.2rem 0 0">${long(e.d)}${e.end ? ' au ' + long(e.end) : ''} · ${n > 0 ? 'dans ' + pl(n, 'jour') : n ? 'il y a ' + pl(-n, 'jour') : 'aujourd’hui'}</p>${segs(h.k)}<p style="margin:0">${pl(h.done, 'action faite', 'actions faites')} sur ${h.k.length} avant l’événement${h.k.some(doneLate) ? `, dont ${h.k.filter(doneLate).length} en retard` : ''}</p>${
+								h.why.length
+									? `<ul class="why">${h.why
+											.slice(0, 3)
+											.map(([t]) => `<li>${esc(t)}</li>`)
+											.join(
+												''
+											)}${h.why.length > 3 ? `<li><a href="#evenement-${e.id}">et ${h.why.length - 3} de plus</a></li>` : ''}</ul>`
+									: ''
+							}</section>`;
+						};
+						return (
+							head(
+								'Événements',
+								'Pour chaque événement : les actions préalables sont-elles faites, et dans les temps ?',
+								boss() ? '<a class="btn primary" href="#nouvel-evenement">Nouvel événement</a>' : ''
+							) +
+							`<div class="evs">${es.map(card).join('')}</div>` +
+							(old.length
+								? `<section class="card"><h2>Terminés et annulés</h2><ul class="li">${old.map((e) => `<li><div class="m"><a href="#evenement-${e.id}">${esc(e.t)}</a><small>${long(e.d)} ${e.d.slice(0, 4)}</small></div><span class="badge">${health(e).label}</span></li>`).join('')}</ul></section>`
+								: '')
+						);
+					},
+					evenement(id) {
+						const e = evt(id);
+						if (!e) return V.evenements();
+						const h = health(e),
+							k = [...h.k]
+								.filter((a) => !a.up)
+								.sort((a, b) => (a.due < b.due ? -1 : 1))
+								.flatMap((a) => [a, ...subs(a).filter((b) => b.st !== 'cancel')]);
+						const ds = [
+								TODAY,
+								e.d,
+								...k.map((a) => a.due).filter(Boolean),
+								...k.filter((a) => a.done).map((a) => a.done)
+							].sort(),
+							a0 = add(ds[0], -2),
+							a1 = ds.at(-1),
+							pos = (d) => (diff(a0, d) / Math.max(1, diff(a0, a1))) * 100;
+						const ln = `<i class="tl" style="left:${pos(TODAY)}%"></i><i class="tl e" style="left:${pos(e.d)}%"></i>`;
+						const g = (a) =>
+							`<div class="g ${a.up ? 'sub' : ''}"><div class="n">${av(a.resp)}<div>${lk(a)}<small>${a.st === 'done' ? 'Faite le ' + short(a.done) + ', prévue le ' + short(a.due) : a.due ? 'Pour le ' + short(a.due) : 'Sans date'}${a.req ? '' : ' · facultative'}${blockedBy(a) ? ' · attend « ' + esc(blockedBy(a).t) + ' »' : ''}</small></div></div><div class="tr">${ln}${late(a) ? `<em style="left:${pos(a.due)}%;width:${pos(TODAY) - pos(a.due)}%"></em>` : doneLate(a) ? `<em style="left:${pos(a.due)}%;width:${pos(a.done) - pos(a.due)}%"></em>` : ''}${open(a) && seesTime(a) ? a.slots.map((s) => `<i class="pt sq" style="left:${pos(s.d)}%" title="${dur(s.m)} le ${short(s.d)}"></i>`).join('') : ''}${a.done || a.due ? `<i class="pt ${sc(a)}" style="left:${pos(a.st === 'done' ? a.done : a.due)}%"></i>` : ''}</div></div>`;
+						return (
+							head(
+								e.t,
+								`${long(e.d)}${e.end ? ' au ' + long(e.end) : ''}, responsable : ${PEOPLE[e.resp].n}. ${dayInfo(e.d)[0].toUpperCase() + dayInfo(e.d).slice(1)}.`,
+								`${e.closed ? (boss() ? `<a class="btn primary" href="#nouvel-evenement-${e.id}">Préparer la prochaine édition</a>` : '') : e.off ? '' : `${boss() ? `<a class="btn" href="#annuler-evenement-${e.id}">Annuler</a><a class="btn" href="#modifier-evenement-${e.id}">Modifier</a>` : ''}<a class="btn ${past(e) ? '' : 'primary'}" href="#nouvelle-${e.id}">Ajouter une action</a>${past(e) && (boss() || e.resp === me) ? `<a class="btn primary" href="#clore-${e.id}">Clore l’événement</a>` : ''}`}`,
+								['#evenements', 'Événements']
+							) +
+							`<section class="card"><div class="row"><span class="badge ${h.cls}" style="font-size:1rem">${h.label}</span><b>${pl(h.done, 'action faite', 'actions faites')} sur ${h.k.length} avant l’événement</b></div>${e.off ? `<p>Annulé : ${esc(e.off)}</p>` : ''}${e.closed ? `<p><b>À garder :</b> ${esc(e.closed.keep || 'rien noté')}</p><p style="margin-bottom:0"><b>À changer :</b> ${esc(e.closed.change || 'rien noté')}</p>` : ''}${h.dropped.length ? `<p style="margin-bottom:0">Indispensables mais annulées : ${h.dropped.map((a) => `${lk(a)} (${esc(a.why)})`).join(', ')}</p>` : ''}${h.why.length ? `<ul class="why">${h.why.map(([t, a]) => `<li><a href="#action-${a.id}">${esc(t)}</a></li>`).join('')}</ul>` : ''}</section>
+									 <section class="card"><h2>Actions préalables</h2>${k.length ? `<div class="gantt"><div class="g axis"><div></div><div class="tr"><span class="tt" style="left:${pos(TODAY)}%">Aujourd’hui</span><span class="dn" style="left:${pos(e.d)}%">${short(e.d)}</span></div></div>${k.map(g).join('')}</div><p class="key" style="margin:.8rem 0 0">Rond : échéance, ou date où l’action a été faite. Petit carré : travail placé. Trait rouge : retard. Pointillés : aujourd’hui, puis la date de l’événement.</p>` : '<p class="muted">Aucune action pour le moment.</p>'}</section>${h.post.length ? `<section class="card"><h2>Après l’événement</h2><ul class="li">${h.post.map((a) => item(a)).join('')}</ul></section>` : ''}`
+						);
+					},
+					action(id) {
+						const a = act(id);
+						if (!a) return V.pilotage();
+						const e = a.ev && evt(a.ev),
+							b = blockedBy(a),
+							sb = subs(a),
+							openSub = sb.filter(open),
+							ed = mayEdit(a);
+						const bt = !ed
+							? ''
+							: (open(a)
+									? `${a.st !== 'doing' ? `<button class="btn" data-st="doing">${a.st === 'wait' ? 'Reprendre' : 'Commencer'}</button>` : ''}${a.st !== 'wait' ? `<a class="btn" href="#attente-${a.id}">Mettre en attente</a>` : ''}<a class="btn" href="#annuler-${a.id}">Annuler l’action</a><a class="btn primary" href="#fini-${a.id}">C’est fait</a>`
+									: '<button class="btn" data-st="todo">Rouvrir</button>') +
+								`<a class="btn" href="#modifier-${a.id}">Modifier</a>`;
+						return (
+							head(
+								a.t,
+								a.up ? `Sous-action de ${lk(act(a.up))}` : '',
+								bt,
+								e ? ['#evenement-' + e.id, e.t] : ['#pilotage', 'Pilotage']
+							) +
+							(a.st === 'wait' || a.st === 'cancel'
+								? `<p class="note"><b>${ST[a.st]}.</b> ${esc(a.why)}${a.st === 'wait' && a.relance ? `. Relancer le ${short(a.relance)}.` : ''}</p>`
+								: '') +
+							(b
+								? `<p class="note">Cette action attend la fin de ${lk(b)}, prévue le ${short(b.due)}.</p>`
+								: '') +
+							`<div class="cols"><section class="card"><dl><dt>Statut</dt><dd>${stB(a)}</dd><dt>Responsable</dt><dd>${who(a.resp)}${propo(a) ? `<br>${propo(a)}${boss() ? ` <button class="btn small" data-accept="${a.id}">Valider</button>` : ', à valider par la direction'}` : ''}${relay(a) ? `<br><span class="muted">Sans compte : ${PEOPLE[relay(a)].n} note l’avancement à sa place.</span>` : ''}</dd><dt>Informés</dt><dd class="row">${a.inf.map(who).join('') || 'Personne'}</dd><dt>Échéance</dt><dd>${long(a.due)}${e && a.due ? ` (${off(diff(e.d, a.due))})` : ''}${a.moves ? `<br><span class="muted">Reportée ${a.moves} fois, prévue au départ le ${short(a.first)}</span>` : ''}</dd><dt>Durée estimée</dt><dd>${dur(a.est)}${a.st === 'done' && a.spent && seesTime(a) ? `, réalisée en ${dur(a.spent)}` : ''}</dd>${a.st === 'done' ? `<dt>Faite le</dt><dd>${long(a.done)}</dd>` : ''}<dt>Nature</dt><dd>${TYPES[a.type][0]}</dd>${e ? `<dt>Événement</dt><dd><a href="#evenement-${e.id}">${esc(e.t)}</a>, ${a.post ? 'après l’événement' : a.req ? 'indispensable' : 'facultative'}</dd>` : ''}${a.mat ? `<dt>Matériel</dt><dd>${esc(a.mat)}</dd>` : ''}${a.rep ? `<dt>Répétition</dt><dd>${REP[a.rep]}</dd>` : ''}${a.desc ? `<dt>Description</dt><dd>${esc(a.desc)}</dd>` : ''}</dl></section>
+									 ${seesTime(a) ? `<section class="card"><h2>Travail placé</h2>${a.slots.length ? `<ul class="li">${a.slots.map((s) => `<li><span class="m">${long(s.d)}</span><b>${dur(s.m)}</b></li>`).join('')}</ul>` : '<p class="muted">Aucun créneau.</p>'}${left(a) ? `<p>Reste ${dur(left(a))} à placer.</p>${ed && a.resp ? `<a class="btn" href="#agenda-temps" data-pick="${a.id}">Placer</a>` : ''}` : ''}</section>` : ''}</div>
+									 ${a.up ? '' : `<section class="card"><div class="row" style="justify-content:space-between"><h2>Sous-actions</h2>${ed ? `<a class="btn small" href="#nouvelle-s${a.id}">Ajouter</a>` : ''}</div>${sb.length ? `<ul class="li">${sb.map((x) => item(x)).join('')}</ul>${openSub.length && open(a) ? `<p class="muted">À finir avant de terminer l’action.</p>` : ''}` : '<p class="muted">Aucune.</p>'}</section>`}
+									 <section class="card"><div class="row" style="justify-content:space-between"><h2>Suivi</h2><a class="btn small" href="#note-${a.id}">Ajouter une note</a></div><ul class="li">${[
+											...a.log
+										]
+											.reverse()
+											.map(
+												([d, p, t]) =>
+													`<li>${av(p)}<div class="m">${esc(t)}<small>${PEOPLE[p].n}, ${short(d)}</small></div></li>`
+											)
+											.join('')}</ul></section>`
+						);
+					},
+					nouvelle(x = '') {
+						return actionForm(null, x);
+					},
+					modifier(id) {
+						return actionForm(act(id));
+					},
+					fini(id) {
+						const a = act(id),
+							n = subs(a).filter(open);
+						return (
+							head('C’est fait', lk(a), '', ['#action-' + id, a.t]) +
+							(n.length
+								? `<section class="card"><p>Il reste ${pl(n.length, 'sous-action')} à finir avant.</p><ul class="li">${n.map((x) => item(x)).join('')}</ul></section>`
+								: `<form class="card" data-form="fini" data-id="${id}"><div class="two"><label class="field">Date de réalisation<input type="date" name="d" value="${TODAY}" max="${TODAY}" required></label><label class="field">Temps passé, optionnel<input name="m" placeholder="Estimé : ${dur(a.est)}"><small>Vous pouvez laisser vide. Visible seulement ${relay(a) ? 'du responsable, de la personne qui note l’avancement' : 'du responsable'} et de la direction. Ne remplit pas « Mes heures ».</small></label></div><label class="field">Observations<textarea name="t"></textarea></label>${a.mat ? `<p class="muted" style="margin:0">Sera noté au journal du matériel : ${esc(a.mat)}.</p>` : ''}${a.rep ? `<p class="muted" style="margin:0">${REP[a.rep]} : la suivante sera créée pour le ${short(addM(a.due, a.rep))} ${addM(a.due, a.rep).slice(0, 4)}.</p>` : ''}${formEnd('Enregistrer', '#action-' + id)}</form>`)
+						);
+					},
+					attente(id) {
+						const a = act(id);
+						return (
+							head('Mettre en attente', lk(a), '', ['#action-' + id, a.t]) +
+							`<form class="card" data-form="attente" data-id="${id}"><label class="field">Qu’est-ce qu’on attend ?<input name="t" required value="${esc(a.st === 'wait' ? a.why : '')}" placeholder="Ex. pièce commandée, réponse de la mairie"></label><label class="field">Relancer le<input type="date" name="d" required min="${TODAY}" value="${add(TODAY, 7)}"><small>L’action revient dans « À faire maintenant » ce jour-là.</small></label>${formEnd('Mettre en attente', '#action-' + id)}</form>`
+						);
+					},
+					annuler(id) {
+						const a = act(id),
+							n = addM(a.due, a.rep || 0);
+						return (
+							head('Annuler l’action', lk(a), '', ['#action-' + id, a.t]) +
+							`<form class="card" data-form="annuler" data-id="${id}"><label class="field">Pourquoi ?<input name="t" required></label>${a.rep ? `<fieldset><legend>Cette action se répète (${REP[a.rep].toLowerCase()})</legend><label class="ck"><input type="radio" name="n" value="1" checked><span>Sauter cette fois, la suivante est pour le ${short(n)} ${n.slice(0, 4)}</span></label><label class="ck" style="margin-top:.5rem"><input type="radio" name="n" value="0"><span>Arrêter la répétition</span></label></fieldset>` : ''}${a.ev && a.req ? '<p class="muted" style="margin:0">Cette action est indispensable : l’événement gardera la trace de son annulation.</p>' : ''}${formEnd('Annuler l’action', '#action-' + id)}</form>`
+						);
+					},
+					clore(id) {
+						const e = evt(id),
+							o = kids(e).filter(open).length;
+						return (
+							head('Clore l’événement', esc(e.t), '', ['#evenement-' + id, e.t]) +
+							`<form class="card" data-form="clore" data-id="${id}"><label class="field">Qu’est-ce qu’on garde ?<textarea name="keep"></textarea></label><label class="field">Qu’est-ce qu’on change la prochaine fois ?<textarea name="change"></textarea></label>${o ? `<p class="muted" style="margin:0">${pl(o, 'action non finie reste', 'actions non finies restent')} à faire dans Pilotage.</p>` : ''}${formEnd('Clore', '#evenement-' + id)}</form>`
+						);
+					},
+					'annuler-evenement'(id) {
+						const e = evt(id);
+						return (
+							head('Annuler l’événement', esc(e.t), '', ['#evenement-' + id, e.t]) +
+							`<form class="card" data-form="annuler-ev" data-id="${id}"><label class="field">Pourquoi ?<input name="t" required></label><p class="muted" style="margin:0">Ses actions non finies sont annulées, sauf celles liées à du matériel, qui restent à faire.</p>${formEnd('Annuler l’événement', '#evenement-' + id)}</form>`
+						);
+					},
+					bloc() {
+						return (
+							head(
+								'Réserver du temps',
+								'Facultatif. Ce temps n’est plus proposé pour les actions, les heures prévues ne changent pas.',
+								'',
+								['#agenda-temps', 'Agenda et temps']
+							) +
+							`<form class="card" data-form="bloc"><div class="two"><label class="field">Pour quoi<input name="t" required value="Cours"></label><label class="field">Personne<select name="p"${boss() ? '' : ' disabled'}>${opts(
+								Object.entries(PEOPLE)
+									.filter(([, p]) => p.week)
+									.map(([k, p]) => [k, p.n]),
+								PEOPLE[me].week ? me : ''
+							)}</select></label></div><div class="two"><label class="field">Du<input type="date" name="d" required min="${TODAY}" value="${TODAY}"></label><label class="field">Au<input type="date" name="e" required min="${TODAY}" value="${TODAY}"></label><label class="field">Durée par jour<input name="m" required value="3 h"><small>Posée seulement les jours où des heures sont prévues.</small></label></div>${formEnd('Réserver', '#agenda-temps')}</form>`
+						);
+					},
+					note(id) {
+						const a = act(id);
+						return (
+							head('Ajouter une note', lk(a), '', ['#action-' + id, a.t]) +
+							`<form class="card" data-form="note" data-id="${id}"><label class="field">Note<textarea name="t" required></textarea></label>${formEnd('Ajouter', '#action-' + id)}</form>`
+						);
+					},
+					'nouvel-evenement'(x) {
+						return eventForm(null, x);
+					},
+					'modifier-evenement'(id) {
+						return eventForm(evt(id));
+					}
+				};
+				const off = (n) =>
+					n === 0 ? 'le jour même' : n < 0 ? pl(-n, 'jour') + ' avant' : pl(n, 'jour') + ' après';
+				const sc = (a) =>
+					a.st === 'done'
+						? doneLate(a)
+							? 's-lok'
+							: 's-ok'
+						: late(a)
+							? 's-bad'
+							: a.st === 'wait' || !a.resp || !a.due
+								? 's-w'
+								: 's-n';
+				const segs = (k) =>
+					`<div class="seg" role="img" aria-label="Avancement des actions">${[
+						's-ok',
+						's-lok',
+						's-n',
+						's-w',
+						's-bad'
+					]
+						.map((c) => {
+							const n = k.filter((a) => sc(a) === c).length;
+							return n ? `<i class="${c}" style="flex:${n}"></i>` : '';
+						})
+						.join('')}</div>`;
+				const formEnd = (t, back) =>
+					`<p class="err" role="alert" style="color:var(--bad);margin:0;font-weight:600" hidden></p><div class="row"><button class="btn primary">${t}</button><a class="btn" href="${back}">Annuler</a></div>`;
+				function actionForm(a, x = '') {
+					const up = x[0] === 's' ? act(x.slice(1)) : null,
+						ev = a ? a.ev : up ? up.ev : x[0] === 'e' ? x : '',
+						due = a ? a.due : /^2/.test(x) ? x : '',
+						v = a || {
+							type: up?.type || 'organisation',
+							resp: boss() ? '' : me,
+							inf: [],
+							est: 60,
+							req: true,
+							rep: 0
+						};
+					const lead = !boss() && (leads(v) || evt(ev)?.resp === me) && (!a || !a.resp);
+					const back = a
+						? '#action-' + a.id
+						: up
+							? '#action-' + up.id
+							: ev
+								? '#evenement-' + ev
+								: /^2/.test(x)
+									? '#jour-' + x
+									: '#pilotage';
+					return (
+						head(
+							a ? 'Modifier l’action' : up ? 'Nouvelle sous-action' : 'Nouvelle action',
+							up ? 'De ' + lk(up) : '',
+							'',
+							[back, 'Retour']
+						) +
+						`<form class="card" data-form="action" data-id="${a?.id || ''}" data-up="${up?.id || a?.up || ''}" data-back="${back}"><label class="field">Ce qu’il faut faire<input name="t" required maxlength="200" value="${esc(a?.t)}"></label>
+									 <div class="two"><label class="field">Responsable<select name="resp"${boss() || lead ? '' : ' disabled'}><option value="">À désigner</option>${pOpts(a && lead ? a.prop : v.resp)}</select>${boss() ? (v.prop && !v.resp ? `<small>${PEOPLE[v.prop].n} est proposé·e.</small>` : '') : lead ? '<small>Une autre personne que vous est proposée, la direction valide.</small>' : '<small>Avec une saisie limitée, on crée ses propres actions.</small>'}</label><label class="field">Échéance (facultatif)<input type="date" name="due" value="${due}"><small>Sans date, elle prendra celle du jour où on la place.</small></label><label class="field">Durée estimée<input name="est" required value="${dur(v.est)}"><small>Ex. 45 min, 2 h, 3 h 30</small></label></div>
+									 <fieldset><legend>Personnes informées de l’avancement</legend><div class="chips">${Object.entries(
+											PEOPLE
+										)
+											.map(
+												([k, p]) =>
+													`<label><input type="checkbox" name="inf" value="${k}"${v.inf.includes(k) ? ' checked' : ''}>${p.n}</label>`
+											)
+											.join('')}</div></fieldset>
+									 <div class="two"><label class="field">Nature<select name="type">${opts(
+											Object.entries(TYPES).map(([k, t]) => [k, t[0]]),
+											v.type
+										)}</select></label><label class="field">Événement<select name="ev"${up || a?.up ? ' disabled' : ''}>${opts(
+											[
+												['', 'Aucun'],
+												...live()
+													.filter((e) => !e.closed)
+													.map((e) => [e.id, e.t + ', ' + short(e.d)])
+											],
+											ev
+										)}</select></label><label class="field">Rôle dans l’événement<select name="role">${opts(
+											[
+												...(boss() || (a && a.req && !a.post)
+													? [['req', 'Indispensable, à faire avant']]
+													: []),
+												['opt', 'Utile, à faire avant'],
+												['post', 'À faire après']
+											],
+											v.post ? 'post' : v.req ? 'req' : 'opt'
+										)}</select></label></div>
+									<label class="field">Description<textarea name="desc">${esc(v.desc)}</textarea></label>
+									<details${v.mat || v.rep || v.after ? ' open' : ''}><summary>Matériel, répétition, dépendance</summary><div class="two" style="margin-top:.8rem"><label class="field">Matériel concerné<input name="mat" value="${esc(v.mat)}" placeholder="Facultatif"></label><label class="field">Répétition<select name="rep">${opts(Object.entries(REP), v.rep)}</select></label><label class="field">Attend la fin de<select name="after">${opts([['', 'Aucune action'], ...S.actions.filter((b) => open(b) && b !== a && b.after !== a?.id).map((b) => [b.id, b.t])], v.after)}</select></label></div></details>${formEnd(a ? 'Enregistrer' : 'Créer l’action', back)}</form>`
+					);
+				}
+				/* Les actions d'un modèle, ou celles d'une édition passée avec leurs écarts à la date */
+				function tplOf(v) {
+					if (!v.startsWith('e:'))
+						return (TPL[v] || []).map(([t, type, o, est]) => ({
+							t,
+							type,
+							o,
+							est,
+							req: o <= 0,
+							post: o > 0,
+							resp: ''
+						}));
+					const e = evt(v.slice(2));
+					return kids(e).map((a) => ({
+						t: a.t,
+						type: a.type,
+						o: diff(e.d, a.due || a.done || e.d),
+						est: a.est,
+						req: a.req && !a.post,
+						post: a.post,
+						resp: a.resp,
+						mat: a.mat
+					}));
+				}
+				function eventForm(e, x) {
+					const back = e ? '#evenement-' + e.id : '#evenements';
+					return (
+						head(
+							e ? 'Modifier l’événement' : 'Nouvel événement',
+							e
+								? 'Les échéances suivent la date de l’événement.'
+								: 'Un modèle crée les actions d’un coup, avec leurs échéances calculées depuis la date.',
+							'',
+							[back, 'Retour']
+						) +
+						`<form class="card" id="evf" data-form="event" data-id="${e?.id || ''}"><div class="two"><label class="field">Nom<input name="t" required value="${esc(e?.t || evt(x)?.t)}"></label><label class="field">Date<input type="date" name="d" required value="${e?.d || '2027-09-11'}"></label><label class="field">Fin (facultatif)<input type="date" name="end" value="${e?.end || ''}"></label><label class="field">Responsable<select name="resp">${pOpts(e?.resp || evt(x)?.resp || me)}</select></label>${e ? '' : `<label class="field">Modèle<select name="tpl">${opts([['', 'Aucun'], ...S.events.filter((e) => e.closed).map((e) => ['e:' + e.id, `Comme « ${e.t} » du ${short(e.d)} ${e.d.slice(0, 4)}`]), ...Object.keys(TPL).map((k) => [k, k])], x ? 'e:' + x : 'Régate')}</select></label>`}</div><div id="prev"></div>${formEnd(e ? 'Enregistrer' : 'Créer l’événement', back)}</form>`
+					);
+				}
+				function preview() {
+					const f = $('#evf');
+					if (!f) return;
+					const d = f.d.value,
+						e = f.dataset.id && evt(f.dataset.id);
+					let l = [],
+						t = '',
+						redo = '';
+					if (d && e) {
+						const n = diff(e.d, d);
+						if (n) {
+							const dn = kids(e).filter((a) => a.st === 'done' && !a.post);
+							if (dn.length)
+								redo = `<fieldset style="margin-top:1rem"><legend>Déjà faites : à refaire pour la nouvelle date ?</legend>${dn.map((a) => `<label class="ck" style="margin:.4rem 0"><input type="checkbox" name="redo" value="${a.id}"><span>${esc(a.t)}</span></label>`).join('')}</fieldset>`;
+							l = kids(e)
+								.filter((a) => open(a) && a.due)
+								.map((a) => [a.t, add(a.due, n), short(a.due) + ' → ']);
+							t = `${pl(l.length, 'échéance')} à décaler de ${pl(Math.abs(n), 'jour')}`;
+						}
+					} else if (d && f.tpl?.value) {
+						l = tplOf(f.tpl.value).map((x) => [x.t, add(d, x.o), off(x.o) + ' : ']);
+						const c = f.tpl.value.startsWith('e:') && evt(f.tpl.value.slice(2)).closed;
+						if (c?.change)
+							redo = `<p class="note"><b>À changer, noté la dernière fois :</b> ${esc(c.change)}</p>`;
+						t = pl(l.length, 'action') + ' à créer';
+					}
+					$('#prev').innerHTML = l.length
+						? `<h2>${t}</h2><ul class="li">${l.map(([n, x, p]) => `<li><span class="m">${esc(n)}</span><span>${p}<b>${short(x)}</b></span>${x < TODAY ? '<span class="badge bad">Déjà passée</span>' : ''}</li>`).join('')}</ul>${e ? '<label class="ck"><input type="checkbox" name="shift" checked><span>Décaler ces échéances. Le travail déjà placé sera à replacer.</span></label>' : ''}`
+						: '';
+					$('#prev').insertAdjacentHTML(
+						'afterbegin',
+						d ? `<p style="margin:0 0 1rem"><b>${long(d)}</b> : ${dayInfo(d)}</p>` : ''
+					);
+					$('#prev').insertAdjacentHTML(e ? 'beforeend' : 'afterbegin', redo);
+				}
+				function period(k) {
+					const m = TODAY.slice(0, 7) + '-01',
+						w = monday(TODAY),
+						month = (n) => [addM(m, n), add(addM(m, n + 1), -1)],
+						week = (n) => [add(w, 7 * n), add(w, 7 * n + 6)];
+					return {
+						all: ['', ''],
+						'week-1': week(-1),
+						week0: week(0),
+						week1: week(1),
+						'month-1': month(-1),
+						month0: month(0),
+						month1: month(1)
+					}[k];
+				}
+				const PERIODS = [
+					['all', 'Toutes les dates'],
+					['week-1', 'Semaine dernière'],
+					['week0', 'Cette semaine'],
+					['week1', 'Semaine prochaine'],
+					['month-1', 'Mois dernier'],
+					['month0', 'Ce mois'],
+					['month1', 'Mois prochain']
+				];
+				const inPeriod = (a) => {
+					const { from, to, by } = U.f,
+						ok = (d) => d && (!from || d >= from) && (!to || d <= to);
+					return (!from && !to) || (by === 'slots' ? a.slots.some((s) => ok(s.d)) : ok(a[by]));
+				};
+				const showPeriod = () => {
+					const f = U.f;
+					$('#f-from').value = f.from;
+					$('#f-to').value = f.to;
+					document
+						.querySelectorAll('[data-period]')
+						.forEach((b) =>
+							b.setAttribute(
+								'aria-pressed',
+								String(period(b.dataset.period)) === String([f.from, f.to])
+							)
+						);
+				};
+				function bulk() {
+					const b = $('#bulk');
+					if (b) {
+						b.hidden = !U.sel.size;
+						b.querySelector('b').textContent = pl(U.sel.size, 'action choisie', 'actions choisies');
+					}
+				}
+				function rows() {
+					const el = $('#rows');
+					if (!el) return;
+					showPeriod();
+					const f = U.f,
+						q = f.q.toLowerCase(),
+						wk = add(monday(TODAY), 6);
+					const val = {
+						t: (a) => a.t,
+						resp: (a) => (a.resp ? PEOPLE[a.resp].n : ''),
+						due: (a) => a.due || '9',
+						est: (a) => a.est,
+						st: (a) => (late(a) ? '0' : a.st),
+						ev: (a) => (a.ev ? evt(a.ev).t : '~')
+					}[f.sort];
+					const l = S.actions
+						.filter(
+							(a) =>
+								inPeriod(a) &&
+								(!q || (a.t + ' ' + (a.mat || '')).toLowerCase().includes(q)) &&
+								(!f.resp || a.resp === f.resp) &&
+								(!f.type || a.type === f.type) &&
+								(!f.ev || (f.ev === '-' ? !a.ev : a.ev === f.ev)) &&
+								(!f.st ||
+									(f.st === 'open'
+										? open(a)
+										: f.st === 'late'
+											? late(a)
+											: f.st === 'risk'
+												? risk(a)
+												: f.st === 'none'
+													? open(a) && !a.resp
+													: f.st === 'nodate'
+														? open(a) && !a.due
+														: f.st === 'week'
+															? open(a) && a.due >= TODAY && a.due <= wk
+															: a.st === f.st))
+						)
+						.sort((a, b) => {
+							const x = val(a),
+								y = val(b);
+							return (
+								(typeof x === 'number' ? x - y : x.localeCompare(y, 'fr')) * f.dir ||
+								(a.due < b.due ? -1 : 1)
+							);
+						});
+					const th = [
+						['t', 'Action'],
+						['resp', 'Responsable'],
+						['due', 'Échéance'],
+						['est', 'Durée'],
+						['st', 'Statut'],
+						['ev', 'Événement']
+					];
+					el.innerHTML =
+						`<p style="margin:0 0 .5rem"><b>${pl(l.length, 'action')}</b>, ${dur(l.reduce((s, a) => s + a.est, 0))} estimées <button class="btn small" data-preset="clear">Effacer les filtres</button></p>` +
+						(l.length
+							? `<table class="cards"><thead><tr>${th.map(([k, t]) => `<th aria-sort="${f.sort === k ? (f.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button data-sort="${k}">${t}${f.sort === k ? (f.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}</tr></thead><tbody>${l.map((a) => `<tr><td data-l=""><div>${boss() && open(a) ? `<label class="pickbox"><input type="checkbox" data-sel="${a.id}"${U.sel.has(a.id) ? ' checked' : ''} aria-label="Choisir ${esc(a.t)}"></label>` : ''}${lk(a)}<small>${a.up ? 'Sous-action de « ' + esc(act(a.up).t) + ' »' : esc(a.mat || TYPES[a.type][0])}</small></div></td><td data-l="Responsable"><div>${who(a.resp)}${propo(a) ? `<small>${propo(a)}</small>` : ''}</div></td><td data-l="Échéance">${short(a.due)}</td><td data-l="Durée">${dur(a.est)}</td><td data-l="Statut"><div>${stB(a)}${risk(a) ? `<small>${esc(risk(a))}</small>` : ''}</div></td><td data-l="Événement">${a.ev ? esc(evt(a.ev).t) : 'Aucun'}</td></tr>`).join('')}</tbody></table>`
+							: '<p class="muted">Aucune action ne correspond à ces filtres.</p>');
+					bulk();
+				}
+				/* navigation */
+				const TABS = [
+					['mon-agenda', 'Mon agenda'],
+					['agenda', 'Agenda'],
+					['agenda-temps', 'Agenda et temps'],
+					['pilotage', 'Pilotage'],
+					['evenements', 'Événements']
+				];
+				const parent = {
+					jour: 'agenda',
+					resume: 'mon-agenda',
+					bloc: 'agenda-temps',
+					evenement: 'evenements',
+					'nouvel-evenement': 'evenements',
+					'modifier-evenement': 'evenements',
+					'annuler-evenement': 'evenements',
+					clore: 'evenements'
+				};
+				function route() {
+					const h = location.hash.slice(1);
+					const k = Object.keys(V)
+						.filter((k) => h === k || h.startsWith(k + '-'))
+						.sort((a, b) => b.length - a.length)[0];
+					return k ? [k, h.slice(k.length + 1)] : ['mon-agenda', ''];
+				}
+				function render(focus) {
+					let [k, x] = route();
+					if (
+						(['action', 'modifier', 'fini', 'attente', 'note', 'annuler'].includes(k) && !act(x)) ||
+						(['modifier-evenement', 'annuler-evenement', 'clore'].includes(k) && !evt(x))
+					)
+						[k, x] = ['pilotage', ''];
+					if (k === 'bloc' && !boss() && !PEOPLE[me].week) k = 'agenda-temps';
+					if (
+						!boss() &&
+						['nouvel-evenement', 'modifier-evenement', 'annuler-evenement'].includes(k)
+					)
+						k = 'evenements';
+					if (['modifier', 'fini', 'attente', 'annuler'].includes(k) && !mayEdit(act(x)))
+						k = 'action';
+					$('#main').innerHTML = V[k](x);
+					const cur = parent[k] || (TABS.some((t) => t[0] === k) ? k : 'pilotage');
+					const nb = {
+						'mon-agenda': S.actions.filter(
+							(a) =>
+								open(a) &&
+								((a.resp === me && (late(a) || (a.st === 'wait' && a.relance <= TODAY))) ||
+									(relay(a) === me && late(a)))
+						).length,
+						pilotage: boss() ? S.actions.filter((a) => late(a) || (open(a) && !a.resp)).length : 0
+					};
+					$('#tabs').innerHTML = TABS.map(
+						([i, t]) =>
+							`<a href="#${i}"${i === cur ? ' aria-current="page"' : ''}>${t}${nb[i] ? ` <span class="count">${nb[i]}<span class="sr"> à traiter</span></span>` : ''}</a>`
+					).join('');
+					$('#user').innerHTML = av(me) + `<span class="hide-s">${PEOPLE[me].n}</span>`;
+					$('#appname').textContent = 'Équipe';
+					rows();
+					preview();
+					if (focus) {
+						scrollTo(0, 0);
+						$('h1')?.focus({ preventScroll: true });
+					}
+				}
+				let undo, timer;
+				function toast(t, u) {
+					const b = $('#toast');
+					undo = u;
+					b.innerHTML = `<span>${esc(t)}</span>${u ? '<button data-undo>Annuler</button>' : ''}`;
+					b.hidden = false;
+					clearTimeout(timer);
+					timer = setTimeout(() => (b.hidden = true), 8000);
+				}
+				function change(fn, msg, go) {
+					const was = JSON.stringify(S);
+					fn();
+					save();
+					toast(msg, was);
+					if (go && location.hash !== go) location.hash = go;
+					else render();
+				}
+				const tell = (a) => {
+					const n = a.inf.filter((p) => p !== me).length;
+					return n ? `. ${pl(n, 'personne informée', 'personnes informées')}` : '';
+				};
+				const canPut = (a, p, d) =>
+					d >= TODAY &&
+					hours(p, d) !== 0 &&
+					(a.resp ? a.resp === p && mayEdit(a) : boss() || p === me);
+				const after = (a, p, d, m) =>
+					`${a.due && !a.auto && d > a.due ? ', après l’échéance' : ''}${room(p, d) !== null && placed(p, d) + m > room(p, d) ? ', au-delà du temps prévu ce jour-là' : ''}`;
+				function addSlot(a, d, m) {
+					const s = a.slots.find((s) => s.d === d);
+					s ? (s.m += m) : a.slots.push({ d, m });
+					a.slots.sort((x, y) => (x.d < y.d ? -1 : 1));
+				}
+				function autoDue(a) {
+					if (a.due && !a.auto) return;
+					a.due = a.slots.at(-1)?.d || '';
+					a.auto = !!a.due;
+				}
+				function put(id, d, p) {
+					const a = act(id),
+						rest = left(a),
+						r = room(p, d),
+						free = r === null ? rest : r - placed(p, d),
+						m = Math.min(rest, free > 0 ? free : 60);
+					if (!m || !canPut(a, p, d)) return;
+					const given = !a.resp,
+						nodate = !a.due;
+					change(
+						() => {
+							if (given) {
+								a.resp = p;
+								a.log.push([TODAY, me, 'Responsable : ' + PEOPLE[p].n]);
+							}
+							if (!a.due) a.log.push([TODAY, me, 'Échéance fixée au ' + short(d)]);
+							addSlot(a, d, m);
+							autoDue(a);
+							U.pick = left(a) ? id : null;
+						},
+						`${given ? 'Confiée à ' + PEOPLE[p].n + ', ' : ''}${dur(m)} placées le ${short(d)}${nodate ? ', qui devient l’échéance' : ''}${after(a, p, d, m)}${rest > m ? `, reste ${dur(rest - m)}` : ''}`
+					);
+				}
+				function moveSlot(id, from, d) {
+					const a = act(id),
+						m = a.slots.find((s) => s.d === from).m;
+					change(
+						() => {
+							a.slots = a.slots.filter((s) => s.d !== from);
+							addSlot(a, d, m);
+							autoDue(a);
+						},
+						`${dur(m)} déplacées au ${short(d)}${after(a, a.resp, d, m)}`
+					);
+				}
+				const unplace = (id, d) =>
+					change(() => {
+						const a = act(id);
+						a.slots = a.slots.filter((s) => s.d !== d);
+						if (a.auto) autoDue(a);
+					}, 'Travail remis dans « À placer »');
+
+				document.addEventListener('click', (ev) => {
+					if (ev.target.closest('label,input,select')) return;
+					const b = ev.target.closest('button,a,tbody tr');
+					if (!b) return;
+					const s = b.dataset;
+					if (b.tagName === 'TR') {
+						location.hash = b.querySelector('a').hash;
+						return;
+					}
+					if (s.go) {
+						const [k, n] = s.go.split(':');
+						if (k === 'month')
+							U.month = +n ? addM(U.month + '-01', +n).slice(0, 7) : TODAY.slice(0, 7);
+						else U[k] = +n ? add(U[k], 7 * n) : monday(TODAY);
+						render();
+					} else if (s.tray) {
+						U.tray = s.tray;
+						U.pick = null;
+						render();
+					} else if (s.pick) {
+						U.pick = b.tagName === 'A' || U.pick !== +s.pick ? +s.pick : null;
+						if (b.tagName !== 'A') render();
+					} else if (s.put) put(U.pick, s.put.split('|')[1], s.put.split('|')[0]);
+					else if (s.accept) {
+						const a = act(s.accept);
+						change(() => {
+							a.resp = a.prop;
+							a.log.push([TODAY, me, 'Responsable validé : ' + PEOPLE[a.resp].n]);
+						}, 'Confiée à ' + PEOPLE[a.prop].n);
+					} else if (s.unblock) {
+						const [p, d, t] = s.unblock.split('|');
+						change(
+							() => (S.blocks = S.blocks.filter((b) => !(b.p === p && b.d === d && b.t === t))),
+							'Temps réservé retiré'
+						);
+					} else if (s.unslot) unplace(...s.unslot.split('|'));
+					else if (s.preset) {
+						U.f =
+							s.preset === 'clear'
+								? { ...U.f, from: '', to: '', q: '', resp: '', st: '', type: '', ev: '' }
+								: {
+										...U.f,
+										q: '',
+										resp: '',
+										type: '',
+										ev: '',
+										from: '',
+										to: '',
+										st: U.f.st === s.preset ? 'open' : s.preset
+									};
+						render();
+					} else if (s.period) {
+						[U.f.from, U.f.to] = period(s.period);
+						/* une période passée se regarde avec ce qui a été fait */
+						if (U.f.to && U.f.to < TODAY && U.f.st === 'open') $('#f-st').value = U.f.st = '';
+						rows();
+					} else if (s.sort) {
+						U.f.dir = U.f.sort === s.sort ? -U.f.dir : 1;
+						U.f.sort = s.sort;
+						rows();
+					} else if (s.st) {
+						const a = act(route()[1]);
+						change(
+							() => {
+								a.st = s.st;
+								a.why = '';
+								a.done = '';
+								if (s.st === 'cancel') a.slots = [];
+								a.log.push([TODAY, me, 'Statut : ' + ST[s.st].toLowerCase()]);
+							},
+							ST[s.st] + tell(a)
+						);
+					} else if ('undo' in s && undo) {
+						S = JSON.parse(undo);
+						save();
+						$('#toast').hidden = true;
+						render();
+					} else if (b.id === 'reset') {
+						S = seed();
+						save();
+						U.pick = null;
+						toast('Données de départ remises');
+						render();
+					}
+				});
+				document.addEventListener('input', (ev) => {
+					const t = ev.target;
+					if (t.id?.startsWith('f-')) {
+						U.f[t.id.slice(2)] = t.value;
+						rows();
+					} else if (t.id === 'rs-who') location.hash = '#resume-' + t.value;
+					else if (t.id === 'ag-who') {
+						U.who = t.value;
+						render();
+					} else if (t.dataset.type) {
+						U.types[t.dataset.type] = t.checked;
+						const k = t.dataset.type;
+						render();
+						$(`[data-type=${k}]`).focus();
+					} else if (t.id === 'me') {
+						me = t.value;
+						U.pick = null;
+						try {
+							localStorage.setItem(KEY + '-me', me);
+						} catch {}
+						render();
+					} else if (t.dataset.zone) {
+						U.zones = ['A', 'B', 'C'].filter((z) =>
+							z === t.dataset.zone ? t.checked : U.zones.includes(z)
+						);
+						render();
+						$(`[data-zone=${t.dataset.zone}]`).focus();
+					} else if (t.dataset.sel) {
+						t.checked ? U.sel.add(+t.dataset.sel) : U.sel.delete(+t.dataset.sel);
+						bulk();
+					} else if (t.form?.id === 'evf' && (t.name === 'd' || t.name === 'tpl')) {
+						const e = t.name === 'd' && evt(t.form.dataset.id);
+						if (e?.end && t.value) t.form.end.value = add(t.value, diff(e.d, e.end));
+						preview();
+					}
+				});
+				document.addEventListener('submit', (ev) => {
+					ev.preventDefault();
+					const f = ev.target,
+						k = f.dataset.form,
+						g = (n) => f.elements[n]?.value?.trim() ?? '',
+						a = act(f.dataset.id),
+						err = (t) => {
+							const p = f.querySelector('.err');
+							p.textContent = t;
+							p.hidden = false;
+						};
+					if (k === 'attente')
+						change(
+							() => {
+								a.st = 'wait';
+								a.why = g('t');
+								a.relance = g('d');
+								a.log.push([TODAY, me, 'En attente : ' + g('t')]);
+							},
+							'Mise en attente' + tell(a),
+							'#action-' + a.id
+						);
+					if (k === 'annuler') {
+						const again = a.rep && f.elements.n.value === '1';
+						change(
+							() => {
+								Object.assign(a, { st: 'cancel', why: g('t'), slots: [] });
+								if (again) repeat(a);
+								a.log.push([TODAY, me, 'Annulée : ' + g('t')]);
+							},
+							'Action annulée' + (again ? ', la suivante est créée' : '') + tell(a),
+							'#action-' + a.id
+						);
+					}
+					if (k === 'clore')
+						change(
+							() => (evt(f.dataset.id).closed = { keep: g('keep'), change: g('change') }),
+							'Événement clos',
+							'#evenement-' + f.dataset.id
+						);
+					if (k === 'annuler-ev')
+						change(
+							() => {
+								const e = evt(f.dataset.id);
+								e.off = g('t');
+								kids(e)
+									.filter(open)
+									.forEach((x) => {
+										if (x.mat) x.ev = '';
+										else Object.assign(x, { st: 'cancel', why: 'événement annulé', slots: [] });
+										x.log.push([TODAY, me, 'Événement annulé']);
+									});
+							},
+							'Événement annulé',
+							'#evenement-' + f.dataset.id
+						);
+					if (k === 'confier') {
+						const l = [...U.sel].map(act).filter((y) => y && open(y)),
+							to = g('to'),
+							lost = l
+								.flatMap((y) => (y.resp === to ? [] : y.slots.filter((s) => s.d >= TODAY)))
+								.reduce((n, s) => n + s.m, 0);
+						if (!l.length || !to) return;
+						change(
+							() => {
+								l.filter((y) => y.resp !== to).forEach((y) => {
+									y.resp = to;
+									y.slots = y.slots.filter((s) => s.d < TODAY);
+									y.log.push([TODAY, me, 'Responsable : ' + PEOPLE[to].n]);
+								});
+								U.sel.clear();
+							},
+							`${pl(l.length, 'action confiée', 'actions confiées')} à ${PEOPLE[to].n}${lost ? `, ${dur(lost)} de travail à replacer` : ''}`
+						);
+					}
+					if (k === 'bloc') {
+						const m = parseDur(g('m')),
+							p = boss() ? g('p') : me,
+							l = [];
+						if (!m) return err('Durée : écrivez par exemple 2 h ou 45 min.');
+						if (g('e') < g('d')) return err('La fin est avant le début.');
+						for (let d = g('d'); d <= g('e') && l.length < 60; d = add(d, 1))
+							if (hours(p, d)) l.push({ p, d, m, t: g('t') });
+						if (!l.length) return err('Aucune heure n’est prévue ces jours-là.');
+						change(
+							() => S.blocks.push(...l),
+							`Temps réservé sur ${pl(l.length, 'jour')}`,
+							'#agenda-temps'
+						);
+					}
+					if (k === 'note')
+						change(
+							() => a.log.push([TODAY, me, g('t')]),
+							'Note ajoutée' + tell(a),
+							'#action-' + a.id
+						);
+					if (k === 'fini') {
+						const m = g('m') ? parseDur(g('m')) : 0;
+						if (m === null) return err('Temps passé : écrivez par exemple 2 h ou 45 min.');
+						change(
+							() => {
+								Object.assign(a, { st: 'done', done: g('d'), spent: m, why: '' });
+								a.log.push([TODAY, me, 'Faite' + (g('t') ? ' : ' + g('t') : '')]);
+								repeat(a);
+							},
+							'Action faite' + tell(a),
+							'#action-' + a.id
+						);
+					}
+					if (k === 'action') {
+						const m = parseDur(g('est'));
+						if (!m) return err('Durée estimée : écrivez par exemple 2 h ou 45 min.');
+						const up = +f.dataset.up || undefined,
+							o = {
+								t: g('t'),
+								resp: boss()
+									? g('resp')
+									: f.resp.disabled
+										? a
+											? a.resp
+											: me
+										: g('resp') === me
+											? me
+											: '',
+								prop: boss()
+									? g('resp')
+										? ''
+										: a?.prop || ''
+									: !f.resp.disabled && g('resp') !== me
+										? g('resp')
+										: '',
+								due: g('due'),
+								est: m,
+								inf: [...f.querySelectorAll('[name=inf]:checked')].map((i) => i.value),
+								type: g('type'),
+								mat: g('mat'),
+								rep: +g('rep'),
+								ev: up ? act(up).ev : g('ev'),
+								after: +g('after') || undefined,
+								req: g('role') === 'req',
+								post: g('role') === 'post',
+								desc: g('desc'),
+								up
+							};
+						if (up && act(up).due && o.due > act(up).due)
+							return err(
+								`L’échéance dépasse celle de l’action principale (${short(act(up).due)}).`
+							);
+						if (a && subs(a).some((b) => open(b) && o.due && b.due > o.due))
+							return err('Une sous-action finit après cette échéance. Avancez-la d’abord.');
+						const lost =
+							a && a.resp !== o.resp
+								? a.slots.filter((s) => s.d >= TODAY).reduce((n, s) => n + s.m, 0)
+								: 0;
+						const id = a ? a.id : S.next;
+						change(
+							() => {
+								if (a) {
+									const ch = [];
+									if (a.due !== o.due) ch.push(`échéance du ${short(a.due)} au ${short(o.due)}`);
+									if (a.resp !== o.resp) {
+										ch.push('responsable : ' + (o.resp ? PEOPLE[o.resp].n : 'à désigner'));
+										o.slots = a.slots.filter((s) => s.d < TODAY);
+									}
+									moveDue(a, o.due);
+									Object.assign(a, o);
+									if (a.ev !== undefined) subs(a).forEach((b) => (b.ev = a.ev));
+									a.log.push([TODAY, me, 'Modifiée' + (ch.length ? ' : ' + ch.join(', ') : '')]);
+								} else {
+									S.next++;
+									S.actions.push({
+										...o,
+										id,
+										st: 'todo',
+										slots: [],
+										why: '',
+										done: '',
+										log: [[TODAY, me, 'Action créée']]
+									});
+								}
+							},
+							(a ? 'Action modifiée' : 'Action créée') +
+								(lost ? `, ${dur(lost)} de travail à replacer` : '') +
+								tell(o),
+							'#action-' + id
+						);
+					}
+					if (k === 'event') {
+						const e = f.dataset.id && evt(f.dataset.id),
+							d = g('d'),
+							id = e ? e.id : 'e' + S.next;
+						if (g('end') && g('end') < d) return err('La fin est avant le début.');
+						change(
+							() => {
+								if (e) {
+									const n = diff(e.d, d);
+									if (n && f.elements.shift?.checked)
+										kids(e)
+											.filter((a) => open(a) && a.due)
+											.forEach((x) => {
+												moveDue(x, add(x.due, n));
+												x.slots = x.slots.filter((s) => s.d < TODAY);
+												x.log.push([TODAY, me, 'Échéance décalée avec l’événement']);
+											});
+									f.querySelectorAll('[name=redo]:checked').forEach((i) => {
+										const y = act(i.value);
+										Object.assign(y, { st: 'todo', done: '', spent: 0, slots: [] });
+										if (y.due) moveDue(y, add(y.due, n));
+										y.log.push([TODAY, me, 'À refaire : événement déplacé']);
+									});
+									e.end = g('end');
+									Object.assign(e, { t: g('t'), d, resp: g('resp') });
+								} else {
+									S.next++;
+									S.events.push({ id, t: g('t'), d, end: g('end'), resp: g('resp') });
+									tplOf(g('tpl')).forEach(({ o, ...x }) =>
+										S.actions.push({
+											...x,
+											id: S.next++,
+											inf: x.resp === g('resp') ? [] : [g('resp')],
+											due: add(d, o),
+											st: 'todo',
+											slots: [],
+											desc: '',
+											why: '',
+											rep: 0,
+											done: '',
+											ev: id,
+											log: [[TODAY, me, 'Créée depuis le modèle']]
+										})
+									);
+								}
+							},
+							e ? 'Événement modifié' : 'Événement créé',
+							'#evenement-' + id
+						);
+					}
+				});
+				/* Glisser-déposer : souris dès 5 px, doigt après un appui de 0,3 s (sinon la page défile). « Placer » reste le chemin au clavier */
+				let drag = null;
+				const dropAt = (x, y) => document.elementFromPoint(x, y)?.closest('.cell.can, .side.can');
+				function startDrag() {
+					const { el, id, from } = drag,
+						a = act(id),
+						box = el.getBoundingClientRect(),
+						g = el.cloneNode(true);
+					drag.on = true;
+					g.classList.add('ghost');
+					g.style.width = Math.min(box.width, 260) + 'px';
+					document.body.append(g);
+					drag.ghost = g;
+					el.classList.add('lifted');
+					document.body.classList.add('dragging');
+					document.querySelectorAll('[data-cell]').forEach((c) => {
+						const [q, d] = c.dataset.cell.split('|');
+						c.classList.toggle('can', canPut(a, q, d) && d !== from);
+					});
+					if (from) $('.side').classList.add('can');
+					requestAnimationFrame(edge);
+				}
+				function moveDrag() {
+					const { x, y, ghost } = drag,
+						t = dropAt(x, y);
+					ghost.style.transform = `translate(${x + 10}px,${y + 10}px)`;
+					document.querySelectorAll('.over').forEach((c) => c !== t && c.classList.remove('over'));
+					t?.classList.add('over');
+				}
+				function edge() {
+					if (!drag?.on) return;
+					const v = drag.y < 70 ? -12 : drag.y > innerHeight - 70 ? 12 : 0;
+					if (v) scrollBy(0, v);
+					moveDrag();
+					requestAnimationFrame(edge);
+				}
+				function endDrag(drop) {
+					if (!drag) return;
+					clearTimeout(drag.wait);
+					const { on, id, from, x, y, ghost } = drag,
+						t = on && drop && dropAt(x, y);
+					drag = null;
+					if (!on) return;
+					ghost.remove();
+					document.body.classList.remove('dragging');
+					addEventListener('click', stopClick, true);
+					setTimeout(() => removeEventListener('click', stopClick, true), 50);
+					if (!t) return render();
+					if (t.matches('.side')) return unplace(id, from);
+					const [p, d] = t.dataset.cell.split('|');
+					from ? moveSlot(id, from, d) : put(id, d, p);
+				}
+				const stopClick = (e) => {
+					e.preventDefault();
+					e.stopPropagation();
+				};
+				document.addEventListener('pointerdown', (e) => {
+					const el = e.target.closest('[data-drag]');
+					if (!el || e.button || e.target.closest('button')) return;
+					const [id, from] = el.dataset.drag.split('|');
+					drag = {
+						el,
+						id: +id,
+						from,
+						x: e.clientX,
+						y: e.clientY,
+						x0: e.clientX,
+						y0: e.clientY,
+						touch: e.pointerType === 'touch'
+					};
+					if (drag.touch) drag.wait = setTimeout(() => drag && startDrag(), 300);
+				});
+				document.addEventListener('pointermove', (e) => {
+					if (!drag) return;
+					drag.x = e.clientX;
+					drag.y = e.clientY;
+					const far = Math.hypot(drag.x - drag.x0, drag.y - drag.y0);
+					if (drag.on) moveDrag();
+					else if (drag.touch && far > 8) endDrag();
+					else if (!drag.touch && far > 5) startDrag();
+				});
+				document.addEventListener('pointerup', () => endDrag(true));
+				document.addEventListener('pointercancel', () => endDrag());
+				document.addEventListener('keydown', (e) => e.key === 'Escape' && endDrag());
+				document.addEventListener('touchmove', (e) => drag?.on && e.preventDefault(), {
+					passive: false
+				});
+				document.addEventListener('contextmenu', (e) => drag && e.preventDefault());
+				document.addEventListener(
+					'dragstart',
+					(e) => e.target.closest?.('[data-drag]') && e.preventDefault()
+				);
+				$('#me').innerHTML = Object.entries(PEOPLE)
+					.filter(([, p]) => p.acc !== false)
+					.map(
+						([k, p]) =>
+							`<option value="${k}"${k === me ? ' selected' : ''}>${p.n}, ${p.r.toLowerCase()}</option>`
+					)
+					.join('');
+				addEventListener('hashchange', () => render(true));
+				render();
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,35 @@
+import { error } from '@sveltejs/kit';
+import { redirectWith } from '#lib/server/flash';
+import { action, id, parse } from '#lib/server/forms';
+import { linkAccount, updateMember } from '#lib/server/services/team';
+import { contactChoices, directorBoard, reader, readMember } from '#lib/server/team-pages';
+
+export const load = async ({ locals, params }) => {
+	const board = await directorBoard(locals.user);
+	const member = board.members.get(Number(params.id));
+	if (!member) error(404, 'Cette personne n’existe pas.');
+	return {
+		member,
+		contacts: await contactChoices(reader(locals.user), board, member.personId),
+		/** Accounts nobody of the team has yet, except those which came by themselves */
+		accounts:
+			member.userId === null
+				? [...board.members.values()]
+						.filter((one) => one.userId !== null && (!one.employeeId || !member.employeeId))
+						.map(({ userId, name, email }) => ({ id: userId!, name: `${name} (${email})` }))
+				: []
+	};
+};
+
+export const actions = {
+	save: action(async (data, { locals, params, cookies }) => {
+		await directorBoard(locals.user);
+		const member = await updateMember(Number(params.id), readMember(data));
+		redirectWith(cookies, '/actions/personnes', `Fiche de ${member.name} enregistrée.`);
+	}),
+	link: action(async (data, { locals, params, cookies }) => {
+		await directorBoard(locals.user);
+		await linkAccount(Number(params.id), parse({ userId: id }, data).userId);
+		redirectWith(cookies, '/actions/personnes', 'Compte relié : les deux fiches n’en font qu’une.');
+	})
+};

@@ -1,0 +1,183 @@
+import { error } from '@sveltejs/kit';
+import { z } from 'zod';
+import {
+	actionNatures,
+	formatEffort,
+	isOpen,
+	parseEffort,
+	repetitions,
+	type ActionNature
+} from '#lib/domain/actions';
+import { shortDay } from '#lib/domain/day-names';
+import { isIsoDate } from '#lib/domain/dates';
+import { canSee } from '#lib/domain/permissions';
+import { isEventOpen } from '#lib/domain/team-events';
+import { BusinessError } from './errors';
+import { db } from './db';
+import { checkbox, email, optionalDate, optionalId, parse, required, text } from './forms';
+import type { ActionInput } from './services/actions';
+import {
+	canEdit,
+	choosable,
+	leadsEvent,
+	loadBoard,
+	type Board,
+	type BoardAction
+} from './services/team-board';
+import type { Reader } from './services/team';
+
+export function reader(user: Reader | null): Reader {
+	if (!user) error(403, 'Connectez-vous.');
+	return user;
+}
+
+export const board = (user: Reader | null) => loadBoard(reader(user));
+
+/** The board and the action of a page; a page that changes it needs the right to */
+export async function actionPage(user: Reader | null, id: string, need: 'read' | 'edit' = 'read') {
+	const found = await board(user);
+	const action = found.actions.get(Number(id));
+	if (!action) error(404, 'Cette action n’existe pas.');
+	if (need === 'edit' && !canEdit(found, action)) {
+		error(403, 'Cette action est suivie par quelqu’un d’autre.');
+	}
+	return { board: found, action };
+}
+
+export async function directorBoard(user: Reader | null) {
+	const found = await board(user);
+	if (!found.viewer.director) error(403, 'Réservé à la direction.');
+	return found;
+}
+
+export function effort(data: FormData, name: string, label: string) {
+	const value = String(data.get(name) ?? '').trim();
+	if (!value) return null;
+	const minutes = parseEffort(value);
+	if (minutes === null) {
+		throw new BusinessError(`${label} : écrivez par exemple 2 h ou 45 min.`, name);
+	}
+	return minutes;
+}
+
+export function readAction(data: FormData): ActionInput {
+	const input = parse(
+		{
+			title: required,
+			description: text,
+			nature: z.enum(Object.keys(actionNatures) as [ActionNature, ...ActionNature[]]),
+			personId: optionalId,
+			dueDate: optionalDate,
+			eventId: optionalId,
+			role: z.enum(['required', 'useful', 'after']).default('useful'),
+			repeatMonths: z
+				.string()
+				.default('0')
+				.transform(Number)
+				.refine((months) => months in repetitions, 'Faites un choix.'),
+			afterId: optionalId
+		},
+		data
+	);
+	return {
+		...input,
+		dueDate: input.dueDate ?? '',
+		estimatedMinutes: effort(data, 'estimated', 'Durée estimée') ?? 0,
+		watcherIds: data.getAll('watcherIds').map(Number)
+	};
+}
+
+/** Everything the form of an action needs, for a new one or an existing one */
+export function actionForm(
+	found: Board,
+	{
+		action,
+		parent,
+		eventId = null,
+		dueDate = ''
+	}: {
+		action?: BoardAction;
+		parent?: BoardAction;
+		eventId?: number | null;
+		dueDate?: string;
+	}
+) {
+	const { viewer, members, events } = found;
+	const event = action?.eventId ?? parent?.eventId ?? eventId;
+	const leads = !viewer.director && (action ? !action.responsibleId : leadsEvent(found, event));
+	const others = [...found.actions.values()].filter(
+		(other) =>
+			other.id !== action?.id &&
+			other.id !== parent?.id &&
+			(isOpen(other) || other.id === action?.afterId)
+	);
+	const fixedId = action?.responsibleId ?? viewer.memberId;
+	return {
+		/** `any`: the direction; `propose`: the lead of an event; `fixed`: nobody else can be chosen */
+		choice: viewer.director ? ('any' as const) : leads ? ('propose' as const) : ('fixed' as const),
+		fixedName: fixedId ? (members.get(fixedId)?.name ?? '') : '',
+		mayRequire: viewer.director || Boolean(action?.required),
+		people: choosable(
+			found,
+			action?.responsibleId,
+			action?.proposedId,
+			...(action?.watcherIds ?? [])
+		),
+		events: [...events.values()]
+			.filter((one) => isEventOpen(one) || one.id === event)
+			.map((one) => ({ id: one.id, label: `${one.name}, ${shortDay(one.startDate)}` })),
+		others: others
+			.sort((a, b) => a.title.localeCompare(b.title, 'fr'))
+			.map(({ id, title }) => ({ id, title })),
+		parent: parent ? { id: parent.id, title: parent.title } : null,
+		values: {
+			title: action?.title ?? '',
+			description: action?.description ?? '',
+			nature: action?.nature ?? parent?.nature ?? ('ORGANISATION' as ActionNature),
+			personId: action
+				? (action.responsibleId ?? (leads ? action.proposedId : null))
+				: viewer.director
+					? null
+					: viewer.memberId,
+			proposedName:
+				action?.proposedId && !action.responsibleId
+					? (members.get(action.proposedId)?.name ?? '')
+					: '',
+			dueDate: action ? action.dueDate : isIsoDate(dueDate) ? dueDate : '',
+			estimated: action ? formatEffort(action.estimatedMinutes) : '',
+			watcherIds: action?.watcherIds ?? [],
+			eventId: event ?? null,
+			role: action
+				? action.afterEvent
+					? 'after'
+					: action.required
+						? 'required'
+						: 'useful'
+				: viewer.director
+					? 'required'
+					: 'useful',
+			repeatMonths: action?.repeatMonths ?? 0,
+			afterId: action?.afterId ?? null,
+			equipmentIds: [] as number[]
+		}
+	};
+}
+
+export type ActionFormData = ReturnType<typeof actionForm>;
+
+export const readMember = (data: FormData) =>
+	parse({ name: required, email, personId: optionalId, hidden: checkbox, summary: checkbox }, data);
+
+/** The records of Contacts not yet tied to someone else of the team */
+export async function contactChoices(user: Reader, found: Board, kept: number | null = null) {
+	const allowed = canSee(user.access, '/adherents');
+	const taken = new Set([...found.members.values()].map((member) => member.personId));
+	const people = await db().person.findMany({
+		where: allowed ? { active: true, kind: 'INDIVIDUAL' } : { id: kept ?? 0 },
+		select: { id: true, firstName: true, lastName: true },
+		orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }]
+	});
+	return people
+		.filter((person) => person.id === kept || !taken.has(person.id))
+		.map(({ id, firstName, lastName }) => ({ id, name: `${lastName} ${firstName}`.trim() }));
+}

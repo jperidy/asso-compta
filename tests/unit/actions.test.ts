@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+import {
+	addMonths,
+	formatEffort,
+	inPeriod,
+	inSituation,
+	initials,
+	isLate,
+	isPressing,
+	minutesLeft,
+	movedDue,
+	nextDue,
+	parseEffort,
+	periodBounds,
+	riskOf,
+	wasDoneLate,
+	type ActionFacts,
+	type Around
+} from '#lib/domain/actions';
+import { capitalize, fullDay, longDay, monthName, shortDay } from '#lib/domain/day-names';
+
+const today = '2027-04-06';
+
+const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
+	id: 1,
+	title: 'Réviser le moteur',
+	nature: 'MAINTENANCE',
+	status: 'TODO',
+	responsibleId: 1,
+	dueDate: '2027-04-20',
+	firstDueDate: '',
+	dueMoves: 0,
+	dueFollows: false,
+	estimatedMinutes: 120,
+	waitReason: '',
+	remindDate: '',
+	doneDate: '',
+	repeatMonths: 0,
+	eventId: null,
+	required: false,
+	afterEvent: false,
+	parentId: null,
+	afterId: null,
+	slots: [],
+	...changes
+});
+
+const around = (others: ActionFacts[] = [], away: string[] = []): Around => ({
+	today,
+	byId: new Map(others.map((action) => [action.id, action])),
+	isAway: (_, date) => away.includes(date)
+});
+
+describe('durations and dates of the actions', () => {
+	it('reads the usual ways of writing a duration', () => {
+		expect(parseEffort('45 min')).toBe(45);
+		expect(parseEffort('2 h')).toBe(120);
+		expect(parseEffort('3 h 30')).toBe(210);
+		expect(parseEffort('1h05')).toBe(65);
+		expect(parseEffort('1,5')).toBe(90);
+		expect(parseEffort('40')).toBe(2400);
+		expect(parseEffort('2h75')).toBeNull();
+		expect(parseEffort('bientôt')).toBeNull();
+		expect(parseEffort('2000 h')).toBeNull();
+		expect([0, 45, 60, 65, 1500].map(formatEffort)).toEqual([
+			'0 h',
+			'45 min',
+			'1 h',
+			'1 h 05',
+			'25 h'
+		]);
+	});
+
+	it('repeats on the same day, or on the last day of a shorter month', () => {
+		expect(addMonths('2027-01-31', 1)).toBe('2027-02-28');
+		expect(addMonths('2027-11-15', 3)).toBe('2028-02-15');
+		expect(addMonths('2028-02-29', 12)).toBe('2029-02-28');
+		expect(addMonths('2027-01-15', -1)).toBe('2026-12-15');
+		// Done late: the next one still counts from the planned date
+		const done = make({ dueDate: '2027-04-01', doneDate: '2027-04-05', repeatMonths: 6 });
+		expect(nextDue(done, today)).toBe('2027-10-01');
+		expect(nextDue({ ...done, dueDate: '' }, today)).toBe('2027-10-05');
+	});
+
+	it('bounds the periods on whole weeks and months', () => {
+		expect(periodBounds('semaine', today)).toEqual({ from: '2027-04-05', to: '2027-04-11' });
+		expect(periodBounds('semaine-derniere', today).from).toBe('2027-03-29');
+		expect(periodBounds('semaine-prochaine', today).to).toBe('2027-04-18');
+		expect(periodBounds('mois', today)).toEqual({ from: '2027-04-01', to: '2027-04-30' });
+		expect(periodBounds('mois-dernier', '2027-03-31')).toEqual({
+			from: '2027-02-01',
+			to: '2027-02-28'
+		});
+		expect(periodBounds('mois-prochain', '2027-12-15').from).toBe('2028-01-01');
+	});
+
+	it('shortens a name', () => {
+		expect(initials('Camille Dorvel')).toBe('CD');
+		expect(initials('Anne-Lise Farigol')).toBe('AL');
+		expect(initials('')).toBe('');
+	});
+});
+
+describe('late or about to be', () => {
+	it('is late only while open and past its date', () => {
+		expect(isLate(make({ dueDate: '2027-04-05' }), today)).toBe(true);
+		expect(isLate(make({ dueDate: today }), today)).toBe(false);
+		expect(isLate(make({ dueDate: '' }), today)).toBe(false);
+		expect(isLate(make({ dueDate: '2027-04-05', status: 'DONE' }), today)).toBe(false);
+		expect(
+			wasDoneLate(make({ status: 'DONE', dueDate: '2027-04-01', doneDate: '2027-04-02' }))
+		).toBe(true);
+	});
+
+	it('says why an action may slip', () => {
+		const soon = make({ dueDate: '2027-04-10', status: 'DOING' });
+		const risk = (changes: Partial<ActionFacts>, context = around()) =>
+			riskOf({ ...soon, ...changes }, context);
+		expect(risk({})).toBe('');
+		expect(risk({ status: 'WAIT', waitReason: 'pièce', remindDate: today })).toBe(
+			'en attente : pièce, relance à faire'
+		);
+		expect(risk({ responsibleId: null })).toBe('sans responsable');
+		expect(risk({}, around([], ['2027-04-10']))).toBe('échéance pendant une absence');
+		expect(risk({ slots: [{ date: '2027-04-12', minutes: 60 }] })).toContain('après l’échéance');
+		expect(risk({ slots: [{ date: '2027-04-05', minutes: 60 }] })).toContain('est passé');
+		expect(risk({ status: 'TODO' })).toBe('pas commencée, à 4 jours de l’échéance');
+		expect(risk({ status: 'TODO', dueDate: today })).toContain('échéance aujourd’hui');
+		expect(risk({ status: 'TODO', slots: [{ date: today, minutes: 60 }] })).toBe('');
+		expect(risk({ dueDate: '2027-05-01', responsibleId: null })).toBe('');
+		const before = make({ id: 2, title: 'Commander', dueDate: '2027-04-15' });
+		expect(risk({ afterId: 2 }, around([before]))).toBe('attend « Commander »');
+		expect(risk({ afterId: 2 }, around([{ ...before, status: 'DONE' }]))).toBe('');
+	});
+
+	it('brings back what needs someone today', () => {
+		expect(isPressing(make({ dueDate: today }), today)).toBe(true);
+		expect(isPressing(make({ status: 'WAIT', remindDate: today }), today)).toBe(true);
+		expect(isPressing(make({ status: 'WAIT', remindDate: '2027-04-07' }), today)).toBe(false);
+		expect(isPressing(make({ slots: [{ date: '2027-04-01', minutes: 30 }] }), today)).toBe(true);
+		expect(isPressing(make(), today)).toBe(false);
+		expect(isPressing(make({ dueDate: today, status: 'CANCELLED' }), today)).toBe(false);
+	});
+});
+
+describe('due date, work left and filters', () => {
+	it('keeps the first due date and counts the moves', () => {
+		const first = make();
+		expect(movedDue(first, '2027-04-20')).toEqual({});
+		const once = { ...first, ...movedDue(first, '2027-05-01') };
+		expect(once).toMatchObject({ dueDate: '2027-05-01', firstDueDate: '2027-04-20', dueMoves: 1 });
+		expect({ ...once, ...movedDue(once, '2027-05-10') }).toMatchObject({
+			firstDueDate: '2027-04-20',
+			dueMoves: 2
+		});
+		expect(movedDue(make({ dueDate: '' }), '2027-05-01')).toEqual({
+			dueDate: '2027-05-01',
+			dueFollows: false
+		});
+	});
+
+	it('counts what is still to be placed', () => {
+		expect(minutesLeft(make({ slots: [{ date: today, minutes: 45 }] }))).toBe(75);
+		expect(minutesLeft(make({ slots: [{ date: today, minutes: 500 }] }))).toBe(0);
+		expect(minutesLeft(make({ status: 'DONE' }))).toBe(0);
+	});
+
+	it('sorts actions by situation', () => {
+		const is = (situation: Parameters<typeof inSituation>[1], changes: Partial<ActionFacts>) =>
+			inSituation(make(changes), situation, around());
+		expect(is('week', { dueDate: '2027-04-11' })).toBe(true);
+		expect(is('week', { dueDate: '2027-04-12' })).toBe(false);
+		expect(is('unassigned', { responsibleId: null })).toBe(true);
+		expect(is('undated', { dueDate: '' })).toBe(true);
+		expect(is('late', { dueDate: '2027-04-01' })).toBe(true);
+		expect(is('risk', { dueDate: '2027-04-08' })).toBe(true);
+		expect(is('open', { status: 'DONE' })).toBe(false);
+		expect(is('DONE', { status: 'DONE' })).toBe(true);
+	});
+
+	it('filters on the due date, the day it was done or the work planned', () => {
+		const week = { from: '2027-04-05', to: '2027-04-11' };
+		const action = make({
+			dueDate: '2027-04-20',
+			doneDate: '2027-04-07',
+			slots: [{ date: '2027-04-11', minutes: 60 }]
+		});
+		expect(inPeriod(action, { ...week, by: 'echeance' })).toBe(false);
+		expect(inPeriod(action, { ...week, by: 'realisation' })).toBe(true);
+		expect(inPeriod(action, { ...week, by: 'travail' })).toBe(true);
+		expect(inPeriod(action, { from: '', to: '2027-04-30', by: 'echeance' })).toBe(true);
+		expect(inPeriod(make({ dueDate: '' }), { from: '', to: '', by: 'echeance' })).toBe(true);
+		expect(inPeriod(make({ dueDate: '' }), { ...week, by: 'echeance' })).toBe(false);
+	});
+});
+
+it('names the days the French way', () => {
+	expect([shortDay('2027-01-01'), shortDay('2027-04-11'), shortDay('')]).toEqual([
+		'1er janv.',
+		'11 avr.',
+		'sans date'
+	]);
+	expect(longDay('2027-05-01')).toBe('samedi 1er mai');
+	expect(fullDay('2027-05-01')).toBe('samedi 1er mai 2027');
+	expect(monthName('2027-04-01')).toBe('avril 2027');
+	expect(capitalize(longDay('2027-04-21'))).toBe('Mercredi 21 avril');
+});

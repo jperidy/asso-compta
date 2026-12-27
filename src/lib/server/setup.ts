@@ -34,7 +34,7 @@ export async function install(input: {
 		});
 	await db().$transaction([
 		db().organization.create({
-			data: { id: 1, name: input.organizationName, disabledModules: 'temps,comptoir' }
+			data: { id: 1, name: input.organizationName, disabledModules: 'temps,actions,comptoir' }
 		}),
 		db().account.createMany({
 			data: [

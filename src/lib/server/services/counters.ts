@@ -3,7 +3,11 @@ import { countOpen } from './bank';
 import { cashTodoCount } from './cash';
 import { countOpenReports, upcomingOperations } from './inventory';
 import { groupOperations } from '#lib/domain/inventory';
-import { canSee } from '#lib/domain/permissions';
+import { isEnabled } from '#lib/domain/modules';
+import { canSee, parseAccess } from '#lib/domain/permissions';
+import { disabledModules } from '../organization';
+import { actionCounters } from './actions';
+import type { Reader } from './team';
 
 /** What waits for someone behind each entry of the menu, by the link it points to */
 export async function menuCounters() {
@@ -46,8 +50,17 @@ export const forgetMenuCounters = () => {
 	remembered = null;
 };
 
-/** The counters of the entries a person may open: the others tell nothing they should know */
-export async function countersFor(access: string, since = 0) {
-	const all = await cachedMenuCounters(since);
-	return Object.fromEntries(Object.entries(all).filter(([href]) => canSee(access, href)));
+/** Whether the person only has the team application: what waits in the others is none of their business */
+export const teamOnly = (access: string) =>
+	!Object.keys(parseAccess(access)).some((id) => id !== 'equipe' && id !== 'actions');
+
+/** The counters of the entries a person may open, and what waits for that person in particular */
+export async function countersFor(user: Reader, since = 0): Promise<Record<string, number>> {
+	const { access } = user;
+	const all = teamOnly(access) ? {} : await cachedMenuCounters(since);
+	const follows = canSee(access, '/actions') && isEnabled('/actions', await disabledModules());
+	return {
+		...Object.fromEntries(Object.entries(all).filter(([href]) => canSee(access, href))),
+		...(follows && (await actionCounters(user)))
+	};
 }

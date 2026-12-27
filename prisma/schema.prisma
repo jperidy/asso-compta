@@ -214,6 +214,7 @@ model User {
   campaigns     MailCampaign[]
   testAddresses MailTestAddress[]
   mailSenders   MailSenderUser[]
+  teamMember    TeamMember?
 }
 
 model UserToken {
@@ -319,21 +320,21 @@ model AxisValue {
 }
 
 model Contact {
-  id                Int             @id @default(autoincrement())
-  name              String          @unique
+  id                Int               @id @default(autoincrement())
+  name              String            @unique
   kind              ContactKind
-  attention         String          @default("")
-  address           String          @default("")
-  zipCode           String          @default("")
-  city              String          @default("")
-  email             String          @default("")
-  phone             String          @default("")
-  siret             String          @default("")
-  iban              String          @default("")
-  notes             String          @default("")
+  attention         String            @default("")
+  address           String            @default("")
+  zipCode           String            @default("")
+  city              String            @default("")
+  email             String            @default("")
+  phone             String            @default("")
+  siret             String            @default("")
+  iban              String            @default("")
+  notes             String            @default("")
   defaultCategoryId Int?
-  defaultCategory   Category?       @relation(fields: [defaultCategoryId], references: [id])
-  active            Boolean         @default(true)
+  defaultCategory   Category?         @relation(fields: [defaultCategoryId], references: [id])
+  active            Boolean           @default(true)
   purchases         Purchase[]
   sales             SalesDocument[]
   agreements        Agreement[]
@@ -1093,9 +1094,13 @@ model EquipmentEvent {
   notes         String             @default("")
   // Lines made together from one cost split among several items
   shareGroup    String?
+  /// The team action that does this operation: it then owns the date, and closing it closes the operation
+  actionId      Int?
+  action        TeamAction?        @relation(fields: [actionId], references: [id], onDelete: SetNull)
 
   @@index([equipmentId])
   @@index([shareGroup])
+  @@index([actionId])
 }
 
 /// A part of an expense put on equipment, an ensemble, a park or a family, for management only: the
@@ -1267,6 +1272,7 @@ model Employee {
   pushes    PushSubscription[]
   days      WorkDay[]
   overtime  OvertimeDeclaration[]
+  member    TeamMember?
 }
 
 model WorkContract {
@@ -1320,13 +1326,18 @@ model OvertimeDeclaration {
 
 /// The keys that identify this server to the push services of the browsers, and the secret of the scheduled call
 model PushConfig {
-  id         Int    @id @default(1)
-  publicKey  String
+  id                  Int    @id @default(1)
+  publicKey           String
   /// Sealed with the passphrase of the installation
-  privateKey String
-  cronToken  String
+  privateKey          String
+  cronToken           String
   /// Last day the evening reminders were sent, so a second call the same day sends nothing
-  lastRunDay String @default("")
+  lastRunDay          String @default("")
+  /// Monday of the last weekly summary, so that a week is told once
+  lastSummaryWeek     String @default("")
+  /// When the school holidays were last read, `YYYY-MM-DD`, and the error of the last attempt
+  schoolHolidaysDay   String @default("")
+  schoolHolidaysError String @default("")
 }
 
 /// A browser or phone that agreed to receive the evening reminder of an employee
@@ -1423,6 +1434,7 @@ model Person {
   titles           Subscription[]
   orders           PersonOrder[]
   groups           MailGroupMember[]
+  teamMember       TeamMember?
 
   @@index([lastName])
   @@index([householdId])
@@ -1673,4 +1685,173 @@ model MailTestSend {
   error       String       @default("")
 
   @@index([campaignId])
+}
+
+enum TeamActionStatus {
+  TODO
+  DOING
+  WAIT
+  DONE
+  CANCELLED
+}
+
+enum TeamActionNature {
+  MAINTENANCE
+  ORGANISATION
+  COMMUNICATION
+}
+
+/// Someone actions are given to: an account, an employee, or a volunteer who has neither
+model TeamMember {
+  id         Int                 @id @default(autoincrement())
+  name       String
+  /// For a person without an account; the account's own address otherwise
+  email      String              @default("")
+  userId     Int?                @unique
+  user       User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  employeeId Int?                @unique
+  employee   Employee?           @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  personId   Int?                @unique
+  person     Person?             @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// No longer offered in the lists
+  hidden     Boolean             @default(false)
+  /// Receives the summary of the week
+  summary    Boolean             @default(true)
+  actions    TeamAction[]        @relation("ActionResponsible")
+  proposals  TeamAction[]        @relation("ActionProposed")
+  events     TeamEvent[]
+  watched    TeamActionWatcher[]
+  reserved   ReservedTime[]
+}
+
+model TeamEvent {
+  id            Int          @id @default(autoincrement())
+  name          String
+  startDate     String
+  /// Empty for a single day
+  endDate       String       @default("")
+  responsibleId Int
+  responsible   TeamMember   @relation(fields: [responsibleId], references: [id])
+  /// Day of the closing, with what to keep and what to change next time
+  closedOn      String       @default("")
+  keepNote      String       @default("")
+  changeNote    String       @default("")
+  /// Why it was called off; empty when it was not
+  cancelReason  String       @default("")
+  actions       TeamAction[]
+
+  @@index([startDate])
+  @@index([responsibleId])
+}
+
+model TeamAction {
+  id               Int                 @id @default(autoincrement())
+  title            String
+  description      String              @default("")
+  nature           TeamActionNature    @default(ORGANISATION)
+  status           TeamActionStatus    @default(TODO)
+  responsibleId    Int?
+  responsible      TeamMember?         @relation("ActionResponsible", fields: [responsibleId], references: [id])
+  /// Put forward by the lead of the event; the director confirms
+  proposedId       Int?
+  proposed         TeamMember?         @relation("ActionProposed", fields: [proposedId], references: [id])
+  /// `YYYY-MM-DD`, empty when there is none; `firstDueDate` is the one it had before being put off
+  dueDate          String              @default("")
+  firstDueDate     String              @default("")
+  dueMoves         Int                 @default(0)
+  /// Nobody chose the due date: it follows the last day of work planned
+  dueFollows       Boolean             @default(false)
+  estimatedMinutes Int
+  /// Never copied to the worked hours
+  spentMinutes     Int?
+  waitReason       String              @default("")
+  remindDate       String              @default("")
+  doneDate         String              @default("")
+  cancelReason     String              @default("")
+  repeatMonths     Int                 @default(0)
+  /// The next one of a repeated action exists already
+  repeated         Boolean             @default(false)
+  eventId          Int?
+  event            TeamEvent?          @relation(fields: [eventId], references: [id])
+  /// The event cannot do without it
+  required         Boolean             @default(false)
+  /// To be done once the event is over
+  afterEvent       Boolean             @default(false)
+  parentId         Int?
+  parent           TeamAction?         @relation("ActionParent", fields: [parentId], references: [id])
+  children         TeamAction[]        @relation("ActionParent")
+  /// Waits for the end of this one
+  afterId          Int?
+  after            TeamAction?         @relation("ActionAfter", fields: [afterId], references: [id])
+  followers        TeamAction[]        @relation("ActionAfter")
+  createdAt        DateTime            @default(now())
+  slots            TeamActionSlot[]
+  watchers         TeamActionWatcher[]
+  notes            TeamActionNote[]
+  maintenances     EquipmentEvent[]
+
+  @@index([status, dueDate])
+  @@index([responsibleId])
+  @@index([proposedId])
+  @@index([eventId])
+  @@index([parentId])
+  @@index([afterId])
+}
+
+/// Kept informed of the progress
+model TeamActionWatcher {
+  actionId Int
+  action   TeamAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  memberId Int
+  member   TeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([actionId, memberId])
+  @@index([memberId])
+}
+
+/// Work planned on a day, within the hours of the responsible
+model TeamActionSlot {
+  id       Int        @id @default(autoincrement())
+  actionId Int
+  action   TeamAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  date     String
+  minutes  Int
+
+  @@unique([actionId, date])
+  @@index([date])
+}
+
+model TeamActionNote {
+  id         Int        @id @default(autoincrement())
+  actionId   Int
+  action     TeamAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  at         DateTime   @default(now())
+  authorName String     @default("")
+  text       String
+
+  @@index([actionId])
+}
+
+/// Hours kept for something else than actions, such as lessons: the planned hours do not change
+model ReservedTime {
+  id       Int        @id @default(autoincrement())
+  memberId Int
+  member   TeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  date     String
+  minutes  Int
+  label    String
+
+  @@index([memberId, date])
+}
+
+/// Copy of the official calendar, read once a month
+model SchoolHoliday {
+  id        Int    @id @default(autoincrement())
+  zone      String
+  label     String
+  startDate String
+  /// Last day without school
+  endDate   String
+
+  @@unique([zone, startDate])
 }

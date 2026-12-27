@@ -1,0 +1,517 @@
+import {
+	isLate,
+	isOpen,
+	movedDue,
+	nextDue,
+	repetitions,
+	type ActionNature
+} from '#lib/domain/actions';
+import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
+import { shortDay } from '#lib/domain/day-names';
+import { isEventOpen } from '#lib/domain/team-events';
+import { currentActor } from '../actor';
+import { db, type Tx } from '../db';
+import { BusinessError } from '../errors';
+import { listMembers, viewerAmong, type Reader } from './team';
+import {
+	actionOf,
+	canEdit,
+	canTake,
+	childrenOf,
+	isRelay,
+	leadsEvent,
+	loadBoard,
+	type Board,
+	type BoardAction
+} from './team-board';
+
+export type EventRole = 'required' | 'useful' | 'after';
+
+export interface ActionInput {
+	title: string;
+	description: string;
+	nature: ActionNature;
+	/** The person chosen: the lead of an event only proposes someone else */
+	personId: number | null;
+	dueDate: string;
+	estimatedMinutes: number;
+	watcherIds: number[];
+	eventId: number | null;
+	role: EventRole;
+	repeatMonths: number;
+	afterId: number | null;
+}
+
+export const note = (tx: Tx, actionId: number, text: string) =>
+	tx.teamActionNote.create({
+		data: { actionId, text: text.slice(0, 2000), authorName: currentActor()?.name ?? '' }
+	});
+
+const refuse = (message: string, field?: string): never => {
+	throw new BusinessError(message, field);
+};
+
+export function editable(board: Board, id: number) {
+	const action = actionOf(board, id);
+	if (!canEdit(board, action)) refuse('Cette action est suivie par quelqu’un d’autre.');
+	return action;
+}
+
+/** What has to be finished before an action can be */
+const prerequisites = (board: Board, action: BoardAction) => [
+	...(action.afterId ? [action.afterId] : []),
+	...childrenOf(board, action.id).map((child) => child.id)
+];
+
+/** Whether waiting for `afterId` would make two actions wait for each other */
+export function waitsInCircle(
+	board: Board,
+	id: number | null,
+	parentId: number | null,
+	afterId: number
+) {
+	const seen = new Set<number>();
+	const queue = [afterId];
+	for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+		if (next === id || next === parentId) return true;
+		const action = board.actions.get(next);
+		if (!action || seen.has(next)) continue;
+		seen.add(next);
+		queue.push(...prerequisites(board, action));
+	}
+	return false;
+}
+
+/** Who is in charge once the form is sent, according to who sends it */
+function choosePerson(board: Board, input: ActionInput, current?: BoardAction) {
+	const { viewer, members } = board;
+	const { personId } = input;
+	const kept = [current?.responsibleId, current?.proposedId];
+	if (personId && !kept.includes(personId) && !members.get(personId)?.available) {
+		refuse('Choisissez une personne de la liste.', 'personId');
+	}
+	if (viewer.director) {
+		return {
+			responsibleId: personId,
+			proposedId: personId ? null : (current?.proposedId ?? null)
+		};
+	}
+	if (current?.responsibleId) {
+		return { responsibleId: current.responsibleId, proposedId: null };
+	}
+	if (current || leadsEvent(board, input.eventId)) {
+		return personId === viewer.memberId
+			? { responsibleId: personId, proposedId: null }
+			: { responsibleId: null, proposedId: personId };
+	}
+	if (!viewer.memberId) refuse('Votre compte ne fait pas partie de l’équipe.');
+	return { responsibleId: viewer.memberId, proposedId: null };
+}
+
+function checkInput(
+	board: Board,
+	input: ActionInput,
+	current: BoardAction | null,
+	parent: BoardAction | null
+) {
+	const { viewer, events, actions } = board;
+	if (!input.title.trim()) refuse('Dites ce qu’il faut faire.', 'title');
+	if (input.dueDate && !isIsoDate(input.dueDate)) refuse('Indiquez une date valide.', 'dueDate');
+	if (input.estimatedMinutes <= 0) {
+		refuse('Durée estimée : écrivez par exemple 2 h ou 45 min.', 'estimated');
+	}
+	if (!(input.repeatMonths in repetitions)) refuse('Répétition inconnue.', 'repeatMonths');
+	if (input.eventId && input.eventId !== current?.eventId) {
+		const event = events.get(input.eventId);
+		if (!event || !isEventOpen(event)) refuse('Cet événement est terminé ou annulé.', 'eventId');
+	}
+	if (input.role === 'required' && !viewer.director && !current?.required && input.eventId) {
+		refuse('Seule la direction rend une action indispensable.', 'role');
+	}
+	if (parent?.dueDate && input.dueDate > parent.dueDate) {
+		refuse(
+			`L’échéance dépasse celle de l’action principale (${shortDay(parent.dueDate)}).`,
+			'dueDate'
+		);
+	}
+	if (current && input.dueDate) {
+		const later = childrenOf(board, current.id).some(
+			(child) => isOpen(child) && child.dueDate > input.dueDate
+		);
+		if (later)
+			refuse('Une sous-action finit après cette échéance : avancez-la d’abord.', 'dueDate');
+	}
+	if (input.afterId && input.afterId !== current?.afterId) {
+		const before = actions.get(input.afterId);
+		if (!before || !isOpen(before)) refuse('L’action attendue est déjà terminée.', 'afterId');
+		if (waitsInCircle(board, current?.id ?? null, parent?.id ?? null, input.afterId)) {
+			refuse('Ces deux actions s’attendraient l’une l’autre.', 'afterId');
+		}
+	}
+}
+
+const roleData = (role: EventRole, eventId: number | null) => ({
+	required: eventId !== null && role === 'required',
+	afterEvent: eventId !== null && role === 'after'
+});
+
+const watchersOf = (board: Board, ids: number[], responsibleId: number | null) =>
+	[...new Set(ids)].filter((id) => id !== responsibleId && board.members.has(id));
+
+export async function createAction(
+	user: Reader,
+	input: ActionInput,
+	parentId: number | null = null,
+	today = currentDay()
+) {
+	const board = await loadBoard(user, today);
+	if (!board.viewer.contributes) refuse('Votre accès ne permet pas de créer une action.');
+	const parent = parentId ? editable(board, parentId) : null;
+	if (parent?.parentId) refuse('Une sous-action n’a pas de sous-actions.');
+	if (parent && !isOpen(parent)) refuse('L’action principale est terminée.');
+	const eventId = parent ? parent.eventId : input.eventId;
+	const checked = { ...input, eventId };
+	checkInput(board, checked, null, parent);
+	const people = choosePerson(board, checked);
+	return db().$transaction(async (tx) => {
+		const action = await tx.teamAction.create({
+			data: {
+				title: input.title.trim(),
+				description: input.description,
+				nature: input.nature,
+				dueDate: input.dueDate,
+				estimatedMinutes: input.estimatedMinutes,
+				repeatMonths: parent ? 0 : input.repeatMonths,
+				afterId: input.afterId,
+				eventId,
+				parentId,
+				...people,
+				...roleData(input.role, eventId),
+				watchers: {
+					create: watchersOf(board, input.watcherIds, people.responsibleId).map((memberId) => ({
+						memberId
+					}))
+				}
+			}
+		});
+		await note(tx, action.id, 'Action créée');
+		return action;
+	});
+}
+
+/** The work planned from today on is taken back from someone who no longer has the action */
+async function freeDays(tx: Tx, action: BoardAction, today: string) {
+	const coming = action.slots.filter((slot) => slot.date >= today);
+	if (coming.length) {
+		await tx.teamActionSlot.deleteMany({ where: { actionId: action.id, date: { gte: today } } });
+	}
+	return coming.reduce((sum, slot) => sum + slot.minutes, 0);
+}
+
+export async function updateAction(
+	user: Reader,
+	id: number,
+	input: ActionInput,
+	today = currentDay()
+) {
+	const board = await loadBoard(user, today);
+	const current = editable(board, id);
+	const parent = current.parentId ? actionOf(board, current.parentId) : null;
+	const eventId = parent ? parent.eventId : input.eventId;
+	checkInput(board, { ...input, eventId }, current, parent);
+	const people = choosePerson(board, { ...input, eventId }, current);
+	const name = (memberId: number | null) =>
+		memberId ? board.members.get(memberId)!.name : 'à désigner';
+	const changes = [
+		...(current.dueDate !== input.dueDate
+			? [`échéance du ${shortDay(current.dueDate)} au ${shortDay(input.dueDate)}`]
+			: []),
+		...(current.responsibleId !== people.responsibleId
+			? [`responsable : ${name(people.responsibleId)}`]
+			: [])
+	];
+	return db().$transaction(async (tx) => {
+		const lost =
+			current.responsibleId !== people.responsibleId ? await freeDays(tx, current, today) : 0;
+		await tx.teamAction.update({
+			where: { id },
+			data: {
+				title: input.title.trim(),
+				description: input.description,
+				nature: input.nature,
+				estimatedMinutes: input.estimatedMinutes,
+				repeatMonths: parent ? 0 : input.repeatMonths,
+				afterId: input.afterId,
+				eventId,
+				...people,
+				...roleData(input.role, eventId),
+				...movedDue(current, input.dueDate),
+				watchers: {
+					deleteMany: {},
+					create: watchersOf(board, input.watcherIds, people.responsibleId).map((memberId) => ({
+						memberId
+					}))
+				}
+			}
+		});
+		if (current.eventId !== eventId) {
+			await tx.teamAction.updateMany({ where: { parentId: id }, data: { eventId } });
+		}
+		await note(tx, id, `Modifiée${changes.length ? ` : ${changes.join(', ')}` : ''}`);
+		return { lostMinutes: lost };
+	});
+}
+
+/** Gives several actions to one person, from the steering page or a proposal */
+export async function assignActions(
+	user: Reader,
+	ids: number[],
+	memberId: number,
+	today = currentDay()
+) {
+	const board = await loadBoard(user, today);
+	if (!board.viewer.director) refuse('Seule la direction confie une action à quelqu’un.');
+	const member = board.members.get(memberId);
+	if (!member?.available) refuse('Choisissez une personne de la liste.', 'personId');
+	if (!ids.length) refuse('Cochez au moins une action.');
+	const chosen = [...new Set(ids)]
+		.map((id) => actionOf(board, id))
+		.filter((action) => isOpen(action) && action.responsibleId !== memberId);
+	return db().$transaction(async (tx) => {
+		let lostMinutes = 0;
+		for (const action of chosen) {
+			lostMinutes += await freeDays(tx, action, today);
+			await give(tx, action.id, memberId, member!.name);
+		}
+		return { count: chosen.length, name: member!.name, lostMinutes };
+	});
+}
+
+export async function give(tx: Tx, id: number, memberId: number, name: string) {
+	await tx.teamAction.update({
+		where: { id },
+		data: { responsibleId: memberId, proposedId: null }
+	});
+	await tx.teamActionWatcher.deleteMany({ where: { actionId: id, memberId } });
+	await note(tx, id, `Responsable : ${name}`);
+}
+
+export async function takeAction(user: Reader, id: number) {
+	const board = await loadBoard(user);
+	const action = actionOf(board, id);
+	if (!canTake(board, action)) refuse('Cette action a déjà un responsable.');
+	const { memberId } = board.viewer;
+	await db().$transaction((tx) => give(tx, id, memberId!, board.members.get(memberId!)!.name));
+}
+
+export async function confirmProposal(user: Reader, id: number) {
+	const action = actionOf(await loadBoard(user), id);
+	if (!action.proposedId || action.responsibleId) refuse('Personne n’est proposé.');
+	return assignActions(user, [id], action.proposedId!);
+}
+
+const openOnly = { status: { in: ['TODO', 'DOING', 'WAIT'] as ('TODO' | 'DOING' | 'WAIT')[] } };
+
+/** Two people closing the same action at once: only the first one does it */
+async function change(
+	tx: Tx,
+	id: number,
+	data: Parameters<Tx['teamAction']['updateMany']>[0]['data']
+) {
+	const { count } = await tx.teamAction.updateMany({ where: { id, ...openOnly }, data });
+	if (!count) refuse('Cette action est déjà terminée.');
+}
+
+export async function startAction(user: Reader, id: number) {
+	editable(await loadBoard(user), id);
+	await db().$transaction(async (tx) => {
+		await change(tx, id, { status: 'DOING', waitReason: '', remindDate: '' });
+		await note(tx, id, 'Statut : en cours');
+	});
+}
+
+export async function waitAction(
+	user: Reader,
+	id: number,
+	{ reason, remindDate }: { reason: string; remindDate: string },
+	today = currentDay()
+) {
+	editable(await loadBoard(user, today), id);
+	if (!reason.trim()) refuse('Dites ce qu’on attend.', 'reason');
+	if (!isIsoDate(remindDate) || remindDate < today) {
+		refuse('La date de relance est aujourd’hui ou plus tard.', 'remindDate');
+	}
+	await db().$transaction(async (tx) => {
+		await change(tx, id, { status: 'WAIT', waitReason: reason.trim(), remindDate });
+		await note(tx, id, `En attente : ${reason.trim()}, relance le ${shortDay(remindDate)}`);
+	});
+}
+
+/** The next one of a repeated action, created once whatever happens to this one */
+async function repeat(tx: Tx, action: BoardAction, today: string) {
+	if (!action.repeatMonths) return null;
+	const { count } = await tx.teamAction.updateMany({
+		where: { id: action.id, repeated: false },
+		data: { repeated: true }
+	});
+	if (!count) return null;
+	const next = await tx.teamAction.create({
+		data: {
+			title: action.title,
+			description: action.description,
+			nature: action.nature,
+			responsibleId: action.responsibleId,
+			proposedId: action.proposedId,
+			dueDate: nextDue(action, today),
+			estimatedMinutes: action.estimatedMinutes,
+			repeatMonths: action.repeatMonths,
+			watchers: { create: action.watcherIds.map((memberId) => ({ memberId })) }
+		}
+	});
+	await note(tx, next.id, 'Créée par répétition');
+	return next;
+}
+
+export interface FinishInput {
+	doneDate: string;
+	/** Optional: never copied to the worked hours */
+	spentMinutes: number | null;
+	comment: string;
+}
+
+export async function finishAction(
+	user: Reader,
+	id: number,
+	input: FinishInput,
+	today = currentDay()
+) {
+	const board = await loadBoard(user, today);
+	const action = editable(board, id);
+	const { doneDate, spentMinutes, comment } = input;
+	if (!isIsoDate(doneDate) || doneDate > today) {
+		refuse('La date de réalisation est aujourd’hui ou avant.', 'doneDate');
+	}
+	if (childrenOf(board, id).some(isOpen)) refuse('Finissez d’abord les sous-actions.');
+	return db().$transaction(async (tx) => {
+		await change(tx, id, {
+			status: 'DONE',
+			doneDate,
+			spentMinutes,
+			waitReason: '',
+			remindDate: ''
+		});
+		await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: { gt: today } } });
+		await note(tx, id, `Faite${comment.trim() ? ` : ${comment.trim()}` : ''}`);
+		const next = await repeat(tx, { ...action, doneDate }, today);
+		return { nextDate: next?.dueDate ?? '' };
+	});
+}
+
+export async function cancelAction(
+	user: Reader,
+	id: number,
+	{ reason, skip }: { reason: string; skip: boolean },
+	today = currentDay()
+) {
+	const board = await loadBoard(user, today);
+	const action = editable(board, id);
+	if (!reason.trim()) refuse('Dites pourquoi.', 'reason');
+	return db().$transaction(async (tx) => {
+		const next = await cancelIn(tx, board, action, reason.trim(), today, skip);
+		return { nextDate: next?.dueDate ?? '' };
+	});
+}
+
+/** With its unfinished sub-actions, which make no sense without it */
+export async function cancelIn(
+	tx: Tx,
+	board: Board,
+	action: BoardAction,
+	reason: string,
+	today: string,
+	skip = false
+) {
+	for (const one of [action, ...childrenOf(board, action.id).filter(isOpen)]) {
+		await change(tx, one.id, {
+			status: 'CANCELLED',
+			cancelReason: reason,
+			waitReason: '',
+			remindDate: ''
+		});
+		await tx.teamActionSlot.deleteMany({ where: { actionId: one.id, date: { gte: today } } });
+		await note(tx, one.id, `Annulée : ${reason}`);
+	}
+	return skip ? repeat(tx, action, today) : null;
+}
+
+export async function reopenAction(user: Reader, id: number) {
+	const board = await loadBoard(user);
+	const action = editable(board, id);
+	if (isOpen(action)) refuse('Cette action n’est pas terminée.');
+	const parent = action.parentId ? board.actions.get(action.parentId) : null;
+	if (parent && !isOpen(parent)) refuse('Rouvrez d’abord l’action principale.');
+	await db().$transaction(async (tx) => {
+		await reopenIn(tx, id);
+		await note(tx, id, 'Rouverte');
+	});
+}
+
+export const reopenIn = (tx: Tx, id: number) =>
+	tx.teamAction.update({
+		where: { id },
+		data: { status: 'TODO', doneDate: '', spentMinutes: null, cancelReason: '' }
+	});
+
+/** Anyone who takes part in the actions may add to the follow-up */
+export async function addNote(user: Reader, id: number, text: string) {
+	const board = await loadBoard(user);
+	actionOf(board, id);
+	if (!board.viewer.contributes) refuse('Votre accès ne permet pas d’ajouter une note.');
+	if (!text.trim()) refuse('Écrivez la note.', 'text');
+	await db().$transaction((tx) => note(tx, id, text.trim()));
+}
+
+export const notesOf = (actionId: number) =>
+	db().teamActionNote.findMany({ where: { actionId }, orderBy: { id: 'desc' } });
+
+/** How far ahead an action nobody has is counted as waiting for someone */
+export const unassignedDays = 30;
+
+/** What waits in the menu: mine and those I follow for someone, then the rest for the direction */
+export async function actionCounters(user: Reader, today = currentDay()) {
+	const people = await listMembers();
+	const viewer = viewerAmong(people, user);
+	if (!viewer.contributes) return {};
+	const members = new Map(people.map((member) => [member.id, member]));
+	const rows = await db().teamAction.findMany({
+		where: {
+			...openOnly,
+			OR: [
+				{ dueDate: { not: '', lt: today } },
+				{ status: 'WAIT', remindDate: { not: '', lte: today } },
+				{ responsibleId: null, dueDate: { not: '', lte: addDays(today, unassignedDays) } }
+			]
+		},
+		select: {
+			status: true,
+			dueDate: true,
+			responsibleId: true,
+			eventId: true,
+			event: { select: { id: true, responsibleId: true } }
+		}
+	});
+	const events = new Map(rows.flatMap(({ event }) => (event ? [[event.id, event] as const] : [])));
+	const board = { viewer, members, events };
+	const mine = rows.filter(
+		(row) =>
+			(viewer.memberId !== null && row.responsibleId === viewer.memberId) ||
+			(isLate(row, today) && isRelay(board, row))
+	);
+	const rest = rows.filter(
+		(row) => !mine.includes(row) && (isLate(row, today) || row.responsibleId === null)
+	);
+	return {
+		'/actions': mine.length,
+		...(viewer.director && { '/actions/pilotage': rest.length })
+	} as Record<string, number>;
+}

@@ -117,6 +117,7 @@ export const accessTemplates: AccessTemplate[] = [
 			comptabilite: 'write',
 			materiel: 'read',
 			equipe: 'read',
+			actions: 'limited',
 			partenaires: 'write'
 		}
 	},
@@ -131,6 +132,7 @@ export const accessTemplates: AccessTemplate[] = [
 			communication: 'write',
 			materiel: 'write',
 			equipe: 'write',
+			actions: 'write',
 			partenaires: 'read'
 		}
 	},
@@ -145,14 +147,15 @@ export const accessTemplates: AccessTemplate[] = [
 			communication: 'read',
 			materiel: 'read',
 			equipe: 'limited',
+			actions: 'limited',
 			partenaires: 'limited'
 		}
 	},
 	{
 		id: 'salarie',
 		label: 'Salarié·e',
-		description: 'Saisit ses heures, complète l’inventaire',
-		levels: { materiel: 'limited', equipe: 'limited' }
+		description: 'Saisit ses heures, suit ses actions, complète l’inventaire',
+		levels: { materiel: 'limited', equipe: 'limited', actions: 'limited' }
 	},
 	{
 		id: 'cabinet',

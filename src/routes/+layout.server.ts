@@ -1,9 +1,8 @@
 import { disabledModules } from '#lib/server/organization';
 import { takeFlash } from '#lib/server/flash';
 import { hasArchives } from '#lib/server/services/archives';
-import { countersFor, writeCookie } from '#lib/server/services/counters';
+import { countersFor, teamOnly, writeCookie } from '#lib/server/services/counters';
 import { originParam } from '#lib/domain/navigation';
-import { parseAccess } from '#lib/domain/permissions';
 import { accessOf, canOpenWorktime } from '#lib/server/services/worktime';
 import { itemKey, queueHref, queueOf } from '#lib/domain/queues';
 import { queues, remainingIn } from '#lib/server/services/queues';
@@ -26,8 +25,7 @@ export const load = async ({ locals, cookies, url }) => {
 	// finished is in a cookie that only this load takes
 	void url.pathname;
 	// What the other applications have to do is none of the business of someone who only has the team one
-	const office =
-		locals.user && Object.keys(parseAccess(locals.user.access)).some((id) => id !== 'equipe');
+	const office = locals.user && !teamOnly(locals.user.access);
 	return {
 		user: locals.user,
 		worktime: locals.user ? await canOpenWorktime(locals.user) : false,
@@ -35,8 +33,8 @@ export const load = async ({ locals, cookies, url }) => {
 		flash: takeFlash(cookies),
 		disabledModules: locals.user ? await disabledModules() : [],
 		hasArchives: locals.user ? await hasArchives() : false,
-		counters: office
-			? await countersFor(locals.user!.access, Number(cookies.get(writeCookie)) || 0)
+		counters: locals.user
+			? await countersFor(locals.user, Number(cookies.get(writeCookie)) || 0)
 			: {},
 		queue: office ? await queueState(url) : null
 	};

@@ -132,6 +132,7 @@ export function legacyAccess({ role, permissions, timeAccess, hasEmployee }: Leg
 	if (role === 'ADMIN' || timeAccess === 'DIRECTOR') found.equipe = 'write';
 	else if (timeAccess === 'BOARD') found.equipe = 'read';
 	else if (role === 'STAFF' || hasEmployee) found.equipe = 'limited';
+	if (found.equipe) found.actions = found.equipe;
 	return Object.entries(found)
 		.map(([app, level]) => `${app}:${level}`)
 		.join(',');

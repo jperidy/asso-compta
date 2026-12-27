@@ -54,7 +54,7 @@ const long = {
 	AccountantReview: { remark: 'VarChar(500)' },
 	ExpenseDraft: { label: 'VarChar(500)', refusalReason: 'VarChar(500)' },
 	ExternalAsset: { label: 'VarChar(500)' },
-	PushConfig: { privateKey: 'VarChar(1000)' },
+	PushConfig: { privateKey: 'VarChar(1000)', schoolHolidaysError: 'VarChar(500)' },
 	PushSubscription: { endpoint: 'VarChar(500)' },
 	LandingAdjustment: { note: 'VarChar(1000)' },
 	Agreement: { title: 'VarChar(500)', notes: 'VarChar(2000)' },
@@ -84,7 +84,21 @@ const long = {
 	MailSender: { smtpPassword: 'VarChar(1000)' },
 	MailAudience: { criteria: 'VarChar(4000)' },
 	MailRecipient: { people: 'VarChar(2000)', reason: 'VarChar(500)' },
-	MailTestSend: { error: 'VarChar(500)' }
+	MailTestSend: { error: 'VarChar(500)' },
+	TeamEvent: {
+		name: 'VarChar(500)',
+		keepNote: 'VarChar(2000)',
+		changeNote: 'VarChar(2000)',
+		cancelReason: 'VarChar(500)'
+	},
+	TeamAction: {
+		title: 'VarChar(500)',
+		description: 'VarChar(2000)',
+		waitReason: 'VarChar(500)',
+		cancelReason: 'VarChar(500)'
+	},
+	TeamActionNote: { text: 'VarChar(2000)' },
+	ReservedTime: { label: 'VarChar(500)' }
 };
 
 export function mysqlSchema(source) {

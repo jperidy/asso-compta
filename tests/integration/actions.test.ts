@@ -1,0 +1,459 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { serializeAccess } from '#lib/domain/permissions';
+import { runAs } from '#lib/server/actor';
+import { createBackup, readBackup, restoreBackup } from '#lib/server/backup';
+import { db } from '#lib/server/db';
+import {
+	actionCounters,
+	addNote,
+	assignActions,
+	cancelAction,
+	confirmProposal,
+	createAction,
+	finishAction,
+	notesOf,
+	reopenAction,
+	startAction,
+	takeAction,
+	updateAction,
+	waitAction,
+	type ActionInput
+} from '#lib/server/services/actions';
+import { countersFor } from '#lib/server/services/counters';
+import {
+	addMember,
+	linkAccount,
+	listMembers,
+	updateMember,
+	type Reader
+} from '#lib/server/services/team';
+import { canEdit, loadBoard, relayOf, seesTime, viewAction } from '#lib/server/services/team-board';
+import { createEmployee, saveDays, updateEmployee } from '#lib/server/services/worktime';
+import { setDisabledModules } from '#lib/server/organization';
+import { freshDatabase } from './setup';
+
+const today = '2027-04-06';
+let context: Awaited<ReturnType<typeof freshDatabase>>;
+let director: Reader;
+let camille: Reader;
+let yanis: Reader;
+let board: Reader;
+let ids: { director: number; camille: number; yanis: number; noa: number };
+
+const user = async (name: string, access: string): Promise<Reader> => {
+	const created = await db().user.create({
+		data: { email: `${name.toLowerCase()}@example.org`, name, access }
+	});
+	return { id: created.id, name, access };
+};
+
+const contract = {
+	kind: 'CDI',
+	convention: 'SPORT',
+	startDate: '2025-01-01',
+	endDate: '',
+	weeklyMinutes: 2100,
+	annualMinutes: null,
+	modulated: true,
+	leaveDays: 25,
+	leaveStartMonth: 6,
+	workDays: 5
+};
+
+const input = (changes: Partial<ActionInput> = {}): ActionInput => ({
+	title: 'Vérifier les gilets',
+	description: '',
+	nature: 'MAINTENANCE',
+	personId: null,
+	dueDate: '2027-04-20',
+	estimatedMinutes: 120,
+	watcherIds: [],
+	eventId: null,
+	role: 'useful',
+	repeatMonths: 0,
+	afterId: null,
+	...changes
+});
+
+const get = (id: number) => db().teamAction.findUniqueOrThrow({ where: { id } });
+
+beforeAll(async () => {
+	context = await freshDatabase();
+	await setDisabledModules([]);
+	const access = serializeAccess({ actions: 'limited', equipe: 'limited' });
+	director = await user('Robin', serializeAccess({ actions: 'write', equipe: 'write' }));
+	camille = await user('Camille', access);
+	yanis = await user('Yanis', access);
+	board = await user('Sacha', serializeAccess({ actions: 'read' }));
+	await createEmployee({ name: 'Camille Dorvel', userId: camille.id, active: true }, contract);
+	await addMember({
+		name: 'Noa Farigol',
+		email: 'noa@example.org',
+		personId: null,
+		hidden: false,
+		summary: true
+	});
+	const members = await listMembers();
+	const find = (name: string) => members.find((member) => member.name.startsWith(name))!.id;
+	ids = {
+		director: find('Robin'),
+		camille: find('Camille'),
+		yanis: find('Yanis'),
+		noa: find('Noa')
+	};
+});
+
+afterAll(() => context.dispose());
+
+beforeEach(async () => {
+	await db().teamAction.updateMany({ data: { parentId: null, afterId: null } });
+	await db().teamAction.deleteMany();
+	await db().teamEvent.deleteMany();
+});
+
+describe('the people of the team', () => {
+	it('takes accounts and employees by themselves, once, and not those who only read', async () => {
+		const members = await listMembers();
+		const names = members.map((member) => member.name);
+		expect(names).toEqual(
+			['Admin', 'Camille Dorvel', 'Noa Farigol', 'Robin', 'Yanis'].filter((n) => names.includes(n))
+		);
+		expect(names).not.toContain('Sacha');
+		expect(members.find((member) => member.id === ids.camille)).toMatchObject({
+			email: 'camille@example.org',
+			hasAccount: true,
+			director: false,
+			available: true
+		});
+		expect((await listMembers()).length).toBe(members.length);
+	});
+
+	it('keeps one person when an employee receives an account afterwards', async () => {
+		const employee = await createEmployee(
+			{ name: 'Lou Brizalec', userId: null, active: true },
+			contract
+		);
+		const before = (await listMembers()).find((m) => m.employeeId === employee.id)!;
+		expect(before.hasAccount).toBe(false);
+		const lou = await user('Lou', serializeAccess({ actions: 'limited' }));
+		const alone = (await listMembers()).find((m) => m.userId === lou.id)!;
+		const action = await createAction(director, input({ personId: alone.id }));
+		await updateEmployee(employee.id, { name: 'Lou Brizalec', userId: lou.id, active: true });
+		const after = (await listMembers()).filter((m) => m.name.startsWith('Lou'));
+		expect(after).toHaveLength(1);
+		expect(after[0]).toMatchObject({ id: before.id, userId: lou.id, hasAccount: true });
+		expect((await get(action.id)).responsibleId).toBe(before.id);
+		await updateEmployee(employee.id, { name: 'Lou Brizalec', userId: null, active: false });
+	});
+
+	it('gathers the volunteer and the account they receive', async () => {
+		const volunteer = await addMember({
+			name: 'Max Verdugon',
+			email: 'max@example.org',
+			personId: null,
+			hidden: false,
+			summary: true
+		});
+		const watched = await createAction(
+			director,
+			input({ personId: volunteer.id, watcherIds: [ids.noa] })
+		);
+		const max = await user('Max', serializeAccess({ actions: 'limited' }));
+		const account = (await listMembers()).find((m) => m.userId === max.id)!;
+		const other = await createAction(
+			director,
+			input({ personId: ids.yanis, watcherIds: [account.id, volunteer.id] })
+		);
+		await linkAccount(volunteer.id, max.id);
+		const members = (await listMembers()).filter((m) => m.name.startsWith('Max'));
+		expect(members).toHaveLength(1);
+		expect(members[0]).toMatchObject({ id: volunteer.id, userId: max.id, hasAccount: true });
+		const loaded = await loadBoard(max, today);
+		expect(loaded.viewer.memberId).toBe(volunteer.id);
+		expect(loaded.actions.get(other.id)!.watcherIds).toEqual([volunteer.id]);
+		expect(canEdit(loaded, loaded.actions.get(watched.id)!)).toBe(true);
+	});
+
+	it('no longer offers someone hidden, whose actions stay', async () => {
+		const gone = await addMember({
+			name: 'Eli Plumevance',
+			email: '',
+			personId: null,
+			hidden: false,
+			summary: true
+		});
+		const action = await createAction(director, input({ personId: gone.id }));
+		await updateMember(gone.id, {
+			name: 'Eli Plumevance',
+			email: '',
+			personId: null,
+			hidden: true,
+			summary: false
+		});
+		await expect(createAction(director, input({ personId: gone.id }))).rejects.toThrow('liste');
+		await updateAction(director, action.id, input({ personId: gone.id, title: 'Autre titre' }));
+		expect((await get(action.id)).title).toBe('Autre titre');
+	});
+});
+
+describe('who may do what', () => {
+	it('lets the direction give, and the others only take or create for themselves', async () => {
+		const given = await createAction(director, input({ personId: ids.yanis }));
+		expect((await get(given.id)).responsibleId).toBe(ids.yanis);
+		const own = await createAction(camille, input({ personId: ids.yanis }));
+		expect((await get(own.id)).responsibleId).toBe(ids.camille);
+		await expect(updateAction(camille, given.id, input())).rejects.toThrow('quelqu’un d’autre');
+		await expect(startAction(camille, given.id)).rejects.toThrow('quelqu’un d’autre');
+		await expect(assignActions(camille, [given.id], ids.camille)).rejects.toThrow('direction');
+		await expect(createAction(board, input())).rejects.toThrow('accès');
+		await expect(addNote(board, given.id, 'Bonjour')).rejects.toThrow('accès');
+		await addNote(camille, given.id, 'Le carton est dans le local.');
+		const free = await createAction(director, input());
+		await takeAction(camille, free.id);
+		expect((await get(free.id)).responsibleId).toBe(ids.camille);
+		await expect(takeAction(yanis, free.id)).rejects.toThrow('responsable');
+	});
+
+	it('hides the planned work and the time spent from colleagues', async () => {
+		const action = await createAction(director, input({ personId: ids.yanis }));
+		await db().teamActionSlot.create({ data: { actionId: action.id, date: today, minutes: 60 } });
+		const seen = async (reader: Reader) => {
+			const loaded = await loadBoard(reader, today);
+			return viewAction(loaded, loaded.actions.get(action.id)!);
+		};
+		expect((await seen(yanis)).slots).toHaveLength(1);
+		expect((await seen(director)).minutesLeft).toBe(60);
+		expect(await seen(camille)).toMatchObject({
+			slots: [],
+			minutesLeft: 0,
+			spentMinutes: null,
+			seesTime: false
+		});
+	});
+
+	it('lets the lead of an event follow someone without an account, else the direction', async () => {
+		const event = await db().teamEvent.create({
+			data: { name: 'Fête', startDate: '2027-05-01', responsibleId: ids.camille }
+		});
+		const inEvent = await createAction(director, input({ personId: ids.noa, eventId: event.id }));
+		const alone = await createAction(director, input({ personId: ids.noa }));
+		const loaded = await loadBoard(camille, today);
+		expect(relayOf(loaded, loaded.actions.get(inEvent.id)!)).toBe(ids.camille);
+		expect(relayOf(loaded, loaded.actions.get(alone.id)!)).toBe('direction');
+		expect(canEdit(loaded, loaded.actions.get(inEvent.id)!)).toBe(true);
+		expect(canEdit(loaded, loaded.actions.get(alone.id)!)).toBe(false);
+		expect(seesTime(loaded, loaded.actions.get(alone.id)!)).toBe(false);
+		await finishAction(
+			camille,
+			inEvent.id,
+			{ doneDate: today, spentMinutes: null, comment: '' },
+			today
+		);
+	});
+
+	it('lets the lead of an event propose someone, whom the direction confirms', async () => {
+		const event = await db().teamEvent.create({
+			data: { name: 'Fête', startDate: '2027-05-01', responsibleId: ids.camille }
+		});
+		const action = await createAction(camille, input({ personId: ids.yanis, eventId: event.id }));
+		expect(await get(action.id)).toMatchObject({ responsibleId: null, proposedId: ids.yanis });
+		await expect(confirmProposal(camille, action.id)).rejects.toThrow('direction');
+		await confirmProposal(director, action.id);
+		expect(await get(action.id)).toMatchObject({ responsibleId: ids.yanis, proposedId: null });
+		await expect(
+			createAction(camille, input({ eventId: event.id, role: 'required' }))
+		).rejects.toThrow('indispensable');
+	});
+});
+
+describe('the life of an action', () => {
+	it('starts, waits with a reason, is done and reopened, each step written down', async () => {
+		const { id } = await runAs(yanis, () => createAction(yanis, input()));
+		await startAction(yanis, id);
+		await expect(
+			waitAction(yanis, id, { reason: '', remindDate: '2027-04-09' }, today)
+		).rejects.toThrow('attend');
+		await expect(
+			waitAction(yanis, id, { reason: 'Pièce', remindDate: '2027-04-01' }, today)
+		).rejects.toThrow('relance');
+		await waitAction(yanis, id, { reason: 'Pièce commandée', remindDate: '2027-04-09' }, today);
+		const done = { doneDate: today, spentMinutes: 90, comment: 'Deux à remplacer' };
+		await expect(
+			finishAction(yanis, id, { ...done, doneDate: '2027-04-07' }, today)
+		).rejects.toThrow('réalisation');
+		await finishAction(yanis, id, done, today);
+		expect(await get(id)).toMatchObject({ status: 'DONE', spentMinutes: 90, waitReason: '' });
+		await expect(finishAction(yanis, id, done, today)).rejects.toThrow('déjà terminée');
+		await expect(startAction(yanis, id)).rejects.toThrow('déjà terminée');
+		await reopenAction(yanis, id);
+		expect(await get(id)).toMatchObject({ status: 'TODO', doneDate: '', spentMinutes: null });
+		const notes = await notesOf(id);
+		expect(notes.map((entry) => entry.text)).toEqual([
+			'Rouverte',
+			'Faite : Deux à remplacer',
+			'En attente : Pièce commandée, relance le 9 avr.',
+			'Statut : en cours',
+			'Action créée'
+		]);
+		expect(notes.at(-1)!.authorName).toBe('Yanis');
+	});
+
+	it('creates the next one of a repeated action only once', async () => {
+		const { id } = await createAction(
+			director,
+			input({ personId: ids.yanis, repeatMonths: 12, watcherIds: [ids.camille] })
+		);
+		const done = { doneDate: today, spentMinutes: null, comment: '' };
+		expect(await finishAction(yanis, id, done, today)).toEqual({ nextDate: '2028-04-20' });
+		await reopenAction(yanis, id);
+		expect(await finishAction(yanis, id, done, today)).toEqual({ nextDate: '' });
+		const all = [...(await loadBoard(director, today)).actions.values()];
+		expect(all).toHaveLength(2);
+		expect(all.find((action) => action.id !== id)).toMatchObject({
+			status: 'TODO',
+			dueDate: '2028-04-20',
+			responsibleId: ids.yanis,
+			watcherIds: [ids.camille],
+			repeatMonths: 12
+		});
+	});
+
+	it('skips one repetition or stops it', async () => {
+		const skipped = await createAction(director, input({ repeatMonths: 1 }));
+		const stopped = await createAction(director, input({ repeatMonths: 1 }));
+		await expect(
+			cancelAction(director, skipped.id, { reason: ' ', skip: true }, today)
+		).rejects.toThrow('pourquoi');
+		expect(
+			(await cancelAction(director, skipped.id, { reason: 'Trop de vent', skip: true }, today))
+				.nextDate
+		).toBe('2027-05-20');
+		expect(
+			(await cancelAction(director, stopped.id, { reason: 'Inutile', skip: false }, today)).nextDate
+		).toBe('');
+		expect((await get(stopped.id)).cancelReason).toBe('Inutile');
+	});
+
+	it('finishes the sub-actions first, and keeps their dates within', async () => {
+		const parent = await createAction(director, input({ personId: ids.yanis }));
+		await expect(createAction(yanis, input({ dueDate: '2027-04-21' }), parent.id)).rejects.toThrow(
+			'dépasse'
+		);
+		const child = await createAction(yanis, input({ dueDate: '2027-04-18' }), parent.id);
+		await expect(createAction(yanis, input(), child.id)).rejects.toThrow('sous-action');
+		const done = { doneDate: today, spentMinutes: null, comment: '' };
+		await expect(finishAction(yanis, parent.id, done, today)).rejects.toThrow('sous-actions');
+		await expect(updateAction(yanis, parent.id, input({ dueDate: '2027-04-10' }))).rejects.toThrow(
+			'avancez-la'
+		);
+		await cancelAction(yanis, parent.id, { reason: 'Reporté', skip: false }, today);
+		expect((await get(child.id)).status).toBe('CANCELLED');
+		await expect(reopenAction(yanis, child.id)).rejects.toThrow('principale');
+	});
+
+	it('refuses two actions that would wait for each other', async () => {
+		const first = await createAction(director, input({ title: 'Première' }));
+		const second = await createAction(director, input({ title: 'Seconde', afterId: first.id }));
+		await expect(updateAction(director, first.id, input({ afterId: second.id }))).rejects.toThrow(
+			'l’une l’autre'
+		);
+		await expect(updateAction(director, first.id, input({ afterId: first.id }))).rejects.toThrow(
+			'l’une l’autre'
+		);
+		await expect(createAction(director, input({ afterId: first.id }), first.id)).rejects.toThrow(
+			'l’une l’autre'
+		);
+		const child = await createAction(director, input({ title: 'Étape' }), first.id);
+		await expect(updateAction(director, child.id, input({ afterId: second.id }))).rejects.toThrow(
+			'l’une l’autre'
+		);
+	});
+
+	it('remembers a due date put off, and frees the planned days of the former responsible', async () => {
+		const { id } = await createAction(director, input({ personId: ids.yanis }));
+		for (const date of ['2027-04-05', '2027-04-07', '2027-04-08']) {
+			await db().teamActionSlot.create({ data: { actionId: id, date, minutes: 30 } });
+		}
+		const { lostMinutes } = await updateAction(
+			director,
+			id,
+			input({ personId: ids.camille, dueDate: '2027-04-30' }),
+			today
+		);
+		expect(lostMinutes).toBe(60);
+		expect(await get(id)).toMatchObject({
+			dueDate: '2027-04-30',
+			firstDueDate: '2027-04-20',
+			dueMoves: 1
+		});
+		expect(await db().teamActionSlot.count({ where: { actionId: id } })).toBe(1);
+		expect((await notesOf(id))[0]!.text).toBe(
+			'Modifiée : échéance du 20 avr. au 30 avr., responsable : Camille Dorvel'
+		);
+	});
+
+	it('gives several actions to one person at once', async () => {
+		const first = await createAction(director, input());
+		const second = await createAction(director, input({ personId: ids.yanis }));
+		const own = await createAction(director, input({ personId: ids.camille }));
+		await db().teamActionSlot.create({
+			data: { actionId: second.id, date: '2027-04-08', minutes: 45 }
+		});
+		await expect(assignActions(director, [], ids.camille, today)).rejects.toThrow('Cochez');
+		expect(
+			await assignActions(director, [first.id, second.id, own.id], ids.camille, today)
+		).toEqual({ count: 2, name: 'Camille Dorvel', lostMinutes: 45 });
+		expect((await get(first.id)).responsibleId).toBe(ids.camille);
+	});
+});
+
+describe('what the menu shows', () => {
+	it('counts mine, then what the others leave waiting for the direction, never twice', async () => {
+		await createAction(director, input({ personId: ids.yanis, dueDate: '2027-04-01' }));
+		await createAction(director, input({ personId: ids.director, dueDate: '2027-04-01' }));
+		await createAction(director, input({ personId: ids.noa, dueDate: '2027-04-01' }));
+		await createAction(director, input({ dueDate: '2027-04-30' }));
+		await createAction(director, input({ dueDate: '2027-09-30' }));
+		const wait = await createAction(director, input({ personId: ids.yanis }));
+		await waitAction(yanis, wait.id, { reason: 'Avis', remindDate: today }, today);
+		expect(await actionCounters(yanis, today)).toEqual({ '/actions': 2 });
+		expect(await actionCounters(camille, today)).toEqual({ '/actions': 0 });
+		expect(await actionCounters(director, today)).toEqual({
+			'/actions': 2,
+			'/actions/pilotage': 2
+		});
+		expect(await actionCounters(board, today)).toEqual({});
+	});
+
+	it('tells someone of the team nothing about the other applications', async () => {
+		expect(Object.keys(await countersFor(yanis))).toEqual(['/actions']);
+		await setDisabledModules(['actions']);
+		expect(await countersFor(yanis)).toEqual({});
+		await setDisabledModules([]);
+	});
+});
+
+it('sees a due date falling on a day off as a risk', async () => {
+	const employee = await db().employee.findFirstOrThrow({ where: { userId: camille.id } });
+	await saveDays(employee.id, [{ date: '2027-04-15', workedMinutes: null, absence: 'LEAVE' }]);
+	const { id } = await createAction(
+		director,
+		input({ personId: ids.camille, dueDate: '2027-04-15' })
+	);
+	const loaded = await loadBoard(director, today);
+	expect(viewAction(loaded, loaded.actions.get(id)!).risk).toBe('échéance pendant une absence');
+});
+
+it('keeps everything through a backup', async () => {
+	const parent = await createAction(director, input({ title: 'Première', watcherIds: [ids.noa] }));
+	const child = await createAction(director, input({ title: 'Étape' }), parent.id);
+	await createAction(director, input({ title: 'Suite', afterId: parent.id }));
+	const backup = await readBackup(await createBackup());
+	await db().teamAction.updateMany({ data: { parentId: null, afterId: null } });
+	await db().teamAction.deleteMany();
+	await restoreBackup(backup, { keepAccounts: true });
+	const loaded = await loadBoard(director, today);
+	expect(loaded.actions.get(child.id)!.parentId).toBe(parent.id);
+	expect([...loaded.actions.values()].find((a) => a.title === 'Suite')!.afterId).toBe(parent.id);
+	expect(loaded.actions.get(parent.id)!.watcherIds).toEqual([ids.noa]);
+});

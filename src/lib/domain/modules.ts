@@ -53,6 +53,13 @@ export const modules: AppModule[] = [
 		paths: ['/temps', '/mes-heures']
 	},
 	{
+		id: 'actions',
+		label: 'Actions et événements',
+		description:
+			'Actions confiées à l’équipe et aux bénévoles, préparation des événements, agendas, résumé de la semaine.',
+		paths: ['/actions']
+	},
+	{
 		id: 'comptoir',
 		label: 'Caisse enregistreuse',
 		description:
