@@ -1,9 +1,17 @@
-import { byDue, formatEffort, isOpen, minutesLeft } from '#lib/domain/actions';
+import {
+	byDue,
+	comingDates,
+	formatEffort,
+	isOpen,
+	minutesLeft,
+	movedDue,
+	usualMinutes
+} from '#lib/domain/actions';
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
-import { longDay } from '#lib/domain/day-names';
+import { longDay, shortDay } from '#lib/domain/day-names';
 import { canSee } from '#lib/domain/permissions';
 import { isEnabled } from '#lib/domain/modules';
-import { freeOf, minutesToPlace, type PlanDay } from '#lib/domain/planning';
+import { asksIfStarted, freeOf, minutesToPlace, replan, type PlanDay } from '#lib/domain/planning';
 import { datesBetween, isLeave } from '#lib/domain/worktime';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
@@ -11,7 +19,7 @@ import { disabledModules } from '../organization';
 import { followAction } from './action-maintenance';
 import { editable, give, note } from './actions';
 import type { Member, Reader } from './team';
-import { actionOf, loadBoard, type Board, type BoardAction } from './team-board';
+import { actionOf, comesBack, loadBoard, type Board, type BoardAction } from './team-board';
 
 export interface MemberDay extends PlanDay {
 	date: string;
@@ -19,6 +27,8 @@ export interface MemberDay extends PlanDay {
 	/** Hours were planned that day, even if the person is away since */
 	hasPlan: boolean;
 	blocks: { id: number; label: string; minutes: number }[];
+	/** Daily and weekly actions whose turn is that day, already taken off the free time */
+	coming: { id: number; title: string; minutes: number }[];
 }
 
 /** Whoever the reader may plan for: the direction plans for everyone, the others for themselves */
@@ -46,6 +56,7 @@ export async function daysOfMembers(board: Board, members: Member[], from: strin
 		}
 	}
 	const dates = datesBetween(from, to);
+	const returning = [...board.actions.values()].filter(comesBack);
 	return new Map(
 		members.map((member) => [
 			member.id,
@@ -55,13 +66,19 @@ export async function daysOfMembers(board: Board, members: Member[], from: strin
 				);
 				const blocks = reserved.filter((one) => one.memberId === member.id && one.date === date);
 				const limited = worktime && member.employeeId !== null;
+				const works = !limited || Boolean(day && !day.absence && day.plannedMinutes);
+				const coming = returning
+					.filter((one) => one.responsibleId === member.id)
+					.filter((one) => comingDates(one, [date], board.today, () => works).length)
+					.map((one) => ({ id: one.id, title: one.title, minutes: usualMinutes(one) }));
 				return {
 					date,
+					coming,
 					hasPlan: Boolean(limited && day?.plannedMinutes),
 					// A day off is a rest day, not an absence
 					absent: Boolean(limited && day && isLeave(day.absence)),
 					planned: limited ? (day && !day.absence ? day.plannedMinutes : 0) : null,
-					reserved: blocks.reduce((sum, block) => sum + block.minutes, 0),
+					reserved: [...blocks, ...coming].reduce((sum, one) => sum + one.minutes, 0),
 					placed: placed.get(`${member.id}|${date}`) ?? 0,
 					blocks: blocks.map(({ id, label, minutes }) => ({ id, label, minutes }))
 				};
@@ -189,7 +206,11 @@ export async function placeAction(
 function slotOf(board: Board, id: number, date: string) {
 	const action = editable(board, id);
 	if (!action.slots.some((one) => one.date === date) || !isOpen(action) || date < board.today) {
-		throw new BusinessError('Ce travail n’est plus à cette date.');
+		throw new BusinessError(
+			date < board.today
+				? 'Cette journée est passée : déplacez ce travail à un jour à venir.'
+				: 'Ce travail n’est plus à cette date.'
+		);
 	}
 	return { action };
 }
@@ -220,6 +241,135 @@ export async function moveSlot(
 		`${formatEffort(minutes)} déplacées au ${longDay(to)}`,
 		...warnings(dueDate, to, day, minutes)
 	].join(', ');
+}
+
+export interface PostponeInput {
+	/** Day its work is taken from; empty when only the due date is put off */
+	from: string;
+	/** The new day of the work, or the new due date */
+	to: string;
+	started: boolean;
+	remainingMinutes: number | null;
+}
+
+/** Whether moving this work has to go through the page which asks if it was started */
+export async function mustAsk(user: Reader, id: number, from: string, to: string) {
+	const board = await loadBoard(user);
+	const action = editable(board, id);
+	return isOpen(action) && asksIfStarted(action, from, to, board.today);
+}
+
+/** Put off once started, an action stays late, and only the time left takes room in the days */
+export async function postponeAction(
+	user: Reader,
+	id: number,
+	{ from, to, started, remainingMinutes }: PostponeInput,
+	today = currentDay()
+) {
+	const board = await loadBoard(user, today);
+	const action = editable(board, id);
+	if (!isOpen(action)) throw new BusinessError('Cette action est déjà terminée.');
+	if (started && !remainingMinutes) {
+		throw new BusinessError(
+			remainingMinutes === 0
+				? 'S’il ne reste rien à faire, choisissez plutôt « C’est fait ».'
+				: 'Dites combien de temps il reste, par exemple 1 h 30.',
+			'remaining'
+		);
+	}
+	if (!isIsoDate(to) || to < today) {
+		throw new BusinessError('Choisissez aujourd’hui ou un jour à venir.', 'to');
+	}
+	const parent = action.parentId ? actionOf(board, action.parentId) : null;
+	if (!from) {
+		if (!action.dueDate || to <= action.dueDate) {
+			throw new BusinessError('Choisissez une date après l’échéance actuelle.', 'to');
+		}
+		if (parent?.dueDate && to > parent.dueDate) {
+			throw new BusinessError(
+				`L’échéance dépasse celle de l’action principale (${shortDay(parent.dueDate)}).`,
+				'to'
+			);
+		}
+	} else if (to <= from) throw new BusinessError('Choisissez un jour après celui-là.', 'to');
+	const day = from ? (await dayOf(board, action.responsibleId!, to)).day : null;
+	const { moved, dueDate, left } = await db().$transaction(async (tx) => {
+		const slots = from
+			? await hold(tx, action, action.responsibleId!)
+			: await tx.teamActionSlot.findMany({ where: { actionId: id }, orderBy: { date: 'asc' } });
+		const slot = slots.find((one) => one.date === from);
+		if (from && !slot) throw new BusinessError('Ce travail n’est plus à cette date.');
+		let estimatedMinutes = action.estimatedMinutes;
+		let moved = slot?.minutes ?? 0;
+		if (started) {
+			const plan = replan(slots, {
+				estimated: action.estimatedMinutes,
+				remaining: remainingMinutes!,
+				from,
+				to,
+				today
+			});
+			({ estimatedMinutes, moved } = plan);
+			await tx.teamActionSlot.deleteMany({ where: { actionId: id } });
+			await tx.teamActionSlot.createMany({
+				data: plan.slots.map((one) => ({ ...one, actionId: id }))
+			});
+		} else if (slot) {
+			await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: from } });
+			await addSlot(tx, id, to, slot.minutes);
+		}
+		const planned = from || action.dueDate;
+		const { count } = await tx.teamAction.updateMany({
+			where: { id, status: action.status },
+			data: started
+				? {
+						status: action.status === 'TODO' ? 'DOING' : action.status,
+						estimatedMinutes,
+						lateSince: action.lateSince || planned,
+						...(estimatedMinutes !== action.estimatedMinutes && {
+							firstEstimatedMinutes: usualMinutes(action)
+						})
+					}
+				: { status: action.status === 'DOING' ? 'TODO' : action.status, lateSince: '' }
+		});
+		if (!count) throw new BusinessError('Cette action vient de changer : rechargez la page.');
+		let dueDate = to;
+		if (from) dueDate = await followPlaced(tx, action, board.viewer.memberId);
+		else {
+			await tx.teamAction.update({
+				where: { id },
+				data: {
+					...movedDue(action, to),
+					...(action.responsibleId &&
+						action.responsibleId !== board.viewer.memberId && { movedOn: today })
+				}
+			});
+			await followAction(tx, { ...action, dueDate: to });
+		}
+		await note(
+			tx,
+			id,
+			`${from ? `Travail du ${shortDay(from)} reporté` : `Échéance du ${shortDay(planned)} reportée`} au ${shortDay(to)}, ${
+				started ? `déjà commencée, reste ${formatEffort(remainingMinutes!)}` : 'pas commencée'
+			}`
+		);
+		const now = await tx.teamActionSlot.findMany({ where: { actionId: id } });
+		return {
+			moved,
+			dueDate,
+			left: started ? minutesLeft({ ...action, estimatedMinutes, slots: now }) : 0
+		};
+	});
+	return [
+		from
+			? `${formatEffort(moved)} reportées au ${longDay(to)}`
+			: `échéance reportée au ${longDay(to)}`,
+		...(day ? warnings(dueDate, to, day, moved) : []),
+		left > 0 && `reste ${formatEffort(left)} à placer`,
+		started && 'l’action reste notée en retard'
+	]
+		.filter(Boolean)
+		.join(', ');
 }
 
 export async function removeSlot(user: Reader, id: number, date: string, today = currentDay()) {

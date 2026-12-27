@@ -1,9 +1,11 @@
+import type { ActionFacts, Slot } from './actions';
+
 /** What someone has planned on a day; `null`: no contract, no limit */
 export type PlannedMinutes = number | null;
 
 export interface PlanDay {
 	planned: PlannedMinutes;
-	/** Minutes kept for courses or supervision */
+	/** Minutes kept for courses, supervision, and the actions which come back that day */
 	reserved: number;
 	/** Minutes of actions placed that day */
 	placed: number;
@@ -18,6 +20,63 @@ export function freeOf(day: PlanDay): PlannedMinutes {
 	const room = roomOf(day);
 	return room === null ? null : room - day.placed;
 }
+
+const total = (slots: Slot[]) => slots.reduce((sum, slot) => sum + slot.minutes, 0);
+
+/** Takes off the last days what goes over */
+function trimmed(slots: Slot[], minutes: number) {
+	let room = minutes;
+	return slots.flatMap((slot) => {
+		const kept = Math.min(slot.minutes, room);
+		room -= kept;
+		return kept > 0 ? [{ date: slot.date, minutes: kept }] : [];
+	});
+}
+
+/**
+ * The days of a started action once the time left is known. What was planned on past days stays there;
+ * the time left goes to the days to come, on the chosen one first. Without `from` only the end moves
+ */
+export function replan(
+	slots: Slot[],
+	{
+		estimated,
+		remaining,
+		from,
+		to,
+		today
+	}: { estimated: number; remaining: number; from: string; to: string; today: string }
+) {
+	const past = slots.filter((slot) => slot.date < today);
+	const moving = slots.find((slot) => slot.date === from)?.minutes ?? 0;
+	const coming = slots.filter((slot) => slot.date >= today && slot.date !== from);
+	const doneToday =
+		from === today ? Math.min(moving, Math.max(0, estimated - total(past) - remaining)) : 0;
+	const moved = from ? Math.max(Math.min(remaining, moving), remaining - total(coming)) : 0;
+	const days = new Map(
+		[...past, ...trimmed(coming, remaining - moved)].map((slot) => [slot.date, slot.minutes])
+	);
+	if (doneToday) days.set(today, doneToday);
+	if (moved) days.set(to, (days.get(to) ?? 0) + moved);
+	return {
+		slots: [...days].map(([date, minutes]) => ({ date, minutes })),
+		moved,
+		estimatedMinutes: total(past) + doneToday + remaining
+	};
+}
+
+/** Putting off work that may have begun: its day has come, or some was done already */
+export const asksIfStarted = (
+	action: Pick<ActionFacts, 'status' | 'slots'>,
+	from: string,
+	to: string,
+	today: string
+) =>
+	from < today ||
+	(to > from &&
+		(from === today ||
+			action.status === 'DOING' ||
+			action.slots.some((slot) => slot.date < today)));
 
 const leastMinutes = 60;
 

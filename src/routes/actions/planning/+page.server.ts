@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { byDue, isLate, isOpen, minutesLeft } from '#lib/domain/actions';
 import { addDays, isIsoDate } from '#lib/domain/dates';
 import { capitalize } from '#lib/domain/day-names';
+import { withOrigin } from '#lib/domain/navigation';
 import { isTray, roomOf, trayOf, trays, type Tray } from '#lib/domain/planning';
 import { schoolOn, schoolText } from '#lib/domain/school-holidays';
 import { datesBetween, weekStart } from '#lib/domain/worktime';
@@ -14,6 +15,7 @@ import {
 	loadUntil,
 	mayPlan,
 	moveSlot,
+	mustAsk,
 	placeAction,
 	removeSlot
 } from '#lib/server/services/planning';
@@ -125,6 +127,7 @@ export const load = async ({ locals, url }) => {
 					placed: day.placed,
 					absent: day.absent,
 					blocks: day.blocks,
+					returning: day.coming,
 					/** Work can be put there */
 					open: day.date >= today && day.planned !== 0,
 					coming: day.date >= today,
@@ -138,7 +141,7 @@ export const load = async ({ locals, url }) => {
 										title: one.title,
 										nature: one.nature,
 										minutes: slot.minutes,
-										movable: isOpen(one) && day.date >= today && canEdit(board, one)
+										movable: isOpen(one) && canEdit(board, one)
 									}))
 					),
 					due: own
@@ -163,9 +166,20 @@ export const actions = {
 		const id = Number(data.get('action'));
 		return { done: `${capitalize(await placeAction(reader(locals.user), id, memberId, date))}.` };
 	}),
-	move: action(async (data, { locals }) => {
+	move: action(async (data, { locals, url }) => {
 		const [id, from] = pair(data, 'slot');
 		const [, to] = pair(data, 'cell');
+		if (await mustAsk(reader(locals.user), id, from, to)) {
+			const query = new URLSearchParams(url.searchParams);
+			query.delete('/move');
+			redirect(
+				303,
+				withOrigin(
+					`/actions/fiche/${id}/reporter?du=${from}&au=${to}`,
+					`${url.pathname}${query.size ? `?${query}` : ''}`
+				)
+			);
+		}
 		return { done: `${capitalize(await moveSlot(reader(locals.user), id, from, to))}.` };
 	}),
 	remove: action(async (data, { locals }) => {

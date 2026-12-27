@@ -3,6 +3,7 @@ import {
 	blockerOf,
 	daysBetween,
 	isLate,
+	latenessText,
 	isOpen,
 	plural,
 	riskOf,
@@ -102,8 +103,7 @@ export function eventHealth(event: EventFacts, actions: ActionFacts[], around: A
 		const say = (text: string, serious = false) => ({ actionId: action.id, text, serious });
 		const margin = action.dueDate ? daysBetween(action.dueDate, startDate) : null;
 		if (isLate(action, today)) {
-			const days = plural(daysBetween(action.dueDate, today), 'jour');
-			return say(`${name} a ${days} de retard`, action.required);
+			return say(`${name} : ${latenessText(action, today)}`, action.required);
 		}
 		if (margin !== null && margin < 0) {
 			return say(`${name} se termine après le début de l’événement`, action.required);

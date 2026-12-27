@@ -43,7 +43,7 @@ const input = (changes: Partial<ActionInput> = {}): ActionInput => ({
 	watcherIds: [],
 	eventId: null,
 	role: 'useful',
-	repeatMonths: 0,
+	repetition: 'non' as const,
 	afterId: null,
 	equipmentIds: boats,
 	...changes
@@ -118,7 +118,7 @@ describe('a maintenance entrusted to someone', () => {
 	});
 
 	it('ends with the last one noted in the inventory, and comes back at the next repetition', async () => {
-		const { id } = await createAction(director, input({ repeatMonths: 12 }));
+		const { id } = await createAction(director, input({ repetition: 'an' }));
 		const [first, second] = await lines(id);
 		const note = {
 			date: '2027-04-05',
@@ -130,7 +130,7 @@ describe('a maintenance entrusted to someone', () => {
 		await completeMaintenance(boats[0]!, first!.id, note, { now: today });
 		expect(await status(id)).toBe('TODO');
 		// Changed in between: the boat already done is not planned again
-		await updateAction(director, id, input({ repeatMonths: 12, description: 'Bâbord' }));
+		await updateAction(director, id, input({ repetition: 'an', description: 'Bâbord' }));
 		expect(await lines(id)).toHaveLength(1);
 		await completeMaintenance(boats[1]!, second!.id, note, { now: today });
 		expect(await status(id)).toBe('DONE');
@@ -146,7 +146,7 @@ describe('a maintenance entrusted to someone', () => {
 	});
 
 	it('forgets the equipment which left', async () => {
-		const { id } = await createAction(director, input({ title: 'Sangles', repeatMonths: 12 }));
+		const { id } = await createAction(director, input({ title: 'Sangles', repetition: 'an' }));
 		const planned = await lines(id);
 		await db().equipment.update({ where: { id: boats[1]! }, data: { state: 'DISPOSED' } });
 		const note = {

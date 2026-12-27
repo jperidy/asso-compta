@@ -1,4 +1,4 @@
-import { isOpen, plural } from '#lib/domain/actions';
+import { isOpen, plural, repeats } from '#lib/domain/actions';
 import { redirectWith } from '#lib/server/flash';
 import { action, parse, required } from '#lib/server/forms';
 import { actionsOf, cancelEvent, splitOnCancel } from '#lib/server/services/team-events';
@@ -12,7 +12,7 @@ export const load = async ({ locals, params }) => {
 		name: event.name,
 		kept: kept.map((one) => one.title),
 		dropped: dropped.map((one) => one.title),
-		repeated: dropped.some((one) => one.repeatMonths > 0)
+		repeated: dropped.some(repeats)
 	};
 };
 

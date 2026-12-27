@@ -316,7 +316,7 @@
 											<strong>{formatEffort(slot.minutes)}</strong>
 											{slot.title}
 										</a>
-										{#if slot.movable}
+										{#if slot.movable && day.coming}
 											<button
 												formaction={post('remove')}
 												name="slot"
@@ -328,6 +328,15 @@
 											</button>
 										{/if}
 									</div>
+								{/each}
+								{#each day.returning as one (one.id)}
+									<p
+										class="rounded border border-dashed border-slate-400 p-1 break-words hyphens-auto"
+									>
+										<span aria-hidden="true">↻</span>
+										{formatEffort(one.minutes)}
+										{one.title}, à venir
+									</p>
 								{/each}
 								{#each day.due as due (due.id)}
 									<p class={['break-words hyphens-auto', due.late && 'text-red-800']}>

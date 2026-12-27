@@ -3,10 +3,12 @@ import {
 	isLate,
 	isOpen,
 	movedDue,
-	nextDue,
 	repeatDayOf,
+	repeats,
 	repetitions,
-	type ActionNature
+	usualMinutes,
+	type ActionNature,
+	type RepetitionKey
 } from '#lib/domain/actions';
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
 import { shortDay } from '#lib/domain/day-names';
@@ -32,6 +34,7 @@ import {
 	isRelay,
 	leadsEvent,
 	loadBoard,
+	nextDate,
 	type Board,
 	type BoardAction
 } from './team-board';
@@ -49,7 +52,7 @@ export interface ActionInput {
 	watcherIds: number[];
 	eventId: number | null;
 	role: EventRole;
-	repeatMonths: number;
+	repetition: RepetitionKey;
 	afterId: number | null;
 	/** The records it takes care of; undefined when the form did not ask */
 	equipmentIds?: number[];
@@ -173,7 +176,6 @@ function checkInput(
 	if (equipped && !input.dueDate) {
 		refuse('Indiquez l’échéance : le matériel est suivi à cette date.', 'dueDate');
 	}
-	if (!(input.repeatMonths in repetitions)) refuse('Répétition inconnue.', 'repeatMonths');
 	if (input.eventId && input.eventId !== current?.eventId) {
 		const event = events.get(input.eventId);
 		if (!event || !isEventOpen(event)) refuse('Cet événement est terminé ou annulé.', 'eventId');
@@ -207,6 +209,12 @@ function checkInput(
 		}
 	}
 }
+
+/** A sub-action comes back with its main action */
+const repeatData = (key: RepetitionKey, parent: BoardAction | null) => {
+	const { repeatDays, repeatMonths } = repetitions[parent ? 'non' : key];
+	return { repeatDays, repeatMonths };
+};
 
 const roleData = (role: EventRole, eventId: number | null) => ({
 	required: eventId !== null && role === 'required',
@@ -251,7 +259,7 @@ export async function createAction(
 				nature: input.nature,
 				dueDate: input.dueDate,
 				estimatedMinutes: input.estimatedMinutes,
-				repeatMonths: parent ? 0 : input.repeatMonths,
+				...repeatData(input.repetition, parent),
 				afterId: input.afterId,
 				eventId,
 				parentId,
@@ -295,6 +303,8 @@ export async function updateAction(
 	const eventId = parent ? parent.eventId : input.eventId;
 	checkInput(board, { ...input, eventId }, current, parent);
 	const people = choosePerson(board, { ...input, eventId }, current);
+	const stillLate =
+		current.status === 'DOING' && current.dueDate !== '' && input.dueDate > current.dueDate;
 	const name = (memberId: number | null) =>
 		memberId ? board.members.get(memberId)!.name : 'à désigner';
 	const changes = [
@@ -316,7 +326,9 @@ export async function updateAction(
 				description: input.description,
 				nature: input.nature,
 				estimatedMinutes: input.estimatedMinutes,
-				repeatMonths: parent ? 0 : input.repeatMonths,
+				...repeatData(input.repetition, parent),
+				...(input.estimatedMinutes !== current.estimatedMinutes && { firstEstimatedMinutes: 0 }),
+				...(stillLate && { lateSince: current.lateSince || current.dueDate }),
 				afterId: input.afterId,
 				eventId,
 				...people,
@@ -341,7 +353,7 @@ export async function updateAction(
 			await tx.teamAction.updateMany({ where: { parentId: id }, data: { eventId } });
 		}
 		await note(tx, id, `Modifiée${changes.length ? ` : ${changes.join(', ')}` : ''}`);
-		return { lostMinutes: lost };
+		return { lostMinutes: lost, stillLate };
 	});
 }
 
@@ -449,8 +461,9 @@ export async function waitAction(
 }
 
 /** The next one of a repeated action, created once whatever happens to this one */
-export async function repeat(tx: Tx, { members }: Board, action: BoardAction, today: string) {
-	if (!action.repeatMonths) return null;
+export async function repeat(tx: Tx, board: Board, action: BoardAction, today: string) {
+	const { members } = board;
+	if (!repeats(action)) return null;
 	const { count } = await tx.teamAction.updateMany({
 		where: { id: action.id, repeated: false },
 		data: { repeated: true }
@@ -459,17 +472,28 @@ export async function repeat(tx: Tx, { members }: Board, action: BoardAction, to
 	// Someone who left does not receive the next one
 	const still = (id: number | null) => (id && members.get(id)?.available ? id : null);
 	const planned = action.dueDate || action.doneDate || today;
+	const responsibleId = still(action.responsibleId);
+	const dueDate = nextDate({ ...board, today }, { ...action, responsibleId });
+	// Placing a short action again every day or every week would take longer than doing it
+	const placed =
+		action.repeatDays > 0 &&
+		action.slots.length > 0 &&
+		responsibleId !== null &&
+		board.around.hoursOn?.(responsibleId, dueDate) !== 0 &&
+		!board.around.isAway(responsibleId, dueDate);
 	const next = await tx.teamAction.create({
 		data: {
 			title: action.title,
 			description: action.description,
 			nature: action.nature,
-			responsibleId: still(action.responsibleId),
+			responsibleId,
 			proposedId: still(action.proposedId),
-			dueDate: nextDue(action, today),
-			estimatedMinutes: action.estimatedMinutes,
+			dueDate,
+			estimatedMinutes: usualMinutes(action),
+			repeatDays: action.repeatDays,
 			repeatMonths: action.repeatMonths,
 			repeatDay: repeatDayOf(action, planned),
+			...(placed && { slots: { create: { date: dueDate, minutes: usualMinutes(action) } } }),
 			watchers: { create: action.watcherIds.filter(still).map((memberId) => ({ memberId })) }
 		}
 	});
@@ -635,6 +659,7 @@ export async function actionCounters(user: Reader, today = currentDay()) {
 			...openOnly,
 			OR: [
 				{ dueDate: { not: '', lt: today } },
+				{ lateSince: { not: '' } },
 				{ status: 'WAIT', remindDate: { not: '', lte: today } },
 				{ responsibleId: null, dueDate: { not: '', lte: addDays(today, unassignedDays) } }
 			]
@@ -642,6 +667,7 @@ export async function actionCounters(user: Reader, today = currentDay()) {
 		select: {
 			status: true,
 			dueDate: true,
+			lateSince: true,
 			responsibleId: true,
 			eventId: true,
 			event: { select: { id: true, responsibleId: true } }

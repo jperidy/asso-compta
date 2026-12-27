@@ -35,7 +35,10 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	waitReason: '',
 	remindDate: '',
 	doneDate: '',
+	repeatDays: 0,
 	repeatMonths: 0,
+	firstEstimatedMinutes: 0,
+	lateSince: '',
 	repeatDay: 0,
 	eventId: 1,
 	waived: false,
@@ -70,7 +73,7 @@ describe('whether an event will be ready', () => {
 	it('is in danger when something it cannot do without is late or ends after it', () => {
 		const late = health([make({ dueDate: '2027-04-04' })]);
 		expect(late.state).toBe('danger');
-		expect(late.concerns[0]!.text).toBe('« Baliser » a 2 jours de retard');
+		expect(late.concerns[0]!.text).toBe('« Baliser » : 2 jours de retard');
 		expect(health([make({ dueDate: '2027-04-18' })]).state).toBe('danger');
 		expect(health([make({ dueDate: '2027-04-04', required: false })]).state).toBe('watch');
 	});

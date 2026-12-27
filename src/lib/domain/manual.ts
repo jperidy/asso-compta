@@ -793,9 +793,19 @@ export const manual: ManualChapter[] = [
 					'« C’est fait » : la date de réalisation, et une observation si besoin. Le temps passé est facultatif : il n’est vu que du responsable, de la personne qui le relaie et de la direction, et ne remplit jamais les heures travaillées.',
 					'« Mettre en attente » : dites ce qu’on attend et quand relancer. L’action revient ce jour-là.',
 					'« Annuler l’action » demande pourquoi. Pour une action répétée, vous choisissez de sauter cette fois ou d’arrêter la répétition.',
+					'« Reporter » : l’application demande si l’action a déjà commencé, et combien de temps il reste. Pas commencée, elle change simplement de date. Commencée, elle reste notée en retard, et seul le temps restant prend de la place dans l’agenda.',
 					'« En retard » et « risque de retard » se calculent tout seuls. Le motif est toujours écrit à côté.',
 					'Un travail placé un jour d’absence, ou un reste à placer plus long que le temps libre avant l’échéance, est aussi un risque de retard.',
 					'Le responsable n’a pas de compte ? Le responsable de l’événement, sinon la direction, note l’avancement à sa place. La fiche propose alors « Écrire à… » et « Noter une relance ».'
+				]
+			},
+			{
+				title: 'Répéter une action',
+				text: 'Dans la fiche de l’action, « Répétition » : tous les jours, toutes les semaines, tous les mois, tous les 3 ou 6 mois, tous les ans. La suivante est créée quand celle-ci est faite ou sautée, à partir de l’échéance prévue.',
+				points: [
+					'« Tous les jours » suit le planning d’un salarié : seulement les jours où des heures sont prévues.',
+					'Les fois manquées ne s’accumulent pas : la suivante est la prochaine à venir.',
+					'Une action de tous les jours ou de toutes les semaines déjà placée dans l’agenda y est replacée toute seule. Les fois suivantes s’affichent en pointillé et sont retirées du temps libre.'
 				]
 			},
 			{
@@ -805,7 +815,7 @@ export const manual: ManualChapter[] = [
 					'« Agenda et temps » : la liste « À placer » range les actions en « À confier », « Confiées », « Sans date » et « Plus tard ».',
 					'Glissez une action sur une journée. Au doigt, appuyez un instant avant de glisser. Sinon, « Placer », puis « Placer ici » sur le jour voulu.',
 					'Une action sans responsable est confiée à la personne chez qui vous la déposez. Une action sans date prend ce jour pour échéance ; l’échéance suit ensuite le dernier jour placé, tant que personne ne la fixe.',
-					'Pour déplacer un travail, glissez-le vers un autre jour. Pour le retirer, déposez-le dans « À placer » ou choisissez ×.',
+					'Pour déplacer un travail, glissez-le vers un autre jour. Si l’action a pu commencer (son jour est arrivé ou passé, ou elle est en cours), l’application demande où elle en est. Pour le retirer, déposez-le dans « À placer » ou choisissez ×.',
 					'À côté de chaque salarié, « D’ici le… » compare ce qui reste à placer et les heures libres ; en rouge, il en manque.',
 					'« À replacer » : la personne est absente ou n’a plus d’heures ce jour-là. Déplacez le travail, ou confiez l’action à quelqu’un d’autre.',
 					'« Réserver du temps » (facultatif) : pour des cours ou de l’encadrement. Ce temps n’est plus proposé pour les actions ; les heures prévues ne changent pas.'

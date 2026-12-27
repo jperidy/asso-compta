@@ -17,13 +17,34 @@ export const actionNatures = {
 	COMMUNICATION: 'Communication'
 } as const;
 
-export const repetitions: Record<number, string> = {
-	0: 'Ne se répète pas',
-	1: 'Tous les mois',
-	3: 'Tous les 3 mois',
-	6: 'Tous les 6 mois',
-	12: 'Tous les ans'
-};
+/** How often an action comes back: a number of days or of months, never both */
+export interface Repetition {
+	repeatDays: number;
+	repeatMonths: number;
+}
+
+export const repetitions = {
+	non: { label: 'Ne se répète pas', repeatDays: 0, repeatMonths: 0 },
+	jour: { label: 'Tous les jours', repeatDays: 1, repeatMonths: 0 },
+	semaine: { label: 'Toutes les semaines', repeatDays: 7, repeatMonths: 0 },
+	mois: { label: 'Tous les mois', repeatDays: 0, repeatMonths: 1 },
+	trimestre: { label: 'Tous les 3 mois', repeatDays: 0, repeatMonths: 3 },
+	semestre: { label: 'Tous les 6 mois', repeatDays: 0, repeatMonths: 6 },
+	an: { label: 'Tous les ans', repeatDays: 0, repeatMonths: 12 }
+} as const satisfies Record<string, Repetition & { label: string }>;
+
+export type RepetitionKey = keyof typeof repetitions;
+
+export const repetitionKeys = Object.keys(repetitions) as [RepetitionKey, ...RepetitionKey[]];
+
+export const repetitionOf = (action: Repetition): RepetitionKey | undefined =>
+	repetitionKeys.find(
+		(key) =>
+			repetitions[key].repeatDays === action.repeatDays &&
+			repetitions[key].repeatMonths === action.repeatMonths
+	);
+
+export const repeats = (action: Repetition) => action.repeatDays > 0 || action.repeatMonths > 0;
 
 export type ActionStatus = keyof typeof actionStatuses;
 export type ActionNature = keyof typeof actionNatures;
@@ -44,9 +65,13 @@ export interface ActionFacts {
 	dueMoves: number;
 	dueFollows: boolean;
 	estimatedMinutes: number;
+	firstEstimatedMinutes: number;
+	/** Put off although started: late whatever its new date */
+	lateSince: string;
 	waitReason: string;
 	remindDate: string;
 	doneDate: string;
+	repeatDays: number;
 	repeatMonths: number;
 	/** 0: the day of its due date */
 	repeatDay: number;
@@ -122,11 +147,34 @@ export function formatEffort(minutes: number) {
 export const isOpen = (action: Pick<ActionFacts, 'status'>) =>
 	action.status !== 'DONE' && action.status !== 'CANCELLED';
 
-export const isLate = (action: Pick<ActionFacts, 'status' | 'dueDate'>, today: string) =>
-	isOpen(action) && action.dueDate !== '' && action.dueDate < today;
+const isOverdue = ({ dueDate }: Pick<ActionFacts, 'dueDate'>, today: string) =>
+	dueDate !== '' && dueDate < today;
 
-export const wasDoneLate = (action: Pick<ActionFacts, 'status' | 'dueDate' | 'doneDate'>) =>
-	action.status === 'DONE' && action.dueDate !== '' && action.doneDate > action.dueDate;
+export const isLate = (
+	action: Pick<ActionFacts, 'status' | 'dueDate' | 'lateSince'>,
+	today: string
+) => isOpen(action) && (action.lateSince !== '' || isOverdue(action, today));
+
+/** How late it is: days past the date, or that it was put off after having been started */
+export function latenessText(action: Pick<ActionFacts, 'dueDate' | 'lateSince'>, today: string) {
+	const { dueDate, lateSince } = action;
+	const since =
+		lateSince && (!isOverdue(action, today) || lateSince < dueDate) ? lateSince : dueDate;
+	return since < today
+		? `${plural(daysBetween(since, today), 'jour')} de retard${lateSince ? ', reportée après avoir été commencée' : ''}`
+		: `en retard, reportée après avoir été commencée, prévue au départ le ${shortDay(since)}`;
+}
+
+export const wasDoneLate = (
+	action: Pick<ActionFacts, 'status' | 'dueDate' | 'doneDate' | 'lateSince'>
+) =>
+	action.status === 'DONE' &&
+	(action.lateSince !== '' || (action.dueDate !== '' && action.doneDate > action.dueDate));
+
+/** What it takes each time, whatever the time left on this one */
+export const usualMinutes = (
+	action: Pick<ActionFacts, 'estimatedMinutes' | 'firstEstimatedMinutes'>
+) => action.firstEstimatedMinutes || action.estimatedMinutes;
 
 /** What still has to find a place in the days of the responsible */
 export const minutesLeft = (action: Pick<ActionFacts, 'status' | 'estimatedMinutes' | 'slots'>) =>
@@ -235,13 +283,46 @@ export function movedDue(
 	};
 }
 
-/** The due date of the next one: counted from the planned date, not from the day it was done */
+const longestRest = 31;
+
+/**
+ * The due date of the next one, counted from the planned date and not from the day it was done. Those
+ * missed are not caught up. Every day means every day with hours, for someone who has a planning
+ */
 export function nextDue(
-	action: Pick<ActionFacts, 'dueDate' | 'doneDate' | 'repeatMonths' | 'repeatDay'>,
-	today: string
+	action: Pick<ActionFacts, 'dueDate' | 'doneDate' | 'repeatDay'> & Repetition,
+	today: string,
+	works: (date: string) => boolean = () => true
 ) {
 	const date = action.dueDate || action.doneDate || today;
-	return addMonths(date, action.repeatMonths, repeatDayOf(action, date));
+	const day = repeatDayOf(action, date);
+	const after = (count: number) =>
+		action.repeatDays
+			? addDays(date, action.repeatDays * count)
+			: addMonths(date, action.repeatMonths * count, day);
+	let count = 1;
+	while (after(count) < today) count++;
+	const first = after(count);
+	if (action.repeatDays !== 1) return first;
+	for (let rest = 0; rest < longestRest; rest++) {
+		if (works(addDays(first, rest))) return addDays(first, rest);
+	}
+	return first;
+}
+
+/** The days a daily or weekly action will come back on, though the next ones do not exist yet */
+export function comingDates(
+	action: Pick<ActionFacts, 'status' | 'dueDate' | 'repeatDays'>,
+	dates: string[],
+	today: string,
+	works: (date: string) => boolean
+) {
+	const { dueDate, repeatDays } = action;
+	if (!isOpen(action) || !repeatDays || !dueDate) return [];
+	return dates.filter(
+		(date) =>
+			date > dueDate && date > today && daysBetween(dueDate, date) % repeatDays === 0 && works(date)
+	);
 }
 
 /** The day of the month it is repeated on, which a shorter month must not change for the next ones */

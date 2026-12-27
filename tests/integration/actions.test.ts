@@ -70,7 +70,7 @@ const input = (changes: Partial<ActionInput> = {}): ActionInput => ({
 	watcherIds: [],
 	eventId: null,
 	role: 'useful',
-	repeatMonths: 0,
+	repetition: 'non' as const,
 	afterId: null,
 	...changes
 });
@@ -378,7 +378,7 @@ describe('the life of an action', () => {
 	it('creates the next one of a repeated action only once', async () => {
 		const { id } = await createAction(
 			director,
-			input({ personId: ids.yanis, repeatMonths: 12, watcherIds: [ids.camille] })
+			input({ personId: ids.yanis, repetition: 'an', watcherIds: [ids.camille] })
 		);
 		const done = { doneDate: today, spentMinutes: null, comment: '' };
 		expect(await finishAction(yanis, id, done, today)).toEqual({ nextDate: '2028-04-20' });
@@ -396,8 +396,8 @@ describe('the life of an action', () => {
 	});
 
 	it('skips one repetition or stops it', async () => {
-		const skipped = await createAction(director, input({ repeatMonths: 1 }));
-		const stopped = await createAction(director, input({ repeatMonths: 1 }));
+		const skipped = await createAction(director, input({ repetition: 'mois' }));
+		const stopped = await createAction(director, input({ repetition: 'mois' }));
 		await expect(
 			cancelAction(director, skipped.id, { reason: ' ', skip: true }, today)
 		).rejects.toThrow('pourquoi');

@@ -1,10 +1,16 @@
 import {
 	byDue,
+	comingDates,
 	isLate,
 	isMisplaced,
 	isOpen,
 	isPressing,
 	minutesLeft,
+	nextDue,
+	repeats,
+	repetitionOf,
+	repetitions,
+	usualMinutes,
 	riskDays,
 	riskOf,
 	wasDoneLate,
@@ -108,6 +114,16 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 		if (!responsibleId || status === 'CANCELLED') continue;
 		for (const { date, minutes } of slots) take(responsibleId, date, minutes);
 	}
+	const works = (memberId: number, date: string) =>
+		hoursOn(memberId, date) !== 0 && !isLeave(dayOf(memberId, date)?.absence ?? '');
+	const soonDates = datesBetween(soon.gte, soon.lte);
+	for (const action of actions.values()) {
+		const { responsibleId, repeated } = action;
+		if (!responsibleId || repeated) continue;
+		for (const date of comingDates(action, soonDates, today, (day) => works(responsibleId, day))) {
+			take(responsibleId, date, usualMinutes(action));
+		}
+	}
 	const board: Board = {
 		today,
 		viewer: user ? viewerAmong(people, user) : nobody,
@@ -155,6 +171,19 @@ export function isRelay(board: People, action: Owned) {
 	const { viewer } = board;
 	return relay === 'direction' ? viewer.director : relay !== null && relay === viewer.memberId;
 }
+
+/** Its next one is still to be created */
+export const comesBack = (action: BoardAction) => repeats(action) && !action.repeated;
+
+export const nextDate = ({ around, today }: Board, action: BoardAction) =>
+	nextDue(
+		action,
+		today,
+		(date) =>
+			!action.responsibleId ||
+			(around.hoursOn?.(action.responsibleId, date) !== 0 &&
+				!around.isAway(action.responsibleId, date))
+	);
 
 export const leadsEvent = ({ viewer, events }: Board, eventId: number | null) =>
 	eventId !== null &&
@@ -229,12 +258,14 @@ export function viewAction(board: Board, action: BoardAction) {
 		dueDate: action.dueDate,
 		firstDueDate: action.firstDueDate,
 		dueMoves: action.dueMoves,
+		lateSince: action.lateSince,
 		doneDate: action.doneDate,
 		estimatedMinutes: action.estimatedMinutes,
+		firstEstimatedMinutes: action.firstEstimatedMinutes,
 		waitReason: action.waitReason,
 		remindDate: action.remindDate,
 		cancelReason: action.cancelReason,
-		repeatMonths: action.repeatMonths,
+		repetition: repeats(action) ? repetitions[repetitionOf(action) ?? 'non'].label : '',
 		required: action.required,
 		afterEvent: action.afterEvent,
 		equipment: action.equipment,

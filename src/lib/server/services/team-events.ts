@@ -83,10 +83,12 @@ export function modelActions(board: Board, model: EventModel, startDate = ''): M
 				one.eventId === null &&
 				!taken.has(one.id) &&
 				one.repeatMonths === action.repeatMonths &&
+				one.repeatDays === action.repeatDays &&
 				one.title === action.title &&
 				one.dueDate !== '' &&
 				(offset >= 0 || one.dueDate < startDate) &&
-				Math.abs(daysBetween(one.dueDate, wanted)) <= action.repeatMonths * 15
+				Math.abs(daysBetween(one.dueDate, wanted)) <=
+					action.repeatMonths * 15 + action.repeatDays / 2
 		);
 		if (next) taken.add(next.id);
 		return next;
@@ -226,6 +228,7 @@ async function moveAction(
 		data: {
 			dueDate,
 			dueFollows: false,
+			lateSince: '',
 			repeatDay: 0,
 			firstDueDate: firstDueDate && addDays(firstDueDate, days),
 			...(dueDate && action.responsibleId !== viewerId && { movedOn: today })

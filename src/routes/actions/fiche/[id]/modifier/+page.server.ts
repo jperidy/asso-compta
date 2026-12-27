@@ -30,13 +30,19 @@ export const load = async ({ locals, params }) => {
 export const actions = {
 	default: action(async (data, { locals, params, cookies }) => {
 		const id = Number(params.id);
-		const { lostMinutes } = await updateAction(reader(locals.user), id, readAction(data));
+		const { lostMinutes, stillLate } = await updateAction(
+			reader(locals.user),
+			id,
+			readAction(data)
+		);
 		redirectWith(
 			cookies,
 			cameFrom(data, `/actions/fiche/${id}`),
 			(lostMinutes
 				? `Action modifiée. ${formatEffort(lostMinutes)} de travail sont à replacer.`
-				: 'Action modifiée.') + (await overload(reader(locals.user), [id]))
+				: 'Action modifiée.') +
+				(stillLate ? ' Déjà commencée, elle reste notée en retard.' : '') +
+				(await overload(reader(locals.user), [id]))
 		);
 	})
 };

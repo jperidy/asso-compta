@@ -7,14 +7,7 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import {
-		actionNatures,
-		daysBetween,
-		formatEffort,
-		plural,
-		repetitions,
-		waitText
-	} from '#lib/domain/actions';
+	import { actionNatures, daysBetween, formatEffort, plural, waitText } from '#lib/domain/actions';
 	import { capitalize, longDay, shortDay } from '#lib/domain/day-names';
 	import { offsetText } from '#lib/domain/team-events';
 
@@ -51,6 +44,9 @@
 			<Button href={task(`${base}/attente`)} variant="secondary">
 				{action.status === 'WAIT' ? 'Changer la relance' : 'Mettre en attente'}
 			</Button>
+			{#if action.dueDate}
+				<Button href={task(`${base}/reporter`)} variant="secondary">Reporter</Button>
+			{/if}
 			<Button href={task(`${base}/modifier`)} variant="secondary">Modifier</Button>
 			<Button href={task(`${base}/annuler`)} variant="danger">Annuler l’action</Button>
 		{:else}
@@ -76,6 +72,12 @@
 			</Form>
 		{/if}
 	</div>
+{:else if action.lateSince && action.open}
+	<p class={noticeClass}>
+		<strong>En retard :</strong> elle était commencée quand elle a été reportée. Prévue au départ le {longDay(
+			action.lateSince
+		)}.
+	</p>
 {:else if action.risk}
 	<p class={noticeClass}><strong>Risque de retard :</strong> {action.risk}.</p>
 {/if}
@@ -155,7 +157,7 @@
 		{#if action.status === 'DONE'}{@render row('Faite le', longDay(action.doneDate))}{/if}
 		{@render row(
 			'Durée estimée',
-			`${formatEffort(action.estimatedMinutes)}${action.spentMinutes ? `, faite en ${formatEffort(action.spentMinutes)}` : ''}`
+			`${formatEffort(action.estimatedMinutes)}${action.firstEstimatedMinutes ? ` (${formatEffort(action.firstEstimatedMinutes)} au départ)` : ''}${action.spentMinutes ? `, faite en ${formatEffort(action.spentMinutes)}` : ''}`
 		)}
 		{@render row('Nature', actionNatures[action.nature])}
 		{#if action.event}
@@ -185,8 +187,8 @@
 				</dd>
 			</div>
 		{/if}
-		{#if action.repeatMonths}
-			{@render row('Répétition', repetitions[action.repeatMonths]!)}
+		{#if action.repetition}
+			{@render row('Répétition', action.repetition)}
 		{/if}
 		<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
 			<dt class="text-muted text-sm sm:text-base">Personnes informées</dt>
@@ -213,6 +215,15 @@
 						<span>
 							{#if slot.misplaced}<strong class="text-red-800">À replacer :</strong>{/if}
 							<strong>{formatEffort(slot.minutes)}</strong>
+							{#if data.mayMove}
+								<a
+									class="text-primary-dark ml-3 underline"
+									href={task(`${base}/reporter?du=${slot.date}`)}
+									aria-label="Reporter le travail du {longDay(slot.date)}"
+								>
+									Reporter
+								</a>
+							{/if}
 						</span>
 					</li>
 				{/each}

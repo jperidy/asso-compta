@@ -156,6 +156,10 @@ minutes un jour (sans heure de début), `ReservedTime` retire des minutes à pla
   services revérifient chaque droit. Le temps placé ou passé n’est montré qu’au responsable, à son relais et à la
   direction ; une absence rend une journée indisponible sans jamais dire pourquoi.
 - Le temps libre se lit dans `WorkDay.plannedMinutes` au moment de l’affichage. Rien n’est écrit dans le temps de travail.
+- `repeatDays` (1 ou 7) ou `repeatMonths` : la suivante est créée une fois celle-ci finie ; les jours à venir d’une
+  répétition courte sont calculés, jamais enregistrés.
+- `lateSince` : jour prévu d’une action reportée après avoir été commencée ; elle est en retard tant qu’elle est ouverte.
+  `firstEstimatedMinutes` garde l’estimation d’origine quand le temps restant change la durée.
 - `dueFollows` : l’échéance vient du dernier jour placé, jusqu’à ce que quelqu’un la fixe.
 - Une maintenance confiée garde sa ligne `EquipmentEvent`, avec `actionId` : l’action possède la date et le libellé, sa fin
   écrit au journal, dans la même transaction ([action-maintenance.ts](../src/lib/server/services/action-maintenance.ts)).

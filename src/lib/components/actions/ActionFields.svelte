@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { actionNatures, repetitions } from '#lib/domain/actions';
+	import { actionNatures, repetitionKeys, repetitions } from '#lib/domain/actions';
 	import type { ActionFormData } from '#lib/server/team-pages';
 	import EquipmentPicker from '../EquipmentPicker.svelte';
 	import Field from '../ui/Field.svelte';
@@ -21,7 +21,7 @@
 	);
 	const people = $derived(data.people.map((p): [number, string] => [p.id, p.name]));
 	const advanced = $derived(
-		Boolean(values.repeatMonths || values.afterId || values.equipmentIds.length)
+		Boolean(values.repetition !== 'non' || values.afterId || values.equipmentIds.length)
 	);
 </script>
 
@@ -117,10 +117,10 @@
 		{#if !data.parent}
 			<Field
 				label="Répétition"
-				name="repeatMonths"
-				options={Object.entries(repetitions)}
-				value={values.repeatMonths}
-				hint="La suivante est créée quand celle-ci est faite."
+				name="repetition"
+				options={repetitionKeys.map((key): [string, string] => [key, repetitions[key].label])}
+				value={values.repetition}
+				hint="La suivante est créée quand celle-ci est faite. Tous les jours : seulement ceux avec des heures prévues, pour un salarié."
 			/>
 		{/if}
 		<Field

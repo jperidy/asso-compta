@@ -77,7 +77,9 @@ Recommandation : construire d'abord les actions, le pilotage et les agendas (lot
 - **Résumé hebdomadaire** par e-mail le lundi matin : en retard, risque de retard, prévu dans la semaine, actions suivies.
   La direction y voit aussi les événements à surveiller. Rien à dire : pas d'e-mail.
 - Le temps passé est **optionnel** (dit dans le champ) et visible du responsable et de la direction. Il **ne remplit jamais les heures travaillées** (décision du 2026-12-14 sur le temps de travail).
-- Une action répétée crée la suivante quand elle est faite, à partir de l'échéance prévue.
+- Une action répétée (jour, semaine, mois, 3 mois, 6 mois, an) crée la suivante quand elle est faite, à partir de
+  l'échéance prévue ; les fois manquées ne sont pas rattrapées (0.1.47).
+- Reporter une action commencée : elle reste en retard, et le temps restant remplace la durée à placer (0.1.47).
 
 **Droits** : _Complet_ : tout créer et affecter. _Saisie limitée_ : créer et faire avancer ses propres actions, lire celles des
 autres. _Lecture_ : consulter. Dans « Agenda et temps », seule la direction voit les heures des autres.

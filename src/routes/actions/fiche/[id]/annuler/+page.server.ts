@@ -1,9 +1,9 @@
-import { isOpen, nextDue } from '#lib/domain/actions';
+import { isOpen } from '#lib/domain/actions';
 import { fullDay } from '#lib/domain/day-names';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, parse, required } from '#lib/server/forms';
 import { cancelAction } from '#lib/server/services/actions';
-import { childrenOf } from '#lib/server/services/team-board';
+import { childrenOf, comesBack, nextDate } from '#lib/server/services/team-board';
 import { actionPage, reader } from '#lib/server/team-pages';
 import { z } from 'zod';
 
@@ -12,7 +12,7 @@ export const load = async ({ locals, params }) => {
 	return {
 		id: action.id,
 		title: action.title,
-		next: action.repeatMonths && !action.repeated ? nextDue(action, board.today) : '',
+		next: comesBack(action) ? nextDate(board, action) : '',
 		equipped: action.equipment.length > 0,
 		required: action.required,
 		children: childrenOf(board, action.id).filter(isOpen).length

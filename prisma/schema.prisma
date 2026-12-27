@@ -1747,60 +1747,66 @@ model TeamEvent {
 }
 
 model TeamAction {
-  id               Int                 @id @default(autoincrement())
-  title            String
-  description      String              @default("")
-  nature           TeamActionNature    @default(ORGANISATION)
-  status           TeamActionStatus    @default(TODO)
-  responsibleId    Int?
-  responsible      TeamMember?         @relation("ActionResponsible", fields: [responsibleId], references: [id])
+  id                    Int                 @id @default(autoincrement())
+  title                 String
+  description           String              @default("")
+  nature                TeamActionNature    @default(ORGANISATION)
+  status                TeamActionStatus    @default(TODO)
+  responsibleId         Int?
+  responsible           TeamMember?         @relation("ActionResponsible", fields: [responsibleId], references: [id])
   /// Put forward by the lead of the event; the director confirms
-  proposedId       Int?
-  proposed         TeamMember?         @relation("ActionProposed", fields: [proposedId], references: [id])
+  proposedId            Int?
+  proposed              TeamMember?         @relation("ActionProposed", fields: [proposedId], references: [id])
   /// `YYYY-MM-DD`, empty when there is none; `firstDueDate` is the one it had before being put off
-  dueDate          String              @default("")
-  firstDueDate     String              @default("")
-  dueMoves         Int                 @default(0)
+  dueDate               String              @default("")
+  firstDueDate          String              @default("")
+  dueMoves              Int                 @default(0)
   /// Nobody chose the due date: it follows the last day of work planned
-  dueFollows       Boolean             @default(false)
+  dueFollows            Boolean             @default(false)
   /// Told once to the people concerned, in their next weekly summary
-  assignedOn       String              @default("")
-  movedOn          String              @default("")
+  assignedOn            String              @default("")
+  movedOn               String              @default("")
   /// Number of the member it was taken from, and when
-  formerId         Int?
-  formerOn         String              @default("")
-  estimatedMinutes Int
+  formerId              Int?
+  formerOn              String              @default("")
+  estimatedMinutes      Int
+  /// What it was before the time left was told; 0 when it never changed
+  firstEstimatedMinutes Int                 @default(0)
+  /// Day its work or its end was planned on, when it was put off although started: it stays late
+  lateSince             String              @default("")
   /// Never copied to the worked hours
-  spentMinutes     Int?
-  waitReason       String              @default("")
-  remindDate       String              @default("")
-  doneDate         String              @default("")
-  cancelReason     String              @default("")
-  repeatMonths     Int                 @default(0)
+  spentMinutes          Int?
+  waitReason            String              @default("")
+  remindDate            String              @default("")
+  doneDate              String              @default("")
+  cancelReason          String              @default("")
+  /// 1 every day, 7 every week; `repeatMonths` for longer ones, never both
+  repeatDays            Int                 @default(0)
+  repeatMonths          Int                 @default(0)
   /// Day of the month it is repeated on, 0 for the one of its due date: 31 January, 28 February, 31 March
-  repeatDay        Int                 @default(0)
+  repeatDay             Int                 @default(0)
   /// The next one of a repeated action exists already
-  repeated         Boolean             @default(false)
-  eventId          Int?
-  event            TeamEvent?          @relation(fields: [eventId], references: [id])
+  repeated              Boolean             @default(false)
+  eventId               Int?
+  event                 TeamEvent?          @relation(fields: [eventId], references: [id])
   /// The event cannot do without it
-  required         Boolean             @default(false)
+  required              Boolean             @default(false)
   /// Called off, and the direction agreed that the event can do without it
-  waived           Boolean             @default(false)
+  waived                Boolean             @default(false)
   /// To be done once the event is over
-  afterEvent       Boolean             @default(false)
-  parentId         Int?
-  parent           TeamAction?         @relation("ActionParent", fields: [parentId], references: [id])
-  children         TeamAction[]        @relation("ActionParent")
+  afterEvent            Boolean             @default(false)
+  parentId              Int?
+  parent                TeamAction?         @relation("ActionParent", fields: [parentId], references: [id])
+  children              TeamAction[]        @relation("ActionParent")
   /// Waits for the end of this one
-  afterId          Int?
-  after            TeamAction?         @relation("ActionAfter", fields: [afterId], references: [id])
-  followers        TeamAction[]        @relation("ActionAfter")
-  createdAt        DateTime            @default(now())
-  slots            TeamActionSlot[]
-  watchers         TeamActionWatcher[]
-  notes            TeamActionNote[]
-  maintenances     EquipmentEvent[]
+  afterId               Int?
+  after                 TeamAction?         @relation("ActionAfter", fields: [afterId], references: [id])
+  followers             TeamAction[]        @relation("ActionAfter")
+  createdAt             DateTime            @default(now())
+  slots                 TeamActionSlot[]
+  watchers              TeamActionWatcher[]
+  notes                 TeamActionNote[]
+  maintenances          EquipmentEvent[]
 
   @@index([status, dueDate])
   @@index([responsibleId])

@@ -44,7 +44,7 @@ const input = (changes: Partial<ActionInput> = {}): ActionInput => ({
 	watcherIds: [],
 	eventId: null,
 	role: 'required',
-	repeatMonths: 0,
+	repetition: 'non' as const,
 	afterId: null,
 	...changes
 });
@@ -161,7 +161,7 @@ describe('events', () => {
 		);
 		const yearly = await createAction(
 			director,
-			input({ eventId: id, dueDate: '2027-04-02', title: 'Gilets', repeatMonths: 12 })
+			input({ eventId: id, dueDate: '2027-04-02', title: 'Gilets', repetition: 'an' })
 		);
 		for (const one of [child, parent, yearly]) await finishAction(lea, one.id, done, today);
 		await expect(
@@ -217,7 +217,7 @@ describe('events', () => {
 				actionId: engine.id
 			}
 		});
-		await createAction(director, input({ title: 'Contrôle', repeatMonths: 12, eventId: id }));
+		await createAction(director, input({ title: 'Contrôle', repetition: 'an', eventId: id }));
 		await expect(cancelEvent(director, id, ' ', today)).rejects.toThrow('pourquoi');
 		await expect(cancelEvent(lea, id, 'Tempête', today)).rejects.toThrow('direction');
 		expect(await cancelEvent(director, id, 'Tempête', today)).toEqual({ kept: 1, dropped: 3 });

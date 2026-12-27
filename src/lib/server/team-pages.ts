@@ -5,8 +5,10 @@ import {
 	formatEffort,
 	isOpen,
 	parseEffort,
-	repetitions,
-	type ActionNature
+	repetitionKeys,
+	repetitionOf,
+	type ActionNature,
+	type RepetitionKey
 } from '#lib/domain/actions';
 import { shortDay } from '#lib/domain/day-names';
 import { isIsoDate } from '#lib/domain/dates';
@@ -100,11 +102,7 @@ export function readAction(data: FormData): ActionInput {
 			dueDate: optionalDate,
 			eventId: optionalId,
 			role: z.enum(['required', 'useful', 'after']).default('useful'),
-			repeatMonths: z
-				.string()
-				.default('0')
-				.transform(Number)
-				.refine((months) => months in repetitions, 'Faites un choix.'),
+			repetition: z.enum(repetitionKeys, 'Faites un choix.').default('non'),
 			afterId: optionalId,
 			maintenanceId: optionalId.optional(),
 			// Empty lists are not sent: says that the equipment was asked
@@ -226,7 +224,7 @@ export function actionForm(
 				: viewer.director
 					? 'required'
 					: 'useful',
-			repeatMonths: action?.repeatMonths ?? 0,
+			repetition: (action && repetitionOf(action)) ?? ('non' as RepetitionKey),
 			afterId: action?.afterId ?? null,
 			equipmentIds: action?.equipmentIds ?? maintenance?.equipmentIds ?? []
 		}

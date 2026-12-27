@@ -421,6 +421,28 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await expect(placed).toHaveCount(0);
 	await page.setViewportSize({ width: 1280, height: 720 });
 
+	// Started then put off: late, for the time left only. Every day, the next one follows
+	await page.goto('/actions/nouvelle');
+	await field(/^Ce qu’il faut faire/).fill('Relever le courrier');
+	await field(/^Durée estimée/).fill('30 min');
+	await field('Échéance').fill(new Date().toISOString().slice(0, 10));
+	await page.getByText('répétition, dépendance').click();
+	await field('Répétition').selectOption('Tous les jours');
+	await button('Créer l’action').click();
+	await page.goto('/actions/pilotage');
+	await page.getByRole('link', { name: 'Relever le courrier' }).first().click();
+	await page.getByRole('link', { name: 'Reporter' }).click();
+	await accessible();
+	await page.getByRole('radio', { name: /^Oui/ }).check();
+	await field(/^Temps restant/).fill('20 min');
+	await button('Reporter').click();
+	await expect(page.getByRole('status').first()).toContainText('reste notée en retard');
+	await expect(page.getByText('20 min (30 min au départ)')).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: 'C’est fait' }).click();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status').first()).toContainText('La suivante est prévue');
+
 	await page.goto('/actions/evenements/nouveau');
 	await accessible();
 	await field(/^Partir de/).selectOption({ index: 1 });

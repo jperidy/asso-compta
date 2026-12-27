@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "TeamAction" ADD COLUMN "firstEstimatedMinutes" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "TeamAction" ADD COLUMN "lateSince" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "TeamAction" ADD COLUMN "repeatDays" INTEGER NOT NULL DEFAULT 0;

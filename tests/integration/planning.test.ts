@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { riskOf } from '#lib/domain/actions';
+import { isLate, riskOf } from '#lib/domain/actions';
 import { serializeAccess } from '#lib/domain/permissions';
 import { db } from '#lib/server/db';
 import {
@@ -8,9 +8,11 @@ import {
 	loadUntil,
 	moveSlot,
 	placeAction,
+	postponeAction,
 	removeSlot,
 	reserveTime
 } from '#lib/server/services/planning';
+import { actionCounters, finishAction } from '#lib/server/services/actions';
 import { setDisabledModules } from '#lib/server/organization';
 import { addMember, listMembers, type Reader } from '#lib/server/services/team';
 import { isRelay, loadBoard } from '#lib/server/services/team-board';
@@ -201,6 +203,110 @@ describe('placing work in the days', () => {
 		expect(riskOf(relay.actions.get(id)!, relay.around)).toBe('à vérifier avec son responsable');
 		await db().user.update({ where: { id: yanis.id }, data: { active: true } });
 		await db().workDay.update({ where: day, data: { absence: '' } });
+	});
+
+	it('puts off started work: it stays late and only the time left takes room', async () => {
+		const { id } = await make({
+			title: 'Ranger le hangar',
+			responsibleId: ids.yanis,
+			dueDate: '2027-04-30',
+			estimatedMinutes: 180,
+			slots: { create: { date: '2027-04-05', minutes: 180 } }
+		});
+		const from = '2027-04-05';
+		const to = '2027-04-08';
+		const off = { from, to, started: true, remainingMinutes: 60 };
+		await expect(
+			postponeAction(yanis, id, { ...off, remainingMinutes: null }, today)
+		).rejects.toThrow('combien de temps');
+		await expect(postponeAction(yanis, id, { ...off, remainingMinutes: 0 }, today)).rejects.toThrow(
+			'C’est fait'
+		);
+		await expect(postponeAction(yanis, id, { ...off, to: '2027-04-09' }, today)).rejects.toThrow(
+			'absent'
+		);
+		await expect(postponeAction(yanis, id, { ...off, to: from }, today)).rejects.toThrow('à venir');
+		await expect(postponeAction(await user('Zoe', 'limited'), id, off, today)).rejects.toThrow(
+			'quelqu’un d’autre'
+		);
+		expect(await postponeAction(yanis, id, off, today)).toContain('reste notée en retard');
+		const action = await get(id);
+		expect(action).toMatchObject({
+			status: 'DOING',
+			dueDate: '2027-04-30',
+			lateSince: from,
+			estimatedMinutes: 240,
+			firstEstimatedMinutes: 180,
+			slots: [
+				{ date: from, minutes: 180 },
+				{ date: to, minutes: 60 }
+			]
+		});
+		expect(isLate(action, today)).toBe(true);
+		expect((await actionCounters(yanis, today))['/actions']).toBeGreaterThan(0);
+
+		// Said by mistake: it was not started after all
+		await postponeAction(
+			yanis,
+			id,
+			{ from: '', to: '2027-05-02', started: false, remainingMinutes: null },
+			today
+		);
+		expect(await get(id)).toMatchObject({
+			status: 'TODO',
+			lateSince: '',
+			dueDate: '2027-05-02',
+			dueMoves: 1
+		});
+		await db().teamAction.delete({ where: { id } });
+	});
+
+	it('puts off the due date alone, within the one of the main action', async () => {
+		const parent = await make({ responsibleId: ids.yanis, dueDate: '2027-04-20' });
+		const { id } = await make({
+			responsibleId: ids.yanis,
+			dueDate: '2027-04-10',
+			parentId: parent.id,
+			estimatedMinutes: 120
+		});
+		const off = { from: '', to: '2027-04-15', started: true, remainingMinutes: 300 };
+		await expect(postponeAction(yanis, id, { ...off, to: '2027-04-21' }, today)).rejects.toThrow(
+			'principale'
+		);
+		await expect(postponeAction(yanis, id, { ...off, to: '2027-04-10' }, today)).rejects.toThrow(
+			'après l’échéance'
+		);
+		expect(await postponeAction(yanis, id, off, today)).toBe(
+			'échéance reportée au jeudi 15 avril, reste 5 h à placer, l’action reste notée en retard'
+		);
+		expect(await get(id)).toMatchObject({ lateSince: '2027-04-10', dueMoves: 1 });
+		await db().teamAction.deleteMany({ where: { id: { in: [id, parent.id] } } });
+	});
+
+	it('brings a daily action back in the days with hours, already placed', async () => {
+		await db().teamAction.deleteMany({});
+		const { id } = await make({
+			title: 'Relever le courrier',
+			responsibleId: ids.yanis,
+			dueDate: '2027-04-07',
+			estimatedMinutes: 40,
+			firstEstimatedMinutes: 30,
+			repeatDays: 1,
+			slots: { create: { date: '2027-04-07', minutes: 30 } }
+		});
+		const board = await loadBoard(director, today);
+		const member = board.members.get(ids.yanis)!;
+		const days = (await daysOfMembers(board, [member], '2027-04-07', '2027-04-09')).get(member.id)!;
+		expect(days.map((one) => one.coming.length)).toEqual([0, 1, 0]);
+		expect(days[1]!.reserved).toBeGreaterThanOrEqual(30);
+		const done = { doneDate: '2027-04-07', spentMinutes: null, comment: '' };
+		expect(await finishAction(yanis, id, done, '2027-04-07')).toEqual({ nextDate: '2027-04-08' });
+		const next = await db().teamAction.findFirstOrThrow({
+			where: { id: { not: id } },
+			include: { slots: true }
+		});
+		expect(next).toMatchObject({ estimatedMinutes: 30, repeatDays: 1, lateSince: '' });
+		expect(next.slots).toMatchObject([{ date: '2027-04-08', minutes: 30 }]);
 	});
 
 	it('knows no limit when the working time is not used', async () => {

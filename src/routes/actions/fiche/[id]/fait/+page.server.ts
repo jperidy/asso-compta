@@ -1,9 +1,9 @@
-import { formatEffort, isOpen, nextDue } from '#lib/domain/actions';
+import { formatEffort, isOpen } from '#lib/domain/actions';
 import { fullDay } from '#lib/domain/day-names';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, date, parse, text } from '#lib/server/forms';
 import { finishAction } from '#lib/server/services/actions';
-import { childrenOf, viewAction } from '#lib/server/services/team-board';
+import { childrenOf, comesBack, nextDate, viewAction } from '#lib/server/services/team-board';
 import { actionPage, effort, reader } from '#lib/server/team-pages';
 
 export const load = async ({ locals, params }) => {
@@ -15,7 +15,7 @@ export const load = async ({ locals, params }) => {
 		remaining: childrenOf(board, action.id)
 			.filter(isOpen)
 			.map((child) => viewAction(board, child)),
-		next: action.repeatMonths && !action.repeated ? nextDue(action, board.today) : ''
+		next: comesBack(action) ? nextDate(board, action) : ''
 	};
 };
 

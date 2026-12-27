@@ -15,7 +15,7 @@ import {
 	waiveAction
 } from '#lib/server/services/actions';
 import type { Reader } from '#lib/server/services/team';
-import { childrenOf, personView, viewAction } from '#lib/server/services/team-board';
+import { canEdit, childrenOf, personView, viewAction } from '#lib/server/services/team-board';
 import { actionPage, reader } from '#lib/server/team-pages';
 
 export const load = async ({ locals, params }) => {
@@ -31,6 +31,11 @@ export const load = async ({ locals, params }) => {
 			isOpen(action) &&
 			minutesLeft(action) > 0 &&
 			(action.responsibleId ? mayPlan(board, action.responsibleId) : board.viewer.contributes),
+		mayMove:
+			isOpen(action) &&
+			canEdit(board, action) &&
+			action.responsibleId !== null &&
+			mayPlan(board, action.responsibleId),
 		action: viewAction(board, action),
 		description: action.description,
 		equipment: action.equipment.map((name, index) => ({

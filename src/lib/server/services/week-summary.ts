@@ -3,8 +3,8 @@ import {
 	daysBetween,
 	formatEffort,
 	isLate,
+	latenessText,
 	isOpen,
-	plural,
 	riskOf,
 	waitText
 } from '#lib/domain/actions';
@@ -69,7 +69,7 @@ export function weekSummary(board: Board, memberId: number): WeekSummary {
 		(action.status === 'WAIT' && action.remindDate !== '' && action.remindDate <= end);
 
 	const lateness = (action: BoardAction) =>
-		`${plural(daysBetween(action.dueDate, today), 'jour')} de retard${
+		`${latenessText(action, today)}${
 			action.status === 'WAIT' ? `, ${waitText(action, today)}` : ''
 		}`;
 	const when = (action: BoardAction) => {
