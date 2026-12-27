@@ -1,4 +1,4 @@
-import { daysBetween, isOpen } from '#lib/domain/actions';
+import { usualMinutes, daysBetween, isOpen } from '#lib/domain/actions';
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
 import {
 	eventHealth,
@@ -106,7 +106,7 @@ export function modelActions(board: Board, model: EventModel, startDate = ''): M
 			description: action.description,
 			nature: action.nature,
 			offset: offsetOf(action),
-			estimatedMinutes: action.estimatedMinutes,
+			estimatedMinutes: usualMinutes(action),
 			required: action.required,
 			afterEvent: action.afterEvent,
 			responsibleId: board.members.get(action.responsibleId ?? 0)?.available

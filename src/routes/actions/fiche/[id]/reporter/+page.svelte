@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import FormEnd from '#lib/components/actions/FormEnd.svelte';
 	import { backLink } from '#lib/components/actions/links';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -11,6 +12,11 @@
 	const back = $derived(backLink([`/actions/fiche/${data.id}`, data.title]));
 	let started = $derived(data.started ? 'oui' : '');
 	let to = $derived(data.to);
+	/** Without JavaScript the answers are not known: nothing is required or hidden because of them */
+	let live = $state(false);
+	onMount(() => {
+		live = true;
+	});
 	const beyond = $derived(data.dueDate !== '' && to > data.dueDate);
 </script>
 
@@ -53,15 +59,15 @@
 			<Field
 				label={data.asks ? 'Temps restant, si elle a commencé' : 'Temps restant'}
 				name="remaining"
-				required={started === 'oui'}
+				required={live && started === 'oui'}
 				placeholder="Estimé au total : {data.estimate}"
 				hint="Par exemple 45 min, 1 h 30. C’est la place qu’elle prendra encore dans l’agenda."
 			/>
 		{/if}
-		{#if beyond && started !== 'oui'}
+		{#if data.asks && data.dueDate && (!live || (beyond && started !== 'oui'))}
 			<label class="flex min-h-11 items-center gap-2">
 				<input type="checkbox" name="moveDue" checked />
-				Reporter aussi l’échéance, prévue le {longDay(data.dueDate)}
+				Reporter aussi l’échéance si ce jour est après : elle est le {longDay(data.dueDate)}
 			</label>
 		{/if}
 		<FormEnd submit={data.from ? 'Déplacer' : 'Reporter'} back={back[0]} />

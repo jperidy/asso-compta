@@ -114,6 +114,8 @@ describe('durations and dates of the actions', () => {
 		expect(nextDue(monday, '2027-04-07')).toBe('2027-04-12');
 		const rent = make({ dueDate: '2027-04-27', rhythmDate: '2027-04-05', repeatMonths: 1 });
 		expect(nextDue(rent, '2027-04-27')).toBe('2027-05-05');
+		// Never on or before the day it was put off to
+		expect(nextDue({ ...monday, dueDate: '2027-04-14' }, '2027-04-09')).toBe('2027-04-19');
 		const daily = make({ dueDate: '2027-04-01', repeatDays: 1 });
 		const worked = (date: string) => date !== '2027-04-03';
 		expect(missedDates(daily, '2027-04-05', '2027-04-05', worked)).toEqual([

@@ -338,7 +338,9 @@ export function nextDue(
 	works: (date: string) => boolean = () => true
 ) {
 	let count = 1;
-	while (occurrence(action, today, count) < today) count++;
+	const isOver = (date: string) =>
+		date < today || (action.rhythmDate !== '' && date <= action.dueDate);
+	while (isOver(occurrence(action, today, count))) count++;
 	const first = occurrence(action, today, count);
 	return action.repeatDays === 1 ? firstWorked(first, works) : first;
 }

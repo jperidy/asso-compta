@@ -4,6 +4,7 @@ import {
 	isOpen,
 	missedDates,
 	movedDue,
+	nextDue,
 	nextSlots,
 	repeatDayOf,
 	repeats,
@@ -14,6 +15,7 @@ import {
 } from '#lib/domain/actions';
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
 import { shortDay } from '#lib/domain/day-names';
+import { isMovable } from '#lib/domain/planning';
 import { isEventOpen } from '#lib/domain/team-events';
 import { currentActor } from '../actor';
 import { levelOnApp } from '#lib/domain/permissions';
@@ -283,6 +285,16 @@ export async function createAction(
 	});
 }
 
+/** Once put off, only the time left goes to someone else: the days already worked stay out of it */
+function timeLeft(action: BoardAction, today: string) {
+	const over = action.slots.filter((slot) => !isMovable(action, slot.date, today));
+	if (!over.length) return {};
+	return {
+		estimatedMinutes: action.estimatedMinutes - over.reduce((sum, one) => sum + one.minutes, 0),
+		firstEstimatedMinutes: usualMinutes(action)
+	};
+}
+
 /** The days planned were those of the former responsible; returns the work to be planned again */
 async function freeDays(tx: Tx, action: BoardAction, today: string) {
 	await tx.teamActionSlot.deleteMany({ where: { actionId: action.id } });
@@ -307,6 +319,9 @@ export async function updateAction(
 	const people = choosePerson(board, { ...input, eventId }, current);
 	const stillLate =
 		current.status === 'DOING' && current.dueDate !== '' && input.dueDate > current.dueDate;
+	// A later date saved by mistake, then put right
+	const onTime =
+		input.dueDate !== current.dueDate && input.dueDate !== '' && input.dueDate <= current.lateSince;
 	const name = (memberId: number | null) =>
 		memberId ? board.members.get(memberId)!.name : 'à désigner';
 	const changes = [
@@ -329,7 +344,10 @@ export async function updateAction(
 				nature: input.nature,
 				estimatedMinutes: input.estimatedMinutes,
 				...repeatData(input.repetition, parent),
-				...(input.estimatedMinutes !== current.estimatedMinutes && { firstEstimatedMinutes: 0 }),
+				...(input.estimatedMinutes !== current.estimatedMinutes
+					? { firstEstimatedMinutes: 0 }
+					: current.responsibleId !== people.responsibleId && timeLeft(current, today)),
+				...(onTime && { lateSince: '' }),
 				...(stillLate && { lateSince: current.lateSince || current.dueDate }),
 				afterId: input.afterId,
 				eventId,
@@ -409,7 +427,8 @@ export async function give(tx: Tx, board: Board, action: BoardAction, memberId: 
 		data: {
 			responsibleId: memberId,
 			proposedId: null,
-			...handed(board, action, memberId, board.today)
+			...handed(board, action, memberId, board.today),
+			...timeLeft(action, board.today)
 		}
 	});
 	if (!count) refuse(`« ${action.title} » vient de changer de responsable ou d’être terminée.`);
@@ -483,6 +502,7 @@ export async function repeat(tx: Tx, board: Board, action: BoardAction, today: s
 	const planned = action.rhythmDate || action.dueDate || action.doneDate || today;
 	const responsibleId = still(action.responsibleId);
 	const dueDate = nextDate({ ...board, today }, { ...action, responsibleId });
+	const turn = nextDue(action, today);
 	// Placing a short action again every day or every week would take longer than doing it
 	const slots =
 		action.repeatDays > 0 && action.slots.length > 0 && responsibleId !== null
@@ -503,6 +523,8 @@ export async function repeat(tx: Tx, board: Board, action: BoardAction, today: s
 			repeatDays: action.repeatDays,
 			repeatMonths: action.repeatMonths,
 			repeatDay: repeatDayOf(action, planned),
+			// A daily one put off by days without hours: it comes back earlier when they change
+			...(action.repeatDays === 1 && turn !== dueDate && { rhythmDate: turn }),
 			slots: { create: slots },
 			watchers: { create: action.watcherIds.filter(still).map((memberId) => ({ memberId })) }
 		}

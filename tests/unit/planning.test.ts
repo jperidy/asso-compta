@@ -27,10 +27,11 @@ it('takes what is free, an hour on a full day, everything for a volunteer', () =
 });
 
 it('sorts what waits by the week shown', () => {
-	const tray = (dueDate: string, responsibleId: number | null = null) =>
-		trayOf({ dueDate, responsibleId }, '2027-04-11');
+	const tray = (dueDate: string, responsibleId: number | null = null, lateSince = '') =>
+		trayOf({ dueDate, responsibleId, lateSince }, '2027-04-11');
 	expect(tray('')).toBe('sans-date');
 	expect(tray('2027-04-12', 1)).toBe('plus-tard');
+	expect(tray('2027-04-20', 1, '2027-04-05')).toBe('semaine');
 	expect(tray('2027-04-11')).toBe('donner');
 	expect(tray('2027-03-01', 1)).toBe('semaine');
 });
@@ -63,6 +64,11 @@ it('plans the time left of a started action again', () => {
 
 	// Longer than expected
 	expect(days(plan([[today, 180]], 300, today))).toEqual([['2027-04-08', 300]]);
+
+	// What had no day yet does not land on the new one
+	const long = plan([[today, 120]], 1140, today, 1200);
+	expect(long.moved).toBe(120);
+	expect(long.estimatedMinutes).toBe(1200);
 
 	// Other days to come already hold some of it
 	const spread: [string, number][] = [
@@ -104,4 +110,7 @@ it('leaves the past days of an action already put off where they are', () => {
 	expect(isMovable({ lateSince: '', slots }, '2027-04-04', today)).toBe(true);
 	expect(isMovable({ lateSince: '2027-04-04', slots }, '2027-04-04', today)).toBe(false);
 	expect(isMovable({ lateSince: '2027-04-04', slots }, '2027-04-05', today)).toBe(true);
+	const spread = [today, '2027-04-08'].map((date) => ({ date, minutes: 60 }));
+	expect(isMovable({ lateSince: today, slots: spread }, today, today)).toBe(false);
+	expect(isMovable({ lateSince: '2027-04-04', slots: spread }, today, today)).toBe(true);
 });

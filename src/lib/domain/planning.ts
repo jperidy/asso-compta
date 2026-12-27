@@ -52,7 +52,11 @@ export function replan(
 	const coming = slots.filter((slot) => slot.date >= today && slot.date !== from);
 	const doneToday =
 		from === today ? Math.min(moving, Math.max(0, estimated - total(past) - remaining)) : 0;
-	const moved = from ? Math.max(Math.min(remaining, moving), remaining - total(coming)) : 0;
+	// What had no day yet still has none
+	const unplaced = Math.max(0, estimated - total(slots));
+	const moved = from
+		? Math.max(Math.min(remaining, moving), remaining - total(coming) - unplaced)
+		: 0;
 	const days = new Map(
 		[...past, ...trimmed(coming, remaining - moved)].map((slot) => [slot.date, slot.minutes])
 	);
@@ -65,12 +69,15 @@ export function replan(
 	};
 }
 
-/** Its past days are over once it was put off, unless the last one was not finished either */
+/**
+ * Its days before it was put off are over, what was done today included; the last one is not when
+ * nothing comes after
+ */
 export const isMovable = (
 	{ lateSince, slots }: Pick<ActionFacts, 'lateSince' | 'slots'>,
 	date: string,
 	today: string
-) => date >= today || !lateSince || !slots.some((slot) => slot.date > date);
+) => !lateSince || !slots.some((slot) => slot.date > date) || (date >= today && date !== lateSince);
 
 /** Putting off work that may have begun: its day has come, or some was done already */
 export const asksIfStarted = (
@@ -116,12 +123,12 @@ export const isTray = (value: string): value is Tray => Object.hasOwn(trays, val
 
 /** Where an action waits, according to the last day of the week shown */
 export const trayOf = (
-	action: { dueDate: string; responsibleId: number | null },
+	action: { dueDate: string; responsibleId: number | null; lateSince: string },
 	weekEnd: string
 ): Tray =>
 	!action.dueDate
 		? 'sans-date'
-		: action.dueDate > weekEnd
+		: action.dueDate > weekEnd && !action.lateSince
 			? 'plus-tard'
 			: action.responsibleId
 				? 'semaine'
