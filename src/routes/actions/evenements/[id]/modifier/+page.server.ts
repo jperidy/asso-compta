@@ -1,3 +1,4 @@
+import { addDays } from '#lib/domain/dates';
 import { error } from '@sveltejs/kit';
 import { byDue, plural } from '#lib/domain/actions';
 import { isEventOpen } from '#lib/domain/team-events';
@@ -5,7 +6,7 @@ import { redirectWith } from '#lib/server/flash';
 import { action, checkbox, parse } from '#lib/server/forms';
 import { choosable } from '#lib/server/services/team-board';
 import { postponement, updateEvent } from '#lib/server/services/team-events';
-import { eventPage, readEvent, reader } from '#lib/server/team-pages';
+import { calendarOf, eventPage, readEvent, reader } from '#lib/server/team-pages';
 
 export const load = async ({ locals, params }) => {
 	const { board, event } = await eventPage(locals.user, params.id, 'director');
@@ -16,6 +17,7 @@ export const load = async ({ locals, params }) => {
 	return {
 		id: event.id,
 		today: board.today,
+		school: (await calendarOf(board.today, addDays(board.today, 730))).school,
 		people: choosable(board, event.responsibleId),
 		values: {
 			name: event.name,

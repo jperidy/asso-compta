@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export interface Actor {
 	id: number;
 	name: string;
+	access?: string;
 }
 
 const storage = new AsyncLocalStorage<Actor | null>();

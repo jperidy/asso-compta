@@ -12,16 +12,21 @@ interface Owner {
 }
 
 const present = { state: { not: 'DISPOSED' } } as const;
+/** Followed by nobody. An action called off keeps its lines, to have them back if it is opened again */
+const free = { OR: [{ actionId: null }, { action: { status: 'CANCELLED' as const } }] };
+
+export const isFollowed = (action: { status: string } | null) =>
+	action !== null && action.status !== 'CANCELLED';
 
 /** The lines planned with this one, on every record, that no action follows yet */
 export async function freeMaintenances(eventId: number, tx: Tx = db() as unknown as Tx) {
 	const source = await tx.equipmentEvent.findFirst({
-		where: { id: eventId, planned: true, actionId: null }
+		where: { id: eventId, planned: true, ...free }
 	});
 	if (!source) return [];
 	const { date, kind, label } = source;
 	return tx.equipmentEvent.findMany({
-		where: { planned: true, actionId: null, date, kind, label, equipment: present }
+		where: { planned: true, ...free, date, kind, label, equipment: present }
 	});
 }
 
@@ -33,9 +38,8 @@ export async function coverEquipment(
 	fromId: number | null = null
 ) {
 	const ids = [...new Set(equipmentIds)];
-	const linked = await tx.equipmentEvent.findMany({
-		where: { actionId: action.id, planned: true }
-	});
+	// Those already noted as done for this action are not planned again
+	const linked = await tx.equipmentEvent.findMany({ where: { actionId: action.id } });
 	// Unticked: its maintenance stays planned in the inventory, followed by nobody
 	await tx.equipmentEvent.updateMany({
 		where: { actionId: action.id, planned: true, equipmentId: { notIn: ids } },
@@ -46,10 +50,13 @@ export async function coverEquipment(
 	if (found !== missing.length) {
 		throw new BusinessError('Un des matériels choisis n’existe plus ou est sorti du parc.');
 	}
-	const free = fromId ? await freeMaintenances(fromId, tx) : [];
+	const source = fromId ? await freeMaintenances(fromId, tx) : [];
+	if (fromId && !source.length) {
+		throw new BusinessError('Cette maintenance est déjà confiée à quelqu’un, ou déjà faite.');
+	}
 	const { title: label, dueDate: date, id: actionId } = action;
 	for (const equipmentId of missing) {
-		const line = free.find((one) => one.equipmentId === equipmentId);
+		const line = source.find((one) => one.equipmentId === equipmentId);
 		if (line) {
 			await tx.equipmentEvent.update({ where: { id: line.id }, data: { actionId } });
 		} else {
@@ -70,7 +77,9 @@ export async function followAction(tx: Tx, { id, title, dueDate }: Owner) {
 
 /** The action is done: each planned line becomes a line of the journal */
 export async function writeJournal(tx: Tx, actionId: number, date: string, comment: string) {
-	const lines = await tx.equipmentEvent.findMany({ where: { actionId, planned: true } });
+	const lines = await tx.equipmentEvent.findMany({
+		where: { actionId, planned: true, equipment: present }
+	});
 	for (const { id, notes } of lines) {
 		await tx.equipmentEvent.update({
 			where: { id },
@@ -82,6 +91,7 @@ export async function writeJournal(tx: Tx, actionId: number, date: string, comme
 /** The action is open again: what its end wrote is to be done again, unless a cost was noted since */
 export async function reopenMaintenances(tx: Tx, actionId: number) {
 	const action = await tx.teamAction.findUniqueOrThrow({ where: { id: actionId } });
+	if (action.status === 'CANCELLED') await followAction(tx, action);
 	if (action.status !== 'DONE') return;
 	await tx.equipmentEvent.updateMany({
 		where: {
@@ -98,12 +108,20 @@ export async function reopenMaintenances(tx: Tx, actionId: number) {
 
 /** The next action of a repetition takes care of the same records */
 export async function passMaintenances(tx: Tx, fromId: number, next: Owner) {
-	const { count } = await tx.equipmentEvent.updateMany({
-		where: { actionId: fromId, planned: true },
+	const moved = await tx.equipmentEvent.findMany({
+		where: { actionId: fromId, planned: true, equipment: present }
+	});
+	await tx.equipmentEvent.updateMany({
+		where: { id: { in: moved.map((line) => line.id) } },
 		data: { actionId: next.id }
 	});
 	const done = await tx.equipmentEvent.findMany({
-		where: { actionId: fromId, planned: false, equipment: present },
+		where: {
+			actionId: fromId,
+			planned: false,
+			equipment: present,
+			equipmentId: { notIn: moved.map((line) => line.equipmentId) }
+		},
 		distinct: ['equipmentId']
 	});
 	for (const { equipmentId, kind } of done) {
@@ -118,12 +136,5 @@ export async function passMaintenances(tx: Tx, fromId: number, next: Owner) {
 			}
 		});
 	}
-	if (count) await followAction(tx, next);
+	await followAction(tx, next);
 }
-
-/** The action is called off: the maintenance stays planned, and is followed in the inventory again */
-export const releaseMaintenances = (tx: Tx, actionIds: number[]) =>
-	tx.equipmentEvent.updateMany({
-		where: { actionId: { in: actionIds }, planned: true },
-		data: { actionId: null }
-	});

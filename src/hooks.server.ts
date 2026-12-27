@@ -55,7 +55,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (user && event.request.method !== 'GET') {
 		event.cookies.set(writeCookie, String(Date.now()), { path: '/', maxAge: 60 });
 	}
-	const response = await runAs(user ? { id: user.id, name: user.name } : null, () =>
+	const response = await runAs(user ? { id: user.id, name: user.name, access: user.access } : null, () =>
 		resolve(event)
 	);
 	if (event.request.method !== 'GET') forgetMenuCounters();

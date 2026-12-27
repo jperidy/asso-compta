@@ -221,6 +221,8 @@ export interface DeliveryError {
 	senderRefused: boolean;
 	/** The server refused for good (5xx): the address is wrong */
 	permanent: boolean;
+	/** No answer from the server at all: the recipient has nothing to do with it either */
+	unreachable?: boolean;
 	message: string;
 }
 
@@ -249,6 +251,7 @@ export async function deliver({
 		return {
 			senderRefused: loginRefused(error) || (permanent && e.command === 'MAIL FROM'),
 			permanent,
+			unreachable: !code,
 			message: (e.message ?? 'Erreur d’envoi').slice(0, 450)
 		};
 	} finally {

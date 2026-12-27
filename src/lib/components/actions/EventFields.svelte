@@ -2,15 +2,17 @@
 	import { untrack } from 'svelte';
 	import { addDays, isIsoDate } from '#lib/domain/dates';
 	import { daysBetween } from '#lib/domain/actions';
+	import { dayText, type SchoolPeriod } from '#lib/domain/school-holidays';
 	import Field from '../ui/Field.svelte';
 
 	interface Props {
 		values: { name: string; startDate: string; endDate: string; responsibleId: number | null };
 		people: { id: number; name: string }[];
 		startDate: string;
+		school: SchoolPeriod[];
 	}
 
-	let { values, people, startDate = $bindable() }: Props = $props();
+	let { values, people, school, startDate = $bindable() }: Props = $props();
 
 	let endDate = $derived(values.endDate);
 	let last = untrack(() => startDate);
@@ -33,7 +35,14 @@
 		value={values.responsibleId ?? ''}
 		hint="Suit la préparation, propose des personnes et clôt l’événement."
 	/>
-	<Field label="Date" name="startDate" type="date" required bind:value={startDate} />
+	<Field
+		label="Date"
+		name="startDate"
+		type="date"
+		required
+		bind:value={startDate}
+		hint={isIsoDate(startDate) ? dayText(startDate, school) : undefined}
+	/>
 	<Field
 		label="Fin"
 		name="endDate"

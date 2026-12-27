@@ -12,6 +12,8 @@ import { shortDay } from '#lib/domain/day-names';
 import { isIsoDate } from '#lib/domain/dates';
 import { canSee } from '#lib/domain/permissions';
 import { isEventOpen } from '#lib/domain/team-events';
+import { publicHolidays } from '#lib/domain/worktime';
+import { schoolHolidaysBetween } from './services/school-holidays';
 import { BusinessError } from './errors';
 import { db } from './db';
 import {
@@ -63,6 +65,19 @@ export async function directorBoard(user: Reader | null) {
 	const found = await board(user);
 	if (!found.viewer.director) error(403, 'Réservé à la direction.');
 	return found;
+}
+
+/** What is special about the days of a period: public and school holidays, for every zone */
+export async function calendarOf(from: string, to: string) {
+	const years = [...new Set([from.slice(0, 4), to.slice(0, 4)])].map(Number);
+	return {
+		holidays: Object.fromEntries(
+			years
+				.flatMap((year) => [...publicHolidays(year)])
+				.filter(([date]) => date >= from && date <= to)
+		) as Record<string, string>,
+		school: await schoolHolidaysBetween(from, to)
+	};
 }
 
 export function effort(data: FormData, name: string, label: string) {

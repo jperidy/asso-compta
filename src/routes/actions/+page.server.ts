@@ -3,11 +3,12 @@ import { byDue, isOpen, minutesLeft } from '#lib/domain/actions';
 import { addDays, isIsoDate } from '#lib/domain/dates';
 import { isEnabled } from '#lib/domain/modules';
 import { coversDay } from '#lib/domain/team-events';
-import { datesBetween, publicHolidays, weekStart } from '#lib/domain/worktime';
+import { schoolOn, schoolText } from '#lib/domain/school-holidays';
+import { datesBetween, weekStart } from '#lib/domain/worktime';
 import { disabledModules } from '#lib/server/organization';
 import { isRelay, viewAction, viewActions } from '#lib/server/services/team-board';
 import { daysOf } from '#lib/server/services/worktime';
-import { board as boardFor } from '#lib/server/team-pages';
+import { board as boardFor, calendarOf } from '#lib/server/team-pages';
 
 /** How far ahead work still to be placed is shown */
 const placeDays = 60;
@@ -25,9 +26,7 @@ export const load = async ({ locals, url }) => {
 	const hours = worktime ? await daysOf(me.employeeId!, from, to) : [];
 	const all = [...board.actions.values()];
 	const mine = all.filter((action) => action.responsibleId === me.id);
-	const holidays = new Map(
-		[from, to].flatMap((date) => [...publicHolidays(Number(date.slice(0, 4)))])
-	);
+	const calendar = await calendarOf(from, to);
 	const watched = all.filter(
 		(action) =>
 			action.watcherIds.includes(me.id) && action.responsibleId !== me.id && isOpen(action)
@@ -58,7 +57,8 @@ export const load = async ({ locals, url }) => {
 				plannedMinutes: day && !day.absence ? day.plannedMinutes : null,
 				worktime,
 				absence: day?.absence ?? '',
-				holiday: holidays.get(date) ?? '',
+				holiday: calendar.holidays[date] ?? '',
+				school: schoolText(schoolOn(calendar.school, date)),
 				events: [...board.events.values()]
 					.filter((event) => !event.cancelReason && coversDay(event, date))
 					.map(({ id, name }) => ({ id, name })),

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { actionNatures, repetitions } from '#lib/domain/actions';
 	import type { ActionFormData } from '#lib/server/team-pages';
 	import EquipmentPicker from '../EquipmentPicker.svelte';
@@ -9,6 +10,7 @@
 	let { data }: { data: ActionFormData } = $props();
 
 	const { values } = $derived(data);
+	const lists = $derived(page.form?.lists as Record<string, string[]> | undefined);
 	let eventId = $derived(String(values.eventId ?? ''));
 	const personHint = $derived(
 		data.choice === 'propose'
@@ -139,7 +141,7 @@
 			{/if}
 			<EquipmentPicker
 				equipment={data.equipment}
-				selected={values.equipmentIds}
+				selected={lists ? (lists.equipment ?? []).map(Number) : values.equipmentIds}
 				legend="Matériel concerné"
 				hint="Une maintenance est prévue à l’échéance sur chaque matériel coché. Quand l’action est faite, elle s’écrit dans leur journal. Un matériel décoché garde sa maintenance dans l’inventaire."
 			/>

@@ -1,10 +1,11 @@
+import { addDays } from '#lib/domain/dates';
 import { eventTemplates } from '#lib/domain/team-events';
 import { shortDay } from '#lib/domain/day-names';
 import { redirectWith } from '#lib/server/flash';
 import { action, parse, text } from '#lib/server/forms';
 import { createEvent, modelActions, type EventModel } from '#lib/server/services/team-events';
 import { choosable } from '#lib/server/services/team-board';
-import { directorBoard, readEvent, reader } from '#lib/server/team-pages';
+import { calendarOf, directorBoard, readEvent, reader } from '#lib/server/team-pages';
 import { plural } from '#lib/domain/actions';
 
 const modelOf = (key: string): EventModel => {
@@ -30,6 +31,7 @@ export const load = async ({ locals, url }) => {
 		}))
 	];
 	return {
+		school: (await calendarOf(board.today, addDays(board.today, 730))).school,
 		people: choosable(board),
 		today: board.today,
 		chosen: from ? `e${from.id}` : '',

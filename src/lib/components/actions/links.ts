@@ -4,6 +4,7 @@ import { here, origin } from '../origin';
 const names: [RegExp, string][] = [
 	[/^\/$/, 'Accueil'],
 	[/^\/actions\/pilotage/, 'Pilotage'],
+	[/^\/actions\/agenda\/./, 'Jour'],
 	[/^\/actions\/agenda/, 'Agenda'],
 	[/^\/actions\/planning/, 'Agenda et temps'],
 	[/^\/actions\/evenements\/\d/, 'Événement'],

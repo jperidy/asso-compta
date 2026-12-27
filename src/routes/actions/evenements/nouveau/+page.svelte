@@ -27,7 +27,7 @@
 
 <Card>
 	<Form>
-		<EventFields values={data.values} people={data.people} bind:startDate />
+		<EventFields school={data.school} values={data.values} people={data.people} bind:startDate />
 		<Field
 			label="Partir de"
 			name="model"

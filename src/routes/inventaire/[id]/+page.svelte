@@ -30,7 +30,15 @@
 						.filter((event) => event.planned)
 						.map((event) => ({ ...event, eventId: event.id })),
 					...(item.dueDate
-						? [{ eventId: null, kind: '', label: 'Échéance de la fiche', date: item.dueDate }]
+						? [
+								{
+									eventId: null,
+									kind: '',
+									label: 'Échéance de la fiche',
+									date: item.dueDate,
+									action: null
+								}
+							]
 						: [])
 				]
 					.map((each) => ({
@@ -40,7 +48,8 @@
 						eventId: each.eventId,
 						kind: each.kind,
 						label: each.label,
-						date: each.date
+						date: each.date,
+						action: each.action
 					}))
 					.sort((a, b) => a.date.localeCompare(b.date))
 	);

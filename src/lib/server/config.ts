@@ -14,6 +14,8 @@ export interface Config {
 	maintainerEmail: string;
 	updateCheck: boolean;
 	releasesUrl: string;
+	/** Empty when the school holidays are not to be read */
+	schoolCalendarUrl: string;
 }
 
 export function readConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -37,6 +39,11 @@ export function readConfig(env: Record<string, string | undefined> = process.env
 		backupPassphrase: env.BACKUP_PASSPHRASE ?? '',
 		maintainerEmail: env.MAINTAINER_EMAIL ?? '',
 		updateCheck: env.UPDATE_CHECK !== 'off',
+		schoolCalendarUrl:
+			env.SCHOOL_CALENDAR_URL === 'off'
+				? ''
+				: env.SCHOOL_CALENDAR_URL ||
+					'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/records',
 		releasesUrl: env.RELEASES_URL || 'https://github.com/jperidy/asso-compta/releases'
 	};
 }

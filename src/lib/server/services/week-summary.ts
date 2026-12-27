@@ -327,6 +327,12 @@ async function sendDue(address: string, now: Date, result: { sent: number; faile
 				continue;
 			}
 			console.error('A weekly summary could not be sent', answer.message);
+			if (answer.senderRefused || answer.unreachable) {
+				await claim(week, before);
+				result.failed++;
+				pending = true;
+				break;
+			}
 			await claim(week, failure(week, failures + 1, now.getTime()));
 		} catch (error) {
 			console.error('A weekly summary could not be written', error);

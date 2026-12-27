@@ -19,12 +19,15 @@ export const load = async ({ locals, url }) => {
 		error(403, 'Vous ne pouvez pas ajouter de sous-action ici.');
 	}
 	const user = reader(locals.user);
+	const wanted = Number(url.searchParams.get('maintenance'));
+	const maintenance = wanted && mayCoverEquipment(user) ? await maintenanceSource(wanted) : null;
+	if (wanted && !maintenance) {
+		error(409, 'Cette maintenance est déjà confiée à quelqu’un, ou déjà faite.');
+	}
 	return {
 		form: actionForm(board, {
 			equipment: await equipmentChoices(user),
-			maintenance: mayCoverEquipment(user)
-				? await maintenanceSource(Number(url.searchParams.get('maintenance')))
-				: null,
+			maintenance,
 			parent,
 			eventId: Number(url.searchParams.get('evenement')) || null,
 			dueDate: url.searchParams.get('date') ?? ''

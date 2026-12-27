@@ -19,7 +19,7 @@ const tokenDigest = (token: string) => createHash('sha256').update(token).digest
 const keepToken = (token: string) => `v2:${tokenDigest(token)}:${seal(token)}`;
 const isKept = (stored: string) => stored.startsWith('v2:');
 
-async function config() {
+export async function config() {
 	const found = await db().pushConfig.findUnique({ where: { id: 1 } });
 	if (found) return found;
 	const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });

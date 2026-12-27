@@ -13,6 +13,7 @@ import {
 	completeMaintenance,
 	operations,
 	planMaintenance,
+	removeEvent,
 	saveEvent
 } from '#lib/server/services/inventory';
 import type { Reader } from '#lib/server/services/team';
@@ -101,8 +102,18 @@ describe('a maintenance entrusted to someone', () => {
 		await reopenAction(director, id);
 		expect((await lines(id)).map((line) => line.date)).toEqual(['2027-05-20', '2027-05-20']);
 		await cancelAction(director, id, { reason: 'Vendus', skip: false }, today);
-		expect(await lines(id)).toEqual([]);
-		expect(await lines(null)).toHaveLength(2);
+		// Free to be entrusted again, and taken back when the action is opened again
+		expect((await operations())[0]!.action).toBeNull();
+		await reopenAction(director, id);
+		expect((await operations())[0]!.action).toMatchObject({ id });
+		await expect(removeEvent(boats[0]!, linked[0]!.id)).rejects.toThrow('confiée');
+		await cancelAction(director, id, { reason: 'Vendus', skip: false }, today);
+		const other = await createAction(director, input({ maintenanceId: linked[0]!.id }));
+		expect(await lines(other.id)).toHaveLength(2);
+		await expect(createAction(director, input({ maintenanceId: linked[0]!.id }))).rejects.toThrow(
+			'déjà confiée'
+		);
+		await db().teamAction.deleteMany();
 		await db().equipmentEvent.deleteMany();
 	});
 
@@ -118,6 +129,9 @@ describe('a maintenance entrusted to someone', () => {
 		};
 		await completeMaintenance(boats[0]!, first!.id, note, { now: today });
 		expect(await status(id)).toBe('TODO');
+		// Changed in between: the boat already done is not planned again
+		await updateAction(director, id, input({ repeatMonths: 12, description: 'Bâbord' }));
+		expect(await lines(id)).toHaveLength(1);
 		await completeMaintenance(boats[1]!, second!.id, note, { now: today });
 		expect(await status(id)).toBe('DONE');
 		const next = await db().teamAction.findFirstOrThrow({ where: { status: 'TODO' } });
@@ -129,6 +143,26 @@ describe('a maintenance entrusted to someone', () => {
 		const after = await db().teamAction.findFirstOrThrow({ where: { status: 'TODO' } });
 		expect((await lines(after.id)).map((line) => line.date)).toEqual(['2029-05-10', '2029-05-10']);
 		expect(await lines(null)).toEqual([]);
+	});
+
+	it('forgets the equipment which left', async () => {
+		const { id } = await createAction(director, input({ title: 'Sangles', repeatMonths: 12 }));
+		const planned = await lines(id);
+		await db().equipment.update({ where: { id: boats[1]! }, data: { state: 'DISPOSED' } });
+		const note = {
+			date: '2027-04-05',
+			costCents: null,
+			notes: '',
+			purchaseId: null,
+			transactionId: null
+		};
+		await completeMaintenance(boats[0]!, planned[0]!.id, note, { now: today });
+		expect(await status(id)).toBe('DONE');
+		const next = await db().teamAction.findFirstOrThrow({
+			where: { status: 'TODO', title: 'Sangles' }
+		});
+		expect((await lines(next.id)).map((line) => line.equipmentId)).toEqual([boats[0]]);
+		await db().equipment.update({ where: { id: boats[1]! }, data: { state: 'IN_SERVICE' } });
 	});
 
 	it('follows an event put off, and is chosen only with an access to the equipment', async () => {

@@ -21,6 +21,7 @@ export default defineConfig({
 			BACKUP_PASSPHRASE: 'end-to-end-passphrase-value',
 			// The tests must not depend on GitHub
 			UPDATE_CHECK: 'off',
+			SCHOOL_CALENDAR_URL: 'off',
 			// E-mails stay in memory: nothing connects anywhere
 			MAIL_SINK: 'memory'
 		}

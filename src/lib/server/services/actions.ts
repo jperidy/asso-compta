@@ -17,7 +17,6 @@ import {
 	coverEquipment,
 	followAction,
 	passMaintenances,
-	releaseMaintenances,
 	reopenMaintenances,
 	writeJournal
 } from './action-maintenance';
@@ -489,10 +488,6 @@ export async function cancelAction(
 		const dropped = [action, ...childrenOf(board, id).filter(isOpen)];
 		for (const one of dropped) await cancelOne(tx, one.id, reason.trim(), today);
 		const next = skip ? await repeat(tx, board, action, today) : null;
-		await releaseMaintenances(
-			tx,
-			dropped.map((one) => one.id)
-		);
 		return { nextDate: next?.dueDate ?? '' };
 	});
 }
@@ -539,7 +534,12 @@ export async function finishFromInventory(
 	for (const id of new Set(actionIds)) {
 		const action = board.actions.get(id);
 		if (!action || !isOpen(action) || childrenOf(board, id).some(isOpen)) continue;
-		if (await tx.equipmentEvent.count({ where: { actionId: id, planned: true } })) continue;
+		if (
+			await tx.equipmentEvent.count({
+				where: { actionId: id, planned: true, equipment: { state: { not: 'DISPOSED' } } }
+			})
+		)
+			continue;
 		await change(tx, id, { status: 'DONE', doneDate, waitReason: '', remindDate: '' });
 		await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: { gt: today } } });
 		await note(tx, id, 'Faite, notée depuis l’inventaire');

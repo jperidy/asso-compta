@@ -34,13 +34,18 @@
 	const team = $derived(
 		isEnabled('/actions', page.data.disabledModules ?? [])
 			? levelOnApp(page.data.user?.access, 'actions')
-			: null
+			: 'none'
 	);
-	const follows = $derived(write && (team === 'write' || team === 'limited'));
+	// On the home page, the level of the path is not the one of the inventory
+	const mayPick = $derived(
+		['limited', 'write'].includes(levelOnApp(page.data.user?.access, 'materiel'))
+	);
+	const follows = $derived(mayPick && (team === 'write' || team === 'limited'));
 	const entrust = (item: Operation) =>
 		withOrigin(`/actions/nouvelle?maintenance=${item.eventId}`, origin);
 	const entrustLabel = $derived(team === 'write' ? 'Confier' : 'M’en charger');
-	const followed = (item: Operation) => (team ? item.action : null);
+	const on = $derived(isEnabled('/actions', page.data.disabledModules ?? []));
+	const followed = (item: Operation) => (on ? item.action : null);
 
 	const done = (item: Operation) =>
 		withOrigin(`/inventaire/${item.equipmentId}/journal/${item.eventId}/faite`, origin);
@@ -53,7 +58,9 @@
 
 {#snippet who(item: Operation)}
 	{@const action = followed(item)}
-	{#if action}
+	{#if action && team === 'none'}
+		<p class="text-muted text-sm">Suivie dans Équipe</p>
+	{:else if action}
 		<p class="text-sm">
 			<a href={withOrigin(`/actions/fiche/${action.id}`, origin)}>
 				{action.responsible

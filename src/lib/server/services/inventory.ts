@@ -27,6 +27,8 @@ import { room } from './allocation-room';
 import { BusinessError } from '../errors';
 import { isEnabled } from '#lib/domain/modules';
 import { disabledModules } from '../organization';
+import { levelOnApp } from '#lib/domain/permissions';
+import { isFollowed } from './action-maintenance';
 import { finishFromInventory } from './actions';
 import { loadBoard } from './team-board';
 
@@ -129,6 +131,19 @@ export async function listEquipment(now = today()) {
 	});
 }
 
+const followed = {
+	select: { id: true, status: true, responsible: { select: { name: true } } }
+} as const;
+
+/** Who follows a maintenance; the name only for those who see the actions of the team */
+function followerOf(
+	action: { id: number; status: string; responsible: { name: string } | null } | null
+) {
+	if (!action || !isFollowed(action)) return null;
+	const visible = levelOnApp(currentActor()?.access, 'actions') !== 'none';
+	return { id: action.id, responsible: visible ? (action.responsible?.name ?? '') : '' };
+}
+
 export async function getEquipment(id: number, now = today()) {
 	const item = await db().equipment.findUnique({
 		where: { id },
@@ -139,7 +154,7 @@ export async function getEquipment(id: number, now = today()) {
 				orderBy: { assetLineId: 'asc' }
 			},
 			events: {
-				include: { purchase: true, transaction: true },
+				include: { purchase: true, transaction: true, action: followed },
 				orderBy: [{ date: 'desc' }, { id: 'desc' }]
 			},
 			attachments: { orderBy: { id: 'asc' } },
@@ -163,6 +178,7 @@ export async function getEquipment(id: number, now = today()) {
 	});
 	return {
 		...equipment,
+		events: equipment.events.map((event) => ({ ...event, action: followerOf(event.action) })),
 		attachments: undefined,
 		photo,
 		documents,
@@ -653,16 +669,24 @@ export const deleteEquipment = (id: number) =>
 		await tx.equipment.delete({ where: { id } });
 	});
 
+/** The action owns the date and the end of the maintenance it follows */
+async function refuseFollowed(equipmentId: number, id: number) {
+	const line = await db().equipmentEvent.findFirst({
+		where: { id, equipmentId, planned: true },
+		select: { action: { select: { status: true } } }
+	});
+	if (line && isFollowed(line.action) && isEnabled('/actions', await disabledModules())) {
+		throw new BusinessError(
+			'Cette maintenance est confiée à quelqu’un : changez l’action dans Équipe.'
+		);
+	}
+}
+
 export async function saveEvent(equipmentId: number, input: EventInput, id?: number) {
-	const followed = isEnabled('/actions', await disabledModules());
+	if (id) await refuseFollowed(equipmentId, id);
 	return db().$transaction(async (tx) => {
 		const current = id ? await tx.equipmentEvent.findFirst({ where: { id, equipmentId } }) : null;
 		if (id && !current) throw new BusinessError('Cette ligne du journal n’existe plus.');
-		if (current?.planned && current.actionId && followed) {
-			throw new BusinessError(
-				'Cette maintenance est confiée à quelqu’un : changez l’action dans Équipe.'
-			);
-		}
 		await checkLink(tx, input, current, input.costCents);
 		if (current?.planned && input.kind === 'DISPOSAL') {
 			throw new BusinessError('Une sortie du parc se note une fois faite.');
@@ -758,6 +782,7 @@ export const splitEvents = (equipmentId: number, eventId: number, amounts: Map<n
 	});
 
 export async function removeEvent(equipmentId: number, id: number) {
+	await refuseFollowed(equipmentId, id);
 	await db().equipmentEvent.deleteMany({ where: { id, equipmentId } });
 }
 
@@ -1294,7 +1319,7 @@ export async function operations({ until = '' } = {}): Promise<Operation[]> {
 			where: { planned: true, equipment: present },
 			include: {
 				equipment: { include: classed },
-				action: { select: { id: true, responsible: { select: { name: true } } } }
+				action: followed
 			}
 		}),
 		db().equipment.findMany({ where: { ...present, dueDate: { not: '' } }, include: classed })
@@ -1311,10 +1336,7 @@ export async function operations({ until = '' } = {}): Promise<Operation[]> {
 			kind: event.kind,
 			label: event.label,
 			date: event.date,
-			action: event.action && {
-				id: event.action.id,
-				responsible: event.action.responsible?.name ?? ''
-			}
+			action: followerOf(event.action)
 		})),
 		...dated.map((item) => ({
 			...about(item),

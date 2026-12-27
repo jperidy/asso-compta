@@ -31,7 +31,7 @@
 
 <Card>
 	<Form>
-		<EventFields values={data.values} people={data.people} bind:startDate />
+		<EventFields school={data.school} values={data.values} people={data.people} bind:startDate />
 		{#if asks && data.moving.length}
 			<fieldset class="flex flex-col gap-2">
 				<legend class="mb-1 font-medium">

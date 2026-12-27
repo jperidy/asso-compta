@@ -78,6 +78,11 @@ export const settingsGroups = [
 				about: 'Notifications du temps de travail'
 			},
 			{
+				href: '/reglages/vacances',
+				label: 'Vacances scolaires',
+				about: 'Dates des zones A, B et C dans les agendas'
+			},
+			{
 				href: '/reglages/caisse',
 				label: 'Détection des espèces',
 				about: 'Mots qui signalent des espèces'

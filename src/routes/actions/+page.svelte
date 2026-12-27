@@ -1,8 +1,8 @@
 <script lang="ts">
 	import ActionList from '#lib/components/actions/ActionList.svelte';
+	import DayMarks from '#lib/components/actions/DayMarks.svelte';
 	import WeekNav from '#lib/components/actions/WeekNav.svelte';
 	import { task } from '#lib/components/actions/links';
-	import Badge from '#lib/components/ui/Badge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -95,7 +95,7 @@
 					<div class="shrink-0 sm:w-40">
 						<p class="font-semibold">{capitalize(longDay(day.date))}</p>
 						{#if day.worktime}<p class="text-muted text-sm">{planned(day)}</p>{/if}
-						{#if day.holiday}<Badge tone="info" text="{day.holiday}, férié" />{/if}
+						<DayMarks holiday={day.holiday} school={day.school} />
 					</div>
 					<ul class="flex min-w-0 flex-1 flex-col gap-1.5">
 						{#each day.events as event (event.id)}
