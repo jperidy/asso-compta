@@ -99,12 +99,13 @@
 			<td class="whitespace-nowrap">
 				{action.dueDate ? shortDay(action.dueDate) : 'Sans date'}
 			</td>
-			<td class="whitespace-nowrap">{formatEffort(action.estimatedMinutes)}</td>
+			<!-- A phone keeps what says who and when: the rest is one tap away -->
+			<td class="whitespace-nowrap max-sm:hidden!">{formatEffort(action.estimatedMinutes)}</td>
 			<td>
 				<ActionBadge {action} />
 				{#if action.risk}<p class="text-sm">{action.risk}</p>{/if}
 			</td>
-			<td>
+			<td class="max-sm:hidden!">
 				{#if action.event}
 					<a href="/actions/evenements/{action.event.id}">{action.event.name}</a>
 				{/if}

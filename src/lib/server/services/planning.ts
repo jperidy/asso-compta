@@ -3,7 +3,7 @@ import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
 import { longDay } from '#lib/domain/day-names';
 import { isEnabled } from '#lib/domain/modules';
 import { freeOf, minutesToPlace, type PlanDay } from '#lib/domain/planning';
-import { datesBetween } from '#lib/domain/worktime';
+import { datesBetween, isLeave } from '#lib/domain/worktime';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { disabledModules } from '../organization';
@@ -55,7 +55,7 @@ export async function daysOfMembers(board: Board, members: Member[], from: strin
 				return {
 					date,
 					// A day off is a rest day, not an absence
-					absent: Boolean(limited && day?.absence && day.absence !== 'HOLIDAY'),
+					absent: Boolean(limited && day && isLeave(day.absence)),
 					planned: limited ? (day && !day.absence ? day.plannedMinutes : 0) : null,
 					reserved: blocks.reduce((sum, block) => sum + block.minutes, 0),
 					placed: placed.get(`${member.id}|${date}`) ?? 0,
@@ -154,7 +154,7 @@ export async function placeAction(
 	const { rest, minutes, dueDate } = await db().$transaction(async (tx) => {
 		if (given) {
 			if (!member.available) throw new BusinessError('Choisissez une personne de la liste.');
-			await give(tx, action, memberId, member.name);
+			await give(tx, board, action, memberId);
 		}
 		const rest = minutesLeft({ ...action, slots: await hold(tx, action, memberId) });
 		if (!rest) throw new BusinessError('Tout le temps prévu pour cette action est déjà placé.');
@@ -272,4 +272,61 @@ export async function freeReserved(user: Reader, id: number) {
 		throw new BusinessError('Cette réservation n’existe plus.');
 	}
 	await db().reservedTime.delete({ where: { id } });
+}
+
+/** The work still to be placed before a day, against what is free until then; null without a limit */
+export async function loadUntil(board: Board, member: Member, until: string) {
+	if (member.employeeId === null || until < board.today) return null;
+	const days = (await daysOfMembers(board, [member], board.today, until)).get(member.id)!;
+	if (!days.some((day) => day.planned)) return null;
+	return {
+		left: [...board.actions.values()]
+			.filter(
+				(action) =>
+					action.responsibleId === member.id && action.dueDate !== '' && action.dueDate <= until
+			)
+			.reduce((sum, action) => sum + minutesLeft(action), 0),
+		free: days.reduce((sum, day) => sum + Math.max(0, freeOf(day) ?? 0), 0)
+	};
+}
+
+/** Said once an action is given: it does not fit before its due date. Empty for anyone else's days */
+export async function overload(user: Reader, ids: number[]) {
+	const board = await loadBoard(user);
+	const last = ids
+		.map((id) => actionOf(board, id))
+		.filter((action) => action.responsibleId && mayPlan(board, action.responsibleId))
+		.sort((a, b) => b.dueDate.localeCompare(a.dueDate))[0];
+	const member = last && board.members.get(last.responsibleId!);
+	if (!member || !last.dueDate) return '';
+	const load = await loadUntil(board, member, last.dueDate);
+	if (!load || load.left <= load.free) return '';
+	return ` Attention : d’ici le ${longDay(last.dueDate)}, ${member.name} a ${formatEffort(load.left)} à placer pour ${formatEffort(load.free)} libres.`;
+}
+
+/** Work placed on days that no longer have hours, for the people whose hours were just changed */
+export async function misplacedMinutes(user: Reader, employeeId: number) {
+	const board = await loadBoard(user);
+	const member = [...board.members.values()].find((one) => one.employeeId === employeeId);
+	if (!member || !mayPlan(board, member.id)) return 0;
+	const slots = [...board.actions.values()]
+		.filter((action) => action.responsibleId === member.id && isOpen(action))
+		.flatMap((action) => action.slots.filter((slot) => slot.date >= board.today));
+	const last = slots
+		.map((slot) => slot.date)
+		.sort()
+		.at(-1);
+	if (!last) return 0;
+	const days = (await daysOfMembers(board, [member], board.today, last)).get(member.id)!;
+	return slots
+		.filter((slot) => days.find((day) => day.date === slot.date)?.planned === 0)
+		.reduce((sum, slot) => sum + slot.minutes, 0);
+}
+
+/** The first day the work of an action can be put on, to open the right week; today when there is none */
+export async function firstDay(board: Board, { responsibleId }: BoardAction) {
+	const member = board.members.get(responsibleId ?? board.viewer.memberId ?? 0);
+	if (!member || !mayPlan(board, member.id)) return board.today;
+	const days = await daysOfMembers(board, [member], board.today, addDays(board.today, 28));
+	return days.get(member.id)!.find((day) => day.planned !== 0)?.date ?? board.today;
 }

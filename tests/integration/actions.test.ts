@@ -430,7 +430,7 @@ describe('the life of an action', () => {
 		});
 		expect(await db().teamActionSlot.count({ where: { actionId: id } })).toBe(0);
 		expect((await notesOf(id))[0]!.text).toBe(
-			'Modifiée : échéance du 20 avr. au 30 avr., responsable : Camille Dorvel'
+			'Modifiée : échéance du 20 avr. au 30 avr., responsable : de Yanis à Camille Dorvel'
 		);
 	});
 

@@ -1,6 +1,7 @@
 import {
 	byDue,
 	isLate,
+	isMisplaced,
 	isOpen,
 	isPressing,
 	minutesLeft,
@@ -12,6 +13,9 @@ import {
 	type Around
 } from '#lib/domain/actions';
 import { addDays, today as currentDay } from '#lib/domain/dates';
+import { isEnabled } from '#lib/domain/modules';
+import { datesBetween, isLeave } from '#lib/domain/worktime';
+import { disabledModules } from '../organization';
 import type { EventFacts } from '#lib/domain/team-events';
 import { db } from '../db';
 import { BusinessError } from '../errors';
@@ -22,6 +26,9 @@ export interface BoardAction extends ActionFacts {
 	spentMinutes: number | null;
 	cancelReason: string;
 	proposedId: number | null;
+	assignedOn: string;
+	movedOn: string;
+	formerId: number | null;
 	repeated: boolean;
 	watcherIds: number[];
 	/** Names of the equipment the action takes care of */
@@ -48,7 +55,9 @@ export interface Board {
 /** Seen by nobody in particular without a `user`: a scheduled task reads it for each person in turn */
 export async function loadBoard(user: Reader | null, today = currentDay()): Promise<Board> {
 	const people = await listMembers();
-	const [rows, events, absences] = await Promise.all([
+	const worktime = isEnabled('/temps', await disabledModules());
+	const soon = { gte: today, lte: addDays(today, riskDays) };
+	const [rows, events, workDays, reserved] = await Promise.all([
 		db().teamAction.findMany({
 			include: {
 				slots: { select: { date: true, minutes: true }, orderBy: { date: 'asc' } },
@@ -58,9 +67,10 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 		}),
 		db().teamEvent.findMany({ orderBy: { startDate: 'asc' } }),
 		db().workDay.findMany({
-			where: { absence: { not: '' }, date: { gte: today, lte: addDays(today, riskDays) } },
-			select: { employeeId: true, date: true }
-		})
+			where: { date: soon, ...(!worktime && { id: -1 }) },
+			select: { employeeId: true, date: true, plannedMinutes: true, absence: true }
+		}),
+		db().reservedTime.findMany({ where: { date: soon } })
 	]);
 	const members = new Map(people.map((member) => [member.id, member]));
 	const actions = new Map(
@@ -74,7 +84,27 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 			} as BoardAction
 		])
 	);
-	const away = new Set(absences.map((day) => `${day.employeeId}|${day.date}`));
+	const days = new Map(workDays.map((day) => [`${day.employeeId}|${day.date}`, day]));
+	const known = new Set(workDays.map((day) => day.employeeId));
+	const dayOf = (memberId: number, date: string) =>
+		days.get(`${members.get(memberId)?.employeeId}|${date}`);
+	/** Someone whose hours are not planned yet has no known limit */
+	const hoursOn = (memberId: number, date: string) => {
+		if (date < soon.gte || date > soon.lte) return null;
+		if (!known.has(members.get(memberId)?.employeeId ?? 0)) return null;
+		const day = dayOf(memberId, date);
+		return day && !day.absence ? day.plannedMinutes : 0;
+	};
+	const taken = new Map<string, number>();
+	const take = (memberId: number, date: string, minutes: number) => {
+		const key = `${memberId}|${date}`;
+		taken.set(key, (taken.get(key) ?? 0) + minutes);
+	};
+	for (const { memberId, date, minutes } of reserved) take(memberId, date, minutes);
+	for (const { responsibleId, status, slots } of actions.values()) {
+		if (!responsibleId || status === 'CANCELLED') continue;
+		for (const { date, minutes } of slots) take(responsibleId, date, minutes);
+	}
 	const board: Board = {
 		today,
 		viewer: user ? viewerAmong(people, user) : nobody,
@@ -84,7 +114,15 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 		around: {
 			today,
 			byId: actions,
-			isAway: (memberId, date) => away.has(`${members.get(memberId)?.employeeId}|${date}`)
+			isAway: (memberId, date) => isLeave(dayOf(memberId, date)?.absence ?? ''),
+			hoursOn,
+			freeUntil: (memberId, date) =>
+				datesBetween(today, date).reduce<number | null>((sum, day) => {
+					const hours = hoursOn(memberId, day);
+					return sum === null || hours === null
+						? null
+						: sum + Math.max(0, hours - (taken.get(`${memberId}|${day}`) ?? 0));
+				}, 0)
 		}
 	};
 	return seenBy(board, board.viewer);
@@ -193,11 +231,21 @@ export function viewAction(board: Board, action: BoardAction) {
 		equipment: action.equipment,
 		responsible: personView(board, action.responsibleId),
 		proposed: personView(board, action.proposedId),
+		/** To write to someone without an account, for whoever follows the action for them */
+		contact: isRelay(board, action)
+			? (board.members.get(action.responsibleId ?? 0)?.email ?? '')
+			: '',
+		canWaive: viewer.director && action.status === 'CANCELLED' && action.required,
 		relay: relay === 'direction' ? 'La direction' : relay ? board.members.get(relay)!.name : '',
 		event: event ? { id: event.id, name: event.name, startDate: event.startDate } : null,
 		parent: parent ? { id: parent.id, title: parent.title } : null,
 		blocker: blocker ? { id: blocker.id, title: blocker.title, dueDate: blocker.dueDate } : null,
-		slots: time ? action.slots : [],
+		slots: time
+			? action.slots.map((slot) => ({
+					...slot,
+					misplaced: isOpen(action) && isMisplaced(action, slot.date, around)
+				}))
+			: [],
 		minutesLeft: time ? minutesLeft(action) : 0,
 		spentMinutes: time ? action.spentMinutes : null,
 		seesTime: time,

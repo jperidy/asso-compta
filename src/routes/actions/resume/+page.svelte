@@ -60,7 +60,9 @@
 		<input type="hidden" name="receives" value={data.receives ? '' : '1'} />
 		<p>
 			{data.receives
-				? 'Vous recevez ce résumé par e-mail.'
+				? data.configured
+					? 'Vous recevez ce résumé par e-mail.'
+					: 'Vous le recevrez par e-mail quand l’envoi sera réglé.'
 				: 'Vous ne recevez pas ce résumé par e-mail.'}
 		</p>
 		<div>

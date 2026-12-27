@@ -47,7 +47,15 @@
 				{#if !person.available}<Badge text="N’est plus proposé·e" />{/if}
 			</td>
 			<td class="break-all">{person.email || 'Aucune'}</td>
-			<td>{!person.email ? 'Pas d’adresse' : person.summary ? 'Reçu' : 'Non reçu'}</td>
+			<td>
+				{!person.email
+					? 'Pas d’adresse'
+					: person.summary
+						? data.configured
+							? 'Reçu'
+							: 'Quand l’envoi d’e-mails sera réglé'
+						: 'Non reçu'}
+			</td>
 			<td>{person.open}</td>
 		{/snippet}
 	</DataTable>

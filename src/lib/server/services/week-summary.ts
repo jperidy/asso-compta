@@ -123,8 +123,20 @@ export function weekSummary(board: Board, memberId: number): WeekSummary {
 		(action) =>
 			action.watcherIds.includes(memberId) &&
 			action.responsibleId !== memberId &&
+			!(isOpen(action) && isRelay(seen, action)) &&
 			((!viewer.director && (late(action) || risk(action))) ||
 				(action.status === 'DONE' && action.doneDate >= addDays(today, -7)))
+	);
+	// Told once: since Monday of last week, when the former summary left
+	const lately = (date: string) => date >= addDays(start, -7);
+	const already = (action: BoardAction) => late(action) || risk(action) || thisWeek(action);
+	const received = mine.filter((action) => lately(action.assignedOn) && !already(action));
+	const moved = mine.filter(
+		(action) => lately(action.movedOn) && !already(action) && !received.includes(action)
+	);
+	const handedOver = all.filter(
+		(action) =>
+			action.formerId === memberId && action.responsibleId !== memberId && lately(action.assignedOn)
 	);
 	const relayed = all.filter(
 		(action) =>
@@ -161,6 +173,13 @@ export function weekSummary(board: Board, memberId: number): WeekSummary {
 				'Prévu cette semaine',
 				mine.filter((action) => !late(action) && !risk(action) && thisWeek(action)),
 				when
+			),
+			section('Nouvelles actions qui vous sont confiées', received, when),
+			section('Échéance changée', moved, when),
+			section('Confiées à quelqu’un d’autre', handedOver, (action) =>
+				action.responsibleId
+					? `désormais à ${seen.members.get(action.responsibleId)?.name}`
+					: 'sans responsable pour le moment'
 			),
 			{
 				title: 'Événements à surveiller',

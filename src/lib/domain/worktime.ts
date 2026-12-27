@@ -27,6 +27,9 @@ export const compensations = { REST: 'Repos compensateur', PAY: 'Paiement' } as 
 export type Convention = keyof typeof conventions;
 export type ContractKind = keyof typeof contractKinds;
 export type Absence = keyof typeof absences;
+
+/** A day off or a public holiday not worked is no leave */
+export const isLeave = (absence: string) => absence !== '' && absence !== 'HOLIDAY';
 export type Compensation = keyof typeof compensations;
 
 /** Article 7.1.1: the legal period unless the contract sets another */

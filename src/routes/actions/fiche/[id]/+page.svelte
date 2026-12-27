@@ -67,7 +67,15 @@
 {#if action.status === 'WAIT'}
 	<p class={noticeClass}>{capitalize(waitText(action, data.today))}.</p>
 {:else if action.status === 'CANCELLED'}
-	<p class={noticeClass}><strong>Annulée :</strong> {action.cancelReason}</p>
+	<div class={noticeClass}>
+		<p><strong>Annulée :</strong> {action.cancelReason}</p>
+		{#if action.canWaive}
+			<Form action="?/waive">
+				<p>Elle était indispensable à son événement, qui reste à surveiller.</p>
+				<div><Button variant="secondary">L’événement peut s’en passer</Button></div>
+			</Form>
+		{/if}
+	</div>
 {:else if action.risk}
 	<p class={noticeClass}><strong>Risque de retard :</strong> {action.risk}.</p>
 {/if}
@@ -102,6 +110,20 @@
 					<p class="text-muted text-sm">
 						Sans compte : {action.relay} note l’avancement à sa place.
 					</p>
+					{#if action.contact || (action.canEdit && action.open)}
+						<div class="flex flex-wrap items-center gap-3">
+							{#if action.contact}
+								<a href="mailto:{action.contact}?subject={encodeURIComponent(action.title)}">
+									Écrire à {action.responsible?.name}
+								</a>
+							{/if}
+							{#if action.canEdit && action.open}
+								<Form action="?/chased">
+									<Button variant="secondary">Noter une relance</Button>
+								</Form>
+							{/if}
+						</div>
+					{/if}
 				{/if}
 				{#if action.proposed && !action.responsible}
 					<p>
@@ -188,7 +210,10 @@
 				{#each action.slots as slot (slot.date)}
 					<li class="flex justify-between gap-3 py-2">
 						<span>{capitalize(longDay(slot.date))}</span>
-						<strong>{formatEffort(slot.minutes)}</strong>
+						<span>
+							{#if slot.misplaced}<strong class="text-red-800">À replacer :</strong>{/if}
+							<strong>{formatEffort(slot.minutes)}</strong>
+						</span>
 					</li>
 				{/each}
 			</ul>

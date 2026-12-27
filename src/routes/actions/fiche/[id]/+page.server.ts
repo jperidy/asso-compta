@@ -4,11 +4,13 @@ import { canSee } from '#lib/domain/permissions';
 import { redirectWith } from '#lib/server/flash';
 import { action, keepOrigin } from '#lib/server/forms';
 import {
+	addNote,
 	confirmProposal,
 	notesOf,
 	reopenAction,
 	startAction,
-	takeAction
+	takeAction,
+	waiveAction
 } from '#lib/server/services/actions';
 import type { Reader } from '#lib/server/services/team';
 import { childrenOf, personView, viewAction } from '#lib/server/services/team-board';
@@ -49,5 +51,7 @@ export const actions = {
 	start: press(startAction, 'Action en cours.'),
 	take: press(takeAction, 'Vous êtes responsable de cette action.'),
 	confirm: press(confirmProposal, 'Responsable validé.'),
+	waive: press(waiveAction, 'L’événement peut s’en passer.'),
+	chased: press((user, id) => addNote(user, id, 'Relance faite'), 'Relance notée.'),
 	reopen: press(reopenAction, 'Action rouverte.')
 };

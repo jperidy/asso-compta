@@ -59,18 +59,27 @@ export function eventHealth(event: EventFacts, actions: ActionFacts[], around: A
 	const { today, byId } = around;
 	const kept = actions.filter((action) => action.status !== 'CANCELLED');
 	const before = kept.filter((action) => !action.afterEvent);
+	/** Called off by someone else than the direction, although the event cannot do without them */
+	const dropped = actions.filter((action) => action.status === 'CANCELLED' && action.required);
 	const concerns = isEventOpen(event)
 		? before
 				.filter(isOpen)
 				.flatMap((action) => concernOf(action, event, around) ?? [])
+				.concat(
+					dropped.map((action) => ({
+						actionId: action.id,
+						text: `« ${action.title} », indispensable, a été annulée`,
+						serious: false
+					}))
+				)
 				.sort((a, b) => Number(b.serious) - Number(a.serious))
 		: [];
 	const state = (): EventState => {
 		if (event.cancelReason) return 'cancelled';
 		if (event.closedOn) return 'closed';
 		if (lastDay(event) < today) return 'toClose';
-		if (!before.length) return 'empty';
-		if (!before.some(isOpen)) return 'ready';
+		if (!before.length && !dropped.length) return 'empty';
+		if (!before.some(isOpen) && !dropped.length) return 'ready';
 		return concerns.some((concern) => concern.serious)
 			? 'danger'
 			: concerns.length
@@ -83,10 +92,7 @@ export function eventHealth(event: EventFacts, actions: ActionFacts[], around: A
 		before: before.map((action) => action.id),
 		after: kept.filter((action) => action.afterEvent).map((action) => action.id),
 		done: before.filter((action) => !isOpen(action)).length,
-		/** Called off although the event could not do without them */
-		dropped: actions
-			.filter((action) => action.status === 'CANCELLED' && action.required)
-			.map((action) => action.id)
+		dropped: dropped.map((action) => action.id)
 	};
 
 	function concernOf(action: ActionFacts, { startDate }: EventFacts, ctx: Around): Concern | null {

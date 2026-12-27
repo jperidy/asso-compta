@@ -1,4 +1,4 @@
-import { daysBetween, isOpen, movedDue } from '#lib/domain/actions';
+import { daysBetween, isOpen } from '#lib/domain/actions';
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
 import {
 	eventHealth,
@@ -120,8 +120,15 @@ export function modelActions(board: Board, model: EventModel, startDate = ''): M
 		.sort((a, b) => a.offset - b.offset);
 }
 
-export async function createEvent(user: Reader, input: EventInput, model: EventModel) {
-	const board = await loadBoard(user);
+export async function createEvent(
+	user: Reader,
+	input: EventInput,
+	model: EventModel,
+	/** Due dates already past become today: nobody starts late */
+	catchUp = false,
+	today = currentDay()
+) {
+	const board = await loadBoard(user, today);
 	check(board, input);
 	const planned = modelActions(board, model, input.startDate);
 	const gone = new Set(
@@ -130,6 +137,10 @@ export async function createEvent(user: Reader, input: EventInput, model: EventM
 		)
 	);
 	const here = (ids: number[]) => ids.filter((id) => !gone.has(id));
+	const dueOf = (offset: number) => {
+		const date = addDays(input.startDate, offset);
+		return catchUp && date < today && input.startDate >= today ? today : date;
+	};
 	return db().$transaction(async (tx) => {
 		const event = await tx.teamEvent.create({ data: eventData(input) });
 		const copies = new Map<number, number>();
@@ -151,12 +162,13 @@ export async function createEvent(user: Reader, input: EventInput, model: EventM
 					title: one.title,
 					description: one.description ?? '',
 					nature: one.nature,
-					dueDate: addDays(event.startDate, one.offset),
+					dueDate: dueOf(one.offset),
 					estimatedMinutes: one.estimatedMinutes,
 					required: one.required,
 					afterEvent: one.afterEvent,
 					eventId: event.id,
 					responsibleId,
+					...(responsibleId !== board.viewer.memberId && { assignedOn: today }),
 					watchers: { create: [...watchers].map((memberId) => ({ memberId })) }
 				}
 			});
@@ -197,9 +209,27 @@ export interface MoveInput {
 	redoIds: number[];
 }
 
-async function moveAction(tx: Tx, action: BoardAction, days: number, from: string, text: string) {
+async function moveAction(
+	tx: Tx,
+	action: BoardAction,
+	days: number,
+	from: string,
+	text: string,
+	today: string
+) {
 	const dueDate = action.dueDate ? addDays(action.dueDate, days) : '';
-	await tx.teamAction.update({ where: { id: action.id }, data: movedDue(action, dueDate) });
+	// It follows its event: nobody put it off
+	const { firstDueDate } = action;
+	await tx.teamAction.update({
+		where: { id: action.id },
+		data: {
+			dueDate,
+			dueFollows: false,
+			repeatDay: 0,
+			firstDueDate: firstDueDate && addDays(firstDueDate, days),
+			movedOn: today
+		}
+	});
 	await followAction(tx, { ...action, dueDate });
 	await tx.teamActionSlot.deleteMany({ where: { actionId: action.id, date: { gte: from } } });
 	await note(tx, action.id, text);
@@ -223,7 +253,7 @@ export async function updateEvent(
 		if (!days) return;
 		if (move.shift) {
 			for (const action of moving) {
-				await moveAction(tx, action, days, today, 'Échéance décalée avec l’événement');
+				await moveAction(tx, action, days, today, 'Échéance décalée avec l’événement', today);
 			}
 		}
 		// A sub-action to do again also leaves its main action unfinished
@@ -233,7 +263,7 @@ export async function updateEvent(
 		);
 		for (const action of again) {
 			await reopenIn(tx, action.id);
-			await moveAction(tx, action, days, '', 'À refaire : événement déplacé');
+			await moveAction(tx, action, days, '', 'À refaire : événement déplacé', today);
 		}
 	});
 	return { moved: days && move.shift ? moving.length : 0 };

@@ -17,6 +17,9 @@
 	const model = $derived(data.models.find((one) => one.key === chosen));
 	const dateOf = (one: { offset: number }) =>
 		isIsoDate(startDate) ? addDays(startDate, one.offset) : '';
+	const passed = $derived(
+		model?.actions.some((one) => isIsoDate(startDate) && dateOf(one) < data.today) ?? false
+	);
 </script>
 
 <PageHeader
@@ -65,6 +68,15 @@
 						</li>
 					{/each}
 				</ul>
+				{#if passed && startDate >= data.today}
+					<label class="flex items-start gap-2">
+						<input type="checkbox" name="catchUp" checked class="mt-1 size-5" />
+						<span>
+							Mettre à aujourd’hui les échéances déjà passées
+							<span class="text-muted block text-sm"> Sinon, ces actions naissent en retard. </span>
+						</span>
+					</label>
+				{/if}
 			</section>
 		{/if}
 		<FormEnd submit="Créer l’événement" back="/actions/evenements" />

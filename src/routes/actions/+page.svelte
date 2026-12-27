@@ -15,6 +15,8 @@
 
 	const why = (action: ActionView) =>
 		action.status === 'WAIT' ? waitText(action, data.today) : action.risk;
+	const busy = (day: (typeof data.days)[number]) =>
+		day.events.length + day.blocks.length + day.slots.length + day.due.length > 0;
 	const planned = (day: (typeof data.days)[number]) =>
 		day.absence
 			? absences[day.absence as Absence]
@@ -68,6 +70,14 @@
 			more={(action) => [action.responsible?.name, why(action)].filter(Boolean).join(', ')}
 		>
 			{#snippet buttons(action)}
+				{#if action.contact}
+					<a
+						href="mailto:{action.contact}?subject={encodeURIComponent(action.title)}"
+						aria-label="Écrire à {action.responsible?.name} : {action.title}"
+					>
+						Écrire
+					</a>
+				{/if}
 				<Button
 					href={task(`/actions/fiche/${action.id}/fait`)}
 					variant="secondary"
@@ -87,7 +97,9 @@
 			{#each data.days as day (day.date)}
 				<li
 					class={[
-						'flex flex-col gap-2 py-3 sm:flex-row',
+						'flex-col gap-2 py-3 sm:flex sm:flex-row',
+						// On a phone, only the days with something to say
+						busy(day) || day.date === data.today ? 'flex' : 'hidden',
 						day.date === data.today && 'bg-primary-soft -mx-3 rounded-lg px-3'
 					]}
 					aria-current={day.date === data.today ? 'date' : undefined}
@@ -116,13 +128,14 @@
 								<a href={task(`/actions/fiche/${due.id}`)}>{due.title}</a>
 							</li>
 						{/each}
-						{#if !day.events.length && !day.blocks.length && !day.slots.length && !day.due.length}
+						{#if !busy(day)}
 							<li class="text-muted text-sm">Rien de prévu</li>
 						{/if}
 					</ul>
 				</li>
 			{/each}
 		</ol>
+		<p class="text-muted text-sm sm:hidden">Les jours où rien n’est prévu ne sont pas affichés.</p>
 	</Card>
 
 	<div class="flex flex-col gap-6">
@@ -153,9 +166,9 @@
 			</p>
 		</Card>
 		<Card title="Je suis informé·e">
-			<ActionList actions={data.watched.slice(0, 7)} empty="Aucune action suivie." />
-			{#if data.watched.length > 7}
-				<p class="text-muted text-sm">Et {data.watched.length - 7} autre(s).</p>
+			<ActionList actions={data.watched.slice(0, 5)} empty="Aucune action suivie." />
+			{#if data.watched.length > 5}
+				<p class="text-muted text-sm">Et {data.watched.length - 5} autre(s).</p>
 			{/if}
 		</Card>
 	</div>

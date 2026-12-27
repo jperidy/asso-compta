@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/services/team-board';
 import { redirectWith } from '#lib/server/flash';
+import { overload } from '#lib/server/services/planning';
 import { action, cameFrom } from '#lib/server/forms';
 import { createAction, mayCoverEquipment } from '#lib/server/services/actions';
 import {
@@ -39,6 +40,10 @@ export const actions = {
 	default: action(async (data, { locals, cookies, url }) => {
 		const parentId = Number(url.searchParams.get('parent')) || null;
 		const created = await createAction(reader(locals.user), readAction(data), parentId);
-		redirectWith(cookies, cameFrom(data, `/actions/fiche/${created.id}`), 'Action créée.');
+		redirectWith(
+			cookies,
+			cameFrom(data, `/actions/fiche/${created.id}`),
+			`Action créée.${await overload(reader(locals.user), [created.id])}`
+		);
 	})
 };

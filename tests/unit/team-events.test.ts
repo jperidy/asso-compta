@@ -58,7 +58,7 @@ describe('whether an event will be ready', () => {
 		expect(health([]).state).toBe('empty');
 		expect(health([make()]).state).toBe('onTime');
 		const done = make({ status: 'DONE', doneDate: today });
-		expect(health([done, make({ status: 'CANCELLED' })])).toMatchObject({
+		expect(health([done, make({ status: 'CANCELLED', required: false })])).toMatchObject({
 			state: 'ready',
 			done: 1,
 			before: [done.id]
@@ -108,6 +108,8 @@ describe('whether an event will be ready', () => {
 
 	it('remembers what was dropped although it could not be', () => {
 		const dropped = make({ status: 'CANCELLED' });
+		expect(health([dropped, make({ status: 'DONE' })]).state).toBe('watch');
+		expect(health([make({ status: 'CANCELLED', required: false }), make()]).state).toBe('onTime');
 		expect(health([dropped, make({ status: 'CANCELLED', required: false })]).dropped).toEqual([
 			dropped.id
 		]);

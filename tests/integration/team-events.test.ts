@@ -117,8 +117,9 @@ describe('events', () => {
 		expect(first).toMatchObject({
 			id: open.id,
 			dueDate: '2027-05-17',
-			firstDueDate: '2027-05-10',
-			dueMoves: 1,
+			// It followed its event: nobody put it off
+			dueMoves: 0,
+			movedOn: today,
 			slots: [{ date: '2027-04-01', minutes: 30 }]
 		});
 		expect(second).toMatchObject({ id: undated.id, dueDate: '' });

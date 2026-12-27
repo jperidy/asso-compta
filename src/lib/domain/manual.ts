@@ -791,7 +791,8 @@ export const manual: ManualChapter[] = [
 					'« Mettre en attente » : dites ce qu’on attend et quand relancer. L’action revient ce jour-là.',
 					'« Annuler l’action » demande pourquoi. Pour une action répétée, vous choisissez de sauter cette fois ou d’arrêter la répétition.',
 					'« En retard » et « risque de retard » se calculent tout seuls. Le motif est toujours écrit à côté.',
-					'Le responsable n’a pas de compte ? Le responsable de l’événement, sinon la direction, note l’avancement à sa place.'
+					'Un travail placé un jour d’absence, ou un reste à placer plus long que le temps libre avant l’échéance, est aussi un risque de retard.',
+					'Le responsable n’a pas de compte ? Le responsable de l’événement, sinon la direction, note l’avancement à sa place. La fiche propose alors « Écrire à… » et « Noter une relance ».'
 				]
 			},
 			{
@@ -802,6 +803,8 @@ export const manual: ManualChapter[] = [
 					'Glissez une action sur une journée. Au doigt, appuyez un instant avant de glisser. Sinon, « Placer », puis « Placer ici » sur le jour voulu.',
 					'Une action sans responsable est confiée à la personne chez qui vous la déposez. Une action sans date prend ce jour pour échéance ; l’échéance suit ensuite le dernier jour placé, tant que personne ne la fixe.',
 					'Pour déplacer un travail, glissez-le vers un autre jour. Pour le retirer, déposez-le dans « À placer » ou choisissez ×.',
+					'À côté de chaque salarié, « D’ici le… » compare ce qui reste à placer et les heures libres ; en rouge, il en manque.',
+					'« À replacer » : la personne est absente ou n’a plus d’heures ce jour-là. Déplacez le travail, ou confiez l’action à quelqu’un d’autre.',
 					'« Réserver du temps » (facultatif) : pour des cours ou de l’encadrement. Ce temps n’est plus proposé pour les actions ; les heures prévues ne changent pas.'
 				],
 				link: { href: '/actions/planning', label: 'Agenda et temps' }
@@ -809,7 +812,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Préparer un événement',
 				steps: [
-					'« Événements » > « Nouvel événement » : partez d’un modèle ou d’un événement passé. Les échéances se calculent depuis la date.',
+					'« Événements » > « Nouvel événement » : partez d’un modèle ou d’un événement passé. Les échéances se calculent depuis la date ; celles déjà passées sont mises à aujourd’hui, sauf si vous décochez la case.',
 					'Confiez les actions. Le responsable d’un événement peut proposer une personne, la direction valide.',
 					'La direction marque « indispensables » les actions sans lesquelles l’événement ne peut pas avoir lieu.',
 					'Si la date change, l’application propose de décaler les échéances restantes et de refaire certaines actions déjà faites, comme une réservation.',
@@ -818,6 +821,7 @@ export const manual: ManualChapter[] = [
 				points: [
 					'« En danger » : une action indispensable est en retard ou finira trop tard.',
 					'« À surveiller » : une action est à risque, sans responsable, sans date ou sans marge.',
+					'Une action indispensable annulée par quelqu’un d’autre que la direction laisse l’événement « À surveiller », jusqu’à ce que la direction choisisse « L’événement peut s’en passer ».',
 					'« Dans les temps », puis « Prêt » quand toutes les actions d’avant sont faites.'
 				],
 				link: { href: '/actions/evenements', label: 'Événements' }
@@ -828,7 +832,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Le résumé de la semaine',
-				text: 'Le lundi, chacun reçoit par e-mail ce qui est en retard, ce qui risque de l’être, ce qui est prévu dans la semaine et les actions qu’il suit. La direction y voit aussi les événements à surveiller. S’il n’y a rien à dire, rien ne part.',
+				text: 'Le lundi, chacun reçoit par e-mail ce qui est en retard, ce qui risque de l’être, ce qui est prévu dans la semaine, les actions qui viennent de lui être confiées ou retirées et celles qu’il suit. La direction y voit aussi les événements à surveiller. S’il n’y a rien à dire, rien ne part.',
 				points: [
 					'« Résumé de la semaine », dans « Mon agenda », montre le message et permet de ne plus le recevoir.',
 					'Il faut un e-mail configuré et la tâche planifiée des courriels. Avec la seule tâche du soir, il part le lundi soir.'

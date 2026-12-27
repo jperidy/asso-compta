@@ -64,6 +64,10 @@ export interface Around {
 	byId: Map<number, ActionFacts>;
 	/** Whether the person is on leave or absent that day */
 	isAway: (memberId: number, date: string) => boolean;
+	/** Hours planned that day; null without a contract, or when nothing is known */
+	hoursOn?: (memberId: number, date: string) => number | null;
+	/** What is free from today to that day, everything placed and reserved taken off */
+	freeUntil?: (memberId: number, date: string) => number | null;
 	/** Leave and planned work are nobody else's business: the reader is only told to ask */
 	isPrivate?: (action: ActionFacts) => boolean;
 }
@@ -138,12 +142,25 @@ export function blockerOf(action: Pick<ActionFacts, 'afterId'>, byId: Around['by
 	return before && isOpen(before) ? before : null;
 }
 
+/** Work placed on a day when the person is away, or no longer has hours */
+export const isMisplaced = (
+	{ responsibleId }: Pick<ActionFacts, 'responsibleId'>,
+	date: string,
+	{ today, isAway, hoursOn }: Around
+) =>
+	responsibleId !== null &&
+	date >= today &&
+	(isAway(responsibleId, date) || hoursOn?.(responsibleId, date) === 0);
+
 /** Why an action which is not late yet may become so; empty when nothing says it will */
 export function riskOf(action: ActionFacts, around: Around): string {
 	const { today, byId, isAway } = around;
 	const { dueDate, slots } = action;
 	const own = (reason: string) => (around.isPrivate?.(action) ? askThem : reason);
-	if (!isOpen(action) || !dueDate || isLate(action, today)) return '';
+	if (!isOpen(action) || isLate(action, today)) return '';
+	const misplaced = slots.some((slot) => isMisplaced(action, slot.date, around));
+	if (misplaced) return own('du travail est placé un jour sans heures ou d’absence, à replacer');
+	if (!dueDate) return '';
 	if (dueDate > addDays(today, riskDays)) return '';
 	if (action.status === 'WAIT') return waitText(action, today);
 	if (!action.responsibleId) return 'sans responsable';
@@ -158,6 +175,13 @@ export function riskOf(action: ActionFacts, around: Around): string {
 	const coming = slots.some((slot) => slot.date >= today);
 	if (slots.length && !coming) {
 		return own('le travail prévu est passé, où en est-on ?');
+	}
+	const left = minutesLeft(action);
+	const free = around.freeUntil?.(action.responsibleId, dueDate) ?? null;
+	if (left && free !== null && left > free) {
+		return own(
+			`reste ${formatEffort(left)} à placer, ${formatEffort(free)} libres d’ici l’échéance`
+		);
 	}
 	const days = daysBetween(today, dueDate);
 	if (action.status === 'TODO' && days <= startDays && !coming) {

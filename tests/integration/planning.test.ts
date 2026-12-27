@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { riskOf } from '#lib/domain/actions';
 import { serializeAccess } from '#lib/domain/permissions';
 import { db } from '#lib/server/db';
 import {
 	daysOfMembers,
 	freeReserved,
+	loadUntil,
 	moveSlot,
 	placeAction,
 	removeSlot,
@@ -160,6 +162,31 @@ describe('placing work in the days', () => {
 		);
 		await freeReserved(yanis, days[0]!.blocks[0]!.id);
 		expect(await db().reservedTime.count()).toBe(1);
+	});
+
+	it('says when the work given does not fit, and when it lies on a day without hours', async () => {
+		const { id } = await make({
+			dueDate: '2027-04-08',
+			responsibleId: ids.yanis,
+			estimatedMinutes: 2000
+		});
+		const board = await loadBoard(director, today);
+		const load = await loadUntil(board, board.members.get(ids.yanis)!, '2027-04-08');
+		expect(load!.left).toBeGreaterThan(load!.free);
+		expect(await loadUntil(board, board.members.get(ids.noa)!, '2027-04-08')).toBeNull();
+		await db().teamAction.update({ where: { id }, data: { estimatedMinutes: 60 } });
+		await placeAction(director, id, ids.yanis, '2027-04-07', today);
+		const day = {
+			employeeId_date: { employeeId: board.members.get(ids.yanis)!.employeeId!, date: '2027-04-07' }
+		};
+		await db().workDay.update({ where: day, data: { absence: 'SICK' } });
+		const after = await loadBoard(director, today);
+		expect(riskOf(after.actions.get(id)!, after.around)).toContain('à replacer');
+		const colleague = await loadBoard(await user('Lea', 'limited'), today);
+		expect(riskOf(colleague.actions.get(id)!, colleague.around)).toBe(
+			'à vérifier avec son responsable'
+		);
+		await db().workDay.update({ where: day, data: { absence: '' } });
 	});
 
 	it('knows no limit when the working time is not used', async () => {

@@ -14,6 +14,7 @@
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { chip, chipOff, chipOn } from '#lib/components/ui/styles';
+	import { addDays } from '#lib/domain/dates';
 	import { formatEffort } from '#lib/domain/actions';
 	import { longDay, shortDay, weekdayDay } from '#lib/domain/day-names';
 
@@ -123,11 +124,14 @@
 			<h2 id="tray-title" tabindex="-1" bind:this={heading}>
 				{picked ? `Choisissez un jour pour « ${picked.title} »` : 'À placer'}
 			</h2>
-			<p class="text-muted text-sm">
+			<p class={['text-muted text-sm', picked && 'max-xl:hidden']}>
 				Glissez une action sur un jour, ou choisissez « Placer ». Au doigt, appuyez un instant avant
 				de glisser. Déposez ici un travail placé pour le retirer.
 			</p>
-			<nav aria-label="Actions à placer" class="flex flex-wrap gap-2">
+			<nav
+				aria-label="Actions à placer"
+				class={['flex flex-wrap gap-2', picked && 'max-xl:hidden']}
+			>
 				{#each data.counts as one (one.key)}
 					<a
 						href={link({ liste: one.key, placer: '' })}
@@ -140,7 +144,7 @@
 					</a>
 				{/each}
 			</nav>
-			<p class="text-muted text-sm">{data.about}</p>
+			<p class={['text-muted text-sm', picked && 'max-xl:hidden']}>{data.about}</p>
 			<ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
 				{#each data.waiting as action (action.id)}
 					<li
@@ -193,6 +197,13 @@
 					</div>
 				{/each}
 			</div>
+			{#if picked && !data.people.some( (person) => person.days.some( (day) => canPick(person.id, day) ) )}
+				<p class="font-medium">
+					Aucun jour possible cette semaine. <a href={link({ semaine: addDays(data.week, 7) })}>
+						Voir la semaine suivante
+					</a>
+				</p>
+			{/if}
 			{#each data.people as person (person.id)}
 				<section
 					class={[
@@ -205,9 +216,18 @@
 						<h3 id="person-{person.id}" class="font-semibold"><Person {person} /></h3>
 						<p class="text-muted text-sm">
 							{person.limited
-								? `${formatEffort(person.planned)} prévues au planning, ${formatEffort(person.free)} libres, `
+								? `${formatEffort(person.planned)} prévues au planning, `
 								: 'Pas de contrat, '}{formatEffort(person.placed)} placées
 						</p>
+						{#if person.load && (person.load.left || person.load.free)}
+							{@const { left, free } = person.load}
+							<p class={['text-sm', left > free && 'font-semibold text-red-800']}>
+								D’ici le {shortDay(data.dates.at(-1)!.date)} : {formatEffort(left)} à placer, {formatEffort(
+									free
+								)}
+								libres{left > free ? `. Il manque ${formatEffort(left - free)}` : ''}
+							</p>
+						{/if}
 					</div>
 					<ol class="grid gap-1 md:grid-cols-7">
 						{#each person.days as day (day.date)}
@@ -232,6 +252,11 @@
 									<p class="text-muted">
 										{day.absent ? 'Absence' : marks.holiday ? 'Férié, non travaillé' : 'Repos'}
 									</p>
+									{#if day.coming && day.slots.length}
+										<p class="font-semibold text-red-800">À replacer</p>
+									{/if}
+								{:else if day.planned !== null && !day.coming}
+									<p class="text-muted">{formatEffort(day.planned)} prévues</p>
 								{:else if day.planned !== null}
 									<p>
 										<strong>{over >= 0 ? 'Complet' : `${formatEffort(-over)} libres`}</strong>

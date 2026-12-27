@@ -34,7 +34,10 @@ export const load = async ({ locals, url }) => {
 	const cells = planned.get(me.id)!;
 	const watched = all.filter(
 		(action) =>
-			action.watcherIds.includes(me.id) && action.responsibleId !== me.id && isOpen(action)
+			action.watcherIds.includes(me.id) &&
+			action.responsibleId !== me.id &&
+			isOpen(action) &&
+			!isRelay(board, action)
 	);
 	const views = viewActions(board, mine);
 	return {

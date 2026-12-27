@@ -2,6 +2,7 @@ import { formatEffort, isOpen } from '#lib/domain/actions';
 import { error } from '@sveltejs/kit';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom } from '#lib/server/forms';
+import { overload } from '#lib/server/services/planning';
 import { updateAction } from '#lib/server/services/actions';
 import {
 	actionForm,
@@ -33,9 +34,9 @@ export const actions = {
 		redirectWith(
 			cookies,
 			cameFrom(data, `/actions/fiche/${id}`),
-			lostMinutes
+			(lostMinutes
 				? `Action modifiée. ${formatEffort(lostMinutes)} de travail sont à replacer.`
-				: 'Action modifiée.'
+				: 'Action modifiée.') + (await overload(reader(locals.user), [id]))
 		);
 	})
 };

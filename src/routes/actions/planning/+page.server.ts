@@ -2,14 +2,16 @@ import { redirect } from '@sveltejs/kit';
 import { byDue, isLate, isOpen, minutesLeft } from '#lib/domain/actions';
 import { addDays, isIsoDate } from '#lib/domain/dates';
 import { capitalize } from '#lib/domain/day-names';
-import { freeOf, isTray, roomOf, trayOf, trays, type Tray } from '#lib/domain/planning';
+import { isTray, roomOf, trayOf, trays, type Tray } from '#lib/domain/planning';
 import { schoolOn, schoolText } from '#lib/domain/school-holidays';
 import { datesBetween, weekStart } from '#lib/domain/worktime';
 import { BusinessError } from '#lib/server/errors';
 import { action } from '#lib/server/forms';
 import {
 	daysOfMembers,
+	firstDay,
 	freeReserved,
+	loadUntil,
 	mayPlan,
 	moveSlot,
 	placeAction,
@@ -24,7 +26,10 @@ export const load = async ({ locals, url }) => {
 	const query = url.searchParams;
 	if (!viewer.contributes) redirect(303, '/actions/pilotage');
 	const asked = query.get('semaine') ?? '';
-	const week = weekStart(isIsoDate(asked) ? asked : today);
+	const toPlace = board.actions.get(Number(query.get('placer')));
+	const week = weekStart(
+		isIsoDate(asked) ? asked : toPlace ? await firstDay(board, toPlace) : today
+	);
 	const end = addDays(week, 6);
 	const dates = datesBetween(week, end);
 	const all = [...board.actions.values()];
@@ -49,8 +54,9 @@ export const load = async ({ locals, url }) => {
 	)
 		// Those with hours first
 		.sort((a, b) => Number(b.employeeId !== null) - Number(a.employeeId !== null));
-	const [days, calendar] = await Promise.all([
+	const [days, loads, calendar] = await Promise.all([
 		daysOfMembers(board, people, week, end),
+		Promise.all(people.map((member) => loadUntil(board, member, end))),
 		calendarOf(week, end)
 	]);
 
@@ -97,7 +103,7 @@ export const load = async ({ locals, url }) => {
 			holiday: calendar.holidays[date] ?? '',
 			school: schoolText(schoolOn(calendar.school, date))
 		})),
-		people: people.map((member) => {
+		people: people.map((member, index) => {
 			const cells = days.get(member.id)!;
 			const own = all.filter((one) => one.responsibleId === member.id);
 			const limited = cells.some((day) => day.planned !== null);
@@ -105,10 +111,8 @@ export const load = async ({ locals, url }) => {
 				id: member.id,
 				name: member.name,
 				limited,
+				load: loads[index]!,
 				planned: cells.reduce((sum, day) => sum + (day.planned ?? 0), 0),
-				free: cells
-					.filter((day) => day.date >= today)
-					.reduce((sum, day) => sum + Math.max(0, freeOf(day) ?? 0), 0),
 				placed: cells.reduce((sum, day) => sum + day.placed, 0),
 				days: cells.map((day) => ({
 					date: day.date,

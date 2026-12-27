@@ -250,6 +250,7 @@ export async function createAction(
 				parentId,
 				...people,
 				...roleData(input.role, eventId),
+				...(people.responsibleId !== board.viewer.memberId && { assignedOn: today }),
 				watchers: {
 					create: watchersOf(board, input.watcherIds, people.responsibleId).map((memberId) => ({
 						memberId
@@ -294,7 +295,7 @@ export async function updateAction(
 			? [`échéance du ${shortDay(current.dueDate)} au ${shortDay(input.dueDate)}`]
 			: []),
 		...(current.responsibleId !== people.responsibleId
-			? [`responsable : ${name(people.responsibleId)}`]
+			? [`responsable : de ${name(current.responsibleId)} à ${name(people.responsibleId)}`]
 			: [])
 	];
 	return db().$transaction(async (tx) => {
@@ -312,8 +313,11 @@ export async function updateAction(
 				afterId: input.afterId,
 				eventId,
 				...people,
+				...(current.responsibleId !== people.responsibleId && handed(board, current, today)),
 				...roleData(input.role, eventId),
 				...movedDue(current, input.dueDate),
+				...(current.dueDate !== input.dueDate &&
+					board.viewer.memberId !== current.responsibleId && { movedOn: today }),
 				watchers: {
 					deleteMany: {},
 					create: watchersOf(board, input.watcherIds, people.responsibleId).map((memberId) => ({
@@ -332,6 +336,12 @@ export async function updateAction(
 		return { lostMinutes: lost };
 	});
 }
+
+/** Whoever receives it and whoever had it read it in their next summary, unless they did it themselves */
+const handed = ({ viewer }: Board, { responsibleId }: BoardAction, today: string) => ({
+	assignedOn: today,
+	formerId: responsibleId === viewer.memberId ? null : responsibleId
+});
 
 /** Gives several actions to one person, from the steering page or a proposal */
 export async function assignActions(
@@ -352,22 +362,29 @@ export async function assignActions(
 		let lostMinutes = 0;
 		for (const action of chosen) {
 			lostMinutes += await freeDays(tx, action, today);
-			await give(tx, action, memberId, member!.name);
+			await give(tx, board, action, memberId);
 		}
 		return { count: chosen.length, name: member!.name, lostMinutes };
 	});
 }
 
 /** Only if nobody received it or closed it in the meantime */
-export async function give(tx: Tx, action: BoardAction, memberId: number, name: string) {
+export async function give(tx: Tx, board: Board, action: BoardAction, memberId: number) {
 	const { id, responsibleId } = action;
+	const nameOf = (member: number) => board.members.get(member)!.name;
 	const { count } = await tx.teamAction.updateMany({
 		where: { id, responsibleId, ...openOnly },
-		data: { responsibleId: memberId, proposedId: null }
+		data: { responsibleId: memberId, proposedId: null, ...handed(board, action, board.today) }
 	});
 	if (!count) refuse(`« ${action.title} » vient de changer de responsable ou d’être terminée.`);
 	await tx.teamActionWatcher.deleteMany({ where: { actionId: id, memberId } });
-	await note(tx, id, `Responsable : ${name}`);
+	await note(
+		tx,
+		id,
+		responsibleId
+			? `Responsable : de ${nameOf(responsibleId)} à ${nameOf(memberId)}`
+			: `Responsable : ${nameOf(memberId)}`
+	);
 }
 
 export async function takeAction(user: Reader, id: number) {
@@ -375,7 +392,7 @@ export async function takeAction(user: Reader, id: number) {
 	const action = actionOf(board, id);
 	if (!canTake(board, action)) refuse('Cette action a déjà un responsable.');
 	const { memberId } = board.viewer;
-	await db().$transaction((tx) => give(tx, action, memberId!, board.members.get(memberId!)!.name));
+	await db().$transaction((tx) => give(tx, board, action, memberId!));
 }
 
 export async function confirmProposal(user: Reader, id: number) {
@@ -489,6 +506,13 @@ export async function cancelAction(
 		// With its unfinished sub-actions, which make no sense without it
 		const dropped = [action, ...childrenOf(board, id).filter(isOpen)];
 		for (const one of dropped) await cancelOne(tx, one.id, reason.trim(), today);
+		// The direction calling it off says that the event can do without it
+		if (board.viewer.director) {
+			await tx.teamAction.updateMany({
+				where: { id: { in: dropped.map((one) => one.id) } },
+				data: { required: false }
+			});
+		}
 		const next = skip ? await repeat(tx, board, action, today) : null;
 		return { nextDate: next?.dueDate ?? '' };
 	});
@@ -503,6 +527,19 @@ export async function cancelOne(tx: Tx, id: number, reason: string, today: strin
 	});
 	await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: { gte: today } } });
 	await note(tx, id, `Annulée : ${reason}`);
+}
+
+/** Called off by someone else, an indispensable action worries its event until the direction agrees */
+export async function waiveAction(user: Reader, id: number) {
+	const board = await loadBoard(user);
+	const { status, required } = actionOf(board, id);
+	if (!board.viewer.director || status !== 'CANCELLED' || !required) {
+		refuse('Seule la direction décide de se passer d’une action indispensable.');
+	}
+	await db().$transaction(async (tx) => {
+		await tx.teamAction.update({ where: { id }, data: { required: false } });
+		await note(tx, id, 'L’événement peut s’en passer');
+	});
 }
 
 export async function reopenAction(user: Reader, id: number) {

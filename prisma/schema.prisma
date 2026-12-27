@@ -1763,6 +1763,11 @@ model TeamAction {
   dueMoves         Int                 @default(0)
   /// Nobody chose the due date: it follows the last day of work planned
   dueFollows       Boolean             @default(false)
+  /// Told once to the people concerned, in their next weekly summary
+  assignedOn       String              @default("")
+  movedOn          String              @default("")
+  /// Number of the member it was taken from on `assignedOn`
+  formerId         Int?
   estimatedMinutes Int
   /// Never copied to the worked hours
   spentMinutes     Int?

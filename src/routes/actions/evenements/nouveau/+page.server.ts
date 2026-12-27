@@ -2,7 +2,7 @@ import { addDays } from '#lib/domain/dates';
 import { eventTemplates } from '#lib/domain/team-events';
 import { shortDay } from '#lib/domain/day-names';
 import { redirectWith } from '#lib/server/flash';
-import { action, parse, text } from '#lib/server/forms';
+import { action, checkbox, parse, text } from '#lib/server/forms';
 import { createEvent, modelActions, type EventModel } from '#lib/server/services/team-events';
 import { choosable } from '#lib/server/services/team-board';
 import { calendarOf, directorBoard, readEvent, reader } from '#lib/server/team-pages';
@@ -57,8 +57,13 @@ export const load = async ({ locals, url }) => {
 
 export const actions = {
 	default: action(async (data, { locals, cookies }) => {
-		const { model } = parse({ model: text }, data);
-		const { id, count } = await createEvent(reader(locals.user), readEvent(data), modelOf(model));
+		const { model, catchUp } = parse({ model: text, catchUp: checkbox }, data);
+		const { id, count } = await createEvent(
+			reader(locals.user),
+			readEvent(data),
+			modelOf(model),
+			catchUp
+		);
 		redirectWith(
 			cookies,
 			`/actions/evenements/${id}`,

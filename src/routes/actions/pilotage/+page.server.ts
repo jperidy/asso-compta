@@ -19,6 +19,7 @@ import { shortDay } from '#lib/domain/day-names';
 import { paginate } from '#lib/domain/pages';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, id, parse } from '#lib/server/forms';
+import { overload } from '#lib/server/services/planning';
 import { assignActions } from '#lib/server/services/actions';
 import { choosable, seesTime, viewAction, type BoardAction } from '#lib/server/services/team-board';
 import { board as boardFor, reader } from '#lib/server/team-pages';
@@ -125,7 +126,7 @@ export const actions = {
 		redirectWith(
 			cookies,
 			cameFrom(data, `/actions/pilotage${query.size ? `?${query}` : ''}`),
-			`${plural(count, 'action confiée', 'actions confiées')} à ${name}.${lost}`
+			`${plural(count, 'action confiée', 'actions confiées')} à ${name}.${lost}${await overload(reader(locals.user), ids)}`
 		);
 	})
 };

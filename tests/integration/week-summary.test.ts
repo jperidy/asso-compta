@@ -129,6 +129,28 @@ describe('the summary of the week', () => {
 		});
 	});
 
+	it('tells once what was just given, or given to someone else', async () => {
+		const created = await db().teamAction.create({
+			data: {
+				title: 'Peinture',
+				responsibleId: ids.noa,
+				formerId: ids.yanis,
+				assignedOn: '2027-04-01',
+				dueDate: '2027-06-20',
+				estimatedMinutes: 60
+			}
+		});
+		expect((await of(ids.noa))['Nouvelles actions qui vous sont confiées']).toEqual([
+			'Peinture : Pour le dimanche 20 juin'
+		]);
+		expect((await of(ids.yanis))['Confiées à quelqu’un d’autre']).toEqual([
+			'Peinture : Désormais à Noa <Brizalec>'
+		]);
+		await db().teamAction.update({ where: { id: created.id }, data: { assignedOn: '2027-03-20' } });
+		expect(await of(ids.noa)).not.toHaveProperty('Nouvelles actions qui vous sont confiées');
+		await db().teamAction.delete({ where: { id: created.id } });
+	});
+
 	it('has no link for someone without an account, who answers the lead of the event', async () => {
 		const summary = weekSummary(await loadBoard(null, today), ids.noa);
 		expect(summary.replyTo).toBe('yanis@exemple.test');

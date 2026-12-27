@@ -136,6 +136,17 @@ describe('late or about to be', () => {
 		expect(risk({ afterId: 2 }, around([before]))).toBe('attend « Commander »');
 		expect(risk({ afterId: 2 }, around([{ ...before, status: 'DONE' }]))).toBe('');
 		expect(risk({ afterId: 2 }, around([{ ...before, dueDate: '' }]))).toContain('attend');
+		// Placed work that cannot be done, or too little of it, hides nothing
+		const placed = { slots: [{ date: '2027-04-08', minutes: 30 }] };
+		expect(risk(placed, around([], ['2027-04-08']))).toContain('à replacer');
+		expect(risk({ ...placed, dueDate: '' }, around([], ['2027-04-08']))).toContain('à replacer');
+		expect(risk(placed, { ...around(), hoursOn: () => 0 })).toContain('à replacer');
+		expect(risk(placed, { ...around(), hoursOn: () => null })).toBe('');
+		const tight = { ...around(), freeUntil: () => 60 };
+		expect(risk({ ...placed, estimatedMinutes: 150 }, tight)).toBe(
+			'reste 2 h à placer, 1 h libres d’ici l’échéance'
+		);
+		expect(risk({ ...placed, estimatedMinutes: 90 }, tight)).toBe('');
 		// A colleague learns that something is wrong, not that someone is away
 		const seen = { ...around([], ['2027-04-10']), isPrivate: () => true };
 		expect(risk({}, seen)).toBe('à vérifier avec son responsable');

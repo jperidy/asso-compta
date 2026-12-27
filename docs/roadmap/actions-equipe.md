@@ -165,6 +165,18 @@ en management, et non par un professionnel. Sept scénarios joués dans la maque
   ([CNIL](https://www.cnil.fr/fr/controle-de-lactivite-des-personnes-employees)) ; ce qu'un suivi de charge implique pour
   des bénévoles, qui n'ont pas de lien de subordination.
 
+## 9 ter. Audit de l'application du 2026-12-27
+
+Second regard, sur l'application réelle, aussi mené par un agent d'IA et non par un professionnel. Sept scénarios, 13 constats.
+
+- **Corrigé** : travail placé pendant une absence sans alerte ; alerte éteinte dès qu'un peu de travail est placé ; surcharge
+  invisible avant de placer ; personne non prévenue d'une action confiée ou retirée ; relais sans moyen d'écrire ; actions
+  d'un modèle nées en retard, et « reportées » quand c'est l'événement qui bouge ; heures libres comptées sur des jours
+  passés ; « Placer » ouvert sur une semaine finie ; doublons chez le relais ; pages longues sur téléphone ; action
+  indispensable annulée sans effet sur l'état ; résumé annoncé alors que l'envoi n'est pas réglé.
+- **À décider par l'association** : demander l'accord d'un bénévole avant de compter l'action comme couverte ; qui replace le
+  travail d'une personne absente (aujourd'hui : la direction ou la personne, à la main).
+
 ## 10. Sources
 
 Calendrier scolaire : https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/ (consulté le 2026-12-27). Appuis internes : `prisma/schema.prisma`, `src/lib/domain/apps.ts`, [parcours-cibles.md](../parcours-cibles.md) (11 bis).
