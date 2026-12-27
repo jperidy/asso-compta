@@ -87,6 +87,7 @@ export const models = [
 	'mailGroupMember',
 	'mailAudience',
 	'mailSender',
+	'mailSenderUser',
 	'mailCampaign',
 	'mailRecipient',
 	'mailTestAddress',
@@ -144,7 +145,7 @@ export const dumpDatabase = () =>
 				const omit =
 					model === 'salesDocument'
 						? { costing: false }
-						: model === 'organization'
+						: model === 'organization' || model === 'mailSender'
 							? { smtpPassword: false }
 							: undefined;
 				dump.tables[model] = (await table(tx, model).findMany(omit && { omit })).map(encode);
@@ -181,9 +182,14 @@ export const loadDatabase = (dump: Dump, { keepAccounts = false } = {}) =>
 			const account = keepAccounts ? await accountsByEmail(tx, dump) : null;
 			for (const model of replaced) {
 				const self = selfReferencing[model];
-				const rows = (dump.tables[model] ?? []).map(decode);
+				let rows = (dump.tables[model] ?? []).map(decode);
 				if (account && model === 'employee')
 					for (const row of rows) row.userId = account(row.userId);
+				// The right to use an address goes to the same person, or to nobody
+				if (account && model === 'mailSenderUser') {
+					for (const row of rows) row.userId = account(row.userId);
+					rows = rows.filter((row) => row.userId !== null);
+				}
 				// A row may point to one with a higher number (a payer added after the child, an ensemble
 				// put in one created later): every row goes in without that link, then the links are set
 				const links = self

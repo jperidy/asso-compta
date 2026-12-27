@@ -24,7 +24,7 @@ import {
 import { listAudiences } from '#lib/server/services/mail-audience';
 import { senderOf } from '#lib/server/services/mail-sender';
 
-export const load = async ({ params }) => {
+export const load = async ({ params, locals }) => {
 	const id = Number(params.id);
 	let campaign = await getCampaign(id).catch((e) => {
 		if (e instanceof BusinessError) error(404, e.message);
@@ -56,7 +56,7 @@ export const load = async ({ params }) => {
 		counts: await recipientCounts(id),
 		password: campaign.state === 'PAUSED' && (await passwordRequired(id)),
 		test: await testStatus(campaign),
-		check: draft ? await blockers(campaign) : null,
+		check: draft ? await blockers(campaign, locals.user!.id) : null,
 		stats: draft ? null : await sendingStats(id),
 		errors:
 			campaign.state === 'DRAFT'
@@ -97,7 +97,7 @@ export const actions = {
 			String(data.get('password') ?? ''),
 			clientAddress(event)
 		);
-		await resumeSending(Number(params.id));
+		await resumeSending(Number(params.id), locals.user!.id);
 		redirectWith(cookies, `/communication/${params.id}`, 'Envoi repris.');
 	}),
 	cancel: action(async (_d, { cookies, params }) => {

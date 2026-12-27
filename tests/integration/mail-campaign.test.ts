@@ -51,12 +51,16 @@ import {
 import {
 	createSender,
 	deleteSender,
+	getSender,
 	listSenders,
 	makeDefaultSender,
+	senderChoices,
 	senderOf,
 	updateSender
 } from '#lib/server/services/mail-sender';
 import { hashPassword } from '#lib/server/auth';
+import { dumpDatabase, loadDatabase } from '#lib/server/backup/database';
+import { unseal } from '#lib/server/secrets';
 import { applyImport, savePerson, type PersonInput } from '#lib/server/services/members';
 import { clientsCsv, ordersCsv, titlesCsv } from '../fixtures/members';
 import { freshDatabase } from './setup';
@@ -85,6 +89,8 @@ afterAll(async () => {
 beforeEach(() => {
 	memoryMail.sent.length = 0;
 	memoryMail.reject = () => null;
+	memoryMail.refuseLogin = () => false;
+	memoryMail.logins.length = 0;
 });
 
 const audienceByName = async (name: string) =>
@@ -232,17 +238,21 @@ describe('the public of a message', () => {
 
 describe('the test and the checks before sending', () => {
 	it('refuses to send until addresses are checked and a test has been sent', async () => {
-		await saveMessage(campaignId, {
-			subject: 'Ouverture de la saison',
-			preview: 'Les inscriptions',
-			body: '## Bonjour\n\nLes stages ouvrent.',
-			signer: 'Robin'
-		});
+		await saveMessage(
+			campaignId,
+			{
+				subject: 'Ouverture de la saison',
+				preview: 'Les inscriptions',
+				body: '## Bonjour\n\nLes stages ouvrent.',
+				signer: 'Robin'
+			},
+			userId
+		);
 		const campaign = await getCampaign(campaignId);
-		const { stops } = await blockers(campaign);
+		const { stops } = await blockers(campaign, userId);
 		expect(stops.join('\n')).toMatch(/vérifiées/);
 		expect(stops.join('\n')).toMatch(/Aucun test/);
-		await expect(startSending(campaignId)).rejects.toThrow();
+		await expect(startSending(campaignId, userId)).rejects.toThrow();
 	});
 	it('sends a test to any address, even an unsubscribed one, without changing a state', async () => {
 		const jean = await db().mailAddress.create({
@@ -260,12 +270,16 @@ describe('the test and the checks before sending', () => {
 		expect((await testStatus(await getCampaign(campaignId))).state).toBe('fresh');
 	});
 	it('asks for a new test when the message changed, and refuses more than five addresses', async () => {
-		await saveMessage(campaignId, {
-			subject: 'Ouverture de la saison 2027',
-			preview: '',
-			body: 'Texte',
-			signer: ''
-		});
+		await saveMessage(
+			campaignId,
+			{
+				subject: 'Ouverture de la saison 2027',
+				preview: '',
+				body: 'Texte',
+				signer: ''
+			},
+			userId
+		);
 		expect((await testStatus(await getCampaign(campaignId))).state).toBe('stale');
 		await expect(
 			sendTest(campaignId, userId, [
@@ -286,7 +300,7 @@ describe('sending', () => {
 	it('writes one message per address with the unsubscription link and headers', async () => {
 		await markAddressesReviewed(campaignId);
 		memoryMail.sent.length = 0;
-		await startSending(campaignId);
+		await startSending(campaignId, userId);
 		const summary = await processQueue({ seconds: 20 });
 		expect(summary.sent).toBe(3);
 		expect(memoryMail.sent.map((m) => m.to).sort()).toEqual([
@@ -313,12 +327,12 @@ describe('sending', () => {
 	});
 	it('obeys an unsubscription made while the message is leaving', async () => {
 		const id = (await createCampaign(userId)).id;
-		await saveMessage(id, { subject: 'Rappel', preview: '', body: 'Texte', signer: '' });
+		await saveMessage(id, { subject: 'Rappel', preview: '', body: 'Texte', signer: '' }, userId);
 		await addRecipient(id, { email: 'un@exemple.test' });
 		await addRecipient(id, { email: 'deux@exemple.test' });
 		await markAddressesReviewed(id);
 		await sendTest(id, userId, ['moi@exemple.test']);
-		await startSending(id);
+		await startSending(id, userId);
 		const deux = await db().mailAddress.findUniqueOrThrow({
 			where: { email: 'deux@exemple.test' }
 		});
@@ -333,16 +347,16 @@ describe('sending', () => {
 	});
 	it('can be paused, resumed and cancelled', async () => {
 		const id = (await createCampaign(userId)).id;
-		await saveMessage(id, { subject: 'Pause', preview: '', body: 'Texte', signer: '' });
+		await saveMessage(id, { subject: 'Pause', preview: '', body: 'Texte', signer: '' }, userId);
 		await addRecipient(id, { email: 'pause@exemple.test' });
 		await markAddressesReviewed(id);
 		await sendTest(id, userId, ['moi@exemple.test']);
-		await startSending(id);
+		await startSending(id, userId);
 		await pauseSending(id);
 		memoryMail.sent.length = 0;
 		await processQueue({ seconds: 5 });
 		expect(memoryMail.sent).toEqual([]);
-		await resumeSending(id);
+		await resumeSending(id, userId);
 		await cancelSending(id);
 		expect((await getCampaign(id)).state).toBe('CANCELLED');
 		await processQueue({ seconds: 5 });
@@ -350,13 +364,17 @@ describe('sending', () => {
 	});
 	it('pauses by itself when too many messages are refused', async () => {
 		const id = (await createCampaign(userId)).id;
-		await saveMessage(id, { subject: 'Disjoncteur', preview: '', body: 'Texte', signer: '' });
+		await saveMessage(
+			id,
+			{ subject: 'Disjoncteur', preview: '', body: 'Texte', signer: '' },
+			userId
+		);
 		for (let i = 0; i < 30; i++) await addRecipient(id, { email: `faux${i}@exemple.test` });
 		await markAddressesReviewed(id);
 		await sendTest(id, userId, ['moi@exemple.test']);
 		memoryMail.reject = (to) =>
 			to.startsWith('faux') ? { code: 550, message: '550 5.1.1 Boîte inexistante' } : null;
-		await startSending(id);
+		await startSending(id, userId);
 		const summary = await processQueue({ seconds: 20 });
 		expect(summary.paused).toMatch(/refusés/);
 		const campaign = await getCampaign(id);
@@ -370,13 +388,17 @@ describe('sending', () => {
 	});
 	it('retries a temporary error later and gives up after three tries', async () => {
 		const id = (await createCampaign(userId)).id;
-		await saveMessage(id, { subject: 'Temporaire', preview: '', body: 'Texte', signer: '' });
+		await saveMessage(
+			id,
+			{ subject: 'Temporaire', preview: '', body: 'Texte', signer: '' },
+			userId
+		);
 		await addRecipient(id, { email: 'lent@exemple.test' });
 		await markAddressesReviewed(id);
 		await sendTest(id, userId, ['moi@exemple.test']);
 		memoryMail.reject = (to) =>
 			to.startsWith('lent') ? { code: 451, message: '451 réessayez plus tard' } : null;
-		await startSending(id);
+		await startSending(id, userId);
 		let clock = Date.now();
 		for (let i = 0; i < 3; i++) {
 			await processQueue({ seconds: 5, now: () => new Date(clock) });
@@ -419,7 +441,11 @@ describe('the address messages leave from', () => {
 		).rejects.toThrow(/valide/);
 
 		const id = (await createCampaign(userId)).id;
-		await saveMessage(id, { subject: 'Stage', preview: '', body: 'Texte', signer: 'Le bureau' });
+		await saveMessage(
+			id,
+			{ subject: 'Stage', preview: '', body: 'Texte', signer: 'Le bureau' },
+			userId
+		);
 		await sendTest(id, userId, ['moi@exemple.test']);
 		expect(memoryMail.sent.at(-1)).toMatchObject({
 			from: { name: 'Secrétariat', address: 'secretariat@exemple.test' },
@@ -428,13 +454,17 @@ describe('the address messages leave from', () => {
 		const before = (await testStatus(await getCampaign(id))).state;
 		expect(before).toBe('fresh');
 
-		await saveMessage(id, {
-			subject: 'Stage',
-			preview: '',
-			body: 'Texte',
-			signer: 'Le bureau',
-			senderId: second.id
-		});
+		await saveMessage(
+			id,
+			{
+				subject: 'Stage',
+				preview: '',
+				body: 'Texte',
+				signer: 'Le bureau',
+				senderId: second.id
+			},
+			userId
+		);
 		expect((await testStatus(await getCampaign(id))).state).toBe('stale');
 		await sendTest(id, userId, ['moi@exemple.test']);
 		expect(memoryMail.sent.at(-1)).toMatchObject({
@@ -442,7 +472,11 @@ describe('the address messages leave from', () => {
 			replyTo: 'moniteurs@exemple.test'
 		});
 		await expect(
-			saveMessage(id, { subject: 'Stage', preview: '', body: 'Texte', signer: '', senderId: 99999 })
+			saveMessage(
+				id,
+				{ subject: 'Stage', preview: '', body: 'Texte', signer: '', senderId: 99999 },
+				userId
+			)
 		).rejects.toThrow(/introuvable/);
 	});
 	it('refuses to remove the default one while others exist, and falls back to it', async () => {
@@ -458,6 +492,147 @@ describe('the address messages leave from', () => {
 		expect((await getCampaign(id)).senderId).toBeNull();
 		expect((await senderOf((await getCampaign(id)).senderId)).email).toBe(first!.email);
 		await makeDefaultSender(first!.id);
+	});
+});
+
+describe('the mailbox and the people of an address', () => {
+	const text = { subject: 'Droits', preview: '', body: 'Texte', signer: '' };
+	const person = async (name: string, access: string) =>
+		(
+			await db().user.create({
+				data: { name, email: `${name.toLowerCase()}@exemple.test`, access, passwordHash: 'x' }
+			})
+		).id;
+	let writer: number;
+	let reader: number;
+	let own: number;
+
+	beforeAll(async () => {
+		await db().organization.update({
+			where: { id: 1 },
+			data: { smtpUser: 'general@exemple.test' }
+		});
+		writer = await person('Farigol', 'communication:write');
+		reader = await person('Dorvel', 'communication:read');
+	});
+
+	it('sends through the mailbox of the address once its password is saved, sealed', async () => {
+		const created = await createSender({
+			name: 'Bureau',
+			email: 'bureau@exemple.test',
+			replyTo: '',
+			password: 'secret-bureau'
+		});
+		own = created.id;
+		expect(created).not.toHaveProperty('smtpPassword');
+		expect(JSON.stringify(await listSenders())).not.toMatch(/smtpPassword|secret-bureau/);
+		const { smtpPassword } = await db().mailSender.findUniqueOrThrow({
+			where: { id: own },
+			select: { smtpPassword: true }
+		});
+		expect(smtpPassword).not.toContain('secret');
+		expect(unseal(smtpPassword)).toBe('secret-bureau');
+		expect(JSON.stringify(await db().activityLog.findMany())).not.toContain('secret-bureau');
+
+		const id = (await createCampaign(userId)).id;
+		await saveMessage(id, text, userId);
+		await sendTest(id, userId, ['moi@exemple.test']);
+		await saveMessage(id, { ...text, senderId: own }, userId);
+		await sendTest(id, userId, ['moi@exemple.test']);
+		expect(memoryMail.logins).toEqual(['general@exemple.test', 'bureau@exemple.test']);
+	});
+
+	it('keeps, replaces or forgets the password', async () => {
+		const base = { name: 'Bureau', email: 'bureau@exemple.test', replyTo: '' };
+		await updateSender(own, base);
+		expect((await getSender(own)).hasPassword).toBe(true);
+		await expect(updateSender(own, { ...base, email: 'autre@exemple.test' })).rejects.toThrow(
+			/L’adresse change/
+		);
+		memoryMail.refuseLogin = () => true;
+		await expect(updateSender(own, { ...base, password: 'faux' })).rejects.toThrow(/refuse/);
+		await updateSender(own, { ...base, forgetPassword: true });
+		expect((await getSender(own)).hasPassword).toBe(false);
+		memoryMail.refuseLogin = () => false;
+		await updateSender(own, { ...base, password: 'nouveau' });
+		expect((await getSender(own)).hasPassword).toBe(true);
+	});
+
+	it('lets only the chosen people write from it', async () => {
+		const base = { name: 'Bureau', email: 'bureau@exemple.test', replyTo: '', restricted: true };
+		await expect(updateSender(own, { ...base, userIds: [] })).rejects.toThrow(/au moins/);
+		// Reading the messages is not enough to send any
+		await expect(updateSender(own, { ...base, userIds: [reader] })).rejects.toThrow(/au moins/);
+		await updateSender(own, { ...base, userIds: [writer, reader] });
+		expect((await getSender(own)).users.map((u) => u.id)).toEqual([writer]);
+
+		const id = (await createCampaign(writer)).id;
+		await expect(saveMessage(id, { ...text, senderId: own }, userId)).rejects.toThrow(/droit/);
+		await saveMessage(id, { ...text, senderId: own }, writer);
+		// The administrator may still correct the text, not send it
+		await saveMessage(id, { ...text, body: 'Corrigé', senderId: own }, userId);
+		await expect(sendTest(id, userId, ['moi@exemple.test'])).rejects.toThrow(/droit/);
+		await addRecipient(id, { email: 'droits@exemple.test' });
+		await markAddressesReviewed(id);
+		await sendTest(id, writer, ['moi@exemple.test']);
+		await expect(startSending(id, userId)).rejects.toThrow(/droit/);
+		await startSending(id, writer);
+		await pauseSending(id);
+		await expect(resumeSending(id, userId)).rejects.toThrow(/droit/);
+		await resumeSending(id, writer);
+		await cancelSending(id);
+
+		expect((await senderChoices(userId, null)).senders.map((s) => s.id)).not.toContain(own);
+		expect(await senderChoices(userId, own)).toMatchObject({ senderId: own, allowed: false });
+		expect((await senderChoices(writer, null)).senders.map((s) => s.id)).toContain(own);
+	});
+
+	it('also protects the default address, used when a message names none', async () => {
+		const before = (await listSenders()).find((s) => s.isDefault)!.id;
+		await makeDefaultSender(own);
+		const id = (await createCampaign(userId)).id;
+		await saveMessage(id, text, userId);
+		await expect(sendTest(id, userId, ['moi@exemple.test'])).rejects.toThrow(/droit/);
+		expect((await senderChoices(userId, null)).senderId).toBe(before);
+		await makeDefaultSender(before);
+	});
+
+	it('pauses when the server refuses the account, without blaming the recipient', async () => {
+		const id = (await createCampaign(writer)).id;
+		await saveMessage(id, { ...text, senderId: own }, writer);
+		await addRecipient(id, { email: 'innocent@exemple.test' });
+		await markAddressesReviewed(id);
+		await sendTest(id, writer, ['moi@exemple.test']);
+		await startSending(id, writer);
+		memoryMail.refuseLogin = (user) => user === 'bureau@exemple.test';
+		await processQueue({ seconds: 5 });
+		const campaign = await getCampaign(id);
+		expect(campaign.state).toBe('PAUSED');
+		expect(campaign.pausedReason).toMatch(/refuse l’expéditeur bureau@exemple.test/);
+		const address = await db().mailAddress.findUniqueOrThrow({
+			where: { email: 'innocent@exemple.test' }
+		});
+		expect(address.status).not.toBe('BOUNCED');
+		memoryMail.refuseLogin = () => false;
+		await resumeSending(id, writer);
+		await processQueue({ seconds: 5 });
+		expect((await getCampaign(id)).state).toBe('SENT');
+	});
+
+	it('comes back from a backup with its password and its people', async () => {
+		const dump = await dumpDatabase();
+		await updateSender(own, {
+			name: 'Bureau',
+			email: 'bureau@exemple.test',
+			replyTo: '',
+			forgetPassword: true,
+			restricted: false
+		});
+		await loadDatabase(dump, { keepAccounts: true });
+		expect((await getSender(own)).users.map((u) => u.id)).toEqual([writer]);
+		await loadDatabase(dump);
+		expect(await getSender(own)).toMatchObject({ hasPassword: true, restricted: true });
+		expect((await getSender(own)).users.map((u) => u.id)).toEqual([writer]);
 	});
 });
 

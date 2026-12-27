@@ -2772,7 +2772,24 @@ test('imports members, writes a message, tests it and sends it', async () => {
 	await field('Nom affiché').fill('Stages');
 	await field('Adresse d’expédition').fill('stages@exemple.test');
 	await field('Adresse de réponse').fill('moniteurs@exemple.test');
+	await field('Mot de passe de la boîte').fill('mot-de-passe-stages');
+	await page.getByLabel('Seulement les personnes cochées').check();
 	await button('Enregistrer').click();
+	await expect(page.getByText('Cochez au moins une personne')).toBeVisible();
+	await field('Mot de passe de la boîte').fill('mot-de-passe-stages');
+	await page
+		.getByRole('group', { name: 'Personnes autorisées' })
+		.getByRole('checkbox')
+		.first()
+		.check();
+	await accessible();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('cell', { name: 'Sa propre boîte' })).toBeVisible();
+	await page.getByRole('link', { name: 'Stages', exact: true }).click();
+	await expect(field('Mot de passe de la boîte')).toHaveValue('');
+	await expect(page.getByLabel('Oublier le mot de passe enregistré')).toBeVisible();
+	await accessible();
+	await page.getByRole('link', { name: 'Annuler' }).click();
 	await expect(page.getByRole('cell', { name: 'stages@exemple.test' })).toBeVisible();
 	await accessible();
 	await page.getByRole('link', { name: 'Contrôler le domaine d’envoi' }).click();

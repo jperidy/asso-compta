@@ -147,7 +147,8 @@ réglages (le même que pour les rappels du soir), par exemple toutes les cinq m
 
 L’adresse d’expédition se choisit message par message parmi celles de Réglages, Communication
 (`MailSender`, une par défaut ; la première reprend l’adresse des réglages E-mail à la mise à jour).
-Toutes passent par le même serveur SMTP : il doit accepter d’écrire en leur nom.
+Toutes passent par le même serveur SMTP. Une adresse dont le mot de passe est enregistré s’y connecte avec sa propre boîte ;
+les autres utilisent le compte des réglages E-mail, et le serveur doit accepter d’écrire en leur nom.
 
 Réglages, Communication, « Contrôler le domaine d’envoi » interroge le DNS public (SPF, DKIM avec les sélecteurs usuels, DMARC, MX) pour chaque domaine d’expédition et dit quoi corriger ; les règles sont dans
 [mail-domain.ts](../src/lib/domain/mail-domain.ts). Un DKIM à sélecteur inhabituel n’est pas détectable.
@@ -336,10 +337,10 @@ Après une mise à jour du code en développement avec Docker, une nouvelle migr
 
 ## Secrets
 
-| Secret                  | Changer                                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------- |
-| `BACKUP_PASSPHRASE`     | ressaisir ensuite le mot de passe SMTP ; les sauvegardes passées gardent l’ancienne phrase  |
-| Mot de passe de la base | modifier `DATABASE_URL`, redémarrer                                                         |
-| Clés S3 ou Google       | créer la nouvelle, modifier les variables, redémarrer, vérifier, révoquer l’ancienne        |
-| Clé de signature        | chaque installation doit remplacer à la main `release-key.pem`                              |
-| Comptes                 | désactiver la personne dans Réglages > Utilisateurs ; « mot de passe oublié » pour le reste |
+| Secret                  | Changer                                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `BACKUP_PASSPHRASE`     | ressaisir ensuite le mot de passe SMTP et ceux des adresses d’expédition ; les sauvegardes passées gardent l’ancienne phrase |
+| Mot de passe de la base | modifier `DATABASE_URL`, redémarrer                                                                                          |
+| Clés S3 ou Google       | créer la nouvelle, modifier les variables, redémarrer, vérifier, révoquer l’ancienne                                         |
+| Clé de signature        | chaque installation doit remplacer à la main `release-key.pem`                                                               |
+| Comptes                 | désactiver la personne dans Réglages > Utilisateurs ; « mot de passe oublié » pour le reste                                  |

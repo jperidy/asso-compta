@@ -20,7 +20,7 @@ import {
 	surnamesByAddress
 } from './mail-address';
 import { displayName } from './members';
-import { getSender, senderOf } from './mail-sender';
+import { getSender, requireSender, senderOf, senderRefusal } from './mail-sender';
 import { resolveAudiences, type AddressPerson } from './mail-audience';
 
 type Client = Tx | ReturnType<typeof db>;
@@ -115,7 +115,7 @@ export interface MessageInput {
 	senderId?: number | null;
 }
 
-export async function saveMessage(id: number, input: MessageInput) {
+export async function saveMessage(id: number, input: MessageInput, userId: number) {
 	const campaign = await getCampaign(id);
 	editable(campaign);
 	const subject = input.subject.replace(/\s+/g, ' ').trim();
@@ -123,6 +123,9 @@ export async function saveMessage(id: number, input: MessageInput) {
 	if (input.body.length > 100_000) throw new BusinessError('Le message est trop long.');
 	const senderId = input.senderId ?? null;
 	if (senderId) await getSender(senderId);
+	// Someone may correct the text of a message prepared under an address they cannot use themselves
+	if ((await senderOf(senderId)).id !== (await senderOf(campaign.senderId)).id)
+		await requireSender(userId, senderId);
 	return db().mailCampaign.update({
 		where: { id },
 		data: {
@@ -592,6 +595,7 @@ export async function sendTest(
 	if (targets.length > MAX_TEST_ADDRESSES)
 		throw new BusinessError(`Au plus ${MAX_TEST_ADDRESSES} adresses par test.`);
 	if (!campaign.subject.trim()) throw new BusinessError('Donnez d’abord un objet au message.');
+	await requireSender(userId, campaign.senderId);
 	const brand = await brandOf();
 	const sender = await senderOf(campaign.senderId);
 	const hash = hashOf(campaign);
@@ -609,6 +613,7 @@ export async function sendTest(
 		});
 		const outcome = await deliver({
 			to: email,
+			senderId: sender.id,
 			from: { name: sender.name, address: sender.email },
 			replyTo: sender.replyTo || undefined,
 			subject: rendered.subject,
@@ -668,9 +673,11 @@ export const lastTestResults = (campaignId: number) =>
 
 // ------------------------------------------------------------------ sending
 
-/** What stops a message from leaving, in words; empty when it can go */
-export async function blockers(campaign: MailCampaign) {
+/** What stops a message from leaving, in words; empty when this person can send it */
+export async function blockers(campaign: MailCampaign, userId: number) {
 	const stops: string[] = [];
+	const notAllowed = await senderRefusal(userId, campaign.senderId);
+	if (notAllowed) stops.push(notAllowed);
 	const brand = await brandOf();
 	const rendered = renderMessage(brand, {
 		subject: campaign.subject,
@@ -715,11 +722,12 @@ export async function confirmSender(
 	await checkPassword(email, password, 'Mot de passe incorrect : rien n’est parti.', client);
 }
 
-export async function startSending(id: number) {
+export async function startSending(id: number, userId: number) {
 	const campaign = await getCampaign(id);
 	editable(campaign);
-	const { stops } = await blockers(campaign);
+	const { stops } = await blockers(campaign, userId);
 	if (stops.length) throw new BusinessError(stops[0]!);
+	const sender = await senderOf(campaign.senderId);
 	const brand = await brandOf();
 	const rendered = renderMessage(brand, {
 		subject: campaign.subject,
@@ -736,6 +744,8 @@ export async function startSending(id: number) {
 			where: { id },
 			data: {
 				state: 'SENDING',
+				// A new default address must not change the sender halfway
+				senderId: sender.id,
 				startedAt: new Date(),
 				renderedHtml: rendered.html,
 				renderedText: rendered.text,
@@ -761,9 +771,10 @@ export async function pauseSending(id: number, reason = 'Suspendu à la main.') 
 	});
 }
 
-export async function resumeSending(id: number) {
+export async function resumeSending(id: number, userId: number) {
 	const campaign = await getCampaign(id);
 	if (campaign.state !== 'PAUSED') throw new BusinessError('Ce message n’est pas suspendu.');
+	await requireSender(userId, campaign.senderId);
 	await db().mailCampaign.update({ where: { id }, data: { state: 'SENDING', pausedReason: '' } });
 }
 
@@ -905,6 +916,14 @@ export async function processQueue(
 			});
 			if (!locked.count) continue;
 			const result = await sendOne(campaign, row, row.address, brand, now());
+			if (typeof result === 'object') {
+				await db().mailCampaign.updateMany({
+					where: { id: campaign.id, state: 'SENDING' },
+					data: { state: 'PAUSED', pausedReason: result.senderRefused }
+				});
+				summary.paused = result.senderRefused;
+				break;
+			}
 			summary[result]++;
 			if (result === 'sent') {
 				sentHour++;
@@ -942,7 +961,7 @@ async function sendOne(
 	_address: MailAddress,
 	brand: Brand,
 	at: Date
-): Promise<'sent' | 'failed' | 'skipped'> {
+): Promise<'sent' | 'failed' | 'skipped' | { senderRefused: string }> {
 	// Read again just before writing: an unsubscription or a hold made since the start is obeyed
 	const address = await db().mailAddress.findUniqueOrThrow({ where: { id: row.addressId } });
 	const reason = blockReason(address);
@@ -967,6 +986,7 @@ async function sendOne(
 	const sender = await senderOf(campaign.senderId);
 	const outcome = await deliver({
 		to: address.email,
+		senderId: sender.id,
 		subject: rendered.subject,
 		text: rendered.text,
 		html: rendered.html,
@@ -1002,6 +1022,19 @@ async function sendOne(
 			})
 		]);
 		return 'sent';
+	}
+	if (outcome.senderRefused) {
+		await db().mailRecipient.update({
+			where: { id: row.id },
+			data: { state: 'PENDING', lockedAt: null }
+		});
+		return {
+			senderRefused:
+				`Le serveur refuse l’expéditeur ${sender.email} : vérifiez son mot de passe dans les réglages, puis reprenez l’envoi. ${outcome.message}`.slice(
+					0,
+					190
+				)
+		};
 	}
 	const attempts = row.attempts + 1;
 	if (outcome.permanent) {

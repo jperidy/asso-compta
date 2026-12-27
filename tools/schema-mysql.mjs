@@ -80,6 +80,7 @@ const long = {
 		renderedText: 'MediumText',
 		audienceIds: 'VarChar(1000)'
 	},
+	MailSender: { smtpPassword: 'VarChar(1000)' },
 	MailAudience: { criteria: 'VarChar(4000)' },
 	MailRecipient: { people: 'VarChar(2000)', reason: 'VarChar(500)' },
 	MailTestSend: { error: 'VarChar(500)' }

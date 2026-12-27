@@ -213,6 +213,7 @@ model User {
   tokens        UserToken[]
   campaigns     MailCampaign[]
   testAddresses MailTestAddress[]
+  mailSenders   MailSenderUser[]
 }
 
 model UserToken {
@@ -1554,11 +1555,11 @@ model MailGroupMember {
 }
 
 model MailAudience {
-  id         Int      @id @default(autoincrement())
-  name       String   @unique
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
   /// The criteria, as JSON checked by the domain
-  criteria   String
-  createdAt  DateTime @default(now())
+  criteria  String
+  createdAt DateTime @default(now())
 }
 
 model MailCampaign {
@@ -1612,16 +1613,31 @@ model MailRecipient {
   @@index([campaignId, state])
 }
 
-/// An address messages can be sent from; they all go through the one SMTP server of the settings
+/// An address messages can be sent from; they all go through the SMTP server of the settings
 model MailSender {
-  id        Int            @id @default(autoincrement())
+  id           Int              @id @default(autoincrement())
   /// Shown as the name of the sender
-  name      String
-  email     String         @unique
+  name         String
+  email        String           @unique
   /// Empty: the reply address of the communication settings
-  replyTo   String         @default("")
-  isDefault Boolean        @default(false)
-  campaigns MailCampaign[]
+  replyTo      String           @default("")
+  isDefault    Boolean          @default(false)
+  /// Sealed password of this mailbox, whose login is the address; empty: the account of the e-mail settings sends
+  smtpPassword String           @default("")
+  /// Only the people of `users` may write from it; otherwise whoever has the complete access to the application
+  restricted   Boolean          @default(false)
+  users        MailSenderUser[]
+  campaigns    MailCampaign[]
+}
+
+model MailSenderUser {
+  senderId Int
+  sender   MailSender @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  userId   Int
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([senderId, userId])
+  @@index([userId])
 }
 
 model MailTestAddress {

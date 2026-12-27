@@ -337,9 +337,11 @@
 					name="senderId"
 					value={data.senderId}
 					options={data.senders.map((s) => [s.id, `${s.name} <${s.email}>`])}
-					hint={data.senders.length > 1
-						? 'L’adresse qui apparaît comme expéditeur. À ajouter dans Réglages, Communication.'
-						: 'Une seule adresse est configurée (Réglages, Communication).'}
+					hint={!data.allowed
+						? 'Vous n’avez pas le droit d’écrire avec cette adresse : une personne autorisée devra envoyer le message.'
+						: data.senders.length > 1
+							? 'L’adresse qui apparaît comme expéditeur, parmi celles que vous pouvez utiliser.'
+							: 'La seule adresse que vous pouvez utiliser (Réglages, Communication).'}
 				/>
 			{/if}
 			<Field

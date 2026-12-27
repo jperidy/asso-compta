@@ -64,11 +64,87 @@ export interface SentMail {
 export const memoryMail = {
 	sent: [] as SentMail[],
 	/** Makes a message fail: return an SMTP code and a text for the addresses to refuse */
-	reject: (() => null) as (to: string) => { code: number; message: string } | null
+	reject: (() => null) as (to: string) => { code: number; message: string } | null,
+	/** Accounts whose password the server refuses */
+	refuseLogin: (() => false) as (user: string) => boolean,
+	/** The account each message of `sent` went through */
+	logins: [] as string[]
 };
 
-async function transport() {
+const loginRefused = (error: unknown) => {
+	const { code, responseCode = 0 } = error as { code?: string; responseCode?: number };
+	return code === 'EAUTH' && !(responseCode >= 400 && responseCode < 500);
+};
+
+/** The mailbox of the address when its password is known, else the account of the e-mail settings */
+async function accountOf(s: Awaited<ReturnType<typeof settings>>, senderId?: number | null) {
+	const sender = senderId
+		? await db().mailSender.findUnique({
+				where: { id: senderId },
+				select: { email: true, smtpPassword: true }
+			})
+		: null;
+	return sender?.smtpPassword
+		? { user: sender.email, sealed: sender.smtpPassword }
+		: { user: s.smtpUser, sealed: s.smtpPassword };
+}
+
+function open({ user, sealed }: { user: string; sealed: string }) {
+	if (!user) return undefined;
+	try {
+		return { user, pass: unseal(sealed) };
+	} catch {
+		throw new BusinessError(
+			`Le mot de passe enregistré pour ${user} ne peut pas être lu : ressaisissez-le dans les réglages.`
+		);
+	}
+}
+
+const memoryLogin = (user: string) => {
+	if (memoryMail.refuseLogin(user))
+		throw Object.assign(new Error('535 Incorrect authentication data'), {
+			code: 'EAUTH',
+			responseCode: 535
+		});
+};
+
+/**
+ * Tries the password of a mailbox on the server of the e-mail settings. False when the server could not
+ * be asked (not configured, out of reach, development catcher): nothing is known then.
+ */
+export async function checkMailbox(user: string, pass: string) {
+	const refused = new BusinessError(
+		`Le serveur d’envoi refuse ce mot de passe pour ${user} : rien n’a été enregistré.`
+	);
+	if (mailSink()) {
+		if (mailSink() === 'memory' && memoryMail.refuseLogin(user)) throw refused;
+		return false;
+	}
 	const s = await settings();
+	if (!s.smtpHost) return false;
+	const mailer = createTransport({
+		host: s.smtpHost,
+		port: s.smtpPort,
+		secure: s.smtpSecure,
+		auth: { user, pass },
+		connectionTimeout: 10000,
+		greetingTimeout: 10000
+	});
+	try {
+		await mailer.verify();
+		return true;
+	} catch (error) {
+		if (loginRefused(error)) throw refused;
+		console.error('Mailbox could not be checked', error);
+		return false;
+	} finally {
+		mailer.close();
+	}
+}
+
+async function transport(senderId?: number | null) {
+	const s = await settings();
+	const account = await accountOf(s, senderId);
 	const sink = mailSink();
 	if (sink === 'memory') {
 		return {
@@ -76,10 +152,12 @@ async function transport() {
 			from: { name: s.name, address: s.smtpFrom || 'contact@exemple.test' },
 			mailer: {
 				async sendMail(message: SentMail) {
+					memoryLogin(account.user);
 					const refused = memoryMail.reject(message.to);
 					if (refused)
 						throw Object.assign(new Error(refused.message), { responseCode: refused.code });
 					memoryMail.sent.push(message);
+					memoryMail.logins.push(account.user);
 					return { messageId: `<${memoryMail.sent.length}@memory.test>` };
 				},
 				close() {}
@@ -110,7 +188,7 @@ async function transport() {
 			host: s.smtpHost,
 			port: s.smtpPort,
 			secure: s.smtpSecure,
-			auth: s.smtpUser ? { user: s.smtpUser, pass: unseal(s.smtpPassword) } : undefined,
+			auth: open(account),
 			connectionTimeout: 10000
 		})
 	};
@@ -134,30 +212,43 @@ export interface Outgoing {
 	headers: Record<string, string>;
 	replyTo?: string;
 	from?: { name: string; address: string };
+	/** The address of the settings it leaves from: its own mailbox is used when its password is known */
+	senderId?: number | null;
 }
 
 export interface DeliveryError {
+	/** The server refused the sender's account or address: the recipient has nothing to do with it */
+	senderRefused: boolean;
 	/** The server refused for good (5xx): the address is wrong */
 	permanent: boolean;
 	message: string;
 }
 
 /** One message of a group sending: the error is returned, not thrown, to be told apart */
-export async function deliver(out: Outgoing): Promise<{ messageId: string } | DeliveryError> {
+export async function deliver({
+	senderId,
+	...out
+}: Outgoing): Promise<{ messageId: string } | DeliveryError> {
 	let sender;
 	try {
-		sender = await transport();
+		sender = await transport(senderId);
 	} catch (error) {
-		return { permanent: false, message: (error as Error).message };
+		return {
+			senderRefused: error instanceof BusinessError,
+			permanent: false,
+			message: (error as Error).message
+		};
 	}
 	try {
 		const info = await sender.mailer.sendMail({ ...out, from: out.from ?? sender.from });
 		return { messageId: String(info.messageId ?? '') };
 	} catch (error) {
-		const e = error as { responseCode?: number; message?: string };
+		const e = error as { responseCode?: number; command?: string; message?: string };
 		const code = e.responseCode ?? 0;
+		const permanent = code >= 500 && code < 600;
 		return {
-			permanent: code >= 500 && code < 600,
+			senderRefused: loginRefused(error) || (permanent && e.command === 'MAIL FROM'),
+			permanent,
 			message: (e.message ?? 'Erreur d’envoi').slice(0, 450)
 		};
 	} finally {

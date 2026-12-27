@@ -12,11 +12,11 @@ import {
 import { db } from '#lib/server/db';
 import { senderOf } from '#lib/server/services/mail-sender';
 
-export const load = async ({ params }) => {
+export const load = async ({ params, locals }) => {
 	const campaign = await getCampaign(Number(params.id));
 	const org = await db().organization.findUniqueOrThrow({ where: { id: 1 } });
 	const sender = await senderOf(campaign.senderId);
-	const check = await blockers(campaign);
+	const check = await blockers(campaign, locals.user!.id);
 	const previous = await db().mailCampaign.count({
 		where: { state: { in: ['SENT', 'SENDING', 'PAUSED'] } }
 	});
@@ -46,7 +46,7 @@ export const actions = {
 			String(data.get('password') ?? ''),
 			clientAddress(event)
 		);
-		await startSending(Number(params.id));
+		await startSending(Number(params.id), locals.user!.id);
 		// The first messages leave at once; the scheduled task (or the follow-up page) does the rest
 		await processQueue({ seconds: 8 });
 		redirectWith(cookies, `/communication/${params.id}`, 'Envoi lancé.');

@@ -585,14 +585,14 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'« Nouveau message », puis « Choisir le public » : cochez une ou plusieurs audiences (à créer d’abord dans l’onglet « Audiences »). Une adresse partagée par une famille ne reçoit qu’un message.',
 					'« Vérifier les adresses » : parcourez la liste. Retirez à la main celles qu’il ne faut pas, ajoutez une personne ou une adresse, mettez de côté une adresse douteuse avec son motif. Cela ne change pas l’audience. Terminez par « J’ai vérifié les adresses ».',
-					'« Modifier le message » : l’expéditeur (l’adresse affichée, à choisir parmi celles des réglages), l’objet, le texte d’aperçu et le message. Le message s’écrit directement avec sa mise en forme (mode « Visuel » : sélectionnez du texte puis Titre, Gras, Italique, Liste, Lien, Bouton, Encadré ou Citation ; un clic sur un bouton change son texte et son adresse) ou en Markdown (mode « Markdown », pour qui préfère). Les deux modes écrivent le même texte, le HTML n’est pas accepté, et l’aperçu se met à jour pendant la saisie. Les boutons « Mode clair » / « Mode sombre » au-dessus de l’aperçu montrent le message dans une messagerie en mode sombre (les couleurs du fond, du texte, des liens et des boutons y sont adaptées). Sans JavaScript, seul le mode Markdown est proposé.',
+					'« Modifier le message » : l’expéditeur (l’adresse affichée, à choisir parmi celles que vous avez le droit d’utiliser), l’objet, le texte d’aperçu et le message. Le message s’écrit directement avec sa mise en forme (mode « Visuel » : sélectionnez du texte puis Titre, Gras, Italique, Liste, Lien, Bouton, Encadré ou Citation ; un clic sur un bouton change son texte et son adresse) ou en Markdown (mode « Markdown », pour qui préfère). Les deux modes écrivent le même texte, le HTML n’est pas accepté, et l’aperçu se met à jour pendant la saisie. Les boutons « Mode clair » / « Mode sombre » au-dessus de l’aperçu montrent le message dans une messagerie en mode sombre (les couleurs du fond, du texte, des liens et des boutons y sont adaptées). Sans JavaScript, seul le mode Markdown est proposé.',
 					'« Envoyer un test » : à votre adresse ou à une autre de votre choix, avant tout envoi. Le test ne désinscrit personne et ne compte pas dans les envois.',
 					'« Envoyer… » : la page liste ce qui manque encore. Au-delà de 20 destinataires (réglable, 0 pour ne jamais le demander), la page demande de ressaisir votre mot de passe : un envoi de masse ne se rattrape pas. L’envoi se fait par petits paquets, à un rythme réglé pour ne pas être pris pour du courrier indésirable.'
 				],
 				points: [
 					'Le prénom n’est mis dans « Bonjour » que pour un adulte seul sur l’adresse ; sinon le message dit simplement « Bonjour ».',
 					'Un message envoyé ne se modifie plus : « Dupliquer » en prépare un nouveau.',
-					'Pendant l’envoi, « Suspendre », « Reprendre » ou « Annuler ». Si trop de messages reviennent en erreur, l’envoi se met en pause tout seul.',
+					'Pendant l’envoi, « Suspendre », « Reprendre » ou « Annuler ». Si trop de messages reviennent en erreur, ou si le serveur refuse le mot de passe de l’expéditeur, l’envoi se met en pause tout seul.',
 					'Chaque message porte un lien de désinscription. La désinscription appartient à l’adresse : elle vaut pour toutes les personnes qui la partagent, et seule l’équipe, avec un motif écrit, peut réinscrire.'
 				],
 				link: { href: '/communication', label: 'Communication' }
@@ -611,7 +611,23 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Réglages du courriel',
-				text: 'Réglages, Communication : couleurs et signature du message, logo en blanc sur le bandeau (case à cocher ; les traits foncés d’un logo PNG deviennent blancs pour se lire sur la couleur), adresse de réponse, adresses d’expédition (plusieurs, une par défaut ; le serveur d’envoi doit accepter d’écrire en leur nom) et « Contrôler le domaine d’envoi » (vérifie dans le DNS le SPF, le DKIM, le DMARC et la réception des réponses, et dit quoi corriger), cadence d’envoi (durée d’un paquet, pause entre deux messages, plafond par heure et par jour selon l’hébergeur), seuil d’erreurs qui met l’envoi en pause, test obligatoire avant envoi, nombre de destinataires au-delà duquel le mot de passe est redemandé (au lancement et à la reprise d’un envoi suspendu). La page donne aussi l’adresse à programmer dans la tâche planifiée de l’hébergeur pour que l’envoi continue sans que personne ne garde la page ouverte.',
+				text: 'Réglages, Communication : couleurs et signature du message, logo en blanc sur le bandeau (case à cocher ; les traits foncés d’un logo PNG deviennent blancs pour se lire sur la couleur), adresse de réponse, adresses d’expédition (plusieurs, une par défaut ; voir « Une adresse d’expédition par service ») et « Contrôler le domaine d’envoi » (vérifie dans le DNS le SPF, le DKIM, le DMARC et la réception des réponses, et dit quoi corriger), cadence d’envoi (durée d’un paquet, pause entre deux messages, plafond par heure et par jour selon l’hébergeur), seuil d’erreurs qui met l’envoi en pause, test obligatoire avant envoi, nombre de destinataires au-delà duquel le mot de passe est redemandé (au lancement et à la reprise d’un envoi suspendu). La page donne aussi l’adresse à programmer dans la tâche planifiée de l’hébergeur pour que l’envoi continue sans que personne ne garde la page ouverte.',
+				link: { href: '/reglages/communication', label: 'Réglages Communication', write: true }
+			},
+			{
+				title: 'Une adresse d’expédition par service',
+				text: 'Réservé aux administrateurs : Réglages, Communication, « Adresses d’expédition ».',
+				steps: [
+					'« Ajouter une adresse », ou cliquez sur le nom d’une adresse pour la modifier.',
+					'« Mot de passe de la boîte » : celui de cette adresse chez l’hébergeur. Il est vérifié auprès du serveur, puis gardé chiffré et jamais réaffiché. Sans lui, l’adresse passe par le compte des réglages E-mail, et le serveur doit accepter d’écrire en son nom.',
+					'« Qui peut l’utiliser » : toute personne qui a l’accès complet à Communication, ou « Seulement les personnes cochées ». Un administrateur doit être coché lui aussi.',
+					'« Enregistrer », puis envoyez un test depuis un message avec cette adresse.'
+				],
+				points: [
+					'Une personne non autorisée peut corriger le texte d’un message préparé avec cette adresse, mais ni l’envoyer, ni le tester, ni reprendre son envoi.',
+					'Si le mot de passe change chez l’hébergeur, changez-le aussi ici : les envois en cours se mettent en pause, puis « Reprendre » les termine.',
+					'Les invitations et les mots de passe oubliés partent toujours du compte des réglages E-mail.'
+				],
 				link: { href: '/reglages/communication', label: 'Réglages Communication', write: true }
 			}
 		]

@@ -157,7 +157,9 @@ Module `adherents` (Adhésions) et module `communication`. Les règles sont pure
 - `MailCampaign` → `MailRecipient` (une ligne par adresse, origine audience ou ajout, retrait à la main conservé au recalcul). `contentHash` détecte qu’un test est périmé.
 - File d’envoi : `processQueue` traite des paquets (durée, pause entre messages, plafonds par heure et par jour réglables), relit l’adresse avant chaque message, réessaie trois fois les erreurs temporaires, passe en erreur définitive sur un refus 5xx, et met l’envoi en pause si la part d’échecs dépasse le seuil. Elle est appelée par `/rappels/courriels` (jeton) et par la page de suivi.
 - Au-delà de `Organization.mailPasswordAbove` destinataires (20 par défaut, 0 : jamais), lancer ou reprendre un envoi redemande le mot de passe (`confirmSender`, qui compte les échecs comme une connexion).
-- Un seul profil SMTP (celui de l’application). Aucune vérification d’adresse payante, aucune sonde SMTP.
+- `MailSender` : `smtpPassword` (scellé, exclu des lectures par défaut) fait envoyer l’adresse depuis sa propre boîte, dont l’identifiant est l’adresse ; vide, elle passe par le compte de `Organization`. `restricted` et `MailSenderUser` disent qui peut l’utiliser, administrateurs compris ; `requireSender` le contrôle au choix de l’expéditeur, au test, au lancement et à la reprise. L’adresse est fixée au lancement (`senderId`).
+- Un refus du compte ou de l’expéditeur (`senderRefused`) met l’envoi en pause et laisse le destinataire en attente : son adresse n’est pas marquée en erreur.
+- Un seul serveur SMTP (celui de l’application). Aucune vérification d’adresse payante, aucune sonde SMTP.
 
 ### Fichiers
 
@@ -258,7 +260,7 @@ anciens domaines). Elles seront supprimées une fois tous les comptes convertis.
 - Les liens envoyés par e-mail sont construits depuis `ORIGIN` : sans lui, l’adaptateur croit
   l’en-tête `Host`. `ORIGIN` est obligatoire sur un serveur.
 - `no-store`, `noindex`, `X-Frame-Options: SAMEORIGIN (l’application peut afficher ses propres pièces dans un cadre, aucun autre site ne le peut)`, `nosniff`, et `Strict-Transport-Security` en HTTPS.
-- Sauvegardes et mot de passe SMTP chiffrés avec `BACKUP_PASSPHRASE`.
+- Sauvegardes et mots de passe SMTP (compte général et adresses d’expédition) chiffrés avec `BACKUP_PASSPHRASE`.
 - Une session dure 12 heures au plus et se termine après 4 heures sans usage (`Session.lastSeenAt`, écrit au
   plus toutes les 5 minutes). La demande de compteurs d’un onglet resté ouvert n’est pas un usage. Les
   sessions et liens périmés sont supprimés à la connexion suivante. Aucune session n’existe avant la

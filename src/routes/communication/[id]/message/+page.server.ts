@@ -1,7 +1,7 @@
 import { renderMessage } from '#lib/domain/mail-template';
 import { redirectWith } from '#lib/server/flash';
 import { action, parse, text } from '#lib/server/forms';
-import { listSenders } from '#lib/server/services/mail-sender';
+import { senderChoices } from '#lib/server/services/mail-sender';
 import { z } from 'zod';
 import { brandOf, getCampaign, saveMessage } from '#lib/server/services/mail-campaign';
 
@@ -32,8 +32,7 @@ export const load = async ({ params, locals }) => {
 		unsubscribeUrl: '#',
 		privacyUrl: ''
 	});
-	const senders = await listSenders();
-	const senderId = c.senderId ?? senders.find((s) => s.isDefault)?.id ?? 0;
+	const { senders, senderId, allowed } = await senderChoices(locals.user!.id, c.senderId);
 	return {
 		id: c.id,
 		draft: c.state === 'DRAFT',
@@ -41,14 +40,19 @@ export const load = async ({ params, locals }) => {
 		brand,
 		html: rendered.html,
 		senders,
-		senderId
+		senderId,
+		allowed
 	};
 };
 
 export const actions = {
-	save: action(async (data, { cookies, params }) => {
+	save: action(async (data, { cookies, params, locals }) => {
 		const { senderId, ...message } = read(data);
-		await saveMessage(Number(params.id), { ...message, senderId: senderId || null });
+		await saveMessage(
+			Number(params.id),
+			{ ...message, senderId: senderId || null },
+			locals.user!.id
+		);
 		redirectWith(cookies, `/communication/${params.id}`, 'Message enregistré.');
 	})
 };

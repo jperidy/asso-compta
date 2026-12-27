@@ -122,11 +122,11 @@
 
 <Card
 	title="Adresses d’expédition"
-	description="Les messages partent tous par le serveur d’envoi des réglages E-mail ; on choisit l’adresse affichée comme expéditeur pour chaque message. Le serveur doit accepter d’envoyer au nom de ces adresses."
+	description="L’expéditeur se choisit pour chaque message, parmi les adresses que la personne a le droit d’utiliser. Une adresse dont le mot de passe est enregistré envoie depuis sa propre boîte ; les autres passent par le compte des réglages E-mail."
 >
 	<DataTable
 		caption="Adresses d’expédition"
-		columns={['Nom affiché', 'Adresse', 'Réponses à', '']}
+		columns={['Nom affiché', 'Adresse', 'Réponses à', 'Connexion', 'Utilisable par', '']}
 		rows={data.senders}
 		empty="Aucune adresse : l’adresse des réglages E-mail est utilisée."
 	>
@@ -137,6 +137,12 @@
 			</td>
 			<td>{sender.email}</td>
 			<td>{sender.replyTo || 'Adresse de réponse des réglages'}</td>
+			<td>{sender.hasPassword ? 'Sa propre boîte' : 'Compte des réglages E-mail'}</td>
+			<td>
+				{#if !sender.restricted}Accès complet à Communication{:else}{sender.users
+						.map((user) => user.name)
+						.join(', ') || 'Personne'}{/if}
+			</td>
 			<td class="flex flex-wrap gap-2">
 				{#if !sender.isDefault}
 					<Form action="?/defaultSender">

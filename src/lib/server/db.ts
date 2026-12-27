@@ -7,7 +7,11 @@ import { readConfig } from './config';
 export const isMysql = (url = readConfig().databaseUrl) => /^(mysql|mariadb):/.test(url);
 
 // Internal pricing holds salary costs: it must be requested explicitly
-const omit = { salesDocument: { costing: true }, organization: { smtpPassword: true } } as const;
+const omit = {
+	salesDocument: { costing: true },
+	organization: { smtpPassword: true },
+	mailSender: { smtpPassword: true }
+} as const;
 
 const sqlite = (url: string) =>
 	new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }), omit });
