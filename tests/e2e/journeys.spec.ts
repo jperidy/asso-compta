@@ -425,7 +425,7 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await accessible();
 	await field(/^Partir de/).selectOption({ index: 1 });
 	await field(/^Nom de l’événement/).fill('Régate du printemps');
-	await field(/^Début/).fill('2027-06-12');
+	await field(/^Date/).fill('2027-06-12');
 	await button('Créer l’événement').click();
 	await expect(page.getByRole('status').first()).toContainText('Événement créé avec');
 	await accessible();
@@ -442,7 +442,7 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await accessible();
 	await page.getByRole('link', { name: 'C’est fait' }).click();
 	await accessible();
-	await button('C’est fait').click();
+	await button('Enregistrer').click();
 	await expect(page.getByRole('status').first()).toBeVisible();
 
 	// The rest of the journeys do without
