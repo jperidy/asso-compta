@@ -1318,6 +1318,10 @@ test('keeps a cash book and counts the cash', async () => {
 	await expect(page.getByRole('status')).toContainText('à rattacher');
 	await expect(page.getByRole('heading', { name: 'Espèces à rattacher' })).toBeVisible();
 	await accessible();
+	await page.getByRole('link', { name: /^Rattacher : Espèces d’un parent/ }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rattacher des espèces');
+	await accessible();
+	await page.getByRole('link', { name: 'Annuler' }).click();
 
 	await page.getByRole('link', { name: 'Espèces versées' }).click();
 	await accessible();
@@ -2738,6 +2742,49 @@ test('cancels an unpaid invoice by a credit note after a page that says what fol
 	await button('Émettre l’avoir').click();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText(/A\d{4}-\d+/);
 	expect((await page.goto(`${invoice}/avoir`))?.status()).toBe(404);
+});
+
+test('warns before the same cash deposit is entered twice', async () => {
+	const enter = async () => {
+		await page.goto('/operations/mouvement');
+		await field(/^Montant/).fill('12,34');
+		await button('Enregistrer le mouvement').click();
+	};
+	await enter();
+	await expect(page.getByRole('status')).toContainText('Mouvement enregistré');
+	await enter();
+	await expect(page.getByText(/Ce mouvement est peut-être déjà enregistré/).first()).toBeVisible();
+	await expect(field(/^Montant/)).toHaveValue('12,34');
+	await accessible();
+	await page.getByRole('checkbox', { name: 'C’est un autre mouvement' }).check();
+	await button('Enregistrer le mouvement').click();
+	await expect(page).toHaveURL(/\/caisse$/);
+
+	const day = new Date().toLocaleDateString('sv').replaceAll('-', '');
+	await page.goto('/banque/importer');
+	await field(/^Relevé bancaire/).setInputFiles({
+		name: 'especes.ofx',
+		mimeType: 'application/x-ofx',
+		buffer: Buffer.from(
+			statement({
+				start: day,
+				end: day,
+				balance: '1500.00',
+				lines: [['ESP1', day, '56.78', 'VERST DEPOT AUTOMATE']]
+			})
+		)
+	});
+	await button('Importer le relevé').click();
+	await expect(page.getByRole('status')).toContainText('1 opération(s) importée(s)');
+	await page.goto('/operations/mouvement');
+	await field(/^Montant/).fill('56,78');
+	await button('Enregistrer le mouvement').click();
+	await expect(page.getByRole('status')).toContainText('rapprochez-les ci-dessous');
+	await expect(field(/^Montant/)).toHaveValue('');
+	await accessible();
+	await button(/^Rapprocher : VERST DEPOT AUTOMATE/).click();
+	await expect(page.getByRole('status')).toContainText('rapprochée du mouvement');
+	await expect(page.getByRole('heading', { name: /^Déjà saisis à la main/ })).toHaveCount(0);
 });
 
 test('goes back to where it started from a cash movement, and opens the closing without a year', async () => {

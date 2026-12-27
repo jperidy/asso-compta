@@ -93,9 +93,15 @@
 				<li class="flex flex-wrap items-center justify-between gap-3 py-2">
 					<span>{formatDate(line.date)} - {line.label} - <Money cents={line.amountCents} /></span>
 					{#if write}
-						<a href="/banque/operations/{line.id}">
-							Identifier<span class="sr-only"> : {line.label}</span>
-						</a>
+						{#if line.moves.length}
+							<a href="/operations/mouvement">
+								Déjà saisi à la main : rapprocher<span class="sr-only"> {line.label}</span>
+							</a>
+						{:else}
+							<a href="/banque/operations/{line.id}">
+								Identifier<span class="sr-only"> : {line.label}</span>
+							</a>
+						{/if}
 					{/if}
 				</li>
 			{/each}

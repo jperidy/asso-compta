@@ -28,8 +28,12 @@ export const actions = {
 		const result = file.name.toLowerCase().endsWith('.csv')
 			? await importCsv(content, data)
 			: await bank.importStatements(read(() => parseOfx(content)));
-		const { created, skipped, warnings } = result;
-		const done = `${created} opération(s) importée(s), ${skipped} déjà connue(s).`;
+		const { created, skipped, cashLinked, cashNotes } = result;
+		const warnings = [...result.warnings, ...cashNotes];
+		const linked = cashLinked
+			? ` ${cashLinked} versement(s) ou retrait(s) d’espèces saisi(s) à la main rapproché(s).`
+			: '';
+		const done = `${created} opération(s) importée(s), ${skipped} déjà connue(s).${linked}`;
 		if (!warnings.length) redirectWith(cookies, '/banque', done);
 		return { done, warnings };
 	})

@@ -5,7 +5,7 @@ import { formatEuros } from '#lib/domain/money';
 import { db } from '../db';
 import { BusinessError } from '../errors';
 import { recordActivity } from './activity';
-import { cashControls } from './cash';
+import { cashControls, cashInTransit } from './cash';
 import { proposeDepreciation } from './depreciation';
 import { post } from './ledger';
 import { listReviews } from './review';
@@ -50,6 +50,7 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 				}
 			})
 		]);
+	const transit = await cashInTransit(year.endDate);
 	const ledger = ledgerChecks(lines.map(({ entry, ...line }) => ({ ...line, date: entry.date })));
 	const accountsList = (rows: { accountCode: string; netCents: number }[]) =>
 		rows.map((row) => `${row.accountCode} (${formatEuros(row.netCents)})`).join(', ');
@@ -83,6 +84,16 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 			label: 'La caisse est expliquée',
 			ok: waitingCash === 0,
 			detail: plural(waitingCash, 'mouvement à expliquer', 'mouvements à expliquer'),
+			href: '/caisse/controles'
+		},
+		{
+			id: 'cash-transit',
+			label: 'Les espèces versées ou retirées figurent au relevé',
+			kind: 'advisory',
+			ok: transit.length === 0,
+			detail: transit.length
+				? `${plural(transit.length, 'mouvement saisi', 'mouvements saisis')} mais absent du relevé au ${formatDate(year.endDate)} (${formatEuros(transit.reduce((sum, move) => sum + move.amountCents, 0))}). Normal seulement si la banque l’a compté dans les premiers jours de l’année suivante ; il explique alors l’écart avec le solde du relevé.`
+				: 'Tous retrouvés.',
 			href: '/caisse/controles'
 		},
 		{

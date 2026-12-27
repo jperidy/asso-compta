@@ -113,7 +113,7 @@
 </div>
 
 {#if data.preview}
-	{@const { impacted, shadowed, orphaned, unchanged, currentYear } = data.preview}
+	{@const { impacted, shadowed, orphaned, byHand, unchanged, currentYear } = data.preview}
 	<div id="apercu">
 		<Card
 			title="Opérations concernées"
@@ -131,7 +131,7 @@
 				{/key}
 				<div><Button>Enregistrer la règle et modifier les opérations cochées</Button></div>
 			</Form>
-			{#each [{ title: 'Une autre règle plus précise l’emporte', list: shadowed }, { title: 'Ne correspondent plus : leur classement est conservé', list: orphaned }] as group (group.title)}
+			{#each [{ title: 'Une autre règle plus précise l’emporte', list: shadowed }, { title: 'Ne correspondent plus : leur classement est conservé', list: orphaned }, { title: 'Un mouvement de caisse saisi à la main est sans doute le même : à rapprocher, non classées', list: byHand }] as group (group.title)}
 				{#if group.list.length}
 					<details>
 						<summary class="cursor-pointer font-medium">

@@ -292,6 +292,8 @@ export function checkIntegrity(data: CheckData): Finding[] {
 
 	// The cash account must never hold less than nothing, whatever the day
 	const cashLines = data.entries
+		// The balance brought forward repeats the movements of the years before
+		.filter((entry) => entry.sourceType !== 'CARRYFORWARD')
 		.map((entry) => ({
 			entry,
 			cents: sum(

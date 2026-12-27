@@ -347,7 +347,9 @@ export const manual: ManualChapter[] = [
 					'« Espèces reçues » : un règlement ou une recette.',
 					'« Espèces versées » : une dépense ou un remboursement.',
 					'Vous ne savez pas encore à quoi elles correspondent : laissez-les « à rattacher » et complétez plus tard.',
-					'« Versement ou retrait en banque » : l’argent passe de la caisse au compte, ou l’inverse.'
+					'« Versement ou retrait en banque » : l’argent passe de la caisse au compte, ou l’inverse.',
+					'Un versement saisi à la main avant l’import du relevé se rapproche seul à l’import (même montant à 1 € près, compté par la banque le jour saisi ou dans les 30 jours suivants). Si les montants diffèrent, votre saisie est corrigée avec celui du relevé ; si la caisse a déjà été comptée, verrouillée ou clôturée, elle reste telle quelle et l’écart est comptabilisé à part (658 ou 758). S’il y a un doute, ou si le relevé est déjà importé, la page le propose sous « Déjà saisis à la main, à rapprocher » : « Rapprocher », ou « C’est un autre mouvement ».',
+					'Si le mouvement est déjà en caisse, repris du relevé ou saisi une première fois, un avertissement s’affiche avant d’enregistrer.'
 				],
 				link: { href: '/caisse', label: 'Ouvrir les espèces et chèques' }
 			},
@@ -356,7 +358,8 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'« Compter la caisse » : indiquez ce que vous avez réellement en main.',
 					'L’écart éventuel est enregistré et reste « à justifier » jusqu’à son explication.',
-					'« Contrôles » liste les mouvements sans explication ou sans trace en banque.'
+					'« Contrôles » liste les mouvements sans explication, et les versements ou retraits saisis que le relevé ne montre pas : après 30 jours, vérifiez le bordereau.',
+					'Un mouvement ajouté à une date antérieure à un comptage change le montant compté : l’application prévient, refaites alors le comptage.'
 				],
 				link: { href: '/caisse/comptage', label: 'Compter la caisse', write: true }
 			},

@@ -23,7 +23,9 @@ import {
 	dayGap,
 	type LineState
 } from '#lib/domain/bank';
+import { cashPairGapCents, certainPairs, isNearMove } from '#lib/domain/cash-pairs';
 import { formatDate } from '#lib/domain/dates';
+import { formatEuros } from '#lib/domain/money';
 import { isLocked, lockMessage } from '#lib/domain/lock';
 import { bankShare, lastPayment } from '#lib/domain/payments';
 import type { Statement, StatementLine } from '#lib/domain/ofx';
@@ -32,13 +34,17 @@ import { BusinessError } from '../errors';
 import { recordActivity } from './activity';
 import { post, reverseSource } from './ledger';
 import { settlingCreditIds } from './payment-matching';
-import { cashTransferSuggestions } from './cash';
+import { cashTransferSuggestions, countSince, unlinkedCashMoves } from './cash';
+import { amountBeforeCorrection, correctAmount, restoreAmount } from './operations';
 import { payPurchaseIn, unpayPurchaseIn } from './purchases';
 import { payInvoiceIn, unpayInvoiceIn } from './sales';
 
 const source = (id: number) => ({ type: 'BANK', id });
 
 export const historyPrefix = 'history:';
+
+const alreadyByHand =
+	'Un mouvement de caisse du même montant, à 1 € près, est déjà saisi à la main à une date proche. Si c’est le même, rapprochez-les dans « Versement ou retrait en banque » (ou annulez votre saisie si l’opération est répartie ou d’un autre compte). Sinon, indiquez que c’est un autre mouvement.';
 
 async function ledgerAccount(tx: Tx, savings: boolean) {
 	const used = new Set((await tx.bankAccount.findMany()).map((a) => a.accountCode));
@@ -49,11 +55,12 @@ async function ledgerAccount(tx: Tx, savings: boolean) {
 	return `5121${String(index).padStart(2, '0')}`;
 }
 
-export function importStatements(statements: Statement[]) {
-	return db().$transaction(
+export async function importStatements(statements: Statement[]) {
+	const { added, ...result } = await db().$transaction(
 		async (tx) => {
 			let created = 0;
 			let skipped = 0;
+			const added: number[] = [];
 			const warnings: string[] = [];
 			const { lockedUntil } = await tx.organization.findUniqueOrThrow({
 				where: { id: 1 },
@@ -126,21 +133,116 @@ export function importStatements(statements: Statement[]) {
 						await tx.bankTransaction.update({ where: { id: older!.id }, data: line });
 						continue;
 					}
-					await tx.bankTransaction.create({
+					const { id } = await tx.bankTransaction.create({
 						data: {
 							...line,
 							accountId: account.id,
 							...sorter(line)
 						}
 					});
+					added.push(id);
 				}
 				created += lines.length;
 				skipped += statement.lines.length - lines.length;
 			}
-			return { created, skipped, warnings };
+			return { created, skipped, warnings, added };
 		},
 		{ timeout: 60000 }
 	);
+	return { ...result, ...(await linkCashMoves(added)) };
+}
+
+/** Deposits and withdrawals written by hand meet the lines that have just been imported */
+async function linkCashMoves(added: number[]) {
+	let cashLinked = 0;
+	const cashNotes: string[] = [];
+	const cashLines = async () =>
+		(await cashTransferSuggestions()).filter((line) => added.includes(line.id));
+	// The statement is saved by now: whatever happens here must not read as a failed import
+	try {
+		const [lines, moves, fresh] = await Promise.all([
+			db().bankTransaction.findMany({
+				where: {
+					account: { accountCode: accounts.bank },
+					matches: { none: {} },
+					payments: { none: {} }
+				}
+			}),
+			unlinkedCashMoves(),
+			cashLines()
+		]);
+		const wanted = new Set(fresh.map((line) => line.id));
+		for (const { line, move } of certainPairs(lines, moves)) {
+			if (!wanted.has(line.id)) continue;
+			try {
+				const how = await db().$transaction((tx) => joinCashMove(tx, line, move));
+				cashLinked++;
+				if (how) cashNotes.push(how);
+			} catch (error) {
+				if (!(error instanceof BusinessError)) console.error(error);
+			}
+		}
+		const waiting = (await cashLines()).filter((line) => line.moves.length).length;
+		if (waiting) {
+			cashNotes.push(
+				`${waiting} opération(s) ressemblent à un mouvement de caisse saisi à la main : à rapprocher dans « Espèces et chèques » > « Versement ou retrait en banque ».`
+			);
+		}
+	} catch (error) {
+		console.error(error);
+		cashNotes.push(
+			'Les opérations sont importées, mais les espèces saisies à la main n’ont pas pu être rapprochées : voyez « Espèces et chèques » > « Versement ou retrait en banque ».'
+		);
+	}
+	return { cashLinked, cashNotes };
+}
+
+type BankSide = { id: number; date: string; label: string; amountCents: number };
+type HandSide = Awaited<ReturnType<typeof unlinkedCashMoves>>[number];
+
+/** Whether the cash of that day may still change: no closed or locked period, no count made since */
+async function cashStillOpen(tx: Tx, date: string) {
+	const [{ lockedUntil }, closed, count] = await Promise.all([
+		tx.organization.findUniqueOrThrow({ where: { id: 1 }, select: { lockedUntil: true } }),
+		tx.fiscalYear.count({
+			where: { closed: true, startDate: { lte: date }, endDate: { gte: date } }
+		}),
+		countSince(date, tx)
+	]);
+	return !closed && !isLocked(date, lockedUntil) && !count;
+}
+
+/**
+ * Links the two. When the amounts differ, the bank is right: the entry made by hand is corrected on
+ * its own day, when the cash left the box. Once a count, a lock or a closing has settled the cash of
+ * that day, the entry stays and the difference is booked on the bank side. Returns what to tell.
+ */
+async function joinCashMove(tx: Tx, line: BankSide, offered: HandSide, replaceBooking = false) {
+	const move = (await unlinkedCashMoves(tx)).find((m) => m.operationId === offered.operationId);
+	if (!move || move.amountCents !== offered.amountCents) {
+		throw new BusinessError('Ce mouvement a changé entre-temps : recommencez.');
+	}
+	const keys = [`operation:${move.operationId}`];
+	const gap = line.amountCents - move.amountCents;
+	if (!gap) {
+		await reconcileIn(tx, line.id, keys, replaceBooking);
+		return null;
+	}
+	const amounts = `« ${move.label} » du ${formatDate(move.date)}, ${formatEuros(Math.abs(move.amountCents))} saisis, ${formatEuros(Math.abs(line.amountCents))} au relevé`;
+	const correct = await cashStillOpen(tx, move.date);
+	// Left as it is, the entry differs from the line: `reconcileIn` books that difference
+	if (correct) await correctAmount(tx, move.operationId, Math.abs(line.amountCents));
+	await reconcileIn(tx, line.id, keys, replaceBooking, false, false, cashPairGapCents);
+	const note = correct
+		? `Montant corrigé d’après le relevé : ${amounts}.`
+		: `Écart comptabilisé à part (${gap > 0 ? '758' : '658'}), car la caisse de ce jour a été comptée, verrouillée ou clôturée : ${amounts}.`;
+	await recordActivity(tx, {
+		action: 'BANK_CASH_AMOUNT',
+		entityType: 'BANK',
+		entityId: line.id,
+		detail: note
+	});
+	return note;
 }
 
 export async function importCsvLines(
@@ -591,7 +693,8 @@ async function reconcileIn(
 	keys: string[],
 	replaceBooking = false,
 	partial = false,
-	learn = false
+	learn = false,
+	allowedGap = gapToleranceCents
 ) {
 	if (replaceBooking) {
 		const current = await tx.bankTransaction.findUniqueOrThrow({
@@ -630,7 +733,7 @@ async function reconcileIn(
 		Math.sign(line.amountCents) === Math.sign(only.amountCents) &&
 		Math.abs(line.amountCents) < Math.abs(only.amountCents) - gapToleranceCents;
 	const gap = isPartial ? 0 : line.amountCents - total;
-	if (Math.abs(gap) > gapToleranceCents) {
+	if (Math.abs(gap) > allowedGap) {
 		throw new BusinessError(
 			'Le total des éléments choisis ne correspond pas au montant de l’opération.'
 		);
@@ -723,7 +826,28 @@ export const reconcile = (
 	replaceBooking = false,
 	partial = false,
 	learn = false
-) => db().$transaction((tx) => reconcileIn(tx, id, keys, replaceBooking, partial, learn));
+) =>
+	db().$transaction(async (tx) => {
+		if (await joinedAsCash(tx, id, keys, replaceBooking)) return;
+		await reconcileIn(tx, id, keys, replaceBooking, partial, learn);
+	});
+
+/** A movement of cash chosen alone: its amount follows the bank, whatever the page it is chosen from */
+async function joinedAsCash(tx: Tx, id: number, keys: string[], replaceBooking = false) {
+	const [key, ...others] = new Set(keys);
+	if (!key?.startsWith('operation:') || others.length) return false;
+	const move = (await unlinkedCashMoves(tx)).find((m) => key === `operation:${m.operationId}`);
+	if (!move) return false;
+	const line = await tx.bankTransaction.findUniqueOrThrow({ where: { id } });
+	if (
+		Math.sign(line.amountCents) !== Math.sign(move.amountCents) ||
+		Math.abs(line.amountCents - move.amountCents) > cashPairGapCents
+	) {
+		return false;
+	}
+	await joinCashMove(tx, line, move, replaceBooking);
+	return true;
+}
 
 export async function obvious(minScore?: number) {
 	const [lines, available] = await Promise.all([
@@ -739,7 +863,9 @@ export async function reconcileObvious(minScore?: number) {
 	const matches = await obvious(minScore);
 	await db().$transaction(
 		async (tx) => {
-			for (const { lineId, key } of matches) await reconcileIn(tx, lineId, [key]);
+			for (const { lineId, key } of matches) {
+				if (!(await joinedAsCash(tx, lineId, [key]))) await reconcileIn(tx, lineId, [key]);
+			}
 		},
 		{ timeout: 60000 }
 	);
@@ -793,8 +919,19 @@ async function classifyIn(tx: Tx, id: number, allocations: Allocation[], history
 	await sortByNature(tx, id, main!.accountCode);
 }
 
-export const classify = (id: number, allocations: Allocation[]) =>
-	db().$transaction((tx) => classifyIn(tx, id, allocations));
+export async function classify(id: number, allocations: Allocation[], separate = false) {
+	const cash = allocations
+		.filter((a) => a.accountCode === accounts.cash)
+		.reduce((sum, a) => sum + a.amountCents, 0);
+	if (cash && !separate) {
+		const line = await db().bankTransaction.findUniqueOrThrow({ where: { id } });
+		const share = { date: line.date, amountCents: Math.sign(line.amountCents) * cash };
+		if ((await unlinkedCashMoves()).some((move) => isNearMove(share, move))) {
+			throw new BusinessError(alreadyByHand, 'separate');
+		}
+	}
+	await db().$transaction((tx) => classifyIn(tx, id, allocations));
+}
 
 /** Books a line of the imported history: the books of the year start with the opening balances, so it must reach them */
 export const classifyHistory = (id: number, allocations: Allocation[]) =>
@@ -808,12 +945,20 @@ async function bookableHistory() {
 		include: { account: true },
 		orderBy: [{ date: 'asc' }, { id: 'asc' }]
 	});
-	return lines.filter((line) =>
+	const moves = await unlinkedCashMoves();
+	const inside = lines.filter((line) =>
 		years.some((y) => line.date >= y.startDate && line.date <= y.endDate)
 	);
+	const [doubled, bookable] = [true, false].map((wanted) =>
+		inside.filter((line) => moves.some((move) => isNearMove(line, move)) === wanted)
+	);
+	return { bookable: bookable!, doubled: doubled! };
 }
 
-export const countBookableHistory = async () => (await bookableHistory()).length;
+export const countBookableHistory = async () => (await bookableHistory()).bookable.length;
+
+/** Left out, because a movement written by hand may be the same */
+export const countDoubledHistory = async () => (await bookableHistory()).doubled.length;
 
 /**
  * Books identified history lines of an open fiscal year as a transfer between the cash and the bank
@@ -821,7 +966,7 @@ export const countBookableHistory = async () => (await bookableHistory()).length
  * the year must reach both accounts.
  */
 export async function bookHistoryCash() {
-	const lines = await bookableHistory();
+	const { bookable: lines } = await bookableHistory();
 	await db().$transaction(
 		async (tx) => {
 			for (const line of lines) {
@@ -851,11 +996,15 @@ export async function bookHistoryCash() {
 
 /**
  * Books bank lines as a transfer between the bank and the cash: a credit is a deposit, a debit a
- * withdrawal. Without a choice, every line of the statement that reads like cash is taken; those
- * of the imported history are only marked, with no entry.
+ * withdrawal. Without a choice, every line of the statement that reads like cash is taken, except
+ * those already written by hand; those of the imported history are only marked, with no entry.
+ * `separate`: the person said that the line is not the movement written by hand.
  */
-export async function validateCashTransfers(ids?: number[]) {
-	const wanted = ids ?? (await cashTransferSuggestions()).map((line) => line.id);
+export async function validateCashTransfers(ids?: number[], separate = false) {
+	const suggestions = await cashTransferSuggestions(ids);
+	const doubled = new Set(suggestions.filter((line) => line.moves.length).map((line) => line.id));
+	if (!separate && ids?.some((id) => doubled.has(id))) throw new BusinessError(alreadyByHand);
+	const wanted = ids ?? suggestions.map((line) => line.id).filter((id) => !doubled.has(id));
 	await db().$transaction(
 		async (tx) => {
 			for (const id of wanted) {
@@ -876,10 +1025,36 @@ export async function validateCashTransfers(ids?: number[]) {
 	return wanted.length;
 }
 
+/** The line of the statement and the movement written by hand are one: nothing more is booked */
+export async function linkCashMove(id: number, operationId: number) {
+	const line = (await cashTransferSuggestions([id])).find((l) => l.id === id);
+	const move = line?.moves.find((m) => m.operationId === operationId);
+	if (!line || !move) {
+		throw new BusinessError('Cette opération et ce mouvement ne sont plus à rapprocher.');
+	}
+	return db().$transaction((tx) => joinCashMove(tx, line, move));
+}
+
 export async function ignore(id: number) {
 	await db().$transaction(async (tx) => {
 		await untouched(tx, id);
 		await tx.bankTransaction.update({ where: { id }, data: { ignored: true } });
+	});
+}
+
+/** The link undone, the movement goes back to what was typed, unless the cash has been settled since */
+async function restoreCashAmount(tx: Tx, lineId: number, operationId: number) {
+	const typed = await amountBeforeCorrection(tx, operationId);
+	if (!typed) return;
+	const open = await cashStillOpen(tx, typed.date);
+	if (open) await restoreAmount(tx, operationId, typed.amountCents);
+	await recordActivity(tx, {
+		action: 'BANK_CASH_AMOUNT',
+		entityType: 'BANK',
+		entityId: lineId,
+		detail: open
+			? `Montant saisi rétabli : ${formatEuros(typed.amountCents)}`
+			: `La saisie du ${formatDate(typed.date)} garde le montant du relevé (${formatEuros(typed.amountCents)} saisis) : la caisse a été comptée, verrouillée ou clôturée depuis`
 	});
 }
 
@@ -901,6 +1076,7 @@ export async function undoIn(tx: Tx, id: number) {
 		});
 	}
 	for (const match of line.matches) {
+		if (match.operationId) await restoreCashAmount(tx, id, match.operationId);
 		// The payment made by the link is undone first: it points to the link
 		const made = await tx.invoicePayment.findUnique({ where: { matchId: match.id } });
 		if (made && match.purchaseId) await unpayPurchaseIn(tx, match.purchaseId, made.id);
@@ -968,7 +1144,7 @@ export async function saveRule(input: RuleInput, id?: number) {
 /** What saving the rule would do to the operations it recognises */
 export async function previewRule(input: RuleInput, id?: number) {
 	const data = await checkedRule(input);
-	const [rules, lines, entries, budgetLines, accountsList, category] = await Promise.all([
+	const [rules, lines, entries, budgetLines, accountsList, category, moves] = await Promise.all([
 		listRules(),
 		db().bankTransaction.findMany({
 			include: { account: true, matches: true },
@@ -980,7 +1156,8 @@ export async function previewRule(input: RuleInput, id?: number) {
 		}),
 		db().budgetLine.findMany(),
 		db().account.findMany(),
-		data.categoryId ? db().category.findUnique({ where: { id: data.categoryId } }) : null
+		data.categoryId ? db().category.findUnique({ where: { id: data.categoryId } }) : null,
+		unlinkedCashMoves()
 	]);
 	// A rule with the same text and minimum is the one being replaced
 	const replaced = rules.find((r) =>
@@ -1023,6 +1200,7 @@ export async function previewRule(input: RuleInput, id?: number) {
 	const impacted = [];
 	const shadowed = [];
 	const orphaned = [];
+	const byHand = [];
 	let unchanged = 0;
 	const every = [...before, candidate];
 	for (const line of lines) {
@@ -1084,7 +1262,14 @@ export async function previewRule(input: RuleInput, id?: number) {
 				};
 			}
 		}
-		const toBook = books && summary.state === 'a-traiter';
+		// Booking the line in cash would count again what was written by hand
+		const doubled =
+			candidate.code === accounts.cash && moves.some((move) => isNearMove(line, move));
+		if (doubled && (nature || (books && summary.state === 'a-traiter'))) {
+			byHand.push(summary);
+			nature = null;
+		}
+		const toBook = books && !doubled && summary.state === 'a-traiter';
 		if (!budget && (!nature || closed) && !toBook) {
 			unchanged++;
 			continue;
@@ -1113,6 +1298,7 @@ export async function previewRule(input: RuleInput, id?: number) {
 		impacted,
 		shadowed,
 		orphaned,
+		byHand,
 		unchanged,
 		currentYear,
 		replacedId: replaced?.id,
@@ -1262,11 +1448,12 @@ export async function usualTargetsFor(lineId: number) {
 
 /** Open lines a rule can book. Lines that may settle an invoice are left to reconciliation. */
 export async function ruleProposals() {
-	const [lines, rules, available, settling] = await Promise.all([
+	const [lines, rules, available, settling, moves] = await Promise.all([
 		db().bankTransaction.findMany({ where: open, include: { account: true } }),
 		listRules(),
 		candidates(),
-		settlingCreditIds()
+		settlingCreditIds(),
+		unlinkedCashMoves()
 	]);
 	// Rules without a nature only sort operations into budget lines
 	const booking = rules.filter((rule) => rule.categoryId || rule.accountCode);
@@ -1278,7 +1465,8 @@ export async function ruleProposals() {
 			(settling.has(line.id) ||
 				available.some((c) => c.amountCents === line.amountCents && plausible(line, c)));
 		const accountCode = rule.category?.accountCode ?? rule.accountCode;
-		if (settles || accountCode === line.account.accountCode) return [];
+		const byHand = accountCode === accounts.cash && moves.some((move) => isNearMove(line, move));
+		if (settles || byHand || accountCode === line.account.accountCode) return [];
 		const allocations = allocationsFor(accountCode, line);
 		return [{ id: line.id, allocations, rule }];
 	});

@@ -140,11 +140,10 @@ describe('bank statements', () => {
 			balance: '1030.00',
 			lines: [['Z1', '20270321', '30.00', 'VERSEMENT ESPECES']]
 		});
-		await bank.importStatements(parseOfx(deposit));
-		const { id } = await lineOf('Z1');
-		const [movement] = (await bank.candidates()).filter((c) => c.key.startsWith('operation:'));
 		const entries = await db().journalEntry.count();
-		await bank.reconcile(id, [movement!.key]);
+		expect((await bank.importStatements(parseOfx(deposit))).cashLinked).toBe(1);
+		const { id } = await lineOf('Z1');
+		expect(await db().bankMatch.count({ where: { transactionId: id } })).toBe(1);
 		expect(await db().journalEntry.count()).toBe(entries);
 	});
 

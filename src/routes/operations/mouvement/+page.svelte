@@ -7,14 +7,61 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Money from '#lib/components/ui/Money.svelte';
 	import { formatDate, today } from '#lib/domain/dates';
+	import { page } from '$app/state';
 
 	let { data } = $props();
+	const asked = $derived(page.form?.errors?.separate as string | undefined);
 </script>
 
 <PageHeader
 	back={['/caisse', 'Espèces et chèques']}
 	title="Mouvement entre la caisse et la banque"
 />
+
+{#if data.doubled.length}
+	<Card
+		title="Déjà saisis à la main, à rapprocher ({data.doubled.length})"
+		description="Ces opérations du relevé ont le même montant, à 1 € près, qu’un mouvement que vous avez saisi à moins de 30 jours. « Rapprocher » les relie sans rien compter deux fois ; si les montants diffèrent, votre saisie est corrigée avec celui du relevé."
+	>
+		<ul class="divide-line divide-y">
+			{#each data.doubled as line (line.id)}
+				<li class="flex flex-col gap-2 py-3">
+					<span>
+						Relevé : {formatDate(line.date)} - {line.label} : <Money cents={line.amountCents} />
+					</span>
+					{#each line.moves as move (move.operationId)}
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<span>
+								Saisi à la main : {formatDate(move.date)} - {move.label} :
+								<Money cents={move.amountCents} />
+								{#if move.amountCents !== line.amountCents}
+									<strong class="block text-sm">Montant à corriger d’après le relevé</strong>
+								{/if}
+							</span>
+							<Form action="?/link">
+								<input type="hidden" name="line" value={line.id} />
+								<input type="hidden" name="move" value={move.operationId} />
+								<Button
+									aria-label="Rapprocher : {line.label} et {move.label} du {formatDate(move.date)}"
+								>
+									Rapprocher
+								</Button>
+							</Form>
+						</div>
+					{/each}
+					<Form action="?/separate">
+						<input type="hidden" name="line" value={line.id} />
+						<div>
+							<Button variant="secondary" aria-label="C’est un autre mouvement : {line.label}">
+								C’est un autre mouvement
+							</Button>
+						</div>
+					</Form>
+				</li>
+			{/each}
+		</ul>
+	</Card>
+{/if}
 
 {#if data.suggestions.length}
 	<Card
@@ -58,31 +105,48 @@
 {/if}
 
 <Card title="Enregistrer un mouvement à la main">
-	<Form action="?/save">
-		<div class="grid gap-4 sm:grid-cols-2">
-			<Field label="Date" name="date" type="date" max={today()} value={today()} required />
-			<Field label="Montant (€)" name="amount" format="decimal" required />
-			<Field
-				label="Libellé"
-				name="label"
-				placeholder="Ex. Dépôt à la banque, retrait de monnaie"
-				value="Dépôt d’espèces"
-				required
-			/>
-			<Field
-				label="Sens"
-				name="direction"
-				options={[
-					['deposit', 'De la caisse vers la banque'],
-					['withdrawal', 'De la banque vers la caisse']
-				]}
-			/>
-		</div>
-		<div class={actions}>
-			<Button>Enregistrer le mouvement</Button>
-			<Button href="/caisse" variant="secondary">Annuler</Button>
-		</div>
-	</Form>
+	{#key data.entered}
+		<Form action="?/save">
+			<div class="grid gap-4 sm:grid-cols-2">
+				<Field label="Date" name="date" type="date" max={today()} value={today()} required />
+				<Field label="Montant (€)" name="amount" format="decimal" required />
+				<Field
+					label="Libellé"
+					name="label"
+					placeholder="Ex. Dépôt à la banque, retrait de monnaie"
+					value="Dépôt d’espèces"
+					required
+				/>
+				<Field
+					label="Sens"
+					name="direction"
+					value="deposit"
+					options={[
+						['deposit', 'De la caisse vers la banque'],
+						['withdrawal', 'De la banque vers la caisse']
+					]}
+				/>
+			</div>
+			{#if asked}
+				<div class="flex flex-col gap-2 rounded-md border-2 border-amber-700 bg-amber-50 p-3">
+					<p id="separate-reason">{asked}</p>
+					<label class="flex items-center gap-2">
+						<input
+							type="checkbox"
+							name="separate"
+							aria-invalid="true"
+							aria-describedby="separate-reason"
+						/>
+						C’est un autre mouvement
+					</label>
+				</div>
+			{/if}
+			<div class={actions}>
+				<Button>Enregistrer le mouvement</Button>
+				<Button href="/caisse" variant="secondary">Annuler</Button>
+			</div>
+		</Form>
+	{/key}
 </Card>
 
 {#if data.refused.length}
@@ -128,11 +192,18 @@
 				</li>
 			{/each}
 		</ul>
+		{#if data.doubledHistory}
+			<p>
+				{data.doubledHistory} opération(s) laissée(s) de côté : un mouvement saisi à la main, du même
+				montant à 1 € près et à moins de 30 jours, est sans doute le même. Si c’en est un autre, classez
+				l’opération en caisse depuis la Banque.
+			</p>
+		{/if}
 		{#if data.bookable}
 			<p>
 				{data.bookable} de ces opérations tombent dans un exercice ouvert. Les comptabiliser en caisse
-				écrit leur côté caisse en face du compte d’attente 471 (la banque n’est pas touchée, son historique
-				est déjà dans le solde) : le solde de la caisse en tient alors compte.
+				enregistre chacune comme un mouvement entre la caisse et la banque : les deux soldes en tiennent
+				alors compte.
 			</p>
 			<Form action="?/bookHistory">
 				<Button>Comptabiliser en caisse ({data.bookable})</Button>

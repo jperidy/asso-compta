@@ -69,6 +69,7 @@ describe('closing a fiscal year', () => {
 			'drafts',
 			'bank',
 			'cash',
+			'cash-transit',
 			'cutoff',
 			'depreciation',
 			'inventory-account',
@@ -85,6 +86,7 @@ describe('closing a fiscal year', () => {
 			'lock'
 		]);
 		expect(items.filter((item) => item.kind === 'advisory').map((item) => item.id)).toEqual([
+			'cash-transit',
 			'cutoff',
 			'inventory-account',
 			'grants',
