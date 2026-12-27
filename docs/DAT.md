@@ -24,6 +24,7 @@ flowchart LR
   A --> F[(Fichiers :<br/>disque, S3 ou Google Drive)]
   A -->|invitations, mot de passe| M[Serveur SMTP]
   A -->|une fois par jour| G[GitHub<br/>nouvelles versions]
+  A -->|une fois par mois| EN[Éducation nationale<br/>vacances scolaires]
   U -->|saisie d’adresse| GEO[Géoplateforme<br/>géocodage]
 ```
 
@@ -139,6 +140,30 @@ s’ajoute au profil, et le service du temps de travail vérifie chaque lecture 
 Le calendrier est un seul formulaire : chaque case part avec la valeur qu’elle montrait (`was-`),
 seules les cases modifiées sont écrites (`enterDays`). Le navigateur recalcule l’atterrissage avec
 les mêmes règles pures que le serveur ; sans JavaScript, il se met à jour à l’enregistrement.
+
+### Actions de l’équipe
+
+Module `actions`. `TeamMember` est une personne à qui l’on peut confier du travail, avec des liens facultatifs vers
+`User` (compte), `Employee` (contrat, donc heures) et `Person` : un bénévole peut n’avoir qu’un nom. `TeamAction` porte
+l’échéance, la durée, un seul responsable et, au besoin, `eventId`, `parentId` et `afterId` ; `TeamActionSlot` place des
+minutes un jour (sans heure de début), `ReservedTime` retire des minutes à placer, `TeamActionNote` est le suivi,
+`TeamEvent` regroupe des actions avant et après une date.
+
+- Les règles sont pures : [actions.ts](../src/lib/domain/actions.ts) (retard, risque, répétition),
+  [team-events.ts](../src/lib/domain/team-events.ts) (état d’un événement), [planning.ts](../src/lib/domain/planning.ts)
+  (temps libre). Rien de calculable n’est enregistré : ni retard, ni état, ni temps libre.
+- [team-board.ts](../src/lib/server/services/team-board.ts) charge toutes les actions et dit qui voit et change quoi ; les
+  services revérifient chaque droit. Le temps placé ou passé n’est montré qu’au responsable, à son relais et à la
+  direction ; une absence rend une journée indisponible sans jamais dire pourquoi.
+- Le temps libre se lit dans `WorkDay.plannedMinutes` au moment de l’affichage. Rien n’est écrit dans le temps de travail.
+- `dueFollows` : l’échéance vient du dernier jour placé, jusqu’à ce que quelqu’un la fixe.
+- Une maintenance confiée garde sa ligne `EquipmentEvent`, avec `actionId` : l’action possède la date et le libellé, sa fin
+  écrit au journal, dans la même transaction ([action-maintenance.ts](../src/lib/server/services/action-maintenance.ts)).
+- Le glisser-déposer ([drag.ts](../src/lib/components/actions/drag.ts)) envoie le même formulaire que les boutons, seuls
+  utilisés au clavier et sans JavaScript.
+- Le résumé de la semaine ([week-summary.ts](../src/lib/server/services/week-summary.ts)) part par `/rappels/courriels` le
+  lundi matin, sinon par `/rappels/soir`. `TeamMember.summaryWeek` réserve chaque envoi avant de le faire : un doute donne
+  un message en moins plutôt qu’un doublon.
 
 ### Adhérents et courriels
 
@@ -302,7 +327,8 @@ Depuis le navigateur : les suggestions d’adresse de la Géoplateforme
 [fiche du service](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage)), sans clé,
 50 requêtes par seconde et par IP, Licence Ouverte 2.0. Ce qui est tapé dans un champ d’adresse lui est
 envoyé ; les champs restent saisissables à la main. Depuis le serveur : SMTP, stockage choisi, GitHub
-(versions, désactivable par `UPDATE_CHECK=off`).
+(versions, désactivable par `UPDATE_CHECK=off`), et le calendrier scolaire de data.education.gouv.fr (sans clé, Licence
+Ouverte 2.0, une fois par mois, `SCHOOL_CALENDAR_URL`), gardé en base : aucune page ne l’attend.
 
 ## 8. Accessibilité
 

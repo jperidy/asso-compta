@@ -407,7 +407,7 @@ personnes connectées apparaissent en moins d’une minute.
 ## Droits des utilisateurs
 
 Réglages > Utilisateurs > choisir la personne : un tableau donne un niveau par application (Dépenses, Ventes,
-Ventes : caisse, Contacts : personnes et adhésions, Contacts : fournisseurs et partenaires, Trésorerie, Budget, Comptabilité, Matériel, Équipe, Administration) : « Complet »,
+Ventes : caisse, Contacts : personnes et adhésions, Contacts : fournisseurs et partenaires, Trésorerie, Budget, Comptabilité, Matériel, Équipe : temps de travail, Équipe : actions et événements, Administration) : « Complet »,
 « Saisie limitée », « Lecture seule » ou « Aucun ». Des modèles (Accueil, Direction, Salarié, Cabinet comptable…)
 préremplissent le tableau et se combinent. Saisie limitée : l'accueil encaisse en caisse, propose des dépenses et des
 adhésions ; un salarié saisit ses heures et complète les fiches d'inventaire. Une application sans accès disparaît de
@@ -442,6 +442,20 @@ Sous la semaine, le reste de l’équipe : la direction y saisit, le bureau cons
 
 Si le fait et le prévu dépassent le forfait, « Ajuster le reste » réduit les journées à venir après
 avoir montré l’effet mois par mois. La direction et le bureau déclarent les heures supplémentaires.
+
+## Actions de l’équipe et événements
+
+Module facultatif (`actions`), dans l’application **Équipe**, avec un droit distinct de celui des heures. Il arrive désactivé.
+
+- **Confier** : Équipe > « Nouvelle action » (intitulé, puis si possible échéance, durée, responsable). Seule la direction confie à quelqu’un d’autre ; un salarié prend une action libre par « Je la prends ». Pilotage > cocher plusieurs actions > « Confier ».
+- **Faire avancer** : la fiche > « C’est fait », « Mettre en attente » (quoi, et quand relancer), « Annuler l’action » (motif). Le retard et le risque de retard se calculent, avec leur raison.
+- **Placer** : « Agenda et temps » > glisser une action sur une journée, ou « Placer » puis « Placer ici ». Déposer donne le responsable et l’échéance à qui n’en a pas. Le temps libre vient des heures prévues au planning. « Réserver du temps » retire des heures à placer (cours, encadrement).
+- **Événement** : Événements > « Nouvel événement » (modèle ou édition précédente) > confier les actions > suivre l’état > « Clore l’événement ». Reporter propose de décaler les échéances.
+- **Maintenance** : Matériel > la maintenance > la confier. L’action et la maintenance partagent l’échéance et le « fait ».
+- **Personne sans compte** : Pilotage > « Personnes » > « Ajouter une personne ». Son relais (responsable de l’événement, sinon la direction) note l’avancement.
+- **Résumé** : le lundi par e-mail ; Mon agenda > « Résumé de la semaine » le montre et le coupe.
+
+« Agenda et temps » est, avec le calendrier du temps de travail et le graphe de l’inventaire, une exception à la règle « une page affiche ou modifie ».
 
 ## Contacts
 

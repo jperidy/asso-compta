@@ -112,7 +112,9 @@ export async function reopenMaintenances(tx: Tx, actionId: number) {
 		where: { actionId, planned: false, date: action.doneDate, equipment: present },
 		distinct: ['equipmentId']
 	});
+	const again = await tx.equipmentEvent.findMany({ where: { actionId, planned: true } });
 	for (const { equipmentId, kind } of kept) {
+		if (again.some((line) => line.equipmentId === equipmentId)) continue;
 		await tx.equipmentEvent.create({
 			data: {
 				equipmentId,

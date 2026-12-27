@@ -366,6 +366,92 @@ test('moves between applications from the top bar', async () => {
 	await page.setViewportSize({ width: 1280, height: 720 });
 });
 
+test('entrusts actions, prepares an event and places the work in the days', async () => {
+	test.setTimeout(120_000);
+	await page.goto('/reglages/modules');
+	await page.getByRole('checkbox', { name: /Actions et événements/ }).check();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toBeVisible();
+
+	await page.goto('/actions/personnes/nouvelle');
+	await accessible();
+	await field(/^Prénom et nom/).fill('Noa Farigol');
+	await button('Ajouter').click();
+	await expect(page.getByRole('status')).toContainText('Noa Farigol');
+
+	await page.goto('/actions/nouvelle');
+	await accessible();
+	await field(/^Ce qu’il faut faire/).fill('Baliser le chenal');
+	await field(/^Durée estimée/).fill('3 h');
+	await button('Créer l’action').click();
+	await expect(page.getByRole('status').first()).toBeVisible();
+
+	// Nobody has it, and it has no date: the day it is put on gives both
+	await page.goto('/actions/planning?tous=1&liste=sans-date');
+	await accessible();
+	await page.getByRole('link', { name: 'Placer : Baliser le chenal' }).click();
+	await page
+		.getByRole('button', { name: /^Placer ici : Noa Farigol/ })
+		.last()
+		.click();
+	await expect(page.getByRole('status').first()).toContainText(
+		'Confiée à Noa Farigol, 3 h placées'
+	);
+	await accessible();
+	await page.setViewportSize({ width: 320, height: 700 });
+	await expect(page.getByRole('link', { name: /Baliser le chenal/ }).first()).toBeVisible();
+	const wide = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(wide).toBeLessThanOrEqual(0);
+	await page.setViewportSize({ width: 1500, height: 900 });
+
+	// Dropped on the list, the work leaves its day
+	await page.reload({ waitUntil: 'networkidle' });
+	const placed = page.locator('[data-cell] [data-drag]');
+	await placed.scrollIntoViewIfNeeded();
+	const from = (await placed.boundingBox())!;
+	const tray = (await page.locator('[data-tray]').boundingBox())!;
+	await page.mouse.move(from.x + 12, from.y + 8);
+	await page.mouse.down();
+	await page.mouse.move(from.x - 20, from.y + 20, { steps: 4 });
+	await page.mouse.move(tray.x + 60, Math.max(tray.y + 60, 250), { steps: 8 });
+	await page.mouse.up();
+	await expect(page.getByRole('status').first()).toContainText('remis dans « À placer »');
+	await expect(placed).toHaveCount(0);
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	await page.goto('/actions/evenements/nouveau');
+	await accessible();
+	await field(/^Partir de/).selectOption({ index: 1 });
+	await field(/^Nom de l’événement/).fill('Régate du printemps');
+	await field(/^Début/).fill('2027-06-12');
+	await button('Créer l’événement').click();
+	await expect(page.getByRole('status').first()).toContainText('Événement créé avec');
+	await accessible();
+
+	await inTabs(
+		['/actions', '/actions/pilotage', '/actions/agenda?mois=2027-06', '/actions/evenements'].concat(
+			['/actions/personnes', '/actions/resume', '/reglages/vacances', '/']
+		),
+		async (tab) => accessible(tab)
+	);
+
+	await page.goto('/actions/pilotage');
+	await page.getByRole('link', { name: 'Baliser le chenal' }).first().click();
+	await accessible();
+	await page.getByRole('link', { name: 'C’est fait' }).click();
+	await accessible();
+	await button('C’est fait').click();
+	await expect(page.getByRole('status').first()).toBeVisible();
+
+	// The rest of the journeys do without
+	await page.goto('/reglages/modules');
+	await page.getByRole('checkbox', { name: /Actions et événements/ }).uncheck();
+	await button('Enregistrer').click();
+	await expect(page.getByRole('status')).toBeVisible();
+});
+
 test('edits the profile', async () => {
 	await page.goto('/profil');
 	await accessible();

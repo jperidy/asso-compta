@@ -13,6 +13,7 @@ type Drop = (dragged: Dragged, target: { cell: string } | 'tray') => void;
 
 interface Drag extends Dragged {
 	element: HTMLElement;
+	pointerId: number;
 	touch: boolean;
 	x: number;
 	y: number;
@@ -122,6 +123,7 @@ export const draggable =
 					from: date,
 					member,
 					element,
+					pointerId: event.pointerId,
 					touch,
 					x,
 					y,
@@ -136,7 +138,8 @@ export const draggable =
 		addEventListener(
 			'pointermove',
 			(event) => {
-				if (!drag) return;
+				// A second finger changes nothing
+				if (event.pointerId !== drag?.pointerId) return;
 				drag.x = event.clientX;
 				drag.y = event.clientY;
 				const far = Math.hypot(drag.x - drag.startX, drag.y - drag.startY);
@@ -147,8 +150,10 @@ export const draggable =
 			},
 			{ signal }
 		);
-		addEventListener('pointerup', () => end(true), { signal });
-		addEventListener('pointercancel', () => end(false), { signal });
+		const ends = (dropped: boolean) => (event: PointerEvent) =>
+			event.pointerId === drag?.pointerId && end(dropped);
+		addEventListener('pointerup', ends(true), { signal });
+		addEventListener('pointercancel', ends(false), { signal });
 		addEventListener('keydown', (event) => event.key === 'Escape' && end(false), { signal });
 		root.addEventListener('touchmove', (event) => drag?.ghost && event.preventDefault(), {
 			passive: false,

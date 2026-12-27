@@ -174,6 +174,10 @@ describe('a maintenance entrusted to someone', () => {
 		expect(await lines(id)).toHaveLength(2);
 		expect(await lines(id, false)).toHaveLength(1);
 
+		await finishAction(director, id, done, today);
+		await reopenAction(director, id);
+		expect(await lines(id)).toHaveLength(2);
+
 		// Done while the action was called off: it is no longer its business
 		await cancelAction(director, id, { reason: 'Report', skip: false }, today);
 		const [line] = await lines(id);

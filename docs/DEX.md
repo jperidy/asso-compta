@@ -132,6 +132,17 @@ suivent la documentation des fournisseurs, dont les menus peuvent changer. Sourc
 réinitialisation. Le serveur SMTP se configure dans l’application ; son mot de passe est chiffré
 avec `BACKUP_PASSPHRASE`, à ne donc pas changer sans le ressaisir.
 
+### Résumé de la semaine et vacances scolaires
+
+Module « Actions et événements » :
+
+- le résumé part le lundi dès 7 h par la tâche `/rappels/courriels`. Sans elle, la tâche `/rappels/soir` l’envoie le lundi
+  soir. Sans aucune des deux, il ne part pas ;
+- la tâche du soir relit aussi le calendrier scolaire une fois par mois. Réglages > Vacances scolaires montre la date de la
+  dernière lecture, l’erreur éventuelle, et permet de relire tout de suite. En cas de panne, les dates connues restent ;
+- `SCHOOL_CALENDAR_URL` change l’adresse lue ; `off` coupe cet appel ;
+- à la mise à jour d’une installation existante, le module arrive désactivé : Réglages > Modules.
+
 ### Courriels en masse
 
 Les envois groupés partent par le profil SMTP de l’application, à la cadence réglée dans

@@ -1,7 +1,7 @@
 # Actions de l'équipe, événements et agendas
 
-**Statut : Proposition** (2026-12-27). Recoupe : temps de travail, maintenances, notifications.
-Maquette : [equipe-actions.html](../maquettes/equipe-actions.html). Rien n'est développé tant que le statut n'est pas « Validée ».
+**Statut : Développée** (2026-12-27, branche `equipe-actions`, pas encore publiée). Recoupe : temps de travail, maintenances, notifications.
+Maquette : [equipe-actions.html](../maquettes/equipe-actions.html). Usage : [journeys.md](../journeys.md). Technique : [DAT.md](../DAT.md).
 
 ## 1. En bref
 
@@ -84,10 +84,10 @@ autres. _Lecture_ : consulter. Dans « Agenda et temps », seule la direction vo
 
 ## 5. Proposition technique
 
-- `Event` : nom, début, fin, responsable.
-- `Action` : intitulé, description, nature, responsable, échéance, minutes estimées et passées, statut, motif d'attente,
+- `TeamEvent` : nom, début, fin, responsable.
+- `TeamAction` : intitulé, description, nature, responsable, échéance, minutes estimées et passées, statut, motif d'attente,
   date de réalisation, répétition, indispensable, `eventId`, `parentId`, `afterId`.
-- `ActionWatcher` (personnes informées), `ActionSlot` (jour, minutes), `ActionNote` (suivi).
+- `TeamActionWatcher` (personnes informées), `TeamActionSlot` (jour, minutes), `TeamActionNote` (suivi), `ReservedTime` (temps réservé).
 - `EquipmentEvent.actionId` : une action peut couvrir plusieurs matériels. Clore l'action appelle le service d'inventaire
   dans la même transaction. L'échéance n'est écrite que par l'action quand le lien existe.
 - Le responsable et les personnes informées sont des `TeamMember` : nom, adresse facultative, et liens facultatifs vers `User`
@@ -131,7 +131,8 @@ Ordre validé le 2026-12-27 : l'événement est le besoin central, il passe avan
 
 ## 8. Questions ouvertes
 
-1. Quelles **zones scolaires** afficher au départ ? _Recommandation : la zone de l'association et celles d'où viennent les stagiaires._
+Aucune sur le périmètre. Reste à l'association : informer les salariés avant d'activer « Agenda et temps » et fixer la durée
+de conservation du temps passé (partie 7).
 
 ## 9. Décisions
 
@@ -145,10 +146,10 @@ Ordre validé le 2026-12-27 : l'événement est le besoin central, il passe avan
    sont ou seraient en retard.
 6. Le responsable d'un événement peut **proposer** une personne, la direction valide.
 7. Le **temps passé** est gardé, clairement optionnel.
-8. **Réserver du temps** pour des cours : accepté, usage incertain, donc discret et à construire en dernier.
+8. **Réserver du temps** pour des cours : besoin confirmé le 2026-12-27.
 9. Événements et résumé hebdomadaire **avant** « Agenda et temps » : ordre des lots validé.
 10. Le temps disponible d'un salarié est celui **prévu dans son planning**.
-11. Jours fériés affichés et travaillables ; vacances scolaires importées automatiquement, par zone.
+11. Jours fériés affichés et travaillables ; vacances scolaires importées automatiquement, zones **A, B et C** affichées au départ.
 
 ## 9 bis. Audit du 2026-12-27
 

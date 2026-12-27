@@ -96,6 +96,25 @@ describe('placing work in the days', () => {
 		await db().teamAction.delete({ where: { id } });
 	});
 
+	it('keeps the due date of a sub-action within that of its main action', async () => {
+		const parent = await make({ dueDate: '2027-04-07' });
+		const { id } = await make({ parentId: parent.id });
+		expect(await placeAction(director, id, ids.yanis, '2027-04-08', today)).toContain(
+			'après l’échéance'
+		);
+		expect(await get(id)).toMatchObject({ dueDate: '2027-04-07', dueFollows: true });
+		await db().teamAction.delete({ where: { id } });
+		await db().teamAction.delete({ where: { id: parent.id } });
+	});
+
+	it('places the time only once when asked twice at the same moment', async () => {
+		const { id } = await make({ responsibleId: ids.yanis, estimatedMinutes: 120 });
+		const twice = [1, 2].map(() => placeAction(yanis, id, ids.yanis, '2027-04-07', today));
+		await Promise.allSettled(twice);
+		expect((await get(id)).slots).toEqual([{ date: '2027-04-07', minutes: 120 }]);
+		await db().teamAction.delete({ where: { id } });
+	});
+
 	it('refuses past days, days without hours, and the days of others', async () => {
 		const { id } = await make();
 		const put = (who: Reader, member: number, date: string) =>

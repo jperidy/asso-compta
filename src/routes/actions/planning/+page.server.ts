@@ -84,6 +84,7 @@ export const load = async ({ locals, url }) => {
 		today,
 		week,
 		director: viewer.director,
+		mayReserve: reachable.some((one) => one.employeeId !== null && one.available),
 		tray,
 		counts: keys.map((key) => ({ key, label: trays[key].label, count: setOf(key).length })),
 		about: trays[tray].about,
@@ -105,7 +106,9 @@ export const load = async ({ locals, url }) => {
 				name: member.name,
 				limited,
 				planned: cells.reduce((sum, day) => sum + (day.planned ?? 0), 0),
-				free: cells.reduce((sum, day) => sum + Math.max(0, freeOf(day) ?? 0), 0),
+				free: cells
+					.filter((day) => day.date >= today)
+					.reduce((sum, day) => sum + Math.max(0, freeOf(day) ?? 0), 0),
 				placed: cells.reduce((sum, day) => sum + day.placed, 0),
 				days: cells.map((day) => ({
 					date: day.date,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import DayMarks from '#lib/components/actions/DayMarks.svelte';
@@ -36,23 +37,42 @@
 	let dropped = $state({ action: '', slot: '', cell: '' });
 	let sender: HTMLElement | undefined = $state();
 
-	function drop({ id, from }: Dragged, target: { cell: string } | 'tray') {
+	/** Dropped faster than the server answers: each waits for the one before */
+	const waiting: [Dragged, { cell: string } | 'tray'][] = [];
+	/** After a drop the eyes stay on the day, after a button the keyboard goes back to the list */
+	let byHand = false;
+
+	function drop(dragged: Dragged, target: { cell: string } | 'tray') {
+		waiting.push([dragged, target]);
+		if (waiting.length === 1) send();
+	}
+
+	async function send() {
+		const form = sender?.querySelector('form');
+		if (!form || !waiting[0]) return;
+		if (form.getAttribute('aria-busy') === 'true') {
+			setTimeout(send, 50);
+			return;
+		}
+		const [{ id, from }, target] = waiting[0];
 		dropped = { action: id, slot: `${id}|${from}`, cell: target === 'tray' ? '' : target.cell };
+		byHand = true;
+		await tick();
 		const name = target === 'tray' ? 'remove' : from ? 'move' : 'place';
-		// Once the fields hold what was dropped
-		requestAnimationFrame(() => {
-			const button = sender?.querySelector<HTMLButtonElement>(`[data-do=${name}]`);
-			button?.form?.requestSubmit(button);
-		});
+		form.requestSubmit(form.querySelector<HTMLButtonElement>(`[data-do=${name}]`));
+		await tick();
+		waiting.shift();
+		if (waiting.length) setTimeout(send, 50);
 	}
 
 	let heading: HTMLElement | undefined = $state();
 	$effect(() => {
 		// The button used is gone with the work it placed: the keyboard goes on from the list
-		if (page.form?.done && document.activeElement === document.body) heading?.focus();
+		if (page.form?.done && !byHand && document.activeElement === document.body) heading?.focus();
 	});
 
-	const grab = 'cursor-grab touch-manipulation select-none data-lifted:opacity-40';
+	const grab =
+		'[-webkit-touch-callout:none] cursor-grab touch-manipulation select-none data-lifted:opacity-40';
 	const target =
 		'data-can:outline-primary data-over:bg-primary-soft data-can:outline-2 data-can:-outline-offset-2 data-can:outline-dashed data-over:outline-solid';
 	const remove =
@@ -69,7 +89,9 @@
 	description="Le temps libre d’un salarié est celui prévu ce jour-là à son planning, moins ce qui est déjà placé ou réservé. Les bénévoles n’ont pas de contrat : leur charge s’affiche sans limite."
 >
 	<Button href={task('/actions/nouvelle')}>Nouvelle action</Button>
-	<Button href="/actions/planning/reserver" variant="secondary">Réserver du temps</Button>
+	{#if data.mayReserve}
+		<Button href="/actions/planning/reserver" variant="secondary">Réserver du temps</Button>
+	{/if}
 </PageHeader>
 
 {#if !data.director}

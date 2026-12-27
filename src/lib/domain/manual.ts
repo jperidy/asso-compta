@@ -36,7 +36,7 @@ export const manual: ManualChapter[] = [
 				points: [
 					'Dépenses, Ventes (avec la caisse enregistreuse), Contacts : les factures, l’accueil de l’association et toutes les personnes avec qui elle est en relation.',
 					'Trésorerie, Budget, Comptabilité : l’argent, de la banque aux comptes.',
-					'Matériel, Équipe, Mes heures, Communication : l’inventaire, le planning de l’équipe, ma saisie du temps, les courriels à plusieurs personnes.',
+					'Matériel, Équipe, Mes heures, Communication : l’inventaire, les actions et le planning de l’équipe, ma saisie du temps, les courriels à plusieurs personnes.',
 					'Administration : les réglages, réservés aux administrateurs.',
 					'Une application absente est désactivée, ou vos accès ne l’ouvrent pas. Chaque application s’ouvre sur l’exercice en cours.',
 					'Dans un tableau, un clic n’importe où sur la ligne ouvre la fiche, comme le nom en début de ligne. Après avoir validé ou annulé, vous revenez à la page d’où vous veniez, au même endroit.',
@@ -678,7 +678,7 @@ export const manual: ManualChapter[] = [
 				points: [
 					'La direction (ou un administrateur) ajoute les personnes, prévoit l’année et corrige tout.',
 					'Chaque salarié saisit ses heures dans l’application « Mes heures » : à l’ouverture, la journée du jour avec le prévu, puis les vues semaine et mois, ce qui reste à faire et l’écart au prévu.',
-					'L’application « Équipe » est celle de la direction : le planning de l’année et un bandeau rouge pour les personnes en retard de saisie.',
+					'Dans « Équipe », l’onglet « Temps de travail » est celui de la direction : le planning de l’année et un bandeau rouge pour les personnes en retard de saisie.',
 					'Les membres du bureau consultent tout et peuvent déclarer des heures supplémentaires.',
 					'Les droits se règlent dans « Temps de travail » > « Qui voit quoi » (administrateurs).'
 				]
@@ -745,6 +745,100 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Heures supplémentaires',
 				text: 'La direction ou un membre du bureau les déclare sur la fiche (« Heures supplémentaires »), avec la contrepartie : repos ou paiement.'
+			}
+		]
+	},
+	{
+		slug: 'actions',
+		title: 'Les actions de l’équipe et les événements',
+		about: 'Module facultatif : qui fait quoi, pour quand, et si tout sera prêt pour un événement.',
+		sections: [
+			{
+				title: 'L’idée',
+				text: 'Une action a une seule personne responsable, une échéance et une durée estimée. Seul l’intitulé est obligatoire : le reste se complète plus tard. Une action peut avoir des sous-actions, et des personnes « informées » qui la suivent sans la faire.',
+				points: [
+					'« Mon agenda » : ce que je fais cette semaine, ce qui est en retard, ce dont je suis informé·e.',
+					'« Agenda » : le mois de toute l’équipe, avec les jours fériés et les vacances scolaires des zones choisies.',
+					'« Agenda et temps » : placer les actions dans les journées.',
+					'« Pilotage » : toutes les actions, à filtrer par situation, personne ou période.',
+					'« Événements » : ce qu’il reste à faire avant et après chacun.'
+				],
+				link: { href: '/actions', label: 'Mon agenda' }
+			},
+			{
+				title: 'Démarrer',
+				steps: [
+					'Réglages > Modules : cochez « Actions et événements ». Sur une installation déjà en service, le module arrive désactivé.',
+					'Réglages > Utilisateurs : dans la ligne des actions, « Complet » pour la direction, « Saisie limitée » pour les salariés, « Lecture seule » pour qui consulte. Ce droit est distinct de celui des heures.',
+					'« Pilotage » > « Personnes » : ajoutez les bénévoles qui n’ont pas de compte. Leur nom suffit ; une adresse e-mail permet de leur envoyer le résumé.'
+				],
+				link: { href: '/reglages/modules', label: 'Modules' }
+			},
+			{
+				title: 'Créer et confier une action',
+				steps: [
+					'« Nouvelle action » : écrivez ce qu’il faut faire. Ajoutez si possible l’échéance et la durée (« 2 h », « 1 h 30 »).',
+					'La direction choisit le responsable. Elle est seule à confier une action à quelqu’un d’autre.',
+					'Un salarié peut prendre lui-même une action sans responsable : « Je la prends ».',
+					'Pour en confier plusieurs d’un coup : « Pilotage », cochez-les, choisissez la personne, puis « Confier ».'
+				],
+				link: { href: '/actions/nouvelle', label: 'Nouvelle action', write: true }
+			},
+			{
+				title: 'Faire avancer une action',
+				points: [
+					'« C’est fait » : la date de réalisation, et une observation si besoin. Le temps passé est facultatif : il n’est vu que du responsable et de la direction, et ne remplit jamais les heures travaillées.',
+					'« Mettre en attente » : dites ce qu’on attend et quand relancer. L’action revient ce jour-là.',
+					'« Annuler l’action » demande pourquoi. Pour une action répétée, vous choisissez de sauter cette fois ou d’arrêter la répétition.',
+					'« En retard » et « risque de retard » se calculent tout seuls. Le motif est toujours écrit à côté.',
+					'Le responsable n’a pas de compte ? Le responsable de l’événement, sinon la direction, note l’avancement à sa place.'
+				]
+			},
+			{
+				title: 'Placer le travail dans les journées',
+				text: 'Le temps libre d’un salarié est celui prévu ce jour-là à son planning, moins ce qui est déjà placé ou réservé. Un congé ou une absence compte pour zéro. Un bénévole n’a pas de contrat : sa charge s’affiche sans limite. Un salarié ne voit que ses propres journées, la direction voit tout le monde.',
+				steps: [
+					'« Agenda et temps » : la liste « À placer » range les actions en « À confier », « Confiées », « Sans date » et « Plus tard ».',
+					'Glissez une action sur une journée. Au doigt, appuyez un instant avant de glisser. Sinon, « Placer », puis « Placer ici » sur le jour voulu.',
+					'Une action sans responsable est confiée à la personne chez qui vous la déposez. Une action sans date prend ce jour pour échéance ; l’échéance suit ensuite le dernier jour placé, tant que personne ne la fixe.',
+					'Pour déplacer un travail, glissez-le vers un autre jour. Pour le retirer, déposez-le dans « À placer » ou choisissez ×.',
+					'« Réserver du temps » (facultatif) : pour des cours ou de l’encadrement. Ce temps n’est plus proposé pour les actions ; les heures prévues ne changent pas.'
+				],
+				link: { href: '/actions/planning', label: 'Agenda et temps' }
+			},
+			{
+				title: 'Préparer un événement',
+				steps: [
+					'« Événements » > « Nouvel événement » : partez d’un modèle ou d’un événement passé. Les échéances se calculent depuis la date.',
+					'Confiez les actions. Le responsable d’un événement peut proposer une personne, la direction valide.',
+					'La direction marque « indispensables » les actions sans lesquelles l’événement ne peut pas avoir lieu.',
+					'Si la date change, l’application propose de décaler les échéances restantes et de refaire certaines actions déjà faites, comme une réservation.',
+					'Après l’événement : « Clore l’événement », avec ce qu’on garde et ce qu’on change. Ces notes reviennent pour la prochaine édition.'
+				],
+				points: [
+					'« En danger » : une action indispensable est en retard ou finira trop tard.',
+					'« À surveiller » : une action est à risque, sans responsable, sans date ou sans marge.',
+					'« Dans les temps », puis « Prêt » quand toutes les actions d’avant sont faites.'
+				],
+				link: { href: '/actions/evenements', label: 'Événements' }
+			},
+			{
+				title: 'Confier une maintenance',
+				text: 'Dans « Matériel », une maintenance planifiée se confie à quelqu’un depuis le planning des maintenances : elle devient une action. Une seule échéance, un seul « fait » : terminer l’action écrit au journal du matériel, et noter la maintenance faite dans l’inventaire termine l’action. Pour en changer la date, modifiez l’action.'
+			},
+			{
+				title: 'Le résumé de la semaine',
+				text: 'Le lundi, chacun reçoit par e-mail ce qui est en retard, ce qui risque de l’être, ce qui est prévu dans la semaine et les actions qu’il suit. La direction y voit aussi les événements à surveiller. S’il n’y a rien à dire, rien ne part.',
+				points: [
+					'« Résumé de la semaine », dans « Mon agenda », montre le message et permet de ne plus le recevoir.',
+					'Il faut un e-mail configuré et la tâche planifiée des courriels. Avec la seule tâche du soir, il part le lundi soir.'
+				],
+				link: { href: '/actions/resume', label: 'Résumé de la semaine' }
+			},
+			{
+				title: 'Jours fériés et vacances scolaires',
+				text: 'Un jour férié est nommé partout. Il compte comme travaillé si des heures y sont prévues au planning. Les vacances des zones A, B et C sont lues chaque mois dans le calendrier officiel ; un administrateur peut les relire tout de suite.',
+				link: { href: '/reglages/vacances', label: 'Vacances scolaires', write: true }
 			}
 		]
 	},

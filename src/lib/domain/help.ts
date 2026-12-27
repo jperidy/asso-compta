@@ -272,5 +272,25 @@ export const help: { section: string; items: { question: string; steps: string[]
 				]
 			}
 		]
+	},
+	{
+		section: 'Équipe',
+		items: [
+			{
+				question: 'Je veux confier une tâche à quelqu’un',
+				steps: [
+					'« Équipe » > « Pilotage » ou « Mon agenda », puis « Nouvelle action ».',
+					'Écrivez ce qu’il faut faire, l’échéance et la durée estimée.',
+					'Choisissez le responsable (réservé à la direction), puis « Créer l’action ».'
+				]
+			},
+			{
+				question: 'Je veux savoir si un événement sera prêt',
+				steps: [
+					'« Équipe » > « Événements » : chaque événement dit s’il est dans les temps, à surveiller ou en danger.',
+					'Ouvrez-le : la raison est écrite, avec les actions en cause.'
+				]
+			}
+		]
 	}
 ];

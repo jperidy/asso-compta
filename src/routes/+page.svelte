@@ -278,6 +278,23 @@
 	</Card>
 {/if}
 
+{#if data.myActions || data.teamActions}
+	<Card title="Équipe">
+		{#if data.myActions}
+			<p>
+				<a href="/actions">Mes actions en retard ou à relancer : {data.myActions}</a>
+			</p>
+		{/if}
+		{#if data.teamActions}
+			<p>
+				<a href="/actions/pilotage">
+					Actions de l’équipe en retard ou sans responsable : {data.teamActions}
+				</a>
+			</p>
+		{/if}
+	</Card>
+{/if}
+
 {#if due.length}
 	<Card title="Matériel : à faire dans les 30 jours">
 		<OperationList operations={due} today={data.today} limit={8} />
@@ -285,7 +302,7 @@
 	</Card>
 {/if}
 
-{#if groups.length === 0 && !bankOpen && !bankStale && !data.integrityErrors && !due.length}
+{#if groups.length === 0 && !bankOpen && !bankStale && !data.integrityErrors && !due.length && !data.myActions && !data.teamActions}
 	<Card><p>Tout est à jour. Aucune action en attente.</p></Card>
 {/if}
 

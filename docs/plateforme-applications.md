@@ -59,6 +59,12 @@ interchangeables entre eux.
   doit se tester sur une copie de la vraie base avant publication.
 - **Le salarié et `/`** : aujourd'hui redirigé vers `/temps` ; avec l'accueil pour tous, il arrive sur l'accueil.
 
+## Équipe : actions et événements (2026-12-27)
+
+Équipe a deux zones d'accès : `equipe` (temps de travail) et `actions` (actions et événements). Un bénévole peut ainsi voir
+les actions sans jamais voir les heures. Complet : tout créer et confier. Saisie limitée : ses propres actions. Lecture
+seule : consulter. Voir [journeys.md](journeys.md).
+
 ## Équipe et Mes heures (2026-12-19)
 
 Le temps de travail est séparé en deux applications qui partagent un seul niveau d'accès (`equipe`, voir `levelFrom` dans `apps.ts`) :

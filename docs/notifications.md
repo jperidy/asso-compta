@@ -2,7 +2,8 @@
 
 Aujourd'hui, tout se lit sur le tableau de bord. Plus tard, un système de notification global (e-mail, et
 peut-être autre canal) pourra prévenir sans qu'il faille ouvrir l'application. Ce fichier recense, au fil des
-parcours, ce qui peut en faire l'objet. Aucun envoi n'est développé. Dans l'application, les nombres du menu et,
+parcours, ce qui peut en faire l'objet. Seul envoi développé : le résumé hebdomadaire des actions de
+l'équipe (lundi, une personne à la fois, rien s'il n'y a rien à dire) ; les maintenances confiées à quelqu'un y figurent. Dans l'application, les nombres du menu et,
 pour le matériel, une cloche en haut de l'écran signalent ce qui attend (30 jours à l'avance pour les
 maintenances et les échéances).
 

@@ -54,7 +54,8 @@ export async function daysOfMembers(board: Board, members: Member[], from: strin
 				const limited = worktime && member.employeeId !== null;
 				return {
 					date,
-					absent: Boolean(limited && day?.absence),
+					// A day off is a rest day, not an absence
+					absent: Boolean(limited && day?.absence && day.absence !== 'HOLIDAY'),
 					planned: limited ? (day && !day.absence ? day.plannedMinutes : 0) : null,
 					reserved: blocks.reduce((sum, block) => sum + block.minutes, 0),
 					placed: placed.get(`${member.id}|${date}`) ?? 0,
@@ -82,19 +83,38 @@ async function dayOf(board: Board, memberId: number, date: string) {
 	return { member, day };
 }
 
-/** Without a due date chosen by someone, the last day placed is the due date */
-async function followPlaced(tx: Tx, action: BoardAction) {
-	if (action.dueDate && !action.dueFollows) return;
-	const last = await tx.teamActionSlot.findFirst({
-		where: { actionId: action.id },
-		orderBy: { date: 'desc' }
+/** Nobody finished it or gave it to someone else since it was read. Holds the row until the end */
+async function hold(tx: Tx, action: BoardAction, responsibleId: number) {
+	const { count } = await tx.teamAction.updateMany({
+		where: { id: action.id, responsibleId, status: action.status },
+		data: { estimatedMinutes: { increment: 0 } }
 	});
-	const dueDate = last?.date ?? '';
+	if (!count) throw new BusinessError('Cette action vient de changer : rechargez la page.');
+	return tx.teamActionSlot.findMany({ where: { actionId: action.id } });
+}
+
+/**
+ * Without a due date chosen by someone, the last day placed is the due date, within those of its main
+ * action and of its sub-actions. Returns the due date
+ */
+async function followPlaced(tx: Tx, action: BoardAction) {
+	if (action.dueDate && !action.dueFollows) return action.dueDate;
+	const [last, parent, children] = await Promise.all([
+		tx.teamActionSlot.findFirst({ where: { actionId: action.id }, orderBy: { date: 'desc' } }),
+		tx.teamAction.findFirst({ where: { id: action.parentId ?? 0 } }),
+		tx.teamAction.findMany({ where: { parentId: action.id, status: { not: 'CANCELLED' } } })
+	]);
+	let dueDate = last?.date ?? '';
+	// A maintenance always has a date
+	if (!dueDate && action.equipmentIds.length) return action.dueDate;
+	for (const child of children) if (dueDate && child.dueDate > dueDate) dueDate = child.dueDate;
+	if (parent?.dueDate && dueDate > parent.dueDate) dueDate = parent.dueDate;
 	await tx.teamAction.update({
 		where: { id: action.id },
 		data: { dueDate, dueFollows: dueDate !== '', repeatDay: 0 }
 	});
 	await followAction(tx, { ...action, dueDate });
+	return dueDate;
 }
 
 const addSlot = (tx: Tx, actionId: number, date: string, minutes: number) =>
@@ -105,10 +125,10 @@ const addSlot = (tx: Tx, actionId: number, date: string, minutes: number) =>
 	});
 
 /** What to know once the work is there: too late, or too much for the day */
-const warnings = (action: BoardAction, date: string, day: PlanDay, minutes: number) => {
+const warnings = (dueDate: string, date: string, day: PlanDay, minutes: number) => {
 	const free = freeOf(day);
 	return [
-		action.dueDate && !action.dueFollows && date > action.dueDate && 'après l’échéance',
+		dueDate && date > dueDate && 'après l’échéance',
 		free !== null && minutes > free && 'au-delà du temps prévu ce jour-là'
 	].filter(Boolean);
 };
@@ -129,25 +149,26 @@ export async function placeAction(
 	if (action.responsibleId) editable(board, id);
 	if (!isOpen(action)) throw new BusinessError('Cette action est déjà terminée.');
 	const { member, day } = await dayOf(board, memberId, date);
-	const rest = minutesLeft(action);
-	if (!rest) throw new BusinessError('Tout le temps prévu pour cette action est déjà placé.');
-	const minutes = minutesToPlace(rest, day);
 	const given = !action.responsibleId;
 	const undated = !action.dueDate;
-	await db().$transaction(async (tx) => {
+	const { rest, minutes, dueDate } = await db().$transaction(async (tx) => {
 		if (given) {
 			if (!member.available) throw new BusinessError('Choisissez une personne de la liste.');
 			await give(tx, action, memberId, member.name);
 		}
+		const rest = minutesLeft({ ...action, slots: await hold(tx, action, memberId) });
+		if (!rest) throw new BusinessError('Tout le temps prévu pour cette action est déjà placé.');
+		const minutes = minutesToPlace(rest, day);
 		await addSlot(tx, id, date, minutes);
-		await followPlaced(tx, action);
-		if (undated) await note(tx, id, `Échéance fixée au ${longDay(date)}`);
+		const dueDate = await followPlaced(tx, action);
+		if (undated) await note(tx, id, `Échéance fixée au ${longDay(dueDate)}`);
+		return { rest, minutes, dueDate };
 	});
 	return [
 		given && `confiée à ${member.name}`,
 		`${formatEffort(minutes)} placées le ${longDay(date)}`,
-		undated && 'qui devient l’échéance',
-		...warnings(action, date, day, minutes),
+		undated && dueDate === date && 'qui devient l’échéance',
+		...warnings(dueDate, date, day, minutes),
 		rest > minutes && `reste ${formatEffort(rest - minutes)}`
 	]
 		.filter(Boolean)
@@ -156,11 +177,10 @@ export async function placeAction(
 
 function slotOf(board: Board, id: number, date: string) {
 	const action = editable(board, id);
-	const slot = action.slots.find((one) => one.date === date);
-	if (!slot || !isOpen(action) || date < board.today) {
+	if (!action.slots.some((one) => one.date === date) || !isOpen(action) || date < board.today) {
 		throw new BusinessError('Ce travail n’est plus à cette date.');
 	}
-	return { action, slot };
+	return { action };
 }
 
 export async function moveSlot(
@@ -171,18 +191,20 @@ export async function moveSlot(
 	today = currentDay()
 ) {
 	const board = await loadBoard(user, today);
-	const { action, slot } = slotOf(board, id, from);
+	const { action } = slotOf(board, id, from);
 	const { day } = await dayOf(board, action.responsibleId!, to);
 	if (from === to) return 'rien n’a changé';
-	await db().$transaction(async (tx) => {
-		const { count } = await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: from } });
-		if (!count) throw new BusinessError('Ce travail n’est plus à cette date.');
+	const { minutes, dueDate } = await db().$transaction(async (tx) => {
+		const slots = await hold(tx, action, action.responsibleId!);
+		const slot = slots.find((one) => one.date === from);
+		if (!slot) throw new BusinessError('Ce travail n’est plus à cette date.');
+		await tx.teamActionSlot.deleteMany({ where: { actionId: id, date: from } });
 		await addSlot(tx, id, to, slot.minutes);
-		await followPlaced(tx, action);
+		return { minutes: slot.minutes, dueDate: await followPlaced(tx, action) };
 	});
 	return [
-		`${formatEffort(slot.minutes)} déplacées au ${longDay(to)}`,
-		...warnings(action, to, day, slot.minutes)
+		`${formatEffort(minutes)} déplacées au ${longDay(to)}`,
+		...warnings(dueDate, to, day, minutes)
 	].join(', ');
 }
 
@@ -211,7 +233,7 @@ export async function reserveTime(user: Reader, input: ReserveInput, today = cur
 	const label = input.label.trim();
 	const board = await loadBoard(user, today);
 	const member = board.members.get(memberId);
-	if (!member || !mayPlan(board, memberId)) {
+	if (!member?.employeeId || !mayPlan(board, memberId)) {
 		throw new BusinessError('Choisissez une personne de la liste.', 'memberId');
 	}
 	if (!label) throw new BusinessError('Dites pour quoi.', 'label');
@@ -223,7 +245,7 @@ export async function reserveTime(user: Reader, input: ReserveInput, today = cur
 	if (minutes <= 0) throw new BusinessError('Écrivez par exemple 3 h.', 'minutes');
 	const days = (await daysOfMembers(board, [member], from, to))
 		.get(memberId)!
-		.filter((day) => day.planned);
+		.filter((day) => day.planned !== 0);
 	if (!days.length) {
 		throw new BusinessError('Aucune heure n’est prévue au planning sur ces jours.', 'from');
 	}
@@ -236,7 +258,7 @@ export async function reserveTime(user: Reader, input: ReserveInput, today = cur
 				memberId,
 				label,
 				date: day.date,
-				minutes: Math.min(minutes, day.planned!)
+				minutes: Math.min(minutes, day.planned ?? minutes)
 			}))
 		});
 	});
