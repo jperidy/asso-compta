@@ -428,6 +428,7 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await field('Échéance').fill(new Date().toISOString().slice(0, 10));
 	await field('Répétition').selectOption('Tous les jours');
 	await button('Créer l’action').click();
+	await expect(page.getByRole('status').first()).toBeVisible();
 	await page.goto('/actions/pilotage');
 	await page.getByRole('link', { name: 'Relever le courrier' }).first().click();
 	await page.getByRole('link', { name: 'Reporter l’échéance' }).click();
