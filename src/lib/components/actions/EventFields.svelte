@@ -26,17 +26,17 @@
 </script>
 
 <div class="grid gap-4 sm:grid-cols-2">
-	<Field label="Nom de l’événement" name="name" required maxlength={200} value={values.name} />
+	<Field label="Nom du projet" name="name" required maxlength={200} value={values.name} />
 	<Field
 		label="Responsable"
 		name="responsibleId"
 		required
 		options={[['', 'Choisir une personne'], ...people.map((p): [number, string] => [p.id, p.name])]}
 		value={values.responsibleId ?? ''}
-		hint="Suit la préparation, propose des personnes et clôt l’événement."
+		hint="Suit la préparation, propose des personnes et clôt le projet."
 	/>
 	<Field
-		label="Date"
+		label="Date visée"
 		name="startDate"
 		type="date"
 		required
@@ -48,6 +48,6 @@
 		name="endDate"
 		type="date"
 		bind:value={endDate}
-		hint="Facultative, pour un événement de plusieurs jours."
+		hint="Facultative, pour une fête ou un stage de plusieurs jours."
 	/>
 </div>

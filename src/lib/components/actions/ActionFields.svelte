@@ -94,7 +94,7 @@
 		</div>
 	{:else}
 		<Field
-			label="Événement"
+			label="Projet"
 			name="eventId"
 			options={[
 				['', 'Aucun'],
@@ -105,7 +105,7 @@
 	{/if}
 	<!-- Without JavaScript the event is not known yet: the field stays, and is ignored without one -->
 	<Field
-		label="Rôle dans l’événement"
+		label="Rôle dans le projet"
 		name="role"
 		options={[
 			...(data.mayRequire
@@ -115,9 +115,7 @@
 			['after', 'À faire après']
 		]}
 		value={values.role}
-		hint={eventId || data.parent
-			? undefined
-			: 'Sans effet si l’action n’est liée à aucun événement.'}
+		hint={eventId || data.parent ? undefined : 'Sans effet si l’action n’est liée à aucun projet.'}
 	/>
 </div>
 <Field label="Description" name="description" multiline value={values.description} />

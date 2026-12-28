@@ -183,11 +183,11 @@ export function weekSummary(board: Board, memberId: number): WeekSummary {
 					: 'sans responsable pour le moment'
 			),
 			{
-				title: 'Événements à surveiller',
+				title: 'Projets à surveiller',
 				lines: watch.map((event) => ({
 					title: event.name,
 					detail: `${eventStates[healthOf(seen, event).state].label}. ${eventDates(event)}`,
-					href: member.hasAccount ? `/actions/evenements/${event.id}` : ''
+					href: member.hasAccount ? `/actions/projets/${event.id}` : ''
 				})),
 				more: ''
 			},

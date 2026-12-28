@@ -753,25 +753,25 @@ export const manual: ManualChapter[] = [
 	},
 	{
 		slug: 'actions',
-		title: 'Les actions de l’équipe et les événements',
-		about: 'Module facultatif : qui fait quoi, pour quand, et si tout sera prêt pour un événement.',
+		title: 'Les actions de l’équipe et les projets',
+		about: 'Module facultatif : qui fait quoi, pour quand, et si tout sera prêt pour un projet.',
 		sections: [
 			{
 				title: 'L’idée',
 				text: 'Une action a une seule personne responsable, une échéance et une durée estimée. L’intitulé et la durée estimée sont obligatoires : le reste se complète plus tard. Une action peut avoir des sous-actions, et des personnes « informées » qui la suivent sans la faire.',
 				points: [
 					'« Mon agenda » : ce que je fais cette semaine, ce qui est en retard, ce dont je suis informé·e.',
-					'« Agenda » : le mois de toute l’équipe, avec les jours fériés et les vacances scolaires des zones choisies. « Montrer » n’affiche que les événements, ou une seule nature d’action ; « Tout » revient à l’ensemble.',
+					'« Agenda » : le mois de toute l’équipe, avec les jours fériés et les vacances scolaires des zones choisies. « Montrer » n’affiche que les projets, ou une seule nature d’action ; « Tout » revient à l’ensemble.',
 					'« Agenda et temps » : placer les actions dans les journées.',
 					'« Pilotage » : toutes les actions, à filtrer par situation, personne ou période.',
-					'« Événements » : ce qu’il reste à faire avant et après chacun.'
+					'« Projets » : un groupe d’actions liées qui visent une même date (fête, assemblée générale, mise en ligne des offres), et ce qu’il reste à faire.'
 				],
 				link: { href: '/actions', label: 'Mon agenda' }
 			},
 			{
 				title: 'Démarrer',
 				steps: [
-					'Réglages > Modules : cochez « Actions et événements ». Sur une installation déjà en service, le module arrive désactivé.',
+					'Réglages > Modules : cochez « Actions et projets ». Sur une installation déjà en service, le module arrive désactivé.',
 					'Réglages > Utilisateurs : dans la ligne des actions, « Complet » pour la direction, « Saisie limitée » pour les salariés, « Lecture seule » pour qui consulte. Ce droit est distinct de celui des heures.',
 					'« Pilotage » > « Personnes » : ajoutez les bénévoles qui n’ont pas de compte. Leur nom suffit ; une adresse e-mail permet de leur envoyer le résumé.'
 				],
@@ -792,12 +792,12 @@ export const manual: ManualChapter[] = [
 				points: [
 					'« C’est fait » : la date de réalisation, et une observation si besoin. Le temps passé est facultatif : il n’est vu que du responsable, de la personne qui le relaie et de la direction, et ne remplit jamais les heures travaillées.',
 					'« Mettre en attente » : dites ce qu’on attend et quand relancer. L’action revient ce jour-là.',
-					'« Matériel, dépendances » > « Attend la fin de » : une action peut en attendre plusieurs. Cherchez par titre, événement ou responsable ; seules les actions à faire sont proposées. La fiche dit lesquelles restent à finir et, dans l’autre sens, par qui l’action est « Attendue ». Quand elle est faite, l’application dit ce qui peut commencer ; si elle est annulée, l’action qui l’attendait le signale.',
+					'« Matériel, dépendances » > « Attend la fin de » : une action peut en attendre plusieurs. Cherchez par titre, projet ou responsable ; seules les actions à faire sont proposées. La fiche dit lesquelles restent à finir et, dans l’autre sens, par qui l’action est « Attendue ». Quand elle est faite, l’application dit ce qui peut commencer ; si elle est annulée, l’action qui l’attendait le signale.',
 					'« Annuler l’action » demande pourquoi. Pour une action répétée, vous choisissez de sauter cette fois ou d’arrêter la répétition.',
 					'« Reporter l’échéance », ou « Déplacer » pour le travail d’une journée : l’application demande si l’action a déjà commencé, et combien de temps il reste. Pas commencée, elle change simplement de date. Commencée, elle reste notée en retard, et seul le temps restant prend de la place dans l’agenda. En cas d’erreur, la direction peut corriger la réponse.',
 					'« En retard » et « risque de retard » se calculent tout seuls. Le motif est toujours écrit à côté.',
 					'Un travail placé un jour d’absence, ou un reste à placer plus long que le temps libre avant l’échéance, est aussi un risque de retard.',
-					'Le responsable n’a pas de compte ? Le responsable de l’événement, sinon la direction, note l’avancement à sa place. La fiche propose alors « Écrire à… » et « Noter une relance ».'
+					'Le responsable n’a pas de compte ? Le responsable du projet, sinon la direction, note l’avancement à sa place. La fiche propose alors « Écrire à… » et « Noter une relance ».'
 				]
 			},
 			{
@@ -830,21 +830,21 @@ export const manual: ManualChapter[] = [
 				link: { href: '/actions/planning', label: 'Agenda et temps' }
 			},
 			{
-				title: 'Préparer un événement',
+				title: 'Préparer un projet',
 				steps: [
-					'« Événements » > « Nouvel événement » : partez d’un modèle ou d’un événement passé. Les échéances se calculent depuis la date ; celles déjà passées sont mises à aujourd’hui, sauf si vous décochez la case.',
-					'Confiez les actions. Le responsable d’un événement peut proposer une personne, la direction valide.',
-					'La direction marque « indispensables » les actions sans lesquelles l’événement ne peut pas avoir lieu.',
+					'« Projets » > « Nouveau projet » : partez d’un modèle ou d’un projet passé. Les échéances se calculent depuis la date ; celles déjà passées sont mises à aujourd’hui, sauf si vous décochez la case.',
+					'Confiez les actions. Le responsable d’un projet peut proposer une personne, la direction valide.',
+					'La direction marque « indispensables » les actions sans lesquelles le projet ne peut pas aboutir.',
 					'Si la date change, l’application propose de décaler les échéances restantes et de refaire certaines actions déjà faites, comme une réservation.',
-					'Après l’événement : « Clore l’événement », avec ce qu’on garde et ce qu’on change. Ces notes reviennent pour la prochaine édition.'
+					'Après la date visée : « Clore le projet », avec ce qu’on garde et ce qu’on change. Ces notes reviennent pour la prochaine édition.'
 				],
 				points: [
 					'« En danger » : une action indispensable est en retard ou finira trop tard.',
 					'« À surveiller » : une action est à risque, sans responsable, sans date ou sans marge.',
-					'Une action indispensable annulée par quelqu’un d’autre que la direction laisse l’événement « À surveiller », jusqu’à ce que la direction choisisse « L’événement peut s’en passer ».',
+					'Une action indispensable annulée par quelqu’un d’autre que la direction laisse le projet « À surveiller », jusqu’à ce que la direction choisisse « Le projet peut s’en passer ».',
 					'« Dans les temps », puis « Prêt » quand toutes les actions d’avant sont faites.'
 				],
-				link: { href: '/actions/evenements', label: 'Événements' }
+				link: { href: '/actions/projets', label: 'Projets' }
 			},
 			{
 				title: 'Confier une maintenance',
@@ -857,7 +857,7 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Le résumé de la semaine',
-				text: 'Le lundi, chacun reçoit par e-mail ce qui est en retard, ce qui risque de l’être, ce qui est prévu dans la semaine, les actions qui viennent de lui être confiées ou retirées et celles qu’il suit. La direction y voit aussi les événements à surveiller. S’il n’y a rien à dire, rien ne part.',
+				text: 'Le lundi, chacun reçoit par e-mail ce qui est en retard, ce qui risque de l’être, ce qui est prévu dans la semaine, les actions qui viennent de lui être confiées ou retirées et celles qu’il suit. La direction y voit aussi les projets à surveiller. S’il n’y a rien à dire, rien ne part.',
 				points: [
 					'« Résumé de la semaine », dans « Mon agenda », montre le message et permet de ne plus le recevoir.',
 					'Il faut un e-mail configuré et la tâche planifiée des courriels. Avec la seule tâche du soir, il part le lundi soir.'

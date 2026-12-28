@@ -10,7 +10,7 @@ import { calendarOf, eventPage, readEvent, reader } from '#lib/server/team-pages
 
 export const load = async ({ locals, params }) => {
 	const { board, event } = await eventPage(locals.user, params.id, 'director');
-	if (!isEventOpen(event)) error(409, 'Cet événement est terminé ou annulé.');
+	if (!isEventOpen(event)) error(409, 'Ce projet est terminé ou annulé.');
 	const { moving, redoable } = postponement(board, event);
 	const brief = (list: typeof moving) =>
 		list.sort(byDue).map(({ id, title, dueDate }) => ({ id, title, dueDate }));
@@ -40,10 +40,10 @@ export const actions = {
 		});
 		redirectWith(
 			cookies,
-			`/actions/evenements/${id}`,
+			`/actions/projets/${id}`,
 			moved
-				? `Événement modifié, ${plural(moved, 'échéance décalée', 'échéances décalées')}.`
-				: 'Événement modifié.'
+				? `Projet modifié, ${plural(moved, 'échéance décalée', 'échéances décalées')}.`
+				: 'Projet modifié.'
 		);
 	})
 };

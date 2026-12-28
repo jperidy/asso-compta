@@ -12,7 +12,7 @@
 	import { shortDay } from '#lib/domain/day-names';
 
 	let { data } = $props();
-	const back = $derived(`/actions/evenements/${data.id}`);
+	const back = $derived(`/actions/projets/${data.id}`);
 	const mounted = useMounted();
 	const lists = $derived(page.form?.lists as Record<string, string[]> | undefined);
 	let startDate = $derived(data.values.startDate);
@@ -25,7 +25,7 @@
 
 <PageHeader
 	back={[back, data.values.name]}
-	title="Modifier l’événement"
+	title="Modifier le projet"
 	description="Si la date change, les échéances peuvent suivre."
 />
 
@@ -35,7 +35,7 @@
 		{#if asks && data.moving.length}
 			<fieldset class="flex flex-col gap-2">
 				<legend class="mb-1 font-medium">
-					{plural(data.moving.length, 'échéance')} à décaler avec l’événement{days
+					{plural(data.moving.length, 'échéance')} à décaler avec le projet{days
 						? `, de ${plural(Math.abs(days), 'jour')}`
 						: ''}
 				</legend>

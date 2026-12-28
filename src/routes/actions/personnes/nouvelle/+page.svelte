@@ -12,7 +12,7 @@
 <PageHeader
 	back={['/actions/personnes', 'Personnes']}
 	title="Ajouter une personne"
-	description="Une personne sans compte, par exemple bénévole. Le responsable de l’événement, ou la direction, notera l’avancement à sa place."
+	description="Une personne sans compte, par exemple bénévole. Le responsable du projet, ou la direction, notera l’avancement à sa place."
 />
 
 <Card>

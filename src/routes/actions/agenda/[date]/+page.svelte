@@ -27,10 +27,10 @@
 	<div><DayMarks holiday={data.holiday} school={data.school} /></div>
 {/if}
 {#if data.events.length}
-	<Card title="Événements">
+	<Card title="Projets">
 		<ul class="divide-line divide-y">
 			{#each data.events as event (event.id)}
-				<li class="py-2.5"><a href={task(`/actions/evenements/${event.id}`)}>{event.name}</a></li>
+				<li class="py-2.5"><a href={task(`/actions/projets/${event.id}`)}>{event.name}</a></li>
 			{/each}
 		</ul>
 	</Card>

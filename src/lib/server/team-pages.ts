@@ -300,7 +300,7 @@ export async function eventPage(
 ) {
 	const found = need === 'director' ? await directorBoard(user) : await board(user);
 	const event = found.events.get(Number(id));
-	if (!event) error(404, 'Cet événement n’existe pas.');
+	if (!event) error(404, 'Ce projet n’existe pas.');
 	return { board: found, event };
 }
 

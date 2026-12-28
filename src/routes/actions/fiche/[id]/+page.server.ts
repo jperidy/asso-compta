@@ -93,7 +93,7 @@ export const actions = {
 	start: press(startAction, 'Action en cours.'),
 	take: press(takeAction, 'Vous êtes responsable de cette action.'),
 	confirm: press(confirmProposal, 'Responsable validé.'),
-	waive: press(waiveAction, 'L’événement peut s’en passer.'),
+	waive: press(waiveAction, 'Le projet peut s’en passer.'),
 	chased: press((user, id) => addNote(user, id, 'Relance faite'), 'Relance notée.'),
 	reopen: press(reopenAction, 'Action rouverte.')
 };

@@ -117,6 +117,6 @@
 	</ul>
 	<p class="text-muted mt-2 text-sm">
 		Rond : échéance, ou jour où l’action a été faite. Petit carré : travail placé. Trait rouge :
-		retard. Pointillés : aujourd’hui. Trait plein : l’événement.
+		retard. Pointillés : aujourd’hui. Trait plein : la date visée.
 	</p>
 </div>

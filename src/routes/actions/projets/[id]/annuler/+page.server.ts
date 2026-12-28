@@ -24,8 +24,8 @@ export const actions = {
 		const { dropped } = await cancelEvent(reader(locals.user), id, reason);
 		redirectWith(
 			cookies,
-			`/actions/evenements/${id}`,
-			dropped ? `Événement annulé, avec ${plural(dropped, 'action')}.` : 'Événement annulé.'
+			`/actions/projets/${id}`,
+			dropped ? `Projet annulé, avec ${plural(dropped, 'action')}.` : 'Projet annulé.'
 		);
 	})
 };

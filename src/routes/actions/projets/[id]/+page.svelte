@@ -11,23 +11,23 @@
 
 	let { data } = $props();
 	const event = $derived(data.event);
-	const base = $derived(`/actions/evenements/${event.id}`);
+	const base = $derived(`/actions/projets/${event.id}`);
 </script>
 
 <PageHeader
-	back={backLink(['/actions/evenements', 'Événements'])}
+	back={backLink(['/actions/projets', 'Projets'])}
 	title={event.name}
 	description="{eventDates(event)}. Responsable : {data.responsible?.name ?? 'personne'}."
 >
-	{#if data.mayClose}<Button href="{base}/clore">Clore l’événement</Button>{/if}
+	{#if data.mayClose}<Button href="{base}/clore">Clore le projet</Button>{/if}
 	{#if data.mayRepeat}
-		<Button href="/actions/evenements/nouveau?reprendre={event.id}">
+		<Button href="/actions/projets/nouveau?reprendre={event.id}">
 			Préparer la prochaine édition
 		</Button>
 	{/if}
 	{#if data.mayAdd}
 		<Button
-			href={task(`/actions/nouvelle?evenement=${event.id}`)}
+			href={task(`/actions/nouvelle?projet=${event.id}`)}
 			variant={data.mayClose ? 'secondary' : 'primary'}
 		>
 			Ajouter une action
@@ -35,7 +35,7 @@
 	{/if}
 	{#if data.mayManage}
 		<Button href="{base}/modifier" variant="secondary">Modifier</Button>
-		<Button href="{base}/annuler" variant="danger">Annuler l’événement</Button>
+		<Button href="{base}/annuler" variant="danger">Annuler le projet</Button>
 	{/if}
 </PageHeader>
 
@@ -44,7 +44,7 @@
 		<Badge tone={eventStates[data.state].tone} text={eventStates[data.state].label} />
 		{#if data.before.length}
 			<strong>
-				{plural(data.done, 'action faite', 'actions faites')} sur {data.before.length} avant l’événement
+				{plural(data.done, 'action faite', 'actions faites')} sur {data.before.length} avant la date visée
 			</strong>
 		{/if}
 	</p>
@@ -78,7 +78,7 @@
 	{/if}
 </Card>
 
-<Card title="Avant l’événement">
+<Card title="Avant la date visée">
 	{#if data.before.length}
 		<EventTimeline actions={data.before} today={data.today} eventDate={event.startDate} />
 	{:else}
@@ -87,5 +87,5 @@
 </Card>
 
 {#if data.after.length}
-	<Card title="Après l’événement"><ActionList actions={data.after} /></Card>
+	<Card title="Après la date visée"><ActionList actions={data.after} /></Card>
 {/if}

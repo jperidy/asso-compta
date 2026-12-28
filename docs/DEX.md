@@ -134,7 +134,7 @@ avec `BACKUP_PASSPHRASE`, à ne donc pas changer sans le ressaisir.
 
 ### Résumé de la semaine et vacances scolaires
 
-Module « Actions et événements » :
+Module « Actions et projets » :
 
 - le résumé part le lundi dès 7 h par la tâche `/rappels/courriels`. Sans elle, la tâche `/rappels/soir` l’envoie le lundi
   soir. Sans aucune des deux, il ne part pas ;

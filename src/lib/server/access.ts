@@ -44,7 +44,7 @@ const formPages = [
 	/^\/budget\/postes\/(nouveau|\d+)$/,
 	/^\/banque\/(importer|comptes|virements)$/,
 	/^\/actions\/(nouvelle|fiche\/\d+\/\w+|personnes(\/.+)?|planning\/reserver)$/,
-	/^\/actions\/evenements\/(nouveau|\d+\/\w+)$/
+	/^\/actions\/projets\/(nouveau|\d+\/\w+)$/
 ];
 
 interface LimitedRule {
@@ -70,7 +70,7 @@ const limitedWrites: LimitedRule[] = [
 	// Which action or event they may change is decided by the service
 	{ path: /^\/actions$/ },
 	{ path: /^\/actions\/(nouvelle|fiche\/\d+(\/\w+)?|planning(\/reserver)?|resume)$/ },
-	{ path: /^\/actions\/evenements\/\d+\/clore$/ }
+	{ path: /^\/actions\/projets\/\d+\/clore$/ }
 ];
 
 /** The action of a form post: `?/name` in the address, `default` otherwise */

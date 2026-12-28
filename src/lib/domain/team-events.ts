@@ -106,7 +106,7 @@ export function eventHealth(event: EventFacts, actions: ActionFacts[], around: A
 			return say(`${name} : ${latenessText(action, today)}`, action.required);
 		}
 		if (margin !== null && margin < 0) {
-			return say(`${name} se termine après le début de l’événement`, action.required);
+			return say(`${name} se termine après la date visée`, action.required);
 		}
 		if (!action.responsibleId) return say(`${name} n’a pas de responsable`);
 		if (margin === null) return say(`${name} n’a pas de date`);

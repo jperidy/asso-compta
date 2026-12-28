@@ -106,7 +106,7 @@ export async function openEvent(
 		where: { id, closedOn: '', cancelReason: '' },
 		data
 	});
-	if (!count) refuse('Cet événement est terminé ou annulé.');
+	if (!count) refuse('Ce projet est terminé ou annulé.');
 }
 
 /** What has to be finished before an action can be */
@@ -161,7 +161,7 @@ function choosePerson(board: Board, input: ActionInput, current?: BoardAction) {
 	}
 	if (input.personId && input.personId !== viewer.memberId) {
 		refuse(
-			'Vous proposez quelqu’un seulement pour un événement dont vous êtes responsable.',
+			'Vous proposez quelqu’un seulement pour un projet dont vous êtes responsable.',
 			'personId'
 		);
 	}
@@ -187,11 +187,11 @@ function checkInput(
 	}
 	if (input.eventId && input.eventId !== current?.eventId) {
 		const event = events.get(input.eventId);
-		if (!event || !isEventOpen(event)) refuse('Cet événement est terminé ou annulé.', 'eventId');
+		if (!event || !isEventOpen(event)) refuse('Ce projet est terminé ou annulé.', 'eventId');
 	}
 	if (!viewer.director) {
 		if (current?.required && (input.role !== 'required' || input.eventId !== current.eventId)) {
-			refuse('Cette action est indispensable à son événement : voyez avec la direction.', 'role');
+			refuse('Cette action est indispensable à son projet : voyez avec la direction.', 'role');
 		}
 		if (input.role === 'required' && !current?.required && input.eventId) {
 			refuse('Seule la direction rend une action indispensable.', 'role');
@@ -736,7 +736,7 @@ export async function waiveAction(user: Reader, id: number) {
 	}
 	await db().$transaction(async (tx) => {
 		await tx.teamAction.update({ where: { id }, data: { waived: true } });
-		await note(tx, id, 'L’événement peut s’en passer');
+		await note(tx, id, 'Le projet peut s’en passer');
 	});
 }
 

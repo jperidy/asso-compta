@@ -30,7 +30,7 @@ export const load = async ({ locals, url }) => {
 			equipment: await equipmentChoices(user),
 			maintenance,
 			parent,
-			eventId: Number(url.searchParams.get('evenement')) || null,
+			eventId: Number(url.searchParams.get('projet')) || null,
 			dueDate: url.searchParams.get('date') ?? ''
 		})
 	};

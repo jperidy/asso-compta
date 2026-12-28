@@ -147,10 +147,10 @@ Module `actions`. `TeamMember` est une personne à qui l’on peut confier du tr
 `User` (compte), `Employee` (contrat, donc heures) et `Person` : un bénévole peut n’avoir qu’un nom. `TeamAction` porte
 l’échéance, la durée, un seul responsable et, au besoin, `eventId` et `parentId` ; `TeamActionDependency` dit quelles actions elle attend ; `TeamActionSlot` place des
 minutes un jour (sans heure de début), `ReservedTime` retire des minutes à placer, `TeamActionNote` est le suivi,
-`TeamEvent` regroupe des actions avant et après une date.
+`TeamEvent` (« Projet » à l’écran) regroupe des actions avant et après une date.
 
 - Les règles sont pures : [actions.ts](../src/lib/domain/actions.ts) (retard, risque, répétition),
-  [team-events.ts](../src/lib/domain/team-events.ts) (état d’un événement), [planning.ts](../src/lib/domain/planning.ts)
+  [team-events.ts](../src/lib/domain/team-events.ts) (état d’un projet), [planning.ts](../src/lib/domain/planning.ts)
   (temps libre). Rien de calculable n’est enregistré : ni retard, ni état, ni temps libre.
 - [team-board.ts](../src/lib/server/services/team-board.ts) charge toutes les actions et dit qui voit et change quoi ; les
   services revérifient chaque droit. Le temps placé ou passé n’est montré qu’au responsable, à son relais et à la

@@ -8,7 +8,7 @@ import { eventPage, reader } from '#lib/server/team-pages';
 export const load = async ({ locals, params }) => {
 	const { board, event } = await eventPage(locals.user, params.id);
 	if (!mayClose(board, event))
-		error(403, 'Cet événement ne peut pas être clos par vous, ou pas encore.');
+		error(403, 'Ce projet ne peut pas être clos par vous, ou pas encore.');
 	return {
 		id: event.id,
 		name: event.name,
@@ -20,6 +20,6 @@ export const actions = {
 	default: action(async (data, { locals, params, cookies }) => {
 		const id = Number(params.id);
 		await closeEvent(reader(locals.user), id, parse({ keepNote: text, changeNote: text }, data));
-		redirectWith(cookies, `/actions/evenements/${id}`, 'Événement clos.');
+		redirectWith(cookies, `/actions/projets/${id}`, 'Projet clos.');
 	})
 };

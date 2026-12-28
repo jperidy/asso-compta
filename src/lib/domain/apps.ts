@@ -187,7 +187,7 @@ export const platformApps: PlatformApp[] = [
 	{
 		id: 'equipe',
 		label: 'Équipe',
-		description: 'Actions, événements et agendas, temps de travail',
+		description: 'Actions, projets et agendas, temps de travail',
 		icon: 'users',
 		owns: ['/temps', '/actions'],
 		areas: [
@@ -199,7 +199,7 @@ export const platformApps: PlatformApp[] = [
 			},
 			{
 				id: 'actions',
-				label: 'Équipe : actions et événements',
+				label: 'Équipe : actions et projets',
 				limited: 'Créer et faire avancer ses propres actions, sans en confier aux autres',
 				owns: ['/actions']
 			}
@@ -213,7 +213,7 @@ export const platformApps: PlatformApp[] = [
 				label: 'Pilotage',
 				also: ['/actions/fiche', '/actions/nouvelle', '/actions/personnes']
 			},
-			{ href: '/actions/evenements', label: 'Événements' },
+			{ href: '/actions/projets', label: 'Projets' },
 			{ href: '/temps', label: 'Temps de travail' }
 		]
 	},

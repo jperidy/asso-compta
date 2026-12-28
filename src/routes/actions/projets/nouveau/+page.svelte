@@ -23,8 +23,8 @@
 </script>
 
 <PageHeader
-	back={['/actions/evenements', 'Événements']}
-	title="Nouvel événement"
+	back={['/actions/projets', 'Projets']}
+	title="Nouveau projet"
 	description="Un modèle ou une édition passée crée les actions d’un coup, avec leurs échéances calculées depuis la date."
 />
 
@@ -86,6 +86,6 @@
 				{/if}
 			</section>
 		{/if}
-		<FormEnd submit="Créer l’événement" back="/actions/evenements" />
+		<FormEnd submit="Créer le projet" back="/actions/projets" />
 	</Form>
 </Card>
