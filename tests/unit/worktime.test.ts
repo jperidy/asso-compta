@@ -11,6 +11,8 @@ import {
 	annualMinutes,
 	leaveDaysFor,
 	leaveEntitlement,
+	leaveRights,
+	formatDays,
 	leavePeriod,
 	sickShift,
 	type Contract,
@@ -169,6 +171,32 @@ describe('other contracts and sick leave', () => {
 		expect(sickShift(four, [{ ...contract, workDays: 6 }])).toBe(
 			Math.round((4 * 35 * 60) / 6) - 36 * 60
 		);
+	});
+
+	it('starts again from a balance carried over', () => {
+		const contracts = [{ ...contract, startDate: '2024-09-17', leaveDays: 30 }];
+		const at = (hundredths: number, date: string, period: { from: string; to: string }) =>
+			leaveRights(
+				contracts,
+				{ leaveBalanceHundredths: hundredths, leaveBalanceDate: date },
+				period
+			);
+		const [y2026, y2027, y2028] = ['2026', '2027', '2028'].map((y) => leavePeriod(1, `${y}-07-01`));
+		expect(at(0, '', y2027!)).toEqual({ days: 30, carried: null });
+		expect(at(-900, '2026-12-31', y2026!).days).toBe(-9);
+		expect(at(-900, '2026-12-31', y2027!)).toEqual({
+			days: 21,
+			carried: { date: '2026-12-31', days: -9, earned: 30 }
+		});
+		expect(at(-900, '2026-12-31', y2028!)).toEqual({ days: 30, carried: null });
+		// In the middle of a period from June to May, it stands for what is left of it
+		expect(at(1250, '2026-12-31', leavePeriod(6, '2027-03-01')).days).toBe(12.5);
+		expect(at(1250, '2026-12-31', leavePeriod(6, '2027-07-01')).days).toBe(30);
+		expect(['-9', '1', '12.5'].map((days) => formatDays(Number(days)))).toEqual([
+			'−9 jours',
+			'1 jour',
+			'12,5 jours'
+		]);
 	});
 
 	it('gives 25 days of leave over five days a week and 30 over six', () => {

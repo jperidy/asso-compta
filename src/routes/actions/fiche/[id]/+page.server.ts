@@ -16,6 +16,7 @@ import {
 	takeAction,
 	waiveAction
 } from '#lib/server/services/actions';
+import { documentsOf } from '#lib/server/services/action-documents';
 import type { Reader } from '#lib/server/services/team';
 import { groupChoices } from '#lib/server/services/allocations';
 import {
@@ -35,7 +36,11 @@ export const load = async ({ locals, params }) => {
 	const covered = action.equipmentIds.length > 1 && inventory;
 	const { whole, rest } = wholeGroups(action.equipmentIds, covered ? await groupChoices() : []);
 	const equipmentDone = action.equipmentIds.length - action.equipmentLeft.length;
+	const documents = await documentsOf(board, action);
 	return {
+		documents: documents.own,
+		/** Of the actions it waits for, and of its main one */
+		otherDocuments: documents.others,
 		today: board.today,
 		/** « Parc : Dériveurs », when it covers all of it */
 		wholeGroups: whole.length

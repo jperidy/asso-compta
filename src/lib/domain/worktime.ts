@@ -215,6 +215,30 @@ export const leaveDaysFor = (workDays: number) => (workDays === 6 ? 30 : 25);
 export const leaveEntitlement = (contracts: Contract[], period: Period) =>
 	Math.round(sum(contracts, (contract) => contract.leaveDays * covered(contract, period)));
 
+export interface LeaveBalance {
+	/** Hundredths of a day, below zero when more was taken than earned */
+	leaveBalanceHundredths: number;
+	/** Empty when nothing was carried over */
+	leaveBalanceDate: string;
+}
+
+/**
+ * The days a leave period can give, and the day after which leave uses them up. A balance carried
+ * over replaces the count in the period it falls in; on the last day of one, it also adds to the next
+ */
+export function leaveRights(contracts: Contract[], balance: LeaveBalance, period: Period) {
+	const { leaveBalanceDate: date, leaveBalanceHundredths } = balance;
+	const earned = leaveEntitlement(contracts, period);
+	const eve = addDays(period.from, -1);
+	if (!date || date < eve || date > period.to) return { days: earned, carried: null };
+	const carried = leaveBalanceHundredths / 100;
+	const days = date === eve ? (earned * 100 + leaveBalanceHundredths) / 100 : carried;
+	return { days, carried: { date, days: carried, earned: date === eve ? earned : 0 } };
+}
+
+export const formatDays = (days: number) =>
+	`${days.toLocaleString('fr-FR', { maximumFractionDigits: 2 }).replace('-', '−')} ${Math.abs(days) < 2 ? 'jour' : 'jours'}`;
+
 export const contractOn = (contracts: Contract[], date: string) =>
 	contracts.find(
 		(contract) => contract.startDate <= date && (!contract.endDate || date <= contract.endDate)

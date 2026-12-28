@@ -693,6 +693,7 @@ export const manual: ManualChapter[] = [
 					'« Temps de travail » > « Ajouter une personne » : son nom, son compte s’il y en a un, et son contrat.',
 					'La « Période des congés » est celle de la convention (du 1er juin au 31 mai) ; choisissez l’année civile ou scolaire si le contrat le prévoit. Pour en changer : « Contrats », puis « Modifier » sur le contrat (un renouvellement est un nouveau contrat : donnez une fin à l’ancien).',
 					'« Jours travaillés par semaine » : 5 (lundi au vendredi) ou 6 (jusqu’au samedi). Les congés se comptent dans les mêmes jours : 25 sur 5 jours, 30 sur 6, valeur proposée si le champ « Jours de congés » reste vide ; vous pouvez la modifier.',
+					'Les congés d’avant n’ont pas tous été saisis ? « Modifier la fiche » > « Solde de congés repris » : le solde du bulletin de paie et sa date, par exemple -9 au 31 décembre. Les congés pris jusqu’à cette date ne sont plus décomptés. Au dernier jour de la période des congés, ce solde s’ajoute aux jours de la période suivante. Il ne passe pas de lui-même d’une année à l’autre : reprenez-le à chaque fin de période.',
 					'Pour un salarié qui ne doit rien voir d’autre, invitez-le avec le profil « Salarié ».',
 					'« Planifier » : une semaine type appliquée à une période. Recommencez pour chaque saison.'
 				],
@@ -790,6 +791,7 @@ export const manual: ManualChapter[] = [
 			{
 				title: 'Faire avancer une action',
 				points: [
+					'« Documents de départ » : une trame ou un exemple joint à l’action (PDF, image, Word, Excel, PowerPoint, LibreOffice). Téléchargez-le, puis complétez-le de votre côté. « Ajouter un document » en joint un, même quand l’action est faite : celles qui l’attendaient le voient aussi, comme ses sous-actions. Il suit les répétitions et la prochaine édition d’un projet.',
 					'« C’est fait » : la date de réalisation, et une observation si besoin. Le temps passé est facultatif : il n’est vu que du responsable, de la personne qui le relaie et de la direction, et ne remplit jamais les heures travaillées.',
 					'« Mettre en attente » : dites ce qu’on attend et quand relancer. L’action revient ce jour-là.',
 					'« Matériel, dépendances » > « Attend la fin de » : une action peut en attendre plusieurs. Cherchez par titre, projet ou responsable ; seules les actions à faire sont proposées. La fiche dit lesquelles restent à finir et, dans l’autre sens, par qui l’action est « Attendue ». Quand elle est faite, l’application dit ce qui peut commencer ; si elle est annulée, l’action qui l’attendait le signale.',

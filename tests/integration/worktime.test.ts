@@ -30,6 +30,7 @@ import {
 	getEmployee,
 	listEmployees,
 	updateContract,
+	updateEmployee,
 	proposeAdjustment,
 	saveDays,
 	yearOf
@@ -100,6 +101,43 @@ describe('working time', () => {
 		expect(year.leavePeriod).toEqual({ from: '2026-06-01', to: '2027-05-31' });
 		// From June the days of the spring belong to the period before
 		expect((await yearOf(employeeId, 2027, '2027-06-02'))!.leaveTaken).toBe(0);
+	});
+
+	it('starts from the balance of the payslip, whatever was entered before it', async () => {
+		const sheet = { name: 'Camille', userId: staffId, active: true };
+		const left = async () => {
+			const year = (await yearOf(employeeId, 2027, '2027-01-08'))!;
+			return [year.leaveDays, year.leaveTaken, year.leavePlanned];
+		};
+		await updateEmployee(employeeId, {
+			...sheet,
+			leaveBalanceHundredths: -900,
+			leaveBalanceDate: '2027-01-05'
+		});
+		// The day of leave of 5 January is already in the balance
+		expect(await left()).toEqual([-9, 0, 0]);
+		// Another change of the record leaves it alone
+		await updateEmployee(employeeId, sheet);
+		expect(await left()).toEqual([-9, 0, 0]);
+		await updateEmployee(employeeId, {
+			...sheet,
+			leaveBalanceHundredths: 1250,
+			leaveBalanceDate: '2027-01-04'
+		});
+		expect(await left()).toEqual([12.5, 1, 0]);
+		await expect(
+			updateEmployee(employeeId, {
+				...sheet,
+				leaveBalanceHundredths: 100_01,
+				leaveBalanceDate: '2027-01-04'
+			})
+		).rejects.toThrow('solde');
+		await updateEmployee(employeeId, {
+			...sheet,
+			leaveBalanceHundredths: 0,
+			leaveBalanceDate: ''
+		});
+		expect((await left()).slice(1)).toEqual([1, 0]);
 	});
 
 	it('brings the days to come back to the yearly hours, overtime included', async () => {

@@ -7,6 +7,7 @@ const none = {
 	equipmentId: null,
 	agreementId: null,
 	receiptId: null,
+	actionId: null,
 	draftId: null,
 	productId: null,
 	journalEntryId: null
@@ -22,6 +23,7 @@ describe('who may read an attached file', () => {
 		expect(attachmentPath({ ...none, receiptId: 1 })).toBe('/operations/recus');
 		expect(attachmentPath({ ...none, productId: 1 })).toBe('/comptoir');
 		expect(attachmentPath({ ...none, journalEntryId: 1 })).toBe('/exports');
+		expect(attachmentPath({ ...none, actionId: 1 })).toBe('/actions');
 		expect(attachmentPath(none)).toBeNull();
 	});
 

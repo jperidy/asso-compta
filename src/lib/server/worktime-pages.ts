@@ -1,6 +1,16 @@
 import { error } from '@sveltejs/kit';
 import { today } from '#lib/domain/dates';
-import { optionalCount, parse, required, text, checkbox, optionalId, date } from './forms';
+import { parseHundredths } from '#lib/domain/money';
+import {
+	optionalCount,
+	parse,
+	required,
+	text,
+	checkbox,
+	optionalId,
+	optionalDate,
+	date
+} from './forms';
 import { leaveDaysFor, parseDuration } from '#lib/domain/worktime';
 import { z } from 'zod';
 import { BusinessError } from './errors';
@@ -61,8 +71,32 @@ export function duration(data: FormData, name: string, label: string, maxHours?:
 }
 
 export const readEmployee = (data: FormData) => {
-	const input = parse({ name: required, userId: optionalId, active: checkbox }, data);
-	return { name: input.name, userId: input.userId, active: input.active };
+	const input = parse(
+		{
+			name: required,
+			userId: optionalId,
+			active: checkbox,
+			leaveBalance: text,
+			leaveBalanceDate: optionalDate
+		},
+		data
+	);
+	const { name, userId, active, leaveBalanceDate } = input;
+	const balance = input.leaveBalance ? parseHundredths(input.leaveBalance.replace('−', '-')) : 0;
+	if (balance === null) {
+		throw new BusinessError('Indiquez un nombre de jours, par exemple 12 ou -9.', 'leaveBalance');
+	}
+	if (input.leaveBalance && !leaveBalanceDate) {
+		throw new BusinessError('Indiquez la date de ce solde.', 'leaveBalanceDate');
+	}
+	return {
+		name,
+		userId,
+		active,
+		// Emptying the balance goes back to counting from the contract
+		leaveBalanceHundredths: balance,
+		leaveBalanceDate: input.leaveBalance ? (leaveBalanceDate ?? '') : ''
+	};
 };
 
 export function readContract(data: FormData): ContractInput {

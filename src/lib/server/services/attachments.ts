@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { db } from '../db';
+import { extname } from 'node:path';
+import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { storage } from '../storage';
 
@@ -19,11 +20,43 @@ export function detectType(content: Buffer) {
 	)?.[0];
 }
 
-async function read(file: File, isPhoto: boolean) {
+const officeXml = 'application/vnd.openxmlformats-officedocument';
+const openDocument = 'application/vnd.oasis.opendocument';
+
+/** Documents someone fills in: what the archive must hold for its extension */
+const editable: Record<string, { mimeType: string; holds: string }> = {
+	'.docx': { mimeType: `${officeXml}.wordprocessingml.document`, holds: 'word/' },
+	'.xlsx': { mimeType: `${officeXml}.spreadsheetml.sheet`, holds: 'xl/' },
+	'.pptx': { mimeType: `${officeXml}.presentationml.presentation`, holds: 'ppt/' },
+	'.odt': { mimeType: `${openDocument}.text`, holds: `${openDocument}.text` },
+	'.ods': { mimeType: `${openDocument}.spreadsheet`, holds: `${openDocument}.spreadsheet` },
+	'.odp': { mimeType: `${openDocument}.presentation`, holds: `${openDocument}.presentation` }
+};
+
+/** Never one with macros, whatever its extension says */
+export function detectEditable(name: string, content: Buffer) {
+	const type = editable[extname(name).toLowerCase()];
+	if (!type || content.subarray(0, 4).toString('latin1') !== 'PK\x03\x04') return undefined;
+	if (!content.includes(type.holds) || content.includes('vbaProject.bin')) return undefined;
+	return type.mimeType;
+}
+
+/** What a browser shows by itself; the rest is downloaded */
+export const isShown = (mimeType: string) =>
+	mimeType === 'application/pdf' || mimeType.startsWith('image/');
+
+async function read(file: File, isPhoto: boolean, withEditable = false) {
 	if (file.size > maximumFileSize) throw new BusinessError('Le fichier dépasse 10 Mo.');
 	const content = Buffer.from(await file.arrayBuffer());
-	const mimeType = detectType(content);
-	if (!mimeType) throw new BusinessError('Formats acceptés : PDF, JPEG, PNG ou WebP.');
+	const mimeType =
+		detectType(content) ?? (withEditable ? detectEditable(file.name, content) : undefined);
+	if (!mimeType) {
+		throw new BusinessError(
+			withEditable
+				? `« ${file.name} » : formats acceptés PDF, image, Word, Excel, PowerPoint (docx, xlsx, pptx) ou LibreOffice (odt, ods, odp), sans macro.`
+				: 'Formats acceptés : PDF, JPEG, PNG ou WebP.'
+		);
+	}
 	if (isPhoto && !mimeType.startsWith('image/')) {
 		throw new BusinessError('La photo doit être au format JPEG, PNG ou WebP.');
 	}
@@ -41,11 +74,12 @@ export async function attach(
 		| { draftId: number }
 		| { receiptId: number }
 		| { productId: number }
-		| { journalEntryId: number },
+		| { journalEntryId: number }
+		| { actionId: number },
 	file: File,
 	{ isPhoto = false } = {}
 ) {
-	const { content, mimeType } = await read(file, isPhoto);
+	const { content, mimeType } = await read(file, isPhoto, 'actionId' in target);
 	const fileName = file.name.replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(-120);
 	const storageKey = await storage().put(fileName, content, mimeType);
 	return db().attachment.create({
@@ -59,6 +93,16 @@ export async function attach(
 			storageKey
 		}
 	});
+}
+
+/** The same files on another action: nothing is stored twice, and a file never leaves the storage */
+export async function copyDocuments(tx: Tx, fromId: number, actionId: number) {
+	const files = await tx.attachment.findMany({
+		where: { actionId: fromId },
+		select: { fileName: true, mimeType: true, size: true, sha256: true, storageKey: true },
+		orderBy: { id: 'asc' }
+	});
+	await tx.attachment.createMany({ data: files.map((file) => ({ ...file, actionId })) });
 }
 
 export const findAttachment = (id: number) => db().attachment.findUnique({ where: { id } });

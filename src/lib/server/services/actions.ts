@@ -31,6 +31,7 @@ import {
 	writeJournal
 } from './action-maintenance';
 import { BusinessError } from '../errors';
+import { copyDocuments } from './attachments';
 import { listMembers, viewerAmong, type Reader } from './team';
 import {
 	actionOf,
@@ -588,6 +589,7 @@ async function repeatChildren(
 			}
 		});
 		copies.set(child.id, copy.id);
+		await copyDocuments(tx, child.id, copy.id);
 		await passMaintenances(tx, child.id, copy, child.groupKeys);
 		await note(tx, copy.id, 'Créée par répétition');
 	}
@@ -649,6 +651,7 @@ export async function repeat(tx: Tx, board: Board, action: BoardAction, today: s
 		}
 	});
 	await passMaintenances(tx, action.id, next, action.groupKeys);
+	await copyDocuments(tx, action.id, next.id);
 	await repeatChildren(tx, board, action, next, still, today);
 	await note(tx, next.id, `Créée par répétition${missedText(missed)}`);
 	return next;

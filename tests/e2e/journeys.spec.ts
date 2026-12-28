@@ -514,6 +514,20 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await page.goto('/actions/pilotage');
 	await page.getByRole('link', { name: 'Baliser le chenal' }).first().click();
 	await accessible();
+	await page.getByRole('link', { name: 'Ajouter un document' }).click();
+	await accessible();
+	await page.getByLabel(/^Ajouter un fichier/).setInputFiles({
+		name: 'trame.odt',
+		mimeType: 'application/vnd.oasis.opendocument.text',
+		buffer: Buffer.from('PK\x03\x04 mimetypeapplication/vnd.oasis.opendocument.text', 'latin1')
+	});
+	await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+	await expect(page.getByRole('status').first()).toContainText('Document ajouté');
+	await page.goto(page.url().replace(/\/documents.*/, ''));
+	const template = page.getByRole('link', { name: 'trame.odt (téléchargement)' });
+	const answer = await page.request.get((await template.getAttribute('href'))!);
+	expect(answer.headers()['content-disposition']).toContain('attachment');
+	await accessible();
 	await page.getByRole('link', { name: 'C’est fait' }).click();
 	await accessible();
 	await button('Enregistrer').click();
@@ -2201,6 +2215,19 @@ test('plans, records and checks the working time once the module is enabled', as
 	await button('Enregistrer le contrat').click();
 	await expect(page.getByRole('status')).toContainText('Contrat mis à jour');
 	await expect(page.getByText('6 jours par semaine, 30 jours de congés')).toBeVisible();
+
+	await page.goto(`${sheet}/modifier`);
+	await accessible();
+	await field(/^Solde, en jours/).fill('neuf');
+	await button('Enregistrer la fiche').click();
+	await expect(page.getByText('Indiquez un nombre de jours').first()).toBeVisible();
+	await field(/^Solde, en jours/).fill('-9');
+	await field(/^Au/).fill('2027-05-31');
+	await button('Enregistrer la fiche').click();
+	await expect(page.getByRole('status')).toContainText('Fiche mise à jour');
+	await page.goto(`${sheet}?annee=2027`);
+	await expect(page.getByText(/solde repris au 31\/05\/2027 : −9 jours/i)).toBeVisible();
+	await accessible();
 
 	await page.setViewportSize({ width: 320, height: 700 });
 	for (const path of [

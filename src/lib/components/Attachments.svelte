@@ -9,6 +9,7 @@
 		attachments: { id: number; fileName: string; mimeType: string }[];
 		empty?: string;
 		hint?: string;
+		accept?: string;
 		readonly?: boolean;
 		/** Offers to take a file away, through the `detach` action of the page */
 		removable?: boolean;
@@ -18,9 +19,12 @@
 		attachments,
 		empty = 'Aucun justificatif.',
 		hint = 'PDF ou photo, 10 Mo au plus',
+		accept = 'application/pdf,image/jpeg,image/png,image/webp',
 		readonly,
 		removable
 	}: Props = $props();
+
+	const downloads = (type: string) => type !== 'application/pdf' && !type.startsWith('image/');
 </script>
 
 {#if attachments.length}
@@ -38,7 +42,7 @@
 					rel="noopener"
 					class="text-primary text-center text-sm break-all underline"
 				>
-					{file.fileName} (nouvelle fenêtre)
+					{file.fileName} ({downloads(file.mimeType) ? 'téléchargement' : 'nouvelle fenêtre'})
 				</a>
 				{#if removable && !readonly}
 					<Confirm
@@ -59,14 +63,7 @@
 {#if !readonly}
 	<Form action="?/attach" upload>
 		{#key attachments.length}
-			<FileDrop
-				label="Ajouter un fichier"
-				name="files"
-				accept="application/pdf,image/jpeg,image/png,image/webp"
-				{hint}
-				multiple
-				required
-			/>
+			<FileDrop label="Ajouter un fichier" name="files" {accept} {hint} multiple required />
 		{/key}
 		<div><Button variant="secondary">Ajouter</Button></div>
 	</Form>

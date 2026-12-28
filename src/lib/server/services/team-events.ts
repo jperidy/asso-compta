@@ -11,6 +11,7 @@ import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 import { coverEquipment, followAction } from './action-maintenance';
 import { cancelOne, note, openEvent, reopenIn, repeat } from './actions';
+import { copyDocuments } from './attachments';
 import type { Reader } from './team';
 import { leadsEvent, loadBoard, type Board, type BoardAction, type BoardEvent } from './team-board';
 
@@ -176,7 +177,10 @@ export async function createEvent(
 					watchers: { create: [...watchers].map((memberId) => ({ memberId })) }
 				}
 			});
-			if (one.sourceId) copies.set(one.sourceId, created.id);
+			if (one.sourceId) {
+				copies.set(one.sourceId, created.id);
+				await copyDocuments(tx, one.sourceId, created.id);
+			}
 			await coverEquipment(tx, created, here(one.equipmentIds ?? []));
 			await note(
 				tx,

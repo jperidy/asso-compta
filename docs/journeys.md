@@ -435,6 +435,9 @@ heures par semaine et par an, jours travaillés par semaine : 5 ou 6, qui propos
 modifiables), puis « Planifie » une semaine type sur une période. Un contrat se modifie sur sa propre page
 (Contrats > Modifier) ; un renouvellement est un nouveau contrat, l'ancien recevant sa date de fin.
 
+**Solde de congés repris** : fiche > « Modifier la fiche » > solde du bulletin et sa date. Il remplace le calcul pour la période
+où il tombe ; au dernier jour d'une période, il s'ajoute aux jours de la suivante. Vide : calcul depuis le contrat.
+
 La fiche d’une personne est un calendrier : année (par défaut), mois ou semaine. On saisit
 directement dans les cases (heures, ou C, M, F, A pour une absence) puis « Enregistrer » ; il n’y a
 ni modale ni page de saisie, exception voulue à la règle « une page affiche ou modifie ». Une
@@ -459,6 +462,7 @@ Module facultatif (`actions`), dans l’application **Équipe**, avec un droit d
 - **Placer** : « Agenda et temps » > glisser une action sur une journée, ou « Placer » puis « Placer ici ». Déposer donne le responsable et l’échéance à qui n’en a pas. Le temps libre vient des heures prévues au planning. « Réserver du temps » retire des heures à placer (cours, encadrement).
 - **Projet** : Projets > « Nouveau projet » (modèle ou édition précédente) > confier les actions > suivre l’état > « Clore le projet ». Reporter propose de décaler les échéances.
 - **Maintenance** : Matériel > la maintenance > la confier ; ou « Nouvelle action », nature « Maintenance », puis cocher un matériel, un parc, un ensemble ou une famille (raccourci avec JavaScript, comme dans « Planifier une maintenance »). Un groupe coché en entier est suivi : l’action suivante d’une répétition prend le matériel ajouté depuis. Fait en plusieurs fois : noter chaque matériel dans Maintenances. L’action et la maintenance partagent l’échéance et le « fait ».
+- **Partir d’un document** : la fiche > « Documents de départ » > télécharger la trame, ou « Ajouter un document ». La fiche montre aussi ceux des actions attendues et de l’action principale ; répétitions et prochaine édition les reprennent.
 - **Personne sans compte** : Pilotage > « Personnes » > « Ajouter une personne ». Son relais (responsable du projet, sinon la direction) note l’avancement.
 - **Résumé** : le lundi par e-mail ; Mon agenda > « Résumé de la semaine » le montre et le coupe.
 

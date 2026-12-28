@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { canReadAttachment } from '#lib/domain/attachment-access';
-import { findAttachment, openAttachmentFile } from '#lib/server/services/attachments';
+import { findAttachment, isShown, openAttachmentFile } from '#lib/server/services/attachments';
 
 export const GET = async ({ params, locals, request }) => {
 	const file = await findAttachment(Number(params.id));
@@ -23,7 +23,7 @@ export const GET = async ({ params, locals, request }) => {
 			...headers,
 			'content-type': file.mimeType,
 			'content-length': String(file.size),
-			'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`
+			'content-disposition': `${isShown(file.mimeType) ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`
 		}
 	});
 };

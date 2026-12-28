@@ -131,7 +131,7 @@ compteur du menu Inventaire. L’adresse du QR est celle du site au moment de l�
 Un `Loan` porte les conditions du prêt, `LoanDrawdown` les sommes versées, les échéances le tableau ;
 [loans.ts](../src/lib/domain/loans.ts) calcule échéancier et perspective à cinq ans.
 
-Module `temps` : `Employee` (lié ou non à un compte), `WorkContract` (dont la période des congés et les jours travaillés par semaine, 5 ou 6), `WorkDay` (prévu, fait,
+Module `temps` : `Employee` (lié ou non à un compte, solde de congés repris et sa date), `WorkContract` (dont la période des congés et les jours travaillés par semaine, 5 ou 6), `WorkDay` (prévu, fait,
 absence, auteur et date de la dernière saisie) et `OvertimeDeclaration`. Les règles de la convention sont pures, dans
 [worktime.ts](../src/lib/domain/worktime.ts). Les droits ne passent pas par les menus : le profil
 `STAFF` n’ouvre que `/temps`, `/profil` et `/aide`, `User.timeAccess` (`''`, `BOARD`, `DIRECTOR`)
@@ -147,6 +147,8 @@ Module `actions`. `TeamMember` est une personne à qui l’on peut confier du tr
 `User` (compte), `Employee` (contrat, donc heures) et `Person` : un bénévole peut n’avoir qu’un nom. `TeamAction` porte
 l’échéance, la durée, un seul responsable et, au besoin, `eventId` et `parentId` ; `TeamActionDependency` dit quelles actions elle attend ; `TeamActionSlot` place des
 minutes un jour (sans heure de début), `ReservedTime` retire des minutes à placer, `TeamActionNote` est le suivi,
+`Attachment.actionId` rattache un document de départ à une action (formats bureautiques sans macro acceptés là seulement, toujours téléchargés) ; une
+répétition a sa propre ligne sur le même fichier stocké.
 `TeamEvent` (« Projet » à l’écran) regroupe des actions avant et après une date.
 
 - Les règles sont pures : [actions.ts](../src/lib/domain/actions.ts) (retard, risque, répétition),

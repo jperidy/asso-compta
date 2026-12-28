@@ -14,7 +14,7 @@ import {
 	publicHolidays,
 	rebalance,
 	annualMinutes,
-	leaveEntitlement,
+	leaveRights,
 	leavePeriod,
 	leavePeriods,
 	sport,
@@ -62,6 +62,9 @@ export interface EmployeeInput {
 	name: string;
 	userId: number | null;
 	active: boolean;
+	/** Left as they are when the form did not ask */
+	leaveBalanceHundredths?: number;
+	leaveBalanceDate?: string;
 }
 
 export interface ContractInput {
@@ -80,6 +83,13 @@ export interface ContractInput {
 
 async function checkEmployee(input: EmployeeInput, id?: number) {
 	if (!input.name.trim()) throw new BusinessError('Indiquez le nom.');
+	const { leaveBalanceDate: date, leaveBalanceHundredths: balance = 0 } = input;
+	if (date && !isIsoDate(date)) {
+		throw new BusinessError('Indiquez une date valide.', 'leaveBalanceDate');
+	}
+	if (Math.abs(balance) > 100_00) {
+		throw new BusinessError('Vérifiez le solde de congés repris.', 'leaveBalance');
+	}
 	if (input.userId) {
 		const taken = await db().employee.findUnique({ where: { userId: input.userId } });
 		if (taken && taken.id !== id) {
@@ -178,8 +188,18 @@ export async function yearOf(employeeId: number, year: number, now = currentDay(
 	const current =
 		employee.contracts.find((contract) => contract.startDate <= reference) ?? employee.contracts[0];
 	const period = leavePeriod(current?.leaveStartMonth ?? 6, reference);
+	const rights = leaveRights(employee.contracts, employee, period);
 	const leave = await db().workDay.findMany({
-		where: { employeeId, absence: 'LEAVE', date: { gte: period.from, lte: period.to } }
+		where: {
+			employeeId,
+			absence: 'LEAVE',
+			date: {
+				gte: period.from,
+				lte: period.to,
+				// What was taken until then is already in the balance
+				...(rights.carried && { gt: rights.carried.date })
+			}
+		}
 	});
 	const overtimeMinutes = overtime.reduce((sum, item) => sum + item.minutes, 0);
 	const overall = totals(days);
@@ -189,7 +209,8 @@ export async function yearOf(employeeId: number, year: number, now = currentDay(
 		days,
 		overtime,
 		annualMinutes: owed,
-		leaveDays: leaveEntitlement(employee.contracts, period),
+		leaveDays: rights.days,
+		leaveCarried: rights.carried,
 		leavePeriod: period,
 		...overall,
 		/** What the year will weigh: what was done, then what is still planned */

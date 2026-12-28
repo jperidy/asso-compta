@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Attachments from '#lib/components/Attachments.svelte';
 	import ActionBadge from '#lib/components/actions/ActionBadge.svelte';
 	import ActionList from '#lib/components/actions/ActionList.svelte';
 	import Person from '#lib/components/actions/Person.svelte';
@@ -252,6 +253,25 @@
 		{/if}
 	</dl>
 </Card>
+
+{#if data.documents.length || data.otherDocuments.length || action.canEdit}
+	<Card title="Documents de départ">
+		{#if data.documents.length || !data.otherDocuments.length}
+			<Attachments attachments={data.documents} readonly empty="Aucun document." />
+		{/if}
+		{#each data.otherDocuments as source (source.id)}
+			<p>De l’action <a href="/actions/fiche/{source.id}">{source.title}</a> :</p>
+			<Attachments attachments={source.documents} readonly />
+		{/each}
+		{#if action.canEdit}
+			<div>
+				<Button href={task(`${base}/documents`)} variant="secondary">
+					{data.documents.length ? 'Ajouter ou retirer un document' : 'Ajouter un document'}
+				</Button>
+			</div>
+		{/if}
+	</Card>
+{/if}
 
 {#if action.seesTime || data.mayPlace}
 	<Card title="Travail placé">

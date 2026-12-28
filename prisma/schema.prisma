@@ -533,6 +533,9 @@ model Attachment {
   product         Product?         @relation(fields: [productId], references: [id], onDelete: Cascade)
   journalEntryId  Int?
   journalEntry    JournalEntry?    @relation(fields: [journalEntryId], references: [id])
+  /// A document to start the work from: a template, an example. The next turn of the action has its own line on the same file
+  actionId        Int?
+  action          TeamAction?      @relation(fields: [actionId], references: [id], onDelete: Cascade)
   fileName        String
   mimeType        String
   size            Int
@@ -550,6 +553,7 @@ model Attachment {
   @@index([draftId])
   @@index([productId])
   @@index([journalEntryId])
+  @@index([actionId])
 }
 
 /// A membership fee paid by a member for a period; the money is an income operation
@@ -1268,6 +1272,10 @@ model Employee {
   active    Boolean               @default(true)
   /// Evening reminder to enter the day's hours; never sent on a day off or on leave
   reminder  Boolean               @default(true)
+  /// Days of leave left on the evening of `leaveBalanceDate`, as the payslip says, in hundredths; below zero when
+  /// more were taken. Leave entered up to that day no longer counts. No date: nothing carried over
+  leaveBalanceHundredths Int      @default(0)
+  leaveBalanceDate       String   @default("")
   contracts WorkContract[]
   pushes    PushSubscription[]
   days      WorkDay[]
@@ -1817,6 +1825,7 @@ model TeamAction {
   watchers              TeamActionWatcher[]
   notes                 TeamActionNote[]
   maintenances          EquipmentEvent[]
+  documents             Attachment[]
 
   @@index([status, dueDate])
   @@index([responsibleId])

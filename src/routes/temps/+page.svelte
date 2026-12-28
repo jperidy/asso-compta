@@ -6,7 +6,7 @@
 	import YearSelect from '#lib/components/YearSelect.svelte';
 	import Figure from '#lib/components/worktime/Figure.svelte';
 	import Quota from '#lib/components/worktime/Quota.svelte';
-	import { formatDuration, formatGap } from '#lib/domain/worktime';
+	import { formatDays, formatDuration, formatGap } from '#lib/domain/worktime';
 
 	let { data } = $props();
 	const sum = (value: (row: (typeof data.rows)[number]) => number) =>
@@ -68,7 +68,7 @@
 		/>
 		<Figure
 			label="Congés restants"
-			value="{sum((row) => row.leaveDays - row.leaveTaken - row.leavePlanned)} jours"
+			value={formatDays(sum((row) => row.leaveDays - row.leaveTaken - row.leavePlanned))}
 			note="{sum((row) => row.leaveTaken)} pris, {sum((row) => row.leavePlanned)} prévus"
 		/>
 		<Figure
@@ -113,7 +113,11 @@
 				<td class="font-medium">{row.name}</td>
 				<td>{formatGap(row.gapMinutes)}</td>
 				<td>{row.missingDays}</td>
-				<td>{row.leaveDays - row.leaveTaken - row.leavePlanned} sur {row.leaveDays}</td>
+				<td>
+					{formatDays(row.leaveDays - row.leaveTaken - row.leavePlanned)}{row.leaveCarried
+						? ', solde repris compris'
+						: ` sur ${row.leaveDays}`}
+				</td>
 				<td>{row.errors + row.warnings}</td>
 			{/snippet}
 		</DataTable>

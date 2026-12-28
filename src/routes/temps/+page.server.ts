@@ -26,6 +26,7 @@ export const load = async ({ locals, url }) => {
 			excessMinutes: row.excessMinutes,
 			overtimeMinutes: row.overtimeMinutes,
 			leaveDays: row.leaveDays,
+			leaveCarried: row.leaveCarried !== null,
 			leaveTaken: row.leaveTaken,
 			leavePlanned: row.leavePlanned,
 			missingDays: row.missingDays,

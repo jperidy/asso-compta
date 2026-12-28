@@ -10,6 +10,7 @@ export interface AttachmentTarget {
 	receiptId: number | null;
 	productId: number | null;
 	journalEntryId: number | null;
+	actionId: number | null;
 }
 
 /** The page of the application where the record of a file is shown; null when the file belongs to nothing */
@@ -21,6 +22,7 @@ export function attachmentPath(file: AttachmentTarget) {
 	if (file.receiptId !== null) return '/operations/recus';
 	if (file.productId !== null) return '/comptoir';
 	if (file.journalEntryId !== null) return '/exports';
+	if (file.actionId !== null) return '/actions';
 	return null;
 }
 
