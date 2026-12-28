@@ -761,7 +761,7 @@ export const manual: ManualChapter[] = [
 				text: 'Une action a une seule personne responsable, une échéance et une durée estimée. L’intitulé et la durée estimée sont obligatoires : le reste se complète plus tard. Une action peut avoir des sous-actions, et des personnes « informées » qui la suivent sans la faire.',
 				points: [
 					'« Mon agenda » : ce que je fais cette semaine, ce qui est en retard, ce dont je suis informé·e.',
-					'« Agenda » : le mois de toute l’équipe, avec les jours fériés et les vacances scolaires des zones choisies.',
+					'« Agenda » : le mois de toute l’équipe, avec les jours fériés et les vacances scolaires des zones choisies. « Montrer » n’affiche que les événements, ou une seule nature d’action ; « Tout » revient à l’ensemble.',
 					'« Agenda et temps » : placer les actions dans les journées.',
 					'« Pilotage » : toutes les actions, à filtrer par situation, personne ou période.',
 					'« Événements » : ce qu’il reste à faire avant et après chacun.'
@@ -792,6 +792,7 @@ export const manual: ManualChapter[] = [
 				points: [
 					'« C’est fait » : la date de réalisation, et une observation si besoin. Le temps passé est facultatif : il n’est vu que du responsable, de la personne qui le relaie et de la direction, et ne remplit jamais les heures travaillées.',
 					'« Mettre en attente » : dites ce qu’on attend et quand relancer. L’action revient ce jour-là.',
+					'« Matériel, dépendances » > « Attend la fin de » : une action peut en attendre plusieurs. Cherchez par titre, événement ou responsable ; seules les actions à faire sont proposées. La fiche dit lesquelles restent à finir.',
 					'« Annuler l’action » demande pourquoi. Pour une action répétée, vous choisissez de sauter cette fois ou d’arrêter la répétition.',
 					'« Reporter l’échéance », ou « Déplacer » pour le travail d’une journée : l’application demande si l’action a déjà commencé, et combien de temps il reste. Pas commencée, elle change simplement de date. Commencée, elle reste notée en retard, et seul le temps restant prend de la place dans l’agenda. En cas d’erreur, la direction peut corriger la réponse.',
 					'« En retard » et « risque de retard » se calculent tout seuls. Le motif est toujours écrit à côté.',
@@ -801,11 +802,15 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Répéter une action',
-				text: 'Dans la fiche de l’action, « Répétition » : tous les jours, toutes les semaines, tous les mois, tous les 3 ou 6 mois, tous les ans. La suivante est créée quand celle-ci est faite ou sautée, à partir de l’échéance prévue.',
+				text: 'Dans la fiche de l’action, « Répétition » : tous les jours, toutes les semaines, tous les mois, tous les 3 ou 6 mois, tous les ans, ou « Autre rythme… » (toutes les 2 semaines, par exemple). La suivante est créée quand celle-ci est faite ou sautée, à partir de l’échéance prévue.',
 				points: [
+					'« Quels jours de la semaine » : cochez-en un ou plusieurs, par exemple mardi et jeudi.',
+					'« Quand dans le mois » : le même jour que l’échéance, ou le premier, le deuxième… ou le dernier mardi, jour ouvré ou jour du mois.',
+					'« Répéter jusqu’au » arrête la répétition après cette date. Les prochaines échéances s’affichent sous le choix, avant d’enregistrer.',
+					'Sans échéance indiquée, une action du « dernier mardi » ou du jeudi prend la première date qui convient.',
 					'« Tous les jours » suit le planning d’un salarié : seulement les jours où des heures sont prévues. S’il part en congé, l’action l’attend à son retour ; confiez-la à quelqu’un d’autre si elle doit être faite entre-temps.',
 					'Les fois manquées ne s’accumulent pas : la suivante est la prochaine à venir, et son suivi dit combien n’ont pas été faites.',
-					'Reporter une fois ne change pas le rythme : une réunion du lundi reportée au mercredi revient le lundi. Pour changer le rythme, modifiez l’échéance.',
+					'Reporter une fois ne change pas le rythme : une réunion du lundi reportée au mercredi revient le lundi. Pour changer le rythme, modifiez les jours choisis dans « Répétition » ou, sans jour choisi, l’échéance.',
 					'Une action de tous les jours ou de toutes les semaines déjà placée dans l’agenda y est replacée toute seule, aux mêmes jours de la semaine. Les fois suivantes s’affichent en pointillé et sont retirées du temps libre.'
 				]
 			},

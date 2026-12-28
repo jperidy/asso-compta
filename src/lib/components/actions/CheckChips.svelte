@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { checkChip } from '../ui/styles';
 
 	interface Props {
 		legend: string;
@@ -21,9 +22,7 @@
 	<legend class="text-sm font-medium">{legend}</legend>
 	<div class="mt-1.5 flex flex-wrap gap-2">
 		{#each options as option (option.id)}
-			<label
-				class="has-checked:border-primary has-checked:bg-primary-soft flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-1.5"
-			>
+			<label class={checkChip}>
 				<input
 					type="checkbox"
 					{name}

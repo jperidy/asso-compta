@@ -2,14 +2,22 @@ import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import {
 	actionNatures,
+	byDue,
 	formatEffort,
 	isOpen,
 	parseEffort,
-	repetitionKeys,
-	repetitionOf,
-	type ActionNature,
-	type RepetitionKey
+	type ActionNature
 } from '#lib/domain/actions';
+import {
+	choiceOf,
+	rankedDays,
+	ranks,
+	repetitionKeys,
+	repetitionUnits,
+	repetitions,
+	ruleOf,
+	type RepetitionUnit
+} from '#lib/domain/repetition';
 import { shortDay } from '#lib/domain/day-names';
 import { isIsoDate } from '#lib/domain/dates';
 import { canSee } from '#lib/domain/permissions';
@@ -23,6 +31,7 @@ import {
 	date,
 	email,
 	id,
+	optionalCount,
 	optionalDate,
 	optionalId,
 	parse,
@@ -30,7 +39,7 @@ import {
 	text
 } from './forms';
 import { freeMaintenances } from './services/action-maintenance';
-import { mayCoverEquipment, type ActionInput } from './services/actions';
+import { mayCoverEquipment, waitsInCircle, type ActionInput } from './services/actions';
 import { formChoices } from './services/inventory';
 import { disabledModules } from './organization';
 import { isEnabled } from '#lib/domain/modules';
@@ -103,16 +112,35 @@ export function readAction(data: FormData): ActionInput {
 			eventId: optionalId,
 			role: z.enum(['required', 'useful', 'after']).default('useful'),
 			repetition: z.enum(repetitionKeys, 'Faites un choix.').default('non'),
-			afterId: optionalId,
+			every: optionalCount,
+			unit: z
+				.enum(Object.keys(repetitionUnits) as [RepetitionUnit, ...RepetitionUnit[]])
+				.default('semaine'),
+			rank: z.enum(ranks.map(([value]) => value)).default('0'),
+			rankDay: z.enum(rankedDays.map(([value]) => value)).default('1'),
+			until: optionalDate,
 			maintenanceId: optionalId.optional(),
 			// Empty lists are not sent: says that the equipment was asked
 			withEquipment: checkbox
 		},
 		data
 	);
-	const { withEquipment, ...rest } = input;
+	const { withEquipment, repetition, every, unit, rank, rankDay, until, ...rest } = input;
+	if (repetition === 'autre' && (!every || every > 99)) {
+		throw new BusinessError('Indiquez un nombre de 1 à 99.', 'every');
+	}
 	return {
 		...rest,
+		repetition: ruleOf({
+			key: repetition,
+			every: every ?? 1,
+			unit,
+			weekdays: data.getAll('weekdays').map(String),
+			rank: Number(rank),
+			rankDay,
+			until: until ?? ''
+		}),
+		afterIds: data.getAll('afterIds').map(Number),
 		equipmentIds: withEquipment ? data.getAll('equipment').map(Number) : undefined,
 		dueDate: input.dueDate ?? '',
 		estimatedMinutes: effort(data, 'estimated', 'Durée estimée') ?? 0,
@@ -170,9 +198,8 @@ export function actionForm(
 	const leads = !viewer.director && (action ? !action.responsibleId : leadsEvent(found, event));
 	const others = [...found.actions.values()].filter(
 		(other) =>
-			other.id !== action?.id &&
-			other.id !== parent?.id &&
-			(isOpen(other) || other.id === action?.afterId)
+			action?.afterIds.includes(other.id) ||
+			(isOpen(other) && !waitsInCircle(found, action?.id ?? null, parent?.id ?? null, other.id))
 	);
 	const fixedId = action?.responsibleId ?? viewer.memberId;
 	return {
@@ -189,9 +216,16 @@ export function actionForm(
 		events: [...events.values()]
 			.filter((one) => isEventOpen(one) || one.id === event)
 			.map((one) => ({ id: one.id, label: `${one.name}, ${shortDay(one.startDate)}` })),
-		others: others
-			.sort((a, b) => a.title.localeCompare(b.title, 'fr'))
-			.map(({ id, title }) => ({ id, title })),
+		others: others.sort(byDue).map((other) => ({
+			id: other.id,
+			title: other.title,
+			done: !isOpen(other),
+			dueDate: other.dueDate,
+			eventId: other.eventId,
+			event: events.get(other.eventId ?? 0)?.name ?? '',
+			responsible: members.get(other.responsibleId ?? 0)?.name ?? ''
+		})),
+		today: found.today,
 		parent: parent ? { id: parent.id, title: parent.title } : null,
 		equipment,
 		maintenanceId: maintenance?.id ?? null,
@@ -224,8 +258,8 @@ export function actionForm(
 				: viewer.director
 					? 'required'
 					: 'useful',
-			repetition: (action && repetitionOf(action)) ?? ('non' as RepetitionKey),
-			afterId: action?.afterId ?? null,
+			repetition: choiceOf(action ?? repetitions.non),
+			afterIds: action?.afterIds ?? [],
 			equipmentIds: action?.equipmentIds ?? maintenance?.equipmentIds ?? []
 		}
 	};

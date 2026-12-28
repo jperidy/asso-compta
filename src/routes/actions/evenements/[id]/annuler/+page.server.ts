@@ -1,4 +1,5 @@
-import { isOpen, plural, repeats } from '#lib/domain/actions';
+import { isOpen, plural } from '#lib/domain/actions';
+import { repeats } from '#lib/domain/repetition';
 import { redirectWith } from '#lib/server/flash';
 import { action, parse, required } from '#lib/server/forms';
 import { actionsOf, cancelEvent, splitOnCancel } from '#lib/server/services/team-events';

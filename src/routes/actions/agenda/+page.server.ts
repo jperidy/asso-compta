@@ -7,8 +7,7 @@ import { firstSchoolHolidays } from '#lib/server/services/school-holidays';
 import { choosable, comesBack, seesTime } from '#lib/server/services/team-board';
 import { board as boardFor, calendarOf } from '#lib/server/team-pages';
 
-const kinds = ['evenements', ...Object.keys(actionNatures), 'travail'];
-const shownFirst = kinds.filter((kind) => kind !== 'travail');
+const kinds = ['evenements', ...Object.keys(actionNatures)];
 
 export const load = async ({ locals, url }) => {
 	const board = await boardFor(locals.user);
@@ -18,9 +17,9 @@ export const load = async ({ locals, url }) => {
 	const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : currentDay().slice(0, 7);
 	// Unticked boxes are not sent: the form says it was used
 	const chosen = query.has('choix');
-	const shown = chosen
-		? kinds.filter((kind) => query.getAll('montrer').includes(kind))
-		: shownFirst;
+	const kind = kinds.find((one) => one === query.get('montrer')) ?? '';
+	const shown = kind ? [kind] : kinds;
+	const work = query.get('travail') === 'on';
 	const zones = chosen
 		? schoolZones.filter((zone) => query.getAll('zone').includes(zone))
 		: [...schoolZones];
@@ -62,9 +61,9 @@ export const load = async ({ locals, url }) => {
 					minutes: 0,
 					state: action.status === 'DONE' ? 'faite' : date < board.today ? 'en retard' : ''
 				})),
-			// Every day would fill the month: only the weekly ones
+			// Every day would fill the month: only those further apart
 			...actions
-				.filter((action) => action.repeatDays === 7 && comesBack(action))
+				.filter((action) => action.repeatDays > 1 && comesBack(action))
 				.filter((action) => comingDates(action, [date], board.today).length)
 				.map((action) => ({
 					key: `r${action.id}`,
@@ -74,7 +73,7 @@ export const load = async ({ locals, url }) => {
 					minutes: 0,
 					state: 'à venir'
 				})),
-			...(shown.includes('travail')
+			...(work
 				? actions
 						.filter((action) => seesTime(board, action))
 						.flatMap((action) =>
@@ -96,7 +95,7 @@ export const load = async ({ locals, url }) => {
 		today: board.today,
 		month,
 		contributes: board.viewer.contributes,
-		filters: { person, shown, zones: zones as string[], chosen },
+		filters: { person, kind, work, zones: zones as string[], chosen },
 		people: choosable(board),
 		school: groupPeriods(
 			calendar.school.filter(

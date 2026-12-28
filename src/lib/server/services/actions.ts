@@ -4,16 +4,15 @@ import {
 	isOpen,
 	missedDates,
 	movedDue,
+	movedOnce,
 	nextDue,
 	nextSlots,
 	repeatDayOf,
-	repeats,
-	repetitions,
 	usualMinutes,
-	type ActionNature,
-	type RepetitionKey
+	type ActionNature
 } from '#lib/domain/actions';
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
+import { firstTurn, hasOwnDays, repeats, type Repetition } from '#lib/domain/repetition';
 import { shortDay } from '#lib/domain/day-names';
 import { isMovable } from '#lib/domain/planning';
 import { isEventOpen } from '#lib/domain/team-events';
@@ -56,8 +55,9 @@ export interface ActionInput {
 	watcherIds: number[];
 	eventId: number | null;
 	role: EventRole;
-	repetition: RepetitionKey;
-	afterId: number | null;
+	repetition: Repetition;
+	/** The actions it waits for */
+	afterIds: number[];
 	/** The records it takes care of; undefined when the form did not ask */
 	equipmentIds?: number[];
 	/** The planned maintenance it is made from */
@@ -106,7 +106,7 @@ export async function openEvent(
 
 /** What has to be finished before an action can be */
 const prerequisites = (board: Board, action: BoardAction) => [
-	...(action.afterId ? [action.afterId] : []),
+	...action.afterIds,
 	...childrenOf(board, action.id).map((child) => child.id)
 ];
 
@@ -205,20 +205,46 @@ function checkInput(
 		if (later)
 			refuse('Une sous-action finit après cette échéance : avancez-la d’abord.', 'dueDate');
 	}
-	if (input.afterId && input.afterId !== current?.afterId) {
-		const before = actions.get(input.afterId);
-		if (!before || !isOpen(before)) refuse('L’action attendue est déjà terminée.', 'afterId');
-		if (waitsInCircle(board, current?.id ?? null, parent?.id ?? null, input.afterId)) {
-			refuse('Ces deux actions s’attendraient l’une l’autre.', 'afterId');
+	for (const afterId of input.afterIds) {
+		if (current?.afterIds.includes(afterId)) continue;
+		const before = actions.get(afterId);
+		if (!before) return refuse('Choisissez les actions attendues dans la liste.', 'afterIds');
+		if (!isOpen(before)) refuse(`« ${before.title} » est déjà terminée.`, 'afterIds');
+		if (waitsInCircle(board, current?.id ?? null, parent?.id ?? null, afterId)) {
+			refuse(`Cette action et « ${before.title} » s’attendraient l’une l’autre.`, 'afterIds');
+		}
+	}
+	const { repeatUntil } = input.repetition;
+	if (!parent && repeatUntil) {
+		if (!isIsoDate(repeatUntil)) refuse('Indiquez une date valide.', 'until');
+		if (input.dueDate && repeatUntil < input.dueDate) {
+			refuse('La répétition s’arrêterait avant l’échéance.', 'until');
 		}
 	}
 }
 
 /** A sub-action comes back with its main action */
-const repeatData = (key: RepetitionKey, parent: BoardAction | null) => {
-	const { repeatDays, repeatMonths } = repetitions[parent ? 'non' : key];
-	return { repeatDays, repeatMonths };
-};
+const repeatData = (rule: Repetition, parent: BoardAction | null) => ({
+	repeatDays: parent ? 0 : rule.repeatDays,
+	repeatMonths: parent ? 0 : rule.repeatMonths,
+	repeatWeekdays: parent ? '' : rule.repeatWeekdays,
+	repeatRank: parent ? 0 : rule.repeatRank,
+	repeatUntil: parent ? '' : rule.repeatUntil
+});
+
+/** « The last Tuesday » says when the first one is: nobody has to look for it */
+const withDueDate = (input: ActionInput, parent: BoardAction | null, today: string): ActionInput =>
+	!parent && !input.dueDate && hasOwnDays(input.repetition)
+		? { ...input, dueDate: firstTurn(input.repetition, today) }
+		: input;
+
+const sameRule = (a: Repetition, b: Repetition) =>
+	a.repeatDays === b.repeatDays &&
+	a.repeatMonths === b.repeatMonths &&
+	a.repeatWeekdays === b.repeatWeekdays &&
+	a.repeatRank === b.repeatRank;
+
+const waitedFor = (ids: number[]) => [...new Set(ids)].map((beforeId) => ({ beforeId }));
 
 const roleData = (role: EventRole, eventId: number | null) => ({
 	required: eventId !== null && role === 'required',
@@ -240,7 +266,7 @@ const watchersOf = (board: Board, ids: number[], responsibleId: number | null) =
 
 export async function createAction(
 	user: Reader,
-	input: ActionInput,
+	asked: ActionInput,
 	parentId: number | null = null,
 	today = currentDay()
 ) {
@@ -249,6 +275,7 @@ export async function createAction(
 	const parent = parentId ? editable(board, parentId) : null;
 	if (parent?.parentId) refuse('Une sous-action n’a pas de sous-actions.');
 	if (parent && !isOpen(parent)) refuse('L’action principale est terminée.');
+	const input = withDueDate(asked, parent, today);
 	checkEquipment(user, input);
 	const eventId = parent ? parent.eventId : input.eventId;
 	const checked = { ...input, eventId };
@@ -264,7 +291,7 @@ export async function createAction(
 				dueDate: input.dueDate,
 				estimatedMinutes: input.estimatedMinutes,
 				...repeatData(input.repetition, parent),
-				afterId: input.afterId,
+				befores: { create: waitedFor(input.afterIds) },
 				eventId,
 				parentId,
 				...people,
@@ -306,13 +333,14 @@ async function freeDays(tx: Tx, action: BoardAction, today: string) {
 export async function updateAction(
 	user: Reader,
 	id: number,
-	input: ActionInput,
+	asked: ActionInput,
 	today = currentDay()
 ) {
 	const board = await loadBoard(user, today);
 	const current = editable(board, id);
 	if (!isOpen(current)) refuse('Rouvrez l’action avant de la modifier.');
 	const parent = current.parentId ? actionOf(board, current.parentId) : null;
+	const input = withDueDate(asked, parent, today);
 	checkEquipment(user, input);
 	const eventId = parent ? parent.eventId : input.eventId;
 	checkInput(board, { ...input, eventId }, current, parent);
@@ -349,13 +377,16 @@ export async function updateAction(
 					: current.responsibleId !== people.responsibleId && timeLeft(current, today)),
 				...(onTime && { lateSince: '' }),
 				...(stillLate && { lateSince: current.lateSince || current.dueDate }),
-				afterId: input.afterId,
+				befores: { deleteMany: {}, create: waitedFor(input.afterIds) },
 				eventId,
 				...people,
 				...(current.responsibleId !== people.responsibleId &&
 					handed(board, current, people.responsibleId, today)),
 				...roleData(input.role, eventId),
 				...movedDue(current, input.dueDate),
+				...(sameRule(current, input.repetition)
+					? current.dueDate !== input.dueDate && movedOnce(current, input.dueDate)
+					: { rhythmDate: '', repeatDay: 0 }),
 				...(current.dueDate !== input.dueDate &&
 					board.viewer.memberId !== current.responsibleId && { movedOn: today }),
 				watchers: {
@@ -502,6 +533,7 @@ export async function repeat(tx: Tx, board: Board, action: BoardAction, today: s
 	const planned = action.rhythmDate || action.dueDate || action.doneDate || today;
 	const responsibleId = still(action.responsibleId);
 	const dueDate = nextDate({ ...board, today }, { ...action, responsibleId });
+	if (!dueDate) return null;
 	const turn = nextDue(action, today);
 	// Placing a short action again every day or every week would take longer than doing it
 	const slots =
@@ -522,7 +554,10 @@ export async function repeat(tx: Tx, board: Board, action: BoardAction, today: s
 			estimatedMinutes: usualMinutes(action),
 			repeatDays: action.repeatDays,
 			repeatMonths: action.repeatMonths,
-			repeatDay: repeatDayOf(action, planned),
+			repeatWeekdays: action.repeatWeekdays,
+			repeatRank: action.repeatRank,
+			repeatUntil: action.repeatUntil,
+			repeatDay: action.repeatRank ? 0 : repeatDayOf(action, planned),
 			// A daily one put off by days without hours: it comes back earlier when they change
 			...(action.repeatDays === 1 && turn !== dueDate && { rhythmDate: turn }),
 			slots: { create: slots },

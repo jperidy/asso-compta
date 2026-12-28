@@ -1,6 +1,6 @@
 import { capitalize, fullDay, longDay } from './day-names';
 import {
-	blockerOf,
+	blockersOf,
 	daysBetween,
 	isLate,
 	latenessText,
@@ -111,8 +111,7 @@ export function eventHealth(event: EventFacts, actions: ActionFacts[], around: A
 		if (!action.responsibleId) return say(`${name} n’a pas de responsable`);
 		if (margin === null) return say(`${name} n’a pas de date`);
 		if (action.status === 'WAIT') return say(`${name} : ${waitText(action, today)}`);
-		const blocker = blockerOf(action, byId);
-		if (blocker?.dueDate && blocker.dueDate > action.dueDate) {
+		if (blockersOf(action, byId).some((one) => one.dueDate > action.dueDate)) {
 			return say(`${name} attend une action qui finit plus tard`);
 		}
 		const risk = riskOf(action, ctx);

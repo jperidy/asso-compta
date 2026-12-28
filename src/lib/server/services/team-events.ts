@@ -60,7 +60,7 @@ interface ModelAction extends PlannedAction {
 	/** Number of the action copied, to keep what depends on what */
 	sourceId?: number;
 	parentId?: number | null;
-	afterId?: number | null;
+	afterIds?: number[];
 	watcherIds?: number[];
 	equipmentIds?: number[];
 	repeated?: boolean;
@@ -84,6 +84,8 @@ export function modelActions(board: Board, model: EventModel, startDate = ''): M
 				!taken.has(one.id) &&
 				one.repeatMonths === action.repeatMonths &&
 				one.repeatDays === action.repeatDays &&
+				one.repeatWeekdays === action.repeatWeekdays &&
+				one.repeatRank === action.repeatRank &&
 				one.title === action.title &&
 				one.dueDate !== '' &&
 				(offset >= 0 || one.dueDate < startDate) &&
@@ -101,7 +103,7 @@ export function modelActions(board: Board, model: EventModel, startDate = ''): M
 			sourceId: action.id,
 			existing: nextOf(action, offsetOf(action)),
 			parentId: action.parentId,
-			afterId: action.afterId,
+			afterIds: action.afterIds,
 			title: action.title,
 			description: action.description,
 			nature: action.nature,
@@ -182,13 +184,21 @@ export async function createEvent(
 				one.sourceId ? 'Reprise de l’édition précédente' : 'Créée depuis le modèle'
 			);
 		}
-		for (const { sourceId, parentId, afterId } of planned) {
-			const data = {
-				parentId: (parentId && copies.get(parentId)) || null,
-				afterId: (afterId && copies.get(afterId)) || null
-			};
-			if (sourceId && (data.parentId || data.afterId)) {
-				await tx.teamAction.update({ where: { id: copies.get(sourceId)! }, data });
+		for (const { sourceId, parentId, afterIds = [] } of planned) {
+			if (!sourceId) continue;
+			const actionId = copies.get(sourceId)!;
+			const parent = parentId && copies.get(parentId);
+			if (parent) {
+				await tx.teamAction.update({ where: { id: actionId }, data: { parentId: parent } });
+			}
+			const befores = afterIds.flatMap((id) => copies.get(id) ?? []);
+			for (const beforeId of befores) {
+				const link = { actionId, beforeId };
+				await tx.teamActionDependency.upsert({
+					where: { actionId_beforeId: link },
+					create: link,
+					update: {}
+				});
 			}
 		}
 		return { id: event.id, count: planned.length };

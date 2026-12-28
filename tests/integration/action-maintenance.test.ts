@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { repetitions } from '#lib/domain/repetition';
 import { serializeAccess } from '#lib/domain/permissions';
 import { db } from '#lib/server/db';
 import {
@@ -43,8 +44,8 @@ const input = (changes: Partial<ActionInput> = {}): ActionInput => ({
 	watcherIds: [],
 	eventId: null,
 	role: 'useful',
-	repetition: 'non' as const,
-	afterId: null,
+	repetition: repetitions.non,
+	afterIds: [],
 	equipmentIds: boats,
 	...changes
 });
@@ -118,7 +119,7 @@ describe('a maintenance entrusted to someone', () => {
 	});
 
 	it('ends with the last one noted in the inventory, and comes back at the next repetition', async () => {
-		const { id } = await createAction(director, input({ repetition: 'an' }));
+		const { id } = await createAction(director, input({ repetition: repetitions.an }));
 		const [first, second] = await lines(id);
 		const note = {
 			date: '2027-04-05',
@@ -130,7 +131,7 @@ describe('a maintenance entrusted to someone', () => {
 		await completeMaintenance(boats[0]!, first!.id, note, { now: today });
 		expect(await status(id)).toBe('TODO');
 		// Changed in between: the boat already done is not planned again
-		await updateAction(director, id, input({ repetition: 'an', description: 'Bâbord' }));
+		await updateAction(director, id, input({ repetition: repetitions.an, description: 'Bâbord' }));
 		expect(await lines(id)).toHaveLength(1);
 		await completeMaintenance(boats[1]!, second!.id, note, { now: today });
 		expect(await status(id)).toBe('DONE');
@@ -146,7 +147,10 @@ describe('a maintenance entrusted to someone', () => {
 	});
 
 	it('forgets the equipment which left', async () => {
-		const { id } = await createAction(director, input({ title: 'Sangles', repetition: 'an' }));
+		const { id } = await createAction(
+			director,
+			input({ title: 'Sangles', repetition: repetitions.an })
+		);
 		const planned = await lines(id);
 		await db().equipment.update({ where: { id: boats[1]! }, data: { state: 'DISPOSED' } });
 		const note = {

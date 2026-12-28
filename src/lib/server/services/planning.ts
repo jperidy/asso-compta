@@ -7,9 +7,9 @@ import {
 	minutesLeft,
 	movedDue,
 	plural,
-	repeats,
 	usualMinutes
 } from '#lib/domain/actions';
+import { repeats } from '#lib/domain/repetition';
 import { addDays, isIsoDate, today as currentDay } from '#lib/domain/dates';
 import { longDay, shortDay } from '#lib/domain/day-names';
 import { canSee } from '#lib/domain/permissions';

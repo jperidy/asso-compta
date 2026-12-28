@@ -77,14 +77,19 @@
 {:else if action.risk}
 	<p class={noticeClass}><strong>Risque de retard :</strong> {action.risk}.</p>
 {/if}
-{#if action.blocker && action.open}
-	<p class={noticeClass}>
-		Cette action attend la fin de <a href="/actions/fiche/{action.blocker.id}">
-			{action.blocker.title}
-		</a>{action.blocker.dueDate
-			? `, prévue le ${shortDay(action.blocker.dueDate)}`
-			: ', sans date'}.
-	</p>
+{#if action.blockers.length && action.open}
+	<div class={noticeClass}>
+		<p>Cette action attend la fin de :</p>
+		<ul class="list-disc pl-5">
+			{#each action.blockers as blocker (blocker.id)}
+				<li>
+					<a href="/actions/fiche/{blocker.id}">{blocker.title}</a>{blocker.dueDate
+						? `, prévue le ${shortDay(blocker.dueDate)}`
+						: ', sans date'}
+				</li>
+			{/each}
+		</ul>
+	</div>
 {/if}
 
 {#snippet row(label: string, value: string)}

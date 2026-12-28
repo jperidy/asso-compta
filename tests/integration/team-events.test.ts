@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { repetitions } from '#lib/domain/repetition';
 import { serializeAccess } from '#lib/domain/permissions';
 import { db } from '#lib/server/db';
 import {
@@ -44,8 +45,8 @@ const input = (changes: Partial<ActionInput> = {}): ActionInput => ({
 	watcherIds: [],
 	eventId: null,
 	role: 'required',
-	repetition: 'non' as const,
-	afterId: null,
+	repetition: repetitions.non,
+	afterIds: [],
 	...changes
 });
 
@@ -156,12 +157,12 @@ describe('events', () => {
 				dueDate: '2027-04-12',
 				title: 'Bilan',
 				role: 'after',
-				afterId: parent.id
+				afterIds: [parent.id]
 			})
 		);
 		const yearly = await createAction(
 			director,
-			input({ eventId: id, dueDate: '2027-04-02', title: 'Gilets', repetition: 'an' })
+			input({ eventId: id, dueDate: '2027-04-02', title: 'Gilets', repetition: repetitions.an })
 		);
 		for (const one of [child, parent, yearly]) await finishAction(lea, one.id, done, today);
 		await expect(
@@ -190,7 +191,7 @@ describe('events', () => {
 			status: 'TODO',
 			responsibleId: leaId
 		});
-		expect(copy('Bilan')).toMatchObject({ afterId: copy('Recruter').id, afterEvent: true });
+		expect(copy('Bilan')).toMatchObject({ afterIds: [copy('Recruter').id], afterEvent: true });
 		// The yearly one was already planned by its repetition: joined, not doubled
 		expect(copy('Gilets')).toMatchObject({ dueDate: '2028-04-02', required: true });
 		expect(await db().teamAction.count({ where: { title: 'Gilets' } })).toBe(2);
@@ -217,7 +218,10 @@ describe('events', () => {
 				actionId: engine.id
 			}
 		});
-		await createAction(director, input({ title: 'Contrôle', repetition: 'an', eventId: id }));
+		await createAction(
+			director,
+			input({ title: 'Contrôle', repetition: repetitions.an, eventId: id })
+		);
 		await expect(cancelEvent(director, id, ' ', today)).rejects.toThrow('pourquoi');
 		await expect(cancelEvent(lea, id, 'Tempête', today)).rejects.toThrow('direction');
 		expect(await cancelEvent(director, id, 'Tempête', today)).toEqual({ kept: 1, dropped: 3 });

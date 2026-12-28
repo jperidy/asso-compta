@@ -67,6 +67,7 @@ export const models = [
 	'teamMember',
 	'teamEvent',
 	'teamAction',
+	'teamActionDependency',
 	'teamActionWatcher',
 	'teamActionSlot',
 	'teamActionNote',
@@ -108,7 +109,7 @@ const selfReferencing: Partial<Record<(typeof models)[number], string[]>> = {
 	journalEntry: ['reversesId'],
 	assembly: ['parentId'],
 	person: ['payerId'],
-	teamAction: ['parentId', 'afterId']
+	teamAction: ['parentId']
 };
 
 const cleared = (columns: string[]) => Object.fromEntries(columns.map((column) => [column, null]));

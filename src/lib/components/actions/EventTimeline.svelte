@@ -75,8 +75,8 @@
 								</strong>{/if}
 							{when(action)}{action.doneLate ? ', en retard' : ''}{action.required
 								? ''
-								: ' · facultative'}{action.blocker && action.open
-								? ` · attend « ${action.blocker.title} »`
+								: ' · facultative'}{action.blockers.length && action.open
+								? ` · attend ${action.blockers.map((one) => `« ${one.title} »`).join(', ')}`
 								: ''}
 						</p>
 					</div>

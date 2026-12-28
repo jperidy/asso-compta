@@ -29,3 +29,10 @@ export const chip =
 	'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-2 font-medium no-underline transition';
 export const chipOn = 'border-primary bg-primary text-white';
 export const chipOff = 'border-slate-300 bg-white text-primary-dark hover:bg-primary-soft';
+
+/** A box to tick or a choice among several, drawn as a chip around its control */
+const choiceChip =
+	'flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 py-1.5';
+export const checkChip = `${choiceChip} has-checked:border-primary has-checked:bg-primary-soft border-slate-300 bg-white`;
+/** The same on a colour that means something: the outline says it is chosen */
+export const kindChip = `${choiceChip} has-checked:outline-primary border-transparent has-checked:font-semibold has-checked:outline-2 has-checked:outline-offset-2`;

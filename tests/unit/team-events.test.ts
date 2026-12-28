@@ -38,6 +38,9 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	repeatDays: 0,
 	rhythmDate: '',
 	repeatMonths: 0,
+	repeatWeekdays: '',
+	repeatRank: 0,
+	repeatUntil: '',
 	firstEstimatedMinutes: 0,
 	lateSince: '',
 	repeatDay: 0,
@@ -46,7 +49,7 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	required: true,
 	afterEvent: false,
 	parentId: null,
-	afterId: null,
+	afterIds: [],
 	slots: [],
 	...changes
 });
@@ -88,7 +91,7 @@ describe('whether an event will be ready', () => {
 		expect(text({ dueDate: '2027-04-16', required: false })).toBeUndefined();
 		expect(text({ status: 'WAIT', waitReason: 'mairie' })).toContain('en attente : mairie');
 		const slow = make({ title: 'Réserver', dueDate: '2027-04-15' });
-		const waiting = make({ afterId: slow.id, dueDate: '2027-04-10' });
+		const waiting = make({ afterIds: [slow.id], dueDate: '2027-04-10' });
 		expect(health([slow, waiting]).concerns.map((c) => c.text)).toEqual([
 			'« Baliser » attend une action qui finit plus tard'
 		]);

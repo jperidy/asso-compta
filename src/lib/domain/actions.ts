@@ -1,4 +1,5 @@
 import { addDays } from './dates';
+import { addMonths, hasOwnDays, isTurn, turnAfter, type Repetition } from './repetition';
 import { shortDay } from './day-names';
 import { weekStart } from './worktime';
 
@@ -17,35 +18,6 @@ export const actionNatures = {
 	COMMUNICATION: 'Communication'
 } as const;
 
-/** How often an action comes back: a number of days or of months, never both */
-export interface Repetition {
-	repeatDays: number;
-	repeatMonths: number;
-}
-
-export const repetitions = {
-	non: { label: 'Ne se répète pas', repeatDays: 0, repeatMonths: 0 },
-	jour: { label: 'Tous les jours', repeatDays: 1, repeatMonths: 0 },
-	semaine: { label: 'Toutes les semaines', repeatDays: 7, repeatMonths: 0 },
-	mois: { label: 'Tous les mois', repeatDays: 0, repeatMonths: 1 },
-	trimestre: { label: 'Tous les 3 mois', repeatDays: 0, repeatMonths: 3 },
-	semestre: { label: 'Tous les 6 mois', repeatDays: 0, repeatMonths: 6 },
-	an: { label: 'Tous les ans', repeatDays: 0, repeatMonths: 12 }
-} as const satisfies Record<string, Repetition & { label: string }>;
-
-export type RepetitionKey = keyof typeof repetitions;
-
-export const repetitionKeys = Object.keys(repetitions) as [RepetitionKey, ...RepetitionKey[]];
-
-export const repetitionOf = (action: Repetition): RepetitionKey | undefined =>
-	repetitionKeys.find(
-		(key) =>
-			repetitions[key].repeatDays === action.repeatDays &&
-			repetitions[key].repeatMonths === action.repeatMonths
-	);
-
-export const repeats = (action: Repetition) => action.repeatDays > 0 || action.repeatMonths > 0;
-
 export type ActionStatus = keyof typeof actionStatuses;
 export type ActionNature = keyof typeof actionNatures;
 
@@ -54,7 +26,7 @@ export interface Slot {
 	minutes: number;
 }
 
-export interface ActionFacts {
+export interface ActionFacts extends Repetition {
 	id: number;
 	title: string;
 	nature: ActionNature;
@@ -71,8 +43,6 @@ export interface ActionFacts {
 	waitReason: string;
 	remindDate: string;
 	doneDate: string;
-	repeatDays: number;
-	repeatMonths: number;
 	/** Its date before being put off once: the next ones keep that rhythm */
 	rhythmDate: string;
 	/** 0: the day of its due date */
@@ -82,7 +52,8 @@ export interface ActionFacts {
 	waived: boolean;
 	afterEvent: boolean;
 	parentId: number | null;
-	afterId: number | null;
+	/** The actions it waits for */
+	afterIds: number[];
 	slots: Slot[];
 }
 
@@ -111,15 +82,6 @@ export const plural = (count: number, one: string, many = `${one}s`) =>
 
 export const daysBetween = (from: string, to: string) =>
 	Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
-
-/** The same day some months later, or the last day of a shorter month */
-export function addMonths(date: string, months: number, day = Number(date.slice(8))) {
-	const [year, month] = date.split('-').map(Number) as [number, number];
-	const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
-	return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last)))
-		.toISOString()
-		.slice(0, 10);
-}
 
 /** 45 min, 2 h, 2h30, 1,5 (hours); null when it cannot be read, or is above 1 000 hours */
 export function parseEffort(value: string): number | null {
@@ -206,11 +168,12 @@ export const minutesLeft = (action: Pick<ActionFacts, 'status' | 'estimatedMinut
 			)
 		: 0;
 
-/** The unfinished action this one waits for */
-export function blockerOf(action: Pick<ActionFacts, 'afterId'>, byId: Around['byId']) {
-	const before = action.afterId ? byId.get(action.afterId) : undefined;
-	return before && isOpen(before) ? before : null;
-}
+/** The unfinished actions this one waits for, the closest due date first */
+export const blockersOf = (action: Pick<ActionFacts, 'afterIds'>, byId: Around['byId']) =>
+	action.afterIds
+		.flatMap((id) => byId.get(id) ?? [])
+		.filter(isOpen)
+		.sort(byDue);
 
 /** Work placed on a day when the person is away, or no longer has hours */
 export const isMisplaced = (
@@ -237,9 +200,12 @@ export function riskOf(action: ActionFacts, around: Around): string {
 	if (dueDate > addDays(today, riskDays)) return '';
 	if (action.status === 'WAIT') return waitText(action, today);
 	if (!action.responsibleId) return 'sans responsable';
-	const blocker = blockerOf(action, byId);
-	if (blocker && (isLate(blocker, today) || !blocker.dueDate || blocker.dueDate > dueDate)) {
-		return `attend « ${blocker.title} »`;
+	const holding = blockersOf(action, byId).filter(
+		(one) => isLate(one, today) || !one.dueDate || one.dueDate > dueDate
+	);
+	if (holding.length) {
+		const more = holding.length - 1;
+		return `attend « ${holding[0]!.title} »${more ? ` et ${plural(more, 'autre action', 'autres actions')}` : ''}`;
 	}
 	if (isAway(action.responsibleId, dueDate)) return own('échéance pendant une absence');
 	if (slots.some((slot) => slot.date > dueDate)) {
@@ -315,10 +281,17 @@ const rhythmOf = (action: Rhythm, today: string) =>
 
 const occurrence = (action: Rhythm, today: string, count: number) => {
 	const date = rhythmOf(action, today);
-	return action.repeatDays
-		? addDays(date, action.repeatDays * count)
-		: addMonths(date, action.repeatMonths * count, repeatDayOf(action, date));
+	return turnAfter(action, date, count, repeatDayOf(action, date));
 };
+
+/**
+ * Moved to another day while its days are chosen by name: only this one moves, unless the new day is
+ * one of them
+ */
+export const movedOnce = (action: Rhythm, dueDate: string) =>
+	hasOwnDays(action) && action.dueDate && dueDate && !isTurn(action, action.dueDate, dueDate)
+		? { rhythmDate: action.rhythmDate || action.dueDate }
+		: {};
 
 /** The first day someone works from that one; the day itself when they are not back for long */
 export function firstWorked(date: string, works: (date: string) => boolean) {
@@ -329,8 +302,8 @@ export function firstWorked(date: string, works: (date: string) => boolean) {
 }
 
 /**
- * The due date of the next one, counted from the planned date and not from the day it was done. Those
- * missed are not caught up. Every day means every day with hours, for someone who has a planning
+ * The due date of the next one, empty once the repetition is over. It is counted from the planned date
+ * and not from the day it was done. Those missed are not caught up. Every day means every day with hours, for someone who has a planning
  */
 export function nextDue(
 	action: Rhythm,
@@ -342,7 +315,8 @@ export function nextDue(
 		date < today || (action.rhythmDate !== '' && date <= action.dueDate);
 	while (isOver(occurrence(action, today, count))) count++;
 	const first = occurrence(action, today, count);
-	return action.repeatDays === 1 ? firstWorked(first, works) : first;
+	const next = action.repeatDays === 1 ? firstWorked(first, works) : first;
+	return action.repeatUntil && next > action.repeatUntil ? '' : next;
 }
 
 /** The turns nobody did between this one and the next */
@@ -364,19 +338,23 @@ export function missedDates(
 
 /** The dates among these a daily or weekly action will come back on: the next ones do not exist yet */
 export function comingDates(action: ActionFacts, dates: string[], today: string) {
-	const { dueDate, repeatDays } = action;
+	const { dueDate, repeatDays, repeatUntil } = action;
 	if (!isOpen(action) || !repeatDays || !dueDate) return [];
 	const from = rhythmOf(action, today);
 	return dates.filter(
-		(date) => date > dueDate && date > today && daysBetween(from, date) % repeatDays === 0
+		(date) =>
+			date > dueDate &&
+			date > today &&
+			(!repeatUntil || date <= repeatUntil) &&
+			isTurn(action, from, date)
 	);
 }
 
 const weekDays = 7;
 
 /**
- * The days of the next one of a daily or weekly action: those of this one a week later. On a day
- * without hours, the work goes to the last day with some before it
+ * The days of the next one of a daily or weekly action: those of this one, as long before the due
+ * date. On a day without hours, the work goes to the last day with some before it
  */
 export function nextSlots(
 	action: ActionFacts,
@@ -385,7 +363,8 @@ export function nextSlots(
 	works: (date: string) => boolean
 ): Slot[] {
 	const asPlanned =
-		action.repeatDays === weekDays &&
+		action.repeatDays > 0 &&
+		action.repeatDays % weekDays === 0 &&
 		action.slots.length > 0 &&
 		action.dueDate !== '' &&
 		!action.lateSince &&
@@ -397,7 +376,7 @@ export function nextSlots(
 		: [{ date: due, minutes: usualMinutes(action) }];
 	const days = new Map<string, number>();
 	for (const { date, minutes } of wanted) {
-		for (let back = 0; back < action.repeatDays; back++) {
+		for (let back = 0; back < Math.min(action.repeatDays, weekDays); back++) {
 			const day = addDays(date, -back);
 			if (day < today) break;
 			if (!works(day)) continue;

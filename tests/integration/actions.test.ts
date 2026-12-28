@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { repetitions } from '#lib/domain/repetition';
 import { serializeAccess } from '#lib/domain/permissions';
 import { runAs } from '#lib/server/actor';
 import { createBackup, readBackup, restoreBackup } from '#lib/server/backup';
@@ -70,8 +71,8 @@ const input = (changes: Partial<ActionInput> = {}): ActionInput => ({
 	watcherIds: [],
 	eventId: null,
 	role: 'useful',
-	repetition: 'non' as const,
-	afterId: null,
+	repetition: repetitions.non,
+	afterIds: [],
 	...changes
 });
 
@@ -106,7 +107,7 @@ beforeAll(async () => {
 afterAll(() => context.dispose());
 
 beforeEach(async () => {
-	await db().teamAction.updateMany({ data: { parentId: null, afterId: null } });
+	await db().teamAction.updateMany({ data: { parentId: null } });
 	await db().teamAction.deleteMany();
 	await db().teamEvent.deleteMany();
 });
@@ -378,7 +379,7 @@ describe('the life of an action', () => {
 	it('creates the next one of a repeated action only once', async () => {
 		const { id } = await createAction(
 			director,
-			input({ personId: ids.yanis, repetition: 'an', watcherIds: [ids.camille] })
+			input({ personId: ids.yanis, repetition: repetitions.an, watcherIds: [ids.camille] })
 		);
 		const done = { doneDate: today, spentMinutes: null, comment: '' };
 		expect(await finishAction(yanis, id, done, today)).toEqual({ nextDate: '2028-04-20' });
@@ -396,8 +397,8 @@ describe('the life of an action', () => {
 	});
 
 	it('skips one repetition or stops it', async () => {
-		const skipped = await createAction(director, input({ repetition: 'mois' }));
-		const stopped = await createAction(director, input({ repetition: 'mois' }));
+		const skipped = await createAction(director, input({ repetition: repetitions.mois }));
+		const stopped = await createAction(director, input({ repetition: repetitions.mois }));
 		await expect(
 			cancelAction(director, skipped.id, { reason: ' ', skip: true }, today)
 		).rejects.toThrow('pourquoi');
@@ -428,22 +429,83 @@ describe('the life of an action', () => {
 		await expect(reopenAction(yanis, child.id)).rejects.toThrow('principale');
 	});
 
+	it('waits for several actions, the finished ones leaving the way free', async () => {
+		const first = await createAction(director, input({ title: 'Première' }));
+		const second = await createAction(director, input({ title: 'Seconde' }));
+		const last = await createAction(
+			director,
+			input({ title: 'Suite', afterIds: [first.id, second.id, second.id] })
+		);
+		const blockers = async () => {
+			const loaded = await loadBoard(director, today);
+			return viewAction(loaded, loaded.actions.get(last.id)!).blockers.map((one) => one.title);
+		};
+		expect((await blockers()).sort()).toEqual(['Première', 'Seconde']);
+		await finishAction(
+			director,
+			first.id,
+			{ doneDate: today, spentMinutes: null, comment: '' },
+			today
+		);
+		expect(await blockers()).toEqual(['Seconde']);
+		// The finished one can stay, but cannot be chosen any more
+		await updateAction(director, last.id, input({ title: 'Suite', afterIds: [first.id] }));
+		expect(await blockers()).toEqual([]);
+		await expect(createAction(director, input({ afterIds: [first.id] }))).rejects.toThrow(
+			'déjà terminée'
+		);
+		await expect(createAction(director, input({ afterIds: [987654] }))).rejects.toThrow(
+			'dans la liste'
+		);
+	});
+
+	it('comes back on the last Tuesday of the month, until the day it ends', async () => {
+		const lastTuesday = {
+			...repetitions.mois,
+			repeatRank: -1,
+			repeatWeekdays: '2',
+			repeatUntil: '2027-05-31'
+		};
+		const done = { doneDate: today, spentMinutes: null, comment: '' };
+		await expect(
+			createAction(director, input({ repetition: { ...lastTuesday, repeatUntil: '2027-04-01' } }))
+		).rejects.toThrow('avant l’échéance');
+		const { id } = await createAction(
+			director,
+			input({ dueDate: '', repetition: lastTuesday }),
+			null,
+			today
+		);
+		expect((await get(id)).dueDate).toBe('2027-04-27');
+		// Moved once by hand: the rhythm stays
+		await updateAction(
+			director,
+			id,
+			input({ dueDate: '2027-04-22', repetition: lastTuesday }),
+			today
+		);
+		expect(await finishAction(director, id, done, today)).toEqual({ nextDate: '2027-05-25' });
+		const next = await db().teamAction.findFirstOrThrow({ where: { dueDate: '2027-05-25' } });
+		expect(next).toMatchObject({ repeatRank: -1, repeatWeekdays: '2', repeatUntil: '2027-05-31' });
+		expect(await finishAction(director, next.id, done, today)).toEqual({ nextDate: '' });
+	});
+
 	it('refuses two actions that would wait for each other', async () => {
 		const first = await createAction(director, input({ title: 'Première' }));
-		const second = await createAction(director, input({ title: 'Seconde', afterId: first.id }));
-		await expect(updateAction(director, first.id, input({ afterId: second.id }))).rejects.toThrow(
+		const second = await createAction(director, input({ title: 'Seconde', afterIds: [first.id] }));
+		await expect(
+			updateAction(director, first.id, input({ afterIds: [second.id] }))
+		).rejects.toThrow('l’une l’autre');
+		await expect(updateAction(director, first.id, input({ afterIds: [first.id] }))).rejects.toThrow(
 			'l’une l’autre'
 		);
-		await expect(updateAction(director, first.id, input({ afterId: first.id }))).rejects.toThrow(
-			'l’une l’autre'
-		);
-		await expect(createAction(director, input({ afterId: first.id }), first.id)).rejects.toThrow(
+		await expect(createAction(director, input({ afterIds: [first.id] }), first.id)).rejects.toThrow(
 			'l’une l’autre'
 		);
 		const child = await createAction(director, input({ title: 'Étape' }), first.id);
-		await expect(updateAction(director, child.id, input({ afterId: second.id }))).rejects.toThrow(
-			'l’une l’autre'
-		);
+		await expect(
+			updateAction(director, child.id, input({ afterIds: [second.id] }))
+		).rejects.toThrow('l’une l’autre');
 	});
 
 	it('remembers a due date put off, and frees the planned days of the former responsible', async () => {
@@ -529,13 +591,15 @@ it('sees a due date falling on a day off as a risk', async () => {
 it('keeps everything through a backup', async () => {
 	const parent = await createAction(director, input({ title: 'Première', watcherIds: [ids.noa] }));
 	const child = await createAction(director, input({ title: 'Étape' }), parent.id);
-	await createAction(director, input({ title: 'Suite', afterId: parent.id }));
+	await createAction(director, input({ title: 'Suite', afterIds: [parent.id] }));
 	const backup = await readBackup(await createBackup());
-	await db().teamAction.updateMany({ data: { parentId: null, afterId: null } });
+	await db().teamAction.updateMany({ data: { parentId: null } });
 	await db().teamAction.deleteMany();
 	await restoreBackup(backup, { keepAccounts: true });
 	const loaded = await loadBoard(director, today);
 	expect(loaded.actions.get(child.id)!.parentId).toBe(parent.id);
-	expect([...loaded.actions.values()].find((a) => a.title === 'Suite')!.afterId).toBe(parent.id);
+	expect([...loaded.actions.values()].find((a) => a.title === 'Suite')!.afterIds).toEqual([
+		parent.id
+	]);
 	expect(loaded.actions.get(parent.id)!.watcherIds).toEqual([ids.noa]);
 });

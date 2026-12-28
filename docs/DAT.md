@@ -145,7 +145,7 @@ les mêmes règles pures que le serveur ; sans JavaScript, il se met à jour à 
 
 Module `actions`. `TeamMember` est une personne à qui l’on peut confier du travail, avec des liens facultatifs vers
 `User` (compte), `Employee` (contrat, donc heures) et `Person` : un bénévole peut n’avoir qu’un nom. `TeamAction` porte
-l’échéance, la durée, un seul responsable et, au besoin, `eventId`, `parentId` et `afterId` ; `TeamActionSlot` place des
+l’échéance, la durée, un seul responsable et, au besoin, `eventId` et `parentId` ; `TeamActionDependency` dit quelles actions elle attend ; `TeamActionSlot` place des
 minutes un jour (sans heure de début), `ReservedTime` retire des minutes à placer, `TeamActionNote` est le suivi,
 `TeamEvent` regroupe des actions avant et après une date.
 
@@ -156,7 +156,9 @@ minutes un jour (sans heure de début), `ReservedTime` retire des minutes à pla
   services revérifient chaque droit. Le temps placé ou passé n’est montré qu’au responsable, à son relais et à la
   direction ; une absence rend une journée indisponible sans jamais dire pourquoi.
 - Le temps libre se lit dans `WorkDay.plannedMinutes` au moment de l’affichage. Rien n’est écrit dans le temps de travail.
-- `repeatDays` (1 ou 7) ou `repeatMonths` : la suivante est créée une fois celle-ci finie ; les jours à venir d’une
+- Répétition : [repetition.ts](../src/lib/domain/repetition.ts), avec les notions de la RFC 5545 : un intervalle (`repeatDays` ou
+  `repeatMonths`), des jours de semaine (`repeatWeekdays`, `24` pour mardi et jeudi), un rang dans le mois (`repeatRank`, -1 pour
+  le dernier) et une fin comprise (`repeatUntil`). La suivante est créée une fois celle-ci finie ; les jours à venir d’une
   répétition courte sont calculés, jamais enregistrés.
 - `rhythmDate` : échéance d’avant un report ; les suivantes comptent depuis elle.
 - `lateSince` : jour prévu d’une action reportée après avoir été commencée ; elle est en retard tant qu’elle est ouverte.

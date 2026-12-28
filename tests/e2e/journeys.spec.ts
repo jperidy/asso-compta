@@ -442,6 +442,40 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await button('Enregistrer').click();
 	await expect(page.getByRole('status').first()).toContainText('La suivante est prévue');
 
+	// The last Tuesday of the month, once two others are done
+	for (const title of ['Commander les bouées', 'Réserver le camion']) {
+		await page.goto('/actions/nouvelle');
+		await field(/^Ce qu’il faut faire/).fill(title);
+		await field(/^Durée estimée/).fill('1 h');
+		await button('Créer l’action').click();
+		await expect(page.getByRole('status').first()).toContainText('Action créée');
+	}
+	await page.goto('/actions/nouvelle', { waitUntil: 'networkidle' });
+	await field(/^Ce qu’il faut faire/).fill('Poser les bouées');
+	await field(/^Durée estimée/).fill('2 h');
+	await field('Répétition').selectOption('Toutes les semaines');
+	await page.getByRole('checkbox', { name: 'Mardi' }).check();
+	await page.getByRole('checkbox', { name: 'Jeudi' }).check();
+	await expect(page.getByText('Tous les mardis et jeudis')).toBeVisible();
+	await field('Répétition').selectOption('Tous les mois');
+	await field('Quand dans le mois').selectOption('Le dernier');
+	await field('Quel jour').selectOption('mardi');
+	await expect(page.getByText('Tous les mois, le dernier mardi')).toBeVisible();
+	await page.getByText('Matériel, dépendances').click();
+	const seek = page.getByRole('searchbox', { name: 'Chercher une action à attendre' });
+	await expect(page.getByRole('button', { name: 'Attendre Relever le courrier' })).toHaveCount(1);
+	await seek.fill('bouees');
+	await expect(page.getByRole('button', { name: /^Attendre / })).toHaveCount(1);
+	await page.getByRole('button', { name: 'Attendre Commander les bouées' }).click();
+	await seek.fill('camion');
+	await page.getByRole('button', { name: 'Attendre Réserver le camion' }).click();
+	await accessible();
+	await button('Créer l’action').click();
+	await expect(page.getByText('Cette action attend la fin de :')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Commander les bouées' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Réserver le camion' })).toBeVisible();
+	await expect(page.getByText('Tous les mois, le dernier mardi')).toBeVisible();
+
 	await page.goto('/actions/evenements/nouveau');
 	await accessible();
 	await field(/^Partir de/).selectOption({ index: 1 });
@@ -457,6 +491,16 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 		),
 		async (tab) => accessible(tab)
 	);
+
+	// One nature at a time, from the chips that also explain the signs
+	await page.goto('/actions/agenda?mois=2027-06', { waitUntil: 'networkidle' });
+	const party = page.getByRole('link', { name: /Régate du printemps/ });
+	await expect(party).toHaveCount(1);
+	await page.getByRole('radio', { name: 'Maintenance' }).check();
+	await expect(page).toHaveURL(/montrer=MAINTENANCE/);
+	await expect(party).toHaveCount(0);
+	await page.getByRole('radio', { name: 'Événement' }).check();
+	await expect(party).toHaveCount(1);
 
 	await page.goto('/actions/pilotage');
 	await page.getByRole('link', { name: 'Baliser le chenal' }).first().click();

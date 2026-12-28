@@ -9,17 +9,15 @@ import {
 	isPressing,
 	minutesLeft,
 	nextDue,
-	repeats,
-	repetitionOf,
-	repetitions,
 	riskDays,
 	riskOf,
 	wasDoneLate,
-	blockerOf,
+	blockersOf,
 	type ActionFacts,
 	type Around
 } from '#lib/domain/actions';
 import { addDays, today as currentDay } from '#lib/domain/dates';
+import { repeats, repetitionText } from '#lib/domain/repetition';
 import { isEnabled } from '#lib/domain/modules';
 import { datesBetween, isLeave } from '#lib/domain/worktime';
 import { disabledModules } from '../organization';
@@ -74,6 +72,7 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 			include: {
 				slots: { select: { date: true, minutes: true }, orderBy: { date: 'asc' } },
 				watchers: { select: { memberId: true } },
+				befores: { select: { beforeId: true } },
 				maintenances: { select: { equipment: { select: { id: true, name: true } } } }
 			}
 		}),
@@ -86,11 +85,12 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 	]);
 	const members = new Map(people.map((member) => [member.id, member]));
 	const actions = new Map(
-		rows.map(({ watchers, maintenances, ...row }) => [
+		rows.map(({ watchers, befores, maintenances, ...row }) => [
 			row.id,
 			{
 				...row,
 				watcherIds: watchers.map((watcher) => watcher.memberId),
+				afterIds: befores.map((before) => before.beforeId),
 				equipment: maintenances.map((maintenance) => maintenance.equipment.name),
 				equipmentIds: maintenances.map((maintenance) => maintenance.equipment.id)
 			} as BoardAction
@@ -196,6 +196,7 @@ export function isRelay(board: People, action: Owned) {
 /** Its next one is still to be created */
 export const comesBack = (action: BoardAction) => repeats(action) && !action.repeated;
 
+/** Empty when it does not come back any more */
 export const nextDate = ({ worksOn, today }: Board, action: BoardAction) =>
 	nextDue(action, today, (date) => worksOn(action.responsibleId, date));
 
@@ -254,7 +255,6 @@ export const personView = (board: Board, id: number | null): PersonView | null =
 /** What a page may show of an action to the person who reads it */
 export function viewAction(board: Board, action: BoardAction) {
 	const { today, around, viewer } = board;
-	const blocker = blockerOf(action, around.byId);
 	const parent = action.parentId ? board.actions.get(action.parentId) : undefined;
 	const event = action.eventId ? board.events.get(action.eventId) : undefined;
 	const relay = relayOf(board, action);
@@ -280,7 +280,7 @@ export function viewAction(board: Board, action: BoardAction) {
 		waitReason: action.waitReason,
 		remindDate: action.remindDate,
 		cancelReason: action.cancelReason,
-		repetition: repeats(action) ? repetitions[repetitionOf(action) ?? 'non'].label : '',
+		repetition: repetitionText(action),
 		required: action.required,
 		afterEvent: action.afterEvent,
 		equipment: action.equipment,
@@ -294,7 +294,11 @@ export function viewAction(board: Board, action: BoardAction) {
 		relay: relay === 'direction' ? 'La direction' : relay ? board.members.get(relay)!.name : '',
 		event: event ? { id: event.id, name: event.name, startDate: event.startDate } : null,
 		parent: parent ? { id: parent.id, title: parent.title } : null,
-		blocker: blocker ? { id: blocker.id, title: blocker.title, dueDate: blocker.dueDate } : null,
+		blockers: blockersOf(action, around.byId).map(({ id, title, dueDate }) => ({
+			id,
+			title,
+			dueDate
+		})),
 		slots: time
 			? action.slots.map((slot) => ({
 					...slot,

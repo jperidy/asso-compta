@@ -2,15 +2,16 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import DayMarks from '#lib/components/actions/DayMarks.svelte';
-	import KindLegend from '#lib/components/actions/KindLegend.svelte';
 	import KindMark from '#lib/components/actions/KindMark.svelte';
 	import { kindMarks } from '#lib/components/actions/marks';
 	import { task } from '#lib/components/actions/links';
 	import Button from '#lib/components/ui/Button.svelte';
 	import FilterForm from '#lib/components/ui/FilterForm.svelte';
 	import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
+	import { checkChip, kindChip } from '#lib/components/ui/styles';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { actionNatures, addMonths, formatEffort } from '#lib/domain/actions';
+	import { formatEffort } from '#lib/domain/actions';
+	import { addMonths } from '#lib/domain/repetition';
 	import { capitalize, longDay, monthName, shortDay } from '#lib/domain/day-names';
 	import { schoolZones } from '#lib/domain/school-holidays';
 
@@ -23,14 +24,7 @@
 		return `/actions/agenda?${query}`;
 	};
 	const shift = (months: number) => link(addMonths(`${data.month}-01`, months).slice(0, 7));
-	const kinds: [string, string][] = [
-		['evenements', 'Événements'],
-		...Object.entries(actionNatures),
-		['travail', 'Travail placé']
-	];
 	const perDay = 4;
-	const box =
-		'has-checked:border-primary has-checked:bg-primary-soft flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-1.5';
 </script>
 
 <PageHeader
@@ -56,19 +50,28 @@
 	<fieldset>
 		<legend class="mb-1 text-sm font-medium">Montrer</legend>
 		<div class="flex flex-wrap gap-2">
-			{#each kinds as [value, label] (value)}
-				<label class={box}>
-					<input type="checkbox" name="montrer" {value} checked={filters.shown.includes(value)} />
-					{label}
+			<label class={checkChip}>
+				<input type="radio" name="montrer" value="" checked={!filters.kind} /> Tout
+			</label>
+			<!-- Also the key to the signs and colours of the calendar -->
+			{#each Object.entries(kindMarks) as [kind, { name, sign, colour }] (kind)}
+				{@const value = kind === 'EVENT' ? 'evenements' : kind}
+				<label class={[kindChip, colour]}>
+					<input type="radio" name="montrer" {value} checked={filters.kind === value} />
+					<span aria-hidden="true">{sign}</span>
+					{name}
 				</label>
 			{/each}
+			<label class={[checkChip, 'sm:ml-4']}>
+				<input type="checkbox" name="travail" checked={filters.work} /> Travail placé
+			</label>
 		</div>
 	</fieldset>
 	<fieldset>
 		<legend class="mb-1 text-sm font-medium">Vacances scolaires</legend>
 		<div class="flex flex-wrap gap-2">
 			{#each schoolZones as zone (zone)}
-				<label class={box}>
+				<label class={checkChip}>
 					<input type="checkbox" name="zone" value={zone} checked={filters.zones.includes(zone)} />
 					Zone {zone}
 				</label>
@@ -83,8 +86,6 @@
 	<Button href={shift(1)} variant="secondary" aria-label="Mois suivant">›</Button>
 	<h2>{capitalize(monthName(`${data.month}-01`))}</h2>
 </nav>
-
-<KindLegend events />
 
 {#if data.school.length}
 	<!-- The grid says it on each day; a phone only shows the days with something to do -->

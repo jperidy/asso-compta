@@ -1,17 +1,20 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { actionNatures, repetitionKeys, repetitions } from '#lib/domain/actions';
+	import { actionNatures } from '#lib/domain/actions';
 	import type { ActionFormData } from '#lib/server/team-pages';
 	import EquipmentPicker from '../EquipmentPicker.svelte';
 	import Field from '../ui/Field.svelte';
 	import { field } from '../ui/styles';
+	import ActionPicker from './ActionPicker.svelte';
 	import CheckChips from './CheckChips.svelte';
+	import RepetitionFields from './RepetitionFields.svelte';
 
 	let { data }: { data: ActionFormData } = $props();
 
 	const { values } = $derived(data);
 	const lists = $derived(page.form?.lists as Record<string, string[]> | undefined);
 	let eventId = $derived(String(values.eventId ?? ''));
+	let dueDate = $derived(values.dueDate);
 	const personHint = $derived(
 		data.choice === 'propose'
 			? 'Vous proposez quelqu’un d’autre que vous : la direction valide.'
@@ -20,7 +23,14 @@
 				: 'Vide : l’action attend quelqu’un.'
 	);
 	const people = $derived(data.people.map((p): [number, string] => [p.id, p.name]));
-	const advanced = $derived(Boolean(values.afterId || values.equipmentIds.length));
+	const advanced = $derived(
+		Boolean(
+			values.afterIds.length ||
+			values.equipmentIds.length ||
+			lists?.afterIds?.length ||
+			page.form?.errors?.afterIds
+		)
+	);
 </script>
 
 <Field label="Ce qu’il faut faire" name="title" required maxlength={200} value={values.title} />
@@ -44,7 +54,7 @@
 		label="Échéance"
 		name="dueDate"
 		type="date"
-		value={values.dueDate}
+		bind:value={dueDate}
 		hint="Facultative : sans date, elle prendra celle du jour où on la place."
 	/>
 	<Field
@@ -55,16 +65,10 @@
 		placeholder="2 h"
 		hint="Par exemple 45 min, 2 h, 3 h 30."
 	/>
-	{#if !data.parent}
-		<Field
-			label="Répétition"
-			name="repetition"
-			options={repetitionKeys.map((key): [string, string] => [key, repetitions[key].label])}
-			value={values.repetition}
-			hint="La suivante est créée quand celle-ci est faite. Tous les jours : seulement ceux avec des heures prévues, pour un salarié."
-		/>
-	{/if}
 </div>
+{#if !data.parent}
+	<RepetitionFields choice={values.repetition} {dueDate} today={data.today} />
+{/if}
 <CheckChips
 	legend="Personnes informées de l’avancement"
 	name="watcherIds"
@@ -115,20 +119,16 @@
 <Field label="Description" name="description" multiline value={values.description} />
 <details open={advanced}>
 	<summary class="text-primary-dark cursor-pointer py-2 font-medium underline">
-		{[data.equipment && 'Matériel', 'dépendance']
+		{[data.equipment && 'Matériel', 'dépendances']
 			.filter(Boolean)
 			.join(', ')
 			.replace(/^./, (first) => first.toUpperCase())}
 	</summary>
-	<div class="mt-2 grid gap-4 sm:grid-cols-2">
-		<Field
-			label="Attend la fin de"
-			name="afterId"
-			options={[
-				['', 'Aucune action'],
-				...data.others.map((other): [number, string] => [other.id, other.title])
-			]}
-			value={values.afterId ?? ''}
+	<div class="mt-2">
+		<ActionPicker
+			actions={data.others}
+			selected={lists ? (lists.afterIds ?? []).map(Number) : values.afterIds}
+			eventId={Number(eventId) || null}
 		/>
 	</div>
 	{#if data.equipment}

@@ -27,7 +27,7 @@ Recommandation : construire d'abord les actions, le pilotage et les agendas (lot
 | Où le mettre        | Nouvelle application, ou onglets d'Équipe | **Équipe**, avec un droit distinct de celui des heures : un bénévole voit les actions, jamais les heures ni les contrats |
 | Maintenances        | Copier dans les actions, ou relier        | **Relier** : une seule échéance, un seul « fait », qui écrit au journal du matériel                                      |
 | Parents et enfants  | Arbre libre, ou niveaux fixes             | **Événement > action > sous-action**. Au-delà, l'agenda et le tableau deviennent illisibles                              |
-| Ordre entre actions | Aucun, ou « attend la fin de »            | **« Attend la fin de »**, une seule action, facultatif                                                                   |
+| Ordre entre actions | Aucun, ou « attend la fin de »            | **« Attend la fin de »**, une ou plusieurs actions (0.1.48), facultatif                                                  |
 | Temps               | Durée seule, ou créneaux placés           | **Créneaux par jour** (jour et durée, sans heure de début) : assez pour voir la charge                                   |
 | Retard              | Statut choisi, ou calculé                 | **Calculé** depuis l'échéance : personne n'a à le déclarer                                                               |
 
@@ -79,6 +79,7 @@ Recommandation : construire d'abord les actions, le pilotage et les agendas (lot
 - Le temps passé est **optionnel** (dit dans le champ) et visible du responsable et de la direction. Il **ne remplit jamais les heures travaillées** (décision du 2026-12-14 sur le temps de travail).
 - Une action répétée (jour, semaine, mois, 3 mois, 6 mois, an) crée la suivante quand elle est faite, à partir de
   l'échéance prévue ; les fois manquées ne sont pas rattrapées (0.1.47).
+- Répétition par jours nommés (tous les jeudis, dernier mardi du mois), intervalle libre et date de fin (0.1.48).
 - Reporter une action commencée : elle reste en retard, et le temps restant remplace la durée à placer (0.1.47).
 
 **Droits** : _Complet_ : tout créer et affecter. _Saisie limitée_ : créer et faire avancer ses propres actions, lire celles des
@@ -88,7 +89,8 @@ autres. _Lecture_ : consulter. Dans « Agenda et temps », seule la direction vo
 
 - `TeamEvent` : nom, début, fin, responsable.
 - `TeamAction` : intitulé, description, nature, responsable, échéance, minutes estimées et passées, statut, motif d'attente,
-  date de réalisation, répétition, indispensable, `eventId`, `parentId`, `afterId`.
+  date de réalisation, répétition, indispensable, `eventId`, `parentId`.
+- `TeamActionDependency` : les actions qu'une autre attend.
 - `TeamActionWatcher` (personnes informées), `TeamActionSlot` (jour, minutes), `TeamActionNote` (suivi), `ReservedTime` (temps réservé).
 - `EquipmentEvent.actionId` : une action peut couvrir plusieurs matériels. Clore l'action appelle le service d'inventaire
   dans la même transaction. L'échéance n'est écrite que par l'action quand le lien existe.

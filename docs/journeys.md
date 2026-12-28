@@ -452,7 +452,9 @@ Module facultatif (`actions`), dans l’application **Équipe**, avec un droit d
 
 - **Confier** : Équipe > « Nouvelle action » (intitulé et durée, puis si possible échéance et responsable). Seule la direction confie à quelqu’un d’autre ; un salarié prend une action libre par « Je la prends ». Pilotage > cocher plusieurs actions > « Confier ».
 - **Faire avancer** : la fiche > « C’est fait », « Mettre en attente » (quoi, et quand relancer), « Annuler l’action » (motif). Le retard et le risque de retard se calculent, avec leur raison.
-- **Répéter** : dans le formulaire, « Répétition » (jour, semaine, mois, 3 mois, 6 mois, an). La suivante naît quand celle-ci est faite ou sautée ; quotidienne ou hebdomadaire, elle reprend sa place dans l’agenda.
+- **Répéter** : dans le formulaire, « Répétition » (jour, semaine, mois, 3 mois, 6 mois, an, autre rythme), puis les jours de la semaine (mardi et jeudi) ou le rang dans le mois (dernier mardi), et une fin facultative ; les prochaines dates s’affichent. La suivante naît quand celle-ci est faite ou sautée ; quotidienne ou hebdomadaire, elle reprend sa place dans l’agenda.
+- **Enchaîner** : dans le formulaire, « Matériel, dépendances » > « Attend la fin de » > chercher et ajouter une ou plusieurs actions à faire.
+- **Filtrer l’agenda** : « Montrer » > une nature, ou « Tout ». Les mêmes pastilles servent de légende.
 - **Reporter** : la fiche > « Reporter l’échéance », ou « Déplacer » le travail d’un jour, ou glisser un travail vers un autre jour. Si l’action a pu commencer : « déjà commencée ? » et le temps restant. Commencée, elle reste en retard.
 - **Placer** : « Agenda et temps » > glisser une action sur une journée, ou « Placer » puis « Placer ici ». Déposer donne le responsable et l’échéance à qui n’en a pas. Le temps libre vient des heures prévues au planning. « Réserver du temps » retire des heures à placer (cours, encadrement).
 - **Événement** : Événements > « Nouvel événement » (modèle ou édition précédente) > confier les actions > suivre l’état > « Clore l’événement ». Reporter propose de décaler les échéances.

@@ -1,7 +1,7 @@
 import { addDays } from '#lib/domain/dates';
+import { addMonths } from '#lib/domain/repetition';
 import { describe, expect, it } from 'vitest';
 import {
-	addMonths,
 	formatEffort,
 	inPeriod,
 	inSituation,
@@ -42,6 +42,9 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	repeatDays: 0,
 	rhythmDate: '',
 	repeatMonths: 0,
+	repeatWeekdays: '',
+	repeatRank: 0,
+	repeatUntil: '',
 	firstEstimatedMinutes: 0,
 	lateSince: '',
 	repeatDay: 0,
@@ -50,7 +53,7 @@ const make = (changes: Partial<ActionFacts> = {}): ActionFacts => ({
 	required: false,
 	afterEvent: false,
 	parentId: null,
-	afterId: null,
+	afterIds: [],
 	slots: [],
 	...changes
 });
@@ -217,9 +220,16 @@ describe('late or about to be', () => {
 		expect(risk({ status: 'TODO', slots: [{ date: today, minutes: 60 }] })).toBe('');
 		expect(risk({ dueDate: '2027-05-01', responsibleId: null })).toBe('');
 		const before = make({ id: 2, title: 'Commander', dueDate: '2027-04-15' });
-		expect(risk({ afterId: 2 }, around([before]))).toBe('attend « Commander »');
-		expect(risk({ afterId: 2 }, around([{ ...before, status: 'DONE' }]))).toBe('');
-		expect(risk({ afterId: 2 }, around([{ ...before, dueDate: '' }]))).toContain('attend');
+		expect(risk({ afterIds: [2] }, around([before]))).toBe('attend « Commander »');
+		expect(risk({ afterIds: [2] }, around([{ ...before, status: 'DONE' }]))).toBe('');
+		const second = { ...before, id: 3, title: 'Livrer', dueDate: '' };
+		expect(risk({ afterIds: [2, 3] }, around([{ ...before, status: 'DONE' }, second]))).toBe(
+			'attend « Livrer »'
+		);
+		expect(risk({ afterIds: [2, 3] }, around([before, second]))).toBe(
+			'attend « Commander » et 1 autre action'
+		);
+		expect(risk({ afterIds: [2] }, around([{ ...before, dueDate: '' }]))).toContain('attend');
 		// Placed work that cannot be done, or too little of it, hides nothing
 		const placed = { slots: [{ date: '2027-04-08', minutes: 30 }] };
 		expect(risk(placed, around([], ['2027-04-08']))).toContain('à replacer');
