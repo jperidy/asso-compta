@@ -160,6 +160,8 @@ minutes un jour (sans heure de début), `ReservedTime` retire des minutes à pla
   `repeatMonths`), des jours de semaine (`repeatWeekdays`, `24` pour mardi et jeudi), un rang dans le mois (`repeatRank`, -1 pour
   le dernier) et une fin comprise (`repeatUntil`). La suivante est créée une fois celle-ci finie ; les jours à venir d’une
   répétition courte sont calculés, jamais enregistrés.
+- `equipmentGroups` : parcs, ensembles et familles couverts en entier (`f3,c1`) ; à la répétition, leurs membres du moment sont
+  ajoutés. Sous-actions et attentes entre actions répétées sont reprises par `repeat`.
 - `rhythmDate` : échéance d’avant un report ; les suivantes comptent depuis elle.
 - `lateSince` : jour prévu d’une action reportée après avoir été commencée ; elle est en retard tant qu’elle est ouverte.
   `firstEstimatedMinutes` garde l’estimation d’origine quand le temps restant change la durée.

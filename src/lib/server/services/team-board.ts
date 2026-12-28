@@ -13,6 +13,7 @@ import {
 	riskOf,
 	wasDoneLate,
 	blockersOf,
+	calledOffBefore,
 	type ActionFacts,
 	type Around
 } from '#lib/domain/actions';
@@ -37,6 +38,11 @@ export interface BoardAction extends ActionFacts {
 	formerOn: string;
 	repeated: boolean;
 	watcherIds: number[];
+	/** Keys of the parks, ensembles and families it covers entirely */
+	groupKeys: string[];
+	/** The equipment still to be done */
+	equipmentLeft: string[];
+	equipmentLeftIds: number[];
 	/** Names of the equipment the action takes care of */
 	equipment: string[];
 	equipmentIds: number[];
@@ -60,6 +66,18 @@ export interface Board {
 	around: Around;
 }
 
+/** Once each: opened again after a cost was noted, a record has a line done and another planned */
+function equipmentOf(lines: { planned: boolean; equipment: { id: number; name: string } }[]) {
+	const records = [...new Map(lines.map(({ equipment }) => [equipment.id, equipment])).values()];
+	const left = new Set(lines.filter((line) => line.planned).map((line) => line.equipment.id));
+	return {
+		equipment: records.map((record) => record.name),
+		equipmentIds: records.map((record) => record.id),
+		equipmentLeft: records.filter((record) => left.has(record.id)).map((record) => record.name),
+		equipmentLeftIds: [...left]
+	};
+}
+
 /** Seen by nobody in particular without a `user`: a scheduled task reads it for each person in turn */
 export async function loadBoard(user: Reader | null, today = currentDay()): Promise<Board> {
 	const people = await listMembers();
@@ -73,7 +91,7 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 				slots: { select: { date: true, minutes: true }, orderBy: { date: 'asc' } },
 				watchers: { select: { memberId: true } },
 				befores: { select: { beforeId: true } },
-				maintenances: { select: { equipment: { select: { id: true, name: true } } } }
+				maintenances: { select: { planned: true, equipment: { select: { id: true, name: true } } } }
 			}
 		}),
 		db().teamEvent.findMany({ orderBy: { startDate: 'asc' } }),
@@ -91,8 +109,8 @@ export async function loadBoard(user: Reader | null, today = currentDay()): Prom
 				...row,
 				watcherIds: watchers.map((watcher) => watcher.memberId),
 				afterIds: befores.map((before) => before.beforeId),
-				equipment: maintenances.map((maintenance) => maintenance.equipment.name),
-				equipmentIds: maintenances.map((maintenance) => maintenance.equipment.id)
+				groupKeys: row.equipmentGroups.split(',').filter(Boolean),
+				...equipmentOf(maintenances)
 			} as BoardAction
 		])
 	);
@@ -241,6 +259,21 @@ export function actionOf(board: Board, id: number) {
 export const childrenOf = (board: Board, id: number) =>
 	[...board.actions.values()].filter((action) => action.parentId === id).sort(byDue);
 
+/** The unfinished actions waiting for this one */
+export const waitingFor = (board: Board, id: number) =>
+	[...board.actions.values()]
+		.filter((action) => isOpen(action) && action.afterIds.includes(id))
+		.sort(byDue);
+
+/** Those with nothing else to wait for once this one is over, and who has them */
+export const freedBy = (board: Board, id: number) =>
+	waitingFor(board, id)
+		.filter((action) => !blockersOf(action, board.around.byId).length)
+		.map(({ title, responsibleId }) => {
+			const name = board.members.get(responsibleId ?? 0)?.name;
+			return `« ${title} »${name ? ` (${name})` : ''}`;
+		});
+
 export interface PersonView {
 	id: number;
 	name: string;
@@ -284,6 +317,8 @@ export function viewAction(board: Board, action: BoardAction) {
 		required: action.required,
 		afterEvent: action.afterEvent,
 		equipment: action.equipment,
+		equipmentLeft: action.equipmentLeft,
+		calledOff: calledOffBefore(action, around.byId).map(({ id, title }) => ({ id, title })),
 		responsible: personView(board, action.responsibleId),
 		proposed: personView(board, action.proposedId),
 		/** To write to someone without an account, for whoever follows the action for them */

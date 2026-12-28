@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { capitalize, shortDay } from '#lib/domain/day-names';
-	import { formatEffort } from '#lib/domain/actions';
+	import { formatEffort, waitsFor } from '#lib/domain/actions';
 	import { withOrigin } from '#lib/domain/navigation';
 	import type { ActionView } from '#lib/server/services/team-board';
 	import { here } from '../origin';
@@ -29,7 +29,11 @@
 {#if actions.length}
 	<ul class="divide-line divide-y">
 		{#each actions as action (action.id)}
-			{@const extra = more?.(action)}
+			{@const extra =
+				more?.(action) ||
+				(action.open && action.blockers.length
+					? waitsFor(action.blockers.map((one) => one.title))
+					: '')}
 			<li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
 				<Person person={action.responsible} bare />
 				<div class="min-w-0 flex-1 basis-48">

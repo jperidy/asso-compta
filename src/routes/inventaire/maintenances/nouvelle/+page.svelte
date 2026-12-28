@@ -45,10 +45,11 @@
 		<EquipmentPicker
 			equipment={data.equipment}
 			selected={data.selected}
+			groups={data.groups}
 			legend="Matériel concerné"
 			hint={data.selected.length
 				? 'Cette maintenance concerne le matériel coché. Vous pouvez en ajouter d’autres.'
-				: 'Cochez un ou plusieurs matériels.'}
+				: 'Un ou plusieurs matériels, ou tout un parc, un ensemble ou une famille.'}
 		/>
 		<Field label="Précisions" name="notes" placeholder="Ex. prestataire, pièces" multiline />
 		<div class={actions}>

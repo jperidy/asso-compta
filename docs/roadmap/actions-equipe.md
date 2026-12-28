@@ -169,6 +169,15 @@ en management, et non par un professionnel. Sept scénarios joués dans la maque
   ([CNIL](https://www.cnil.fr/fr/controle-de-lactivite-des-personnes-employees)) ; ce qu'un suivi de charge implique pour
   des bénévoles, qui n'ont pas de lien de subordination.
 
+## 9 quater. Revue du 2026-12-28
+
+Revue du code et de l'usage, menée par un agent d'IA avec le regard d'un responsable de projet et d'équipe, et non par un professionnel.
+
+- **Corrigé** : sous-actions et attentes perdues à la répétition ; attente libérée sans alerte par une annulation ; matériel ajouté
+  à un parc oublié à la répétition suivante ; avancement invisible d'une maintenance de parc ; lien visible d'un seul côté
+  (« Attendue par », annonce de ce qui peut commencer, rappel avant de reporter ou d'annuler) ; répétitions mensuelles absentes
+  de l'agenda des mois suivants.
+
 ## 9 ter. Audit de l'application du 2026-12-27
 
 Second regard, sur l'application réelle, aussi mené par un agent d'IA et non par un professionnel. Sept scénarios, 13 constats.

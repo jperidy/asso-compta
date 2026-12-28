@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shortList } from '#lib/domain/inventory';
 	import ActionList from '#lib/components/actions/ActionList.svelte';
 	import FormEnd from '#lib/components/actions/FormEnd.svelte';
 	import { backLink } from '#lib/components/actions/links';
@@ -47,15 +48,34 @@
 				/>
 			</div>
 			<Field label="Observations" name="comment" multiline />
-			{#if data.action.equipment.length}
+			{#if data.action.blockers.length}
 				<p>
-					C’est aussi noté au journal de {data.action.equipment.join(', ')}. Le coût et la facture
-					se notent ensuite dans le matériel.
+					Elle attendait encore {data.action.blockers.map((one) => `« ${one.title} »`).join(', ')} : vérifiez
+					que ce n’est pas un oubli.
 				</p>
+			{/if}
+			{#if data.action.equipmentLeft.length}
+				<p>
+					C’est aussi noté au journal de {shortList(data.action.equipmentLeft)}. Le coût et la
+					facture se notent ensuite dans le matériel.
+				</p>
+				{#if data.mayNoteEach}
+					<p>
+						Une partie seulement est faite ? Notez chaque matériel dans <a
+							href="/inventaire/maintenances"
+						>
+							Maintenances
+						</a> : l’action se termine avec le dernier.
+					</p>
+				{/if}
 			{/if}
 			{#if data.next}
 				<p class="text-muted">
 					Cette action se répète : la suivante sera créée pour le {fullDay(data.next)}.
+				</p>
+			{:else if data.until}
+				<p class="text-muted">
+					C’est la dernière fois : la répétition s’arrête le {fullDay(data.until)}.
 				</p>
 			{/if}
 			<FormEnd submit="Enregistrer" back={back[0]} />

@@ -41,6 +41,11 @@
 				)} aussi.
 			</p>
 		{/if}
+		{#if data.waiting.length}
+			<p>
+				Attendue par {data.waiting.map((title) => `« ${title} »`).join(', ')} : prévenez les responsables.
+			</p>
+		{/if}
 		{#if data.required}
 			<p>Cette action est indispensable : l’événement gardera la trace de son annulation.</p>
 		{/if}

@@ -6,6 +6,7 @@ import { capitalize } from '#lib/domain/day-names';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, date, parse } from '#lib/server/forms';
 import { mayPlan, postponeAction } from '#lib/server/services/planning';
+import { waitingFor } from '#lib/server/services/team-board';
 import { actionPage, effort, reader } from '#lib/server/team-pages';
 
 export const load = async ({ locals, params, url }) => {
@@ -22,6 +23,7 @@ export const load = async ({ locals, params, url }) => {
 	return {
 		id: action.id,
 		title: action.title,
+		waiting: waitingFor(board, action.id).map(({ title, dueDate }) => ({ title, dueDate })),
 		/** The day whose work is put off; empty for the due date */
 		from: slot?.date ?? '',
 		planned,

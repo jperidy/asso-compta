@@ -1806,6 +1806,9 @@ model TeamAction {
   parentId              Int?
   parent                TeamAction?            @relation("ActionParent", fields: [parentId], references: [id])
   children              TeamAction[]           @relation("ActionParent")
+  /// Parks, ensembles and families covered entirely (`f3,c1`): the next one of a repeated action takes
+  /// the equipment which joined them since
+  equipmentGroups       String                 @default("")
   /// The actions it waits for, and those waiting for it
   befores               TeamActionDependency[] @relation("DependencyAction")
   followers             TeamActionDependency[] @relation("DependencyBefore")

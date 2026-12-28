@@ -95,6 +95,7 @@ const long = {
 		title: 'VarChar(500)',
 		description: 'VarChar(2000)',
 		waitReason: 'VarChar(500)',
+		equipmentGroups: 'VarChar(500)',
 		cancelReason: 'VarChar(500)'
 	},
 	TeamActionNote: { text: 'VarChar(2000)' },

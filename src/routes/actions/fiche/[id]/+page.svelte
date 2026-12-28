@@ -85,10 +85,23 @@
 				<li>
 					<a href="/actions/fiche/{blocker.id}">{blocker.title}</a>{blocker.dueDate
 						? `, prévue le ${shortDay(blocker.dueDate)}`
-						: ', sans date'}
+						: ', sans date'}{action.dueDate && blocker.dueDate > action.dueDate
+						? ' : après l’échéance de cette action'
+						: ''}
 				</li>
 			{/each}
 		</ul>
+	</div>
+{/if}
+{#if action.calledOff.length && action.open}
+	<div class={noticeClass}>
+		<p>Elle attendait une action annulée :</p>
+		<ul class="list-disc pl-5">
+			{#each action.calledOff as one (one.id)}
+				<li><a href="/actions/fiche/{one.id}">{one.title}</a></li>
+			{/each}
+		</ul>
+		<p>Si elle peut se faire sans, retirez cette attente dans « Modifier ».</p>
 	</div>
 {/if}
 
@@ -178,10 +191,44 @@
 			<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
 				<dt class="text-muted text-sm sm:text-base">Matériel</dt>
 				<dd>
+					{#snippet names()}
+						<ul>
+							{#each data.equipment as item, index (index)}
+								<li>
+									{#if item.id}<a href="/inventaire/{item.id}">
+											{item.name}
+										</a>{:else}{item.name}{/if}{item.done ? ' : fait' : ''}
+								</li>
+							{/each}
+						</ul>
+					{/snippet}
+					{#if data.equipmentDone}
+						<p><strong>{data.equipmentDone} sur {data.equipment.length}</strong> déjà faits</p>
+					{/if}
+					{#if data.wholeGroups.length}<p>{data.wholeGroups.join(', ')}</p>{/if}
+					{#if data.equipment.length > 5 || data.wholeGroups.length}
+						<details>
+							<summary class="text-primary-dark cursor-pointer underline">
+								{data.equipment.length} matériels concernés
+							</summary>
+							{@render names()}
+						</details>
+					{:else}
+						{@render names()}
+					{/if}
+				</dd>
+			</div>
+		{/if}
+		{#if data.waiting.length}
+			<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
+				<dt class="text-muted text-sm sm:text-base">Attendue par</dt>
+				<dd>
 					<ul>
-						{#each data.equipment as item, index (index)}
+						{#each data.waiting as one (one.id)}
 							<li>
-								{#if item.id}<a href="/inventaire/{item.id}">{item.name}</a>{:else}{item.name}{/if}
+								<a href="/actions/fiche/{one.id}">{one.title}</a>, {one.dueDate
+									? `pour le ${shortDay(one.dueDate)}`
+									: 'sans date'}{one.responsible ? `, ${one.responsible}` : ''}
 							</li>
 						{/each}
 					</ul>

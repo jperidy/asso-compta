@@ -33,7 +33,7 @@
 	const chosen = $derived(actions.filter((one) => chosenIds.includes(one.id)));
 	const found = $derived(
 		actions
-			.filter((one) => !one.done && !chosenIds.includes(one.id))
+			.filter((one) => !one.over && !chosenIds.includes(one.id))
 			.filter((one) => matchesText(query, one.title, one.event, one.responsible))
 			.sort((a, b) => Number(isClose(b)) - Number(isClose(a)))
 	);
@@ -42,7 +42,7 @@
 
 	const detail = (one: Choice) =>
 		[
-			one.done ? 'terminée' : one.dueDate ? `échéance le ${shortDay(one.dueDate)}` : 'sans date',
+			one.over ? one.over : one.dueDate ? `échéance le ${shortDay(one.dueDate)}` : 'sans date',
 			one.responsible || 'sans responsable',
 			one.event
 		]
@@ -72,7 +72,7 @@
 							aria-label="Ne plus attendre {one.title}"
 							onclick={() => update(chosenIds.filter((id) => id !== one.id))}
 						>
-							{one.title}{one.done ? ' (terminée)' : ''} <span aria-hidden="true">×</span>
+							{one.title}{one.over ? ` (${one.over})` : ''} <span aria-hidden="true">×</span>
 						</button>
 					</li>
 				{/each}

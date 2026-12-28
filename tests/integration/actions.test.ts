@@ -28,7 +28,15 @@ import {
 	updateMember,
 	type Reader
 } from '#lib/server/services/team';
-import { canEdit, loadBoard, relayOf, seesTime, viewAction } from '#lib/server/services/team-board';
+import {
+	canEdit,
+	loadBoard,
+	relayOf,
+	seesTime,
+	viewAction,
+	freedBy,
+	waitingFor
+} from '#lib/server/services/team-board';
 import { createEmployee, saveDays, updateEmployee } from '#lib/server/services/worktime';
 import { setDisabledModules } from '#lib/server/organization';
 import { freshDatabase } from './setup';
@@ -488,6 +496,58 @@ describe('the life of an action', () => {
 		const next = await db().teamAction.findFirstOrThrow({ where: { dueDate: '2027-05-25' } });
 		expect(next).toMatchObject({ repeatRank: -1, repeatWeekdays: '2', repeatUntil: '2027-05-31' });
 		expect(await finishAction(director, next.id, done, today)).toEqual({ nextDate: '' });
+	});
+
+	it('brings back the steps and what a repeated action waits for', async () => {
+		const done = { doneDate: today, spentMinutes: null, comment: '' };
+		const monthly = { repetition: repetitions.mois, dueDate: '2027-04-20' };
+		const order = await createAction(director, input({ ...monthly, title: 'Commande du mois' }));
+		const main = await createAction(
+			director,
+			input({ ...monthly, title: 'Inventaire du mois', afterIds: [order.id] })
+		);
+		const step = (title: string, dueDate: string, afterIds: number[] = []) =>
+			createAction(director, input({ title, dueDate, afterIds }), main.id);
+		const count = await step('Compter', '2027-04-15');
+		const write = await step('Saisir', '2027-04-18', [count.id]);
+		const dropped = await step('Étape inutile', '2027-04-18');
+		await db().teamAction.update({
+			where: { id: main.id },
+			data: { dueDate: '2027-04-28', rhythmDate: '2027-04-20' }
+		});
+		await cancelAction(director, dropped.id, { reason: 'Inutile', skip: false }, today);
+		for (const { id } of [order, count, write, main]) {
+			await finishAction(director, id, done, today);
+		}
+		const loaded = await loadBoard(director, today);
+		const open = (title: string) =>
+			[...loaded.actions.values()].filter((one) => one.title === title && one.status === 'TODO');
+		const [next] = open('Inventaire du mois');
+		expect(next).toMatchObject({
+			dueDate: '2027-05-20',
+			afterIds: [open('Commande du mois')[0]!.id]
+		});
+		expect(open('Compter')).toMatchObject([{ parentId: next!.id, dueDate: '2027-05-15' }]);
+		expect(open('Saisir')).toMatchObject([
+			{ parentId: next!.id, dueDate: '2027-05-18', afterIds: [open('Compter')[0]!.id] }
+		]);
+		expect(open('Étape inutile')).toEqual([]);
+	});
+
+	it('says who waits, and what can start', async () => {
+		const first = await createAction(director, input({ title: 'Première' }));
+		const second = await createAction(
+			director,
+			input({ title: 'Seconde', afterIds: [first.id], personId: ids.yanis })
+		);
+		const before = await loadBoard(director, today);
+		expect(waitingFor(before, first.id).map((one) => one.id)).toEqual([second.id]);
+		await cancelAction(director, first.id, { reason: 'Inutile', skip: false }, today);
+		const after = await loadBoard(director, today);
+		expect(freedBy(after, first.id)).toEqual([expect.stringContaining('« Seconde » (')]);
+		expect(viewAction(after, after.actions.get(second.id)!).calledOff).toMatchObject([
+			{ title: 'Première' }
+		]);
 	});
 
 	it('refuses two actions that would wait for each other', async () => {

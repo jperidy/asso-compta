@@ -63,7 +63,7 @@ export const load = async ({ locals, url }) => {
 				})),
 			// Every day would fill the month: only those further apart
 			...actions
-				.filter((action) => action.repeatDays > 1 && comesBack(action))
+				.filter((action) => action.repeatDays !== 1 && comesBack(action))
 				.filter((action) => comingDates(action, [date], board.today).length)
 				.map((action) => ({
 					key: `r${action.id}`,

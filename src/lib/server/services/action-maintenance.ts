@@ -1,3 +1,4 @@
+import { readTarget, type AllocationKind } from '#lib/domain/allocation';
 import { db, type Tx } from '../db';
 import { BusinessError } from '../errors';
 
@@ -137,8 +138,38 @@ export async function reopenMaintenances(tx: Tx, actionId: number) {
 	}
 }
 
+/** The equipment these parks, ensembles and families hold today */
+export async function membersOf(tx: Tx, keys: string[]) {
+	const targets = keys.flatMap((key) => readTarget(key) ?? []);
+	const idsOf = (kind: AllocationKind) =>
+		targets.filter((target) => target.kind === kind).map((target) => target.id);
+	const assemblies = new Set(idsOf('ASSEMBLY'));
+	for (let level = [...assemblies]; level.length;) {
+		const inside = await tx.assembly.findMany({ where: { parentId: { in: level } } });
+		level = inside.map((one) => one.id).filter((id) => !assemblies.has(id));
+		for (const id of level) assemblies.add(id);
+	}
+	const found = await tx.equipment.findMany({
+		where: {
+			...present,
+			OR: [
+				{ fleetId: { in: idsOf('FLEET') } },
+				{ categoryId: { in: idsOf('CATEGORY') } },
+				{ assemblyId: { in: [...assemblies] } }
+			]
+		},
+		select: { id: true }
+	});
+	return found.map((item) => item.id);
+}
+
 /** The next action of a repetition takes care of the same records */
-export async function passMaintenances(tx: Tx, fromId: number, next: Owner) {
+export async function passMaintenances(
+	tx: Tx,
+	fromId: number,
+	next: Owner,
+	groupKeys: string[] = []
+) {
 	const moved = await tx.equipmentEvent.findMany({
 		where: { actionId: fromId, planned: true, equipment: present }
 	});
@@ -168,4 +199,8 @@ export async function passMaintenances(tx: Tx, fromId: number, next: Owner) {
 		});
 	}
 	await followAction(tx, next);
+	if (!groupKeys.length) return;
+	const passed = await tx.equipmentEvent.findMany({ where: { actionId: next.id } });
+	const members = await membersOf(tx, groupKeys);
+	await coverEquipment(tx, next, [...passed.map((line) => line.equipmentId), ...members]);
 }

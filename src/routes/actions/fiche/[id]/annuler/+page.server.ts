@@ -3,7 +3,7 @@ import { fullDay } from '#lib/domain/day-names';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, parse, required } from '#lib/server/forms';
 import { cancelAction } from '#lib/server/services/actions';
-import { childrenOf, comesBack, nextDate } from '#lib/server/services/team-board';
+import { childrenOf, comesBack, nextDate, waitingFor } from '#lib/server/services/team-board';
 import { actionPage, reader } from '#lib/server/team-pages';
 import { z } from 'zod';
 
@@ -15,6 +15,7 @@ export const load = async ({ locals, params }) => {
 		next: comesBack(action) ? nextDate(board, action) : '',
 		equipped: action.equipment.length > 0,
 		required: action.required,
+		waiting: waitingFor(board, action.id).map((one) => one.title),
 		children: childrenOf(board, action.id).filter(isOpen).length
 	};
 };

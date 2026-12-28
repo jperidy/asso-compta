@@ -376,3 +376,21 @@ export function missingDetails(item: {
 		...(item.photoId === null ? ['photo'] : [])
 	];
 }
+
+/** Named one by one when few, otherwise the first ones and how many are left */
+export function shortList(names: string[], shown = 3) {
+	const left = names.length - shown;
+	return left > 1 ? `${names.slice(0, shown).join(', ')} et ${left} autres` : names.join(', ');
+}
+
+/** The parks, ensembles and families these records make up entirely, the largest first, and the rest */
+export function wholeGroups(ids: number[], groups: { label: string; ids: number[] }[]) {
+	const left = new Set(ids);
+	const whole: string[] = [];
+	for (const group of [...groups].sort((a, b) => b.ids.length - a.ids.length)) {
+		if (group.ids.length < 2 || !group.ids.every((id) => left.has(id))) continue;
+		whole.push(group.label);
+		for (const id of group.ids) left.delete(id);
+	}
+	return { whole, rest: [...left] };
+}

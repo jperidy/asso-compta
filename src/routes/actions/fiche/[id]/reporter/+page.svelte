@@ -6,7 +6,7 @@
 	import Field from '#lib/components/ui/Field.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import { longDay } from '#lib/domain/day-names';
+	import { longDay, shortDay } from '#lib/domain/day-names';
 
 	let { data } = $props();
 	const back = $derived(backLink([`/actions/fiche/${data.id}`, data.title]));
@@ -69,6 +69,13 @@
 				<input type="checkbox" name="moveDue" checked />
 				Reporter aussi l’échéance si ce jour est après : elle est le {longDay(data.dueDate)}
 			</label>
+		{/if}
+		{#if data.waiting.length}
+			<p>
+				Attendue par {data.waiting
+					.map(({ title, dueDate }) => `« ${title} » (${shortDay(dueDate)})`)
+					.join(', ')} : vérifiez leurs dates.
+			</p>
 		{/if}
 		<FormEnd submit={data.from ? 'Déplacer' : 'Reporter'} back={back[0]} />
 	</Form>

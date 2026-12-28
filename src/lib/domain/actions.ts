@@ -1,5 +1,5 @@
 import { addDays } from './dates';
-import { addMonths, hasOwnDays, isTurn, turnAfter, type Repetition } from './repetition';
+import { addMonths, hasOwnDays, isTurn, repeats, turnAfter, type Repetition } from './repetition';
 import { shortDay } from './day-names';
 import { weekStart } from './worktime';
 
@@ -175,6 +175,18 @@ export const blockersOf = (action: Pick<ActionFacts, 'afterIds'>, byId: Around['
 		.filter(isOpen)
 		.sort(byDue);
 
+/** Waited for, then called off: nothing says that this one can do without */
+export const calledOffBefore = (action: Pick<ActionFacts, 'afterIds'>, byId: Around['byId']) =>
+	action.afterIds.flatMap((id) => {
+		const before = byId.get(id);
+		return before?.status === 'CANCELLED' ? [before] : [];
+	});
+
+export function waitsFor(titles: string[]) {
+	const more = titles.length - 1;
+	return `attend « ${titles[0]} »${more ? ` et ${plural(more, 'autre action', 'autres actions')}` : ''}`;
+}
+
 /** Work placed on a day when the person is away, or no longer has hours */
 export const isMisplaced = (
 	{ responsibleId }: Pick<ActionFacts, 'responsibleId'>,
@@ -203,10 +215,9 @@ export function riskOf(action: ActionFacts, around: Around): string {
 	const holding = blockersOf(action, byId).filter(
 		(one) => isLate(one, today) || !one.dueDate || one.dueDate > dueDate
 	);
-	if (holding.length) {
-		const more = holding.length - 1;
-		return `attend « ${holding[0]!.title} »${more ? ` et ${plural(more, 'autre action', 'autres actions')}` : ''}`;
-	}
+	if (holding.length) return waitsFor(holding.map((one) => one.title));
+	const [gone] = calledOffBefore(action, byId);
+	if (gone) return `« ${gone.title} », qu’elle attendait, est annulée`;
 	if (isAway(action.responsibleId, dueDate)) return own('échéance pendant une absence');
 	if (slots.some((slot) => slot.date > dueDate)) {
 		return own('du travail est placé après l’échéance');
@@ -336,17 +347,25 @@ export function missedDates(
 	return dates;
 }
 
-/** The dates among these a daily or weekly action will come back on: the next ones do not exist yet */
+/** The dates among these a repeated action will come back on: the next ones do not exist yet */
 export function comingDates(action: ActionFacts, dates: string[], today: string) {
 	const { dueDate, repeatDays, repeatUntil } = action;
-	if (!isOpen(action) || !repeatDays || !dueDate) return [];
+	if (!isOpen(action) || !repeats(action) || !dueDate || !dates.length) return [];
 	const from = rhythmOf(action, today);
+	const last = dates.reduce((a, b) => (a > b ? a : b));
+	const turns = new Set<string>();
+	if (!repeatDays) {
+		for (let count = 1, date = ''; date <= last; count++) {
+			date = occurrence(action, today, count);
+			turns.add(date);
+		}
+	}
 	return dates.filter(
 		(date) =>
 			date > dueDate &&
 			date > today &&
 			(!repeatUntil || date <= repeatUntil) &&
-			isTurn(action, from, date)
+			(repeatDays ? isTurn(action, from, date) : turns.has(date))
 	);
 }
 

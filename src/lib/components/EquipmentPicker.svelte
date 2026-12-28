@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { matchesText } from '#lib/domain/search';
+	import Button from './ui/Button.svelte';
 	import Field from './ui/Field.svelte';
 	import { useMounted } from './ui/mounted.svelte';
 	import { fullControl } from './ui/styles';
@@ -11,6 +12,8 @@
 		hint?: string;
 		/** Parks, ensembles and families, to tick all their equipment at once */
 		groups?: { key: string; label: string; ids: number[] }[];
+		/** Those already followed as a whole; the form then sends them, under `groupKeys` */
+		whole?: string[];
 	}
 
 	let {
@@ -18,7 +21,8 @@
 		selected,
 		legend = 'Équipements concernés',
 		hint = 'Le montant est réparti à parts égales entre les équipements cochés. Aucun équipement coché : la valeur reste sans équipement, avec son regroupement.',
-		groups = []
+		groups = [],
+		whole
 	}: Props = $props();
 
 	const mounted = useMounted();
@@ -28,14 +32,27 @@
 		const group = pick ? groups.find((each) => each.key === pick) : undefined;
 		if (!group) return;
 		checked = [...new Set([...checked, ...group.ids.map(String)])];
+		picked = [...new Set([...picked, group.key])];
 		pick = '';
 	});
 	// svelte-ignore state_referenced_locally
-	let checked = $state(selected.map(String));
+	let picked = $state.raw(whole ?? []);
+	// A group followed as a whole takes what joined it since
 	// svelte-ignore state_referenced_locally
-	const first = equipment.filter((item) => selected.includes(item.id));
+	const start = new Set([
+		...selected,
+		...groups.filter((group) => whole?.includes(group.key)).flatMap((group) => group.ids)
+	]);
+	let checked = $state([...start].map(String));
 	// svelte-ignore state_referenced_locally
-	const others = equipment.filter((item) => !selected.includes(item.id));
+	const first = equipment.filter((item) => start.has(item.id));
+	// svelte-ignore state_referenced_locally
+	const others = equipment.filter((item) => !start.has(item.id));
+	const followed = $derived(
+		groups.filter(
+			(group) => picked.includes(group.key) && group.ids.every((id) => checked.includes(String(id)))
+		)
+	);
 </script>
 
 <fieldset class="flex flex-col gap-2">
@@ -49,6 +66,28 @@
 			bind:value={pick}
 			hint="Les équipements sont cochés dans la liste ci-dessous ; vous pouvez ensuite en décocher."
 		/>
+		<!-- The list may be folded or scrolled: what was ticked is said here -->
+		<div class="flex flex-wrap items-center gap-3">
+			<p role="status">
+				{checked.length
+					? `${checked.length} matériel${checked.length > 1 ? 's' : ''} coché${checked.length > 1 ? 's' : ''}`
+					: 'Aucun matériel coché'}
+			</p>
+			{#if checked.length}
+				<Button type="button" variant="secondary" onclick={() => (checked = [])}>
+					Tout décocher
+				</Button>
+			{/if}
+		</div>
+	{/if}
+	{#if whole && followed.length}
+		{#each followed as group (group.key)}
+			<input type="hidden" name="groupKeys" value={group.key} />
+		{/each}
+		<p>
+			En entier : {followed.map((group) => group.label).join(', ')}. Si l’action se répète, la
+			suivante prendra aussi le matériel ajouté entre-temps.
+		</p>
 	{/if}
 	{#each first as item (item.id)}
 		<label class="flex items-center gap-2 py-1 font-medium">

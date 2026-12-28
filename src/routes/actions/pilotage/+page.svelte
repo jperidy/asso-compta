@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shortList } from '#lib/domain/inventory';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import ActionBadge from '#lib/components/actions/ActionBadge.svelte';
@@ -23,7 +24,8 @@
 		periods,
 		plural,
 		situations,
-		type Period
+		type Period,
+		waitsFor
 	} from '#lib/domain/actions';
 	import { shortDay } from '#lib/domain/day-names';
 	import { originParam } from '#lib/domain/navigation';
@@ -84,7 +86,7 @@
 							<p class="text-muted text-sm">
 								{action.parent
 									? `Sous-action de « ${action.parent.title} »`
-									: action.equipment.join(', ')}
+									: shortList(action.equipment)}
 							</p>
 						{/if}
 					</div>
@@ -105,6 +107,8 @@
 				<ActionBadge {action} />
 				{#if action.lateText || action.risk}
 					<p class="text-sm">{action.lateText || action.risk}</p>
+				{:else if action.open && action.blockers.length}
+					<p class="text-sm">{waitsFor(action.blockers.map((one) => one.title))}</p>
 				{/if}
 			</td>
 			<td class="max-sm:hidden!">

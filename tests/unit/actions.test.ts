@@ -6,6 +6,7 @@ import {
 	inPeriod,
 	inSituation,
 	initials,
+	comingDates,
 	comingWork,
 	isLate,
 	latenessText,
@@ -128,6 +129,22 @@ describe('durations and dates of the actions', () => {
 		expect(missedDates(monday, '2027-04-12', '2027-04-07', worked)).toEqual([]);
 	});
 
+	it('announces the coming turns of a monthly action', () => {
+		const last = make({
+			dueDate: '2027-04-27',
+			repeatMonths: 1,
+			repeatRank: -1,
+			repeatWeekdays: '2',
+			repeatUntil: '2027-06-30'
+		});
+		const days = Array.from({ length: 150 }, (_, index) => addDays('2027-04-01', index));
+		expect(comingDates(last, days, today)).toEqual(['2027-05-25', '2027-06-29']);
+		expect(comingDates(make({ dueDate: '2027-01-31', repeatMonths: 3 }), days, today)).toEqual([
+			'2027-04-30',
+			'2027-07-31'
+		]);
+	});
+
 	it('announces the work a short repetition will bring back', () => {
 		const week = Array.from({ length: 7 }, (_, index) => addDays('2027-04-12', index));
 		const works = (date: string) => date !== '2027-04-12';
@@ -228,6 +245,9 @@ describe('late or about to be', () => {
 		);
 		expect(risk({ afterIds: [2, 3] }, around([before, second]))).toBe(
 			'attend « Commander » et 1 autre action'
+		);
+		expect(risk({ afterIds: [2] }, around([{ ...before, status: 'CANCELLED' }]))).toBe(
+			'« Commander », qu’elle attendait, est annulée'
 		);
 		expect(risk({ afterIds: [2] }, around([{ ...before, dueDate: '' }]))).toContain('attend');
 		// Placed work that cannot be done, or too little of it, hides nothing

@@ -14,6 +14,7 @@
 	const { values } = $derived(data);
 	const lists = $derived(page.form?.lists as Record<string, string[]> | undefined);
 	let eventId = $derived(String(values.eventId ?? ''));
+	let nature = $derived<string>(values.nature);
 	let dueDate = $derived(values.dueDate);
 	const personHint = $derived(
 		data.choice === 'propose'
@@ -23,14 +24,22 @@
 				: 'Vide : l’action attend quelqu’un.'
 	);
 	const people = $derived(data.people.map((p): [number, string] => [p.id, p.name]));
-	const advanced = $derived(
+	const filled = $derived(
 		Boolean(
+			// A maintenance is about some equipment
+			(nature === 'MAINTENANCE' && data.equipment) ||
 			values.afterIds.length ||
 			values.equipmentIds.length ||
 			lists?.afterIds?.length ||
 			page.form?.errors?.afterIds
 		)
 	);
+	// Opened when it matters, never closed on what was just chosen
+	// svelte-ignore state_referenced_locally
+	let advanced = $state(filled);
+	$effect(() => {
+		if (filled) advanced = true;
+	});
 </script>
 
 <Field label="Ce qu’il faut faire" name="title" required maxlength={200} value={values.title} />
@@ -76,12 +85,7 @@
 	checked={values.watcherIds}
 />
 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-	<Field
-		label="Nature"
-		name="nature"
-		options={Object.entries(actionNatures)}
-		value={values.nature}
-	/>
+	<Field label="Nature" name="nature" options={Object.entries(actionNatures)} bind:value={nature} />
 	{#if data.parent}
 		<div class={field}>
 			<p class="text-sm font-medium">Sous-action de</p>
@@ -117,20 +121,13 @@
 	/>
 </div>
 <Field label="Description" name="description" multiline value={values.description} />
-<details open={advanced}>
+<details bind:open={advanced}>
 	<summary class="text-primary-dark cursor-pointer py-2 font-medium underline">
 		{[data.equipment && 'Matériel', 'dépendances']
 			.filter(Boolean)
 			.join(', ')
 			.replace(/^./, (first) => first.toUpperCase())}
 	</summary>
-	<div class="mt-2">
-		<ActionPicker
-			actions={data.others}
-			selected={lists ? (lists.afterIds ?? []).map(Number) : values.afterIds}
-			eventId={Number(eventId) || null}
-		/>
-	</div>
 	{#if data.equipment}
 		<div class="mt-4">
 			<input type="hidden" name="withEquipment" value="on" />
@@ -138,13 +135,22 @@
 				<input type="hidden" name="maintenanceId" value={data.maintenanceId} />
 			{/if}
 			<EquipmentPicker
-				equipment={data.equipment}
+				equipment={data.equipment.items}
+				groups={data.equipment.groups}
+				whole={lists ? (lists.groupKeys ?? []) : values.groupKeys}
 				selected={lists ? (lists.equipment ?? []).map(Number) : values.equipmentIds}
 				legend="Matériel concerné"
-				hint="Une maintenance est prévue à l’échéance sur chaque matériel coché. Quand l’action est faite, elle s’écrit dans leur journal. Un matériel décoché garde sa maintenance dans l’inventaire."
+				hint="Un ou plusieurs matériels, ou tout un parc, un ensemble ou une famille. Une maintenance est prévue à l’échéance sur chacun, et la durée estimée est celle de l’ensemble. Quand l’action est faite, elle s’écrit dans leur journal. Un matériel décoché garde sa maintenance dans l’inventaire."
 			/>
 		</div>
 	{:else if values.equipmentIds.length}
 		<p class="text-muted mt-3 text-sm">Le matériel concerné se change avec l’accès au matériel.</p>
 	{/if}
+	<div class="mt-4">
+		<ActionPicker
+			actions={data.others}
+			selected={lists ? (lists.afterIds ?? []).map(Number) : values.afterIds}
+			eventId={Number(eventId) || null}
+		/>
+	</div>
 </details>

@@ -1,4 +1,5 @@
-import { isOpen, minutesLeft } from '#lib/domain/actions';
+import { isOpen, minutesLeft, plural } from '#lib/domain/actions';
+import { wholeGroups } from '#lib/domain/inventory';
 import { isMovable } from '#lib/domain/planning';
 import { isEnabled } from '#lib/domain/modules';
 import { disabledModules } from '#lib/server/organization';
@@ -16,7 +17,14 @@ import {
 	waiveAction
 } from '#lib/server/services/actions';
 import type { Reader } from '#lib/server/services/team';
-import { canEdit, childrenOf, personView, viewAction } from '#lib/server/services/team-board';
+import { groupChoices } from '#lib/server/services/allocations';
+import {
+	canEdit,
+	childrenOf,
+	personView,
+	viewAction,
+	waitingFor
+} from '#lib/server/services/team-board';
 import { actionPage, reader } from '#lib/server/team-pages';
 
 export const load = async ({ locals, params }) => {
@@ -24,8 +32,23 @@ export const load = async ({ locals, params }) => {
 	const notes = await notesOf(action.id);
 	const inventory =
 		canSee(locals.user!.access, '/inventaire') && isEnabled('/inventaire', await disabledModules());
+	const covered = action.equipmentIds.length > 1 && inventory;
+	const { whole, rest } = wholeGroups(action.equipmentIds, covered ? await groupChoices() : []);
+	const equipmentDone = action.equipmentIds.length - action.equipmentLeft.length;
 	return {
 		today: board.today,
+		/** « Parc : Dériveurs », when it covers all of it */
+		wholeGroups: whole.length
+			? [...whole, ...(rest.length ? [plural(rest.length, 'autre')] : [])]
+			: [],
+		/** Noted one by one in the inventory, before the action is over */
+		equipmentDone: isOpen(action) ? equipmentDone : 0,
+		waiting: waitingFor(board, action.id).map((one) => ({
+			id: one.id,
+			title: one.title,
+			dueDate: one.dueDate,
+			responsible: board.members.get(one.responsibleId ?? 0)?.name ?? ''
+		})),
 		contributes: board.viewer.contributes,
 		/** Someone may put its work in their days, or the direction in anyone's */
 		mayPlace:
@@ -46,7 +69,11 @@ export const load = async ({ locals, params }) => {
 		description: action.description,
 		equipment: action.equipment.map((name, index) => ({
 			id: inventory ? action.equipmentIds[index]! : null,
-			name
+			name,
+			done:
+				isOpen(action) &&
+				equipmentDone > 0 &&
+				!action.equipmentLeftIds.includes(action.equipmentIds[index]!)
 		})),
 		watchers: action.watcherIds.flatMap((id) => personView(board, id) ?? []),
 		children: childrenOf(board, action.id).map((child) => viewAction(board, child)),

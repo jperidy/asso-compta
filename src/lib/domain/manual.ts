@@ -525,7 +525,7 @@ export const manual: ManualChapter[] = [
 				title: 'Matériel',
 				points: [
 					'« Ajouter du matériel », avec sa photo, ses valeurs et ses documents. Le prix d’achat se note sur la fiche (« Ajouter un achat » ou « Partir d’une facture ») ; une facture de plusieurs articles se partage entre leurs fiches. Une réparation ou un entretien est une charge : elle se note au journal de la fiche, avec sa facture, et n’entre pas dans la valeur. L’onglet « Valeurs » est la vue du cabinet (amortissements, exports).',
-					'« Planifier une maintenance » : rappelée 30 jours avant ; une fois faite, « Fait ».',
+					'« Planifier une maintenance » : rappelée 30 jours avant ; une fois faite, « Fait ». « Cocher d’un coup tout un parc, un ensemble ou une famille » évite de cocher les matériels un par un ; vous pouvez ensuite en décocher.',
 					'« Ajouter au journal » : réparation, contrôle, mise au rebut ou vente. La fiche d’où vous venez est cochée ; cochez d’autres matériels si la ligne les concerne aussi (le coût et la facture ne se notent que pour un seul).',
 					'Chaque matériel a un numéro d’identification, donné à la création ; le nom est facultatif (utile pour un bateau).',
 					'« Étiquette QR » : à imprimer et à coller. Le scanner ouvre la fiche pour l’équipe ; toute autre personne arrive sur une page restreinte (nom, numéro, famille) où elle signale un problème (goupille à changer, voile déchirée…).',
@@ -792,7 +792,7 @@ export const manual: ManualChapter[] = [
 				points: [
 					'« C’est fait » : la date de réalisation, et une observation si besoin. Le temps passé est facultatif : il n’est vu que du responsable, de la personne qui le relaie et de la direction, et ne remplit jamais les heures travaillées.',
 					'« Mettre en attente » : dites ce qu’on attend et quand relancer. L’action revient ce jour-là.',
-					'« Matériel, dépendances » > « Attend la fin de » : une action peut en attendre plusieurs. Cherchez par titre, événement ou responsable ; seules les actions à faire sont proposées. La fiche dit lesquelles restent à finir.',
+					'« Matériel, dépendances » > « Attend la fin de » : une action peut en attendre plusieurs. Cherchez par titre, événement ou responsable ; seules les actions à faire sont proposées. La fiche dit lesquelles restent à finir et, dans l’autre sens, par qui l’action est « Attendue ». Quand elle est faite, l’application dit ce qui peut commencer ; si elle est annulée, l’action qui l’attendait le signale.',
 					'« Annuler l’action » demande pourquoi. Pour une action répétée, vous choisissez de sauter cette fois ou d’arrêter la répétition.',
 					'« Reporter l’échéance », ou « Déplacer » pour le travail d’une journée : l’application demande si l’action a déjà commencé, et combien de temps il reste. Pas commencée, elle change simplement de date. Commencée, elle reste notée en retard, et seul le temps restant prend de la place dans l’agenda. En cas d’erreur, la direction peut corriger la réponse.',
 					'« En retard » et « risque de retard » se calculent tout seuls. Le motif est toujours écrit à côté.',
@@ -809,6 +809,7 @@ export const manual: ManualChapter[] = [
 					'« Répéter jusqu’au » arrête la répétition après cette date. Les prochaines échéances s’affichent sous le choix, avant d’enregistrer.',
 					'Sans échéance indiquée, une action du « dernier mardi » ou du jeudi prend la première date qui convient.',
 					'« Tous les jours » suit le planning d’un salarié : seulement les jours où des heures sont prévues. S’il part en congé, l’action l’attend à son retour ; confiez-la à quelqu’un d’autre si elle doit être faite entre-temps.',
+					'Les sous-actions reviennent avec l’action, à la même distance de l’échéance. Si une action répétée en attend une autre, répétée elle aussi, la suivante attend la suivante.',
 					'Les fois manquées ne s’accumulent pas : la suivante est la prochaine à venir, et son suivi dit combien n’ont pas été faites.',
 					'Reporter une fois ne change pas le rythme : une réunion du lundi reportée au mercredi revient le lundi. Pour changer le rythme, modifiez les jours choisis dans « Répétition » ou, sans jour choisi, l’échéance.',
 					'Une action de tous les jours ou de toutes les semaines déjà placée dans l’agenda y est replacée toute seule, aux mêmes jours de la semaine. Les fois suivantes s’affichent en pointillé et sont retirées du temps libre.'
@@ -847,7 +848,12 @@ export const manual: ManualChapter[] = [
 			},
 			{
 				title: 'Confier une maintenance',
-				text: 'Dans « Matériel », une maintenance planifiée se confie à quelqu’un depuis le planning des maintenances : elle devient une action. Une seule échéance, un seul « fait » : terminer l’action écrit au journal du matériel, et noter la maintenance faite dans l’inventaire termine l’action. Pour en changer la date, modifiez l’action.'
+				text: 'Dans « Matériel », une maintenance planifiée se confie à quelqu’un depuis le planning des maintenances : elle devient une action. Une seule échéance, un seul « fait » : terminer l’action écrit au journal du matériel, et noter la maintenance faite dans l’inventaire termine l’action. Pour en changer la date, modifiez l’action.',
+				points: [
+					'Une action peut aussi partir du matériel : « Nouvelle action », nature « Maintenance », puis cochez un matériel, ou d’un coup tout un parc, un ensemble ou une famille.',
+					'Quand un groupe est coché en entier et que l’action se répète, la suivante prend aussi le matériel ajouté entre-temps. Décocher un matériel du groupe arrête ce suivi.',
+					'Fait en plusieurs fois ? Notez chaque matériel dans « Maintenances » : la fiche compte ceux déjà faits, et l’action se termine avec le dernier. « C’est fait », sur l’action, note tout ce qui reste.'
+				]
 			},
 			{
 				title: 'Le résumé de la semaine',

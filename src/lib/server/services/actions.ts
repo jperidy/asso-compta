@@ -1,5 +1,7 @@
 import { weekStart } from '#lib/domain/worktime';
 import {
+	byDue,
+	daysBetween,
 	isLate,
 	isOpen,
 	missedDates,
@@ -22,6 +24,7 @@ import { db, type Tx } from '../db';
 import {
 	coverEquipment,
 	followAction,
+	membersOf,
 	passMaintenances,
 	releaseLeft,
 	reopenMaintenances,
@@ -60,6 +63,8 @@ export interface ActionInput {
 	afterIds: number[];
 	/** The records it takes care of; undefined when the form did not ask */
 	equipmentIds?: number[];
+	/** Among them, the parks, ensembles and families ticked as a whole */
+	groupKeys?: string[];
 	/** The planned maintenance it is made from */
 	maintenanceId?: number | null;
 }
@@ -244,6 +249,17 @@ const sameRule = (a: Repetition, b: Repetition) =>
 	a.repeatWeekdays === b.repeatWeekdays &&
 	a.repeatRank === b.repeatRank;
 
+/** A group stays followed as long as everything it holds is ticked */
+async function groupData(tx: Tx, input: ActionInput) {
+	if (!input.equipmentIds) return {};
+	const kept: string[] = [];
+	for (const key of new Set(input.groupKeys ?? [])) {
+		const members = await membersOf(tx, [key]);
+		if (members.length && members.every((id) => input.equipmentIds!.includes(id))) kept.push(key);
+	}
+	return { equipmentGroups: kept.join(',') };
+}
+
 const waitedFor = (ids: number[]) => [...new Set(ids)].map((beforeId) => ({ beforeId }));
 
 const roleData = (role: EventRole, eventId: number | null) => ({
@@ -291,6 +307,7 @@ export async function createAction(
 				dueDate: input.dueDate,
 				estimatedMinutes: input.estimatedMinutes,
 				...repeatData(input.repetition, parent),
+				...(await groupData(tx, input)),
 				befores: { create: waitedFor(input.afterIds) },
 				eventId,
 				parentId,
@@ -372,6 +389,7 @@ export async function updateAction(
 				nature: input.nature,
 				estimatedMinutes: input.estimatedMinutes,
 				...repeatData(input.repetition, parent),
+				...(await groupData(tx, input)),
 				...(input.estimatedMinutes !== current.estimatedMinutes
 					? { firstEstimatedMinutes: 0 }
 					: current.responsibleId !== people.responsibleId && timeLeft(current, today)),
@@ -519,6 +537,70 @@ const missedText = (dates: string[]) =>
 			? `. Non faite le ${shortDay(dates[0]!)}`
 			: `. Non faite ${dates.length} fois, du ${shortDay(dates[0]!)} au ${shortDay(dates.at(-1)!)}`;
 
+/** What the next one waits for: the next turn of the repeated actions this one waited for */
+function nextBefores(board: Board, action: BoardAction) {
+	return action.afterIds.flatMap((id) => {
+		const before = board.actions.get(id);
+		if (!before?.repeated) return [];
+		const [next] = [...board.actions.values()]
+			.filter(
+				(one) =>
+					one.id !== action.id &&
+					isOpen(one) &&
+					one.title === before.title &&
+					one.dueDate > before.dueDate &&
+					sameRule(one, before)
+			)
+			.sort(byDue);
+		return next ? [next.id] : [];
+	});
+}
+
+/** The steps come back with their main action, as long before it, and in the same order */
+async function repeatChildren(
+	tx: Tx,
+	board: Board,
+	action: BoardAction,
+	next: { id: number; dueDate: string },
+	still: (id: number | null) => number | null,
+	today: string
+) {
+	const children = childrenOf(board, action.id).filter((child) => child.status !== 'CANCELLED');
+	const copies = new Map<number, number>();
+	// Counted from its usual day: put off once, it did not take its steps along
+	const usual = action.rhythmDate || action.dueDate;
+	const shift = usual ? daysBetween(usual, next.dueDate) : null;
+	for (const child of children) {
+		const moved = child.dueDate && shift !== null ? addDays(child.dueDate, shift) : '';
+		const wanted = moved && moved < today ? today : moved;
+		const copy = await tx.teamAction.create({
+			data: {
+				title: child.title,
+				description: child.description,
+				nature: child.nature,
+				responsibleId: still(child.responsibleId),
+				proposedId: still(child.proposedId),
+				dueDate: wanted > next.dueDate ? next.dueDate : wanted,
+				estimatedMinutes: usualMinutes(child),
+				equipmentGroups: child.groupKeys.join(','),
+				parentId: next.id,
+				watchers: { create: child.watcherIds.filter(still).map((memberId) => ({ memberId })) }
+			}
+		});
+		copies.set(child.id, copy.id);
+		await passMaintenances(tx, child.id, copy, child.groupKeys);
+		await note(tx, copy.id, 'Créée par répétition');
+	}
+	for (const child of children) {
+		const befores = child.afterIds.flatMap((id) => copies.get(id) ?? []);
+		if (!befores.length) continue;
+		await tx.teamAction.update({
+			where: { id: copies.get(child.id)! },
+			data: { befores: { create: waitedFor(befores) } }
+		});
+	}
+}
+
 /** The next one of a repeated action, created once whatever happens to this one */
 export async function repeat(tx: Tx, board: Board, action: BoardAction, today: string) {
 	const { members } = board;
@@ -560,11 +642,14 @@ export async function repeat(tx: Tx, board: Board, action: BoardAction, today: s
 			repeatDay: action.repeatRank ? 0 : repeatDayOf(action, planned),
 			// A daily one put off by days without hours: it comes back earlier when they change
 			...(action.repeatDays === 1 && turn !== dueDate && { rhythmDate: turn }),
+			equipmentGroups: action.groupKeys.join(','),
+			befores: { create: waitedFor(nextBefores(board, action)) },
 			slots: { create: slots },
 			watchers: { create: action.watcherIds.filter(still).map((memberId) => ({ memberId })) }
 		}
 	});
-	await passMaintenances(tx, action.id, next);
+	await passMaintenances(tx, action.id, next, action.groupKeys);
+	await repeatChildren(tx, board, action, next, still, today);
 	await note(tx, next.id, `Créée par répétition${missedText(missed)}`);
 	return next;
 }

@@ -2,9 +2,16 @@ import { formatEffort, isOpen } from '#lib/domain/actions';
 import { fullDay } from '#lib/domain/day-names';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, date, parse, text } from '#lib/server/forms';
-import { finishAction } from '#lib/server/services/actions';
-import { childrenOf, comesBack, nextDate, viewAction } from '#lib/server/services/team-board';
-import { actionPage, effort, reader } from '#lib/server/team-pages';
+import { finishAction, mayCoverEquipment } from '#lib/server/services/actions';
+import {
+	childrenOf,
+	comesBack,
+	freedBy,
+	nextDate,
+	viewAction
+} from '#lib/server/services/team-board';
+import { shortList } from '#lib/domain/inventory';
+import { actionPage, board as boardFor, effort, reader } from '#lib/server/team-pages';
 
 export const load = async ({ locals, params }) => {
 	const { board, action } = await actionPage(locals.user, params.id, 'edit');
@@ -15,7 +22,9 @@ export const load = async ({ locals, params }) => {
 		remaining: childrenOf(board, action.id)
 			.filter(isOpen)
 			.map((child) => viewAction(board, child)),
-		next: comesBack(action) ? nextDate(board, action) : ''
+		next: comesBack(action) ? nextDate(board, action) : '',
+		until: comesBack(action) ? action.repeatUntil : '',
+		mayNoteEach: action.equipmentLeft.length > 1 && mayCoverEquipment(reader(locals.user))
 	};
 };
 
@@ -29,10 +38,17 @@ export const actions = {
 			comment,
 			spentMinutes
 		});
+		const freed = freedBy(await boardFor(locals.user), id);
 		redirectWith(
 			cookies,
 			cameFrom(data, `/actions/fiche/${id}`),
-			nextDate ? `Action faite. La suivante est prévue le ${fullDay(nextDate)}.` : 'Action faite.'
+			[
+				'Action faite.',
+				nextDate && `La suivante est prévue le ${fullDay(nextDate)}.`,
+				freed.length && `Peu${freed.length > 1 ? 'ven' : ''}t commencer : ${shortList(freed)}.`
+			]
+				.filter(Boolean)
+				.join(' ')
 		);
 	})
 };

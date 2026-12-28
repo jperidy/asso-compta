@@ -475,6 +475,9 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await expect(page.getByRole('link', { name: 'Commander les bouées' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Réserver le camion' })).toBeVisible();
 	await expect(page.getByText('Tous les mois, le dernier mardi')).toBeVisible();
+	await page.getByRole('link', { name: 'Commander les bouées' }).click();
+	await expect(page.getByText('Attendue par')).toBeVisible();
+	await accessible();
 
 	await page.goto('/actions/evenements/nouveau');
 	await accessible();
@@ -1271,6 +1274,17 @@ test('hands the inventory to the accountant, matched with their register', async
 	await expect(page.getByRole('status')).toContainText('1 ligne(s) du cabinet enregistrée(s)');
 });
 
+test('ticks a whole park for a maintenance', async () => {
+	await page.goto('/inventaire/maintenances/nouvelle');
+	await expect(page.getByText('Aucun matériel coché')).toBeVisible();
+	await choose(/^Cocher d’un coup/, 'Parc : Flotte école');
+	await expect(page.getByText('3 matériels cochés')).toBeVisible();
+	await expect(page.getByRole('checkbox', { name: /^Coque d’école n° 1/ })).toBeChecked();
+	await accessible();
+	await button('Tout décocher').click();
+	await expect(page.getByText('Aucun matériel coché')).toBeVisible();
+});
+
 test('plans a maintenance, is reminded of it, then notes it done', async () => {
 	await page.goto('/inventaire');
 	await page.getByRole('link', { name: 'Flotte école' }).click();
@@ -1829,6 +1843,8 @@ test('records the budget hypotheses and freezes a validated version', async () =
 test('records a loan with its schedule', async () => {
 	await page.goto('/emprunts');
 	await page.getByRole('link', { name: 'Ajouter un emprunt' }).click();
+	// On a slow computer the link loads a whole page, which wipes what is typed before it is ready
+	await page.waitForLoadState('networkidle');
 	await accessible();
 	await field(/^Nom de l’emprunt/).fill('Prêt du bateau');
 	await field(/^Capital emprunté/).fill('10000');

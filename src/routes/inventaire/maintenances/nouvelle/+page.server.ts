@@ -3,6 +3,7 @@ import { today } from '#lib/domain/dates';
 import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, date, parse, required, text } from '#lib/server/forms';
 import { inGroup } from '#lib/server/inventory-groups';
+import { groupChoices } from '#lib/server/services/allocations';
 import {
 	closeReport,
 	formChoices,
@@ -25,6 +26,7 @@ export const load = async ({ url }) => {
 	return {
 		equipment: equipment.filter((item) => present.has(item.id)),
 		selected: report ? [report.equipmentId] : selected.filter((id) => present.has(id)),
+		groups: await groupChoices(),
 		today: today(),
 		report: report?.id ?? null,
 		label: report?.description.slice(0, 450) ?? ''

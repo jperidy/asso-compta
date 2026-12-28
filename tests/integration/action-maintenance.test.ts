@@ -146,6 +146,44 @@ describe('a maintenance entrusted to someone', () => {
 		expect(await lines(null)).toEqual([]);
 	});
 
+	it('takes the equipment which joined the park at the next repetition', async () => {
+		const category = await db().equipmentCategory.create({ data: { name: 'Voile légère' } });
+		const fleet = await db().fleet.create({ data: { name: 'École', categoryId: category.id } });
+		const place = { fleetId: fleet.id, categoryId: category.id };
+		await db().equipment.updateMany({ where: { id: { in: boats } }, data: place });
+		const covered = input({
+			title: 'Gréement',
+			repetition: repetitions.an,
+			equipmentIds: [...boats],
+			groupKeys: [`f${fleet.id}`, 'f9999']
+		});
+		const { id, equipmentGroups } = await createAction(director, covered);
+		expect(equipmentGroups).toBe(`f${fleet.id}`);
+		const late = await db().equipment.create({
+			data: { reference: 'NEUF-1', name: 'Bateau neuf', ...place }
+		});
+		await finishAction(director, id, done, today);
+		const next = await db().teamAction.findFirstOrThrow({
+			where: { title: 'Gréement', status: 'TODO' }
+		});
+		expect(next.equipmentGroups).toBe(`f${fleet.id}`);
+		expect((await lines(next.id)).map((line) => line.equipmentId).sort((a, b) => a - b)).toEqual(
+			[...boats, late.id].sort((a, b) => a - b)
+		);
+		// One unticked: the park is not followed as a whole any more
+		await updateAction(director, next.id, covered);
+		expect(
+			(await db().teamAction.findUniqueOrThrow({ where: { id: next.id } })).equipmentGroups
+		).toBe('');
+		await db().teamAction.deleteMany();
+		await db().equipment.delete({ where: { id: late.id } });
+		await db().equipmentEvent.deleteMany();
+		await db().equipment.updateMany({
+			where: { id: { in: boats } },
+			data: { fleetId: null, categoryId: null }
+		});
+	});
+
 	it('forgets the equipment which left', async () => {
 		const { id } = await createAction(
 			director,

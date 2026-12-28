@@ -38,6 +38,7 @@ import {
 	required,
 	text
 } from './forms';
+import { groupChoices } from './services/allocations';
 import { freeMaintenances } from './services/action-maintenance';
 import { mayCoverEquipment, waitsInCircle, type ActionInput } from './services/actions';
 import { formChoices } from './services/inventory';
@@ -141,6 +142,7 @@ export function readAction(data: FormData): ActionInput {
 			until: until ?? ''
 		}),
 		afterIds: data.getAll('afterIds').map(Number),
+		groupKeys: data.getAll('groupKeys').map(String),
 		equipmentIds: withEquipment ? data.getAll('equipment').map(Number) : undefined,
 		dueDate: input.dueDate ?? '',
 		estimatedMinutes: effort(data, 'estimated', 'Durée estimée') ?? 0,
@@ -151,10 +153,13 @@ export function readAction(data: FormData): ActionInput {
 /** The records an action can take care of; null for someone who does not write in the inventory */
 export async function equipmentChoices(user: Reader, kept: number[] = []) {
 	if (!mayCoverEquipment(user) || !isEnabled('/inventaire', await disabledModules())) return null;
-	const { equipment } = await formChoices();
-	return equipment
-		.filter((item) => item.state !== 'DISPOSED' || kept.includes(item.id))
-		.map(({ id, name, reference, group }) => ({ id, name, reference, group }));
+	const [{ equipment }, groups] = await Promise.all([formChoices(), groupChoices()]);
+	return {
+		items: equipment
+			.filter((item) => item.state !== 'DISPOSED' || kept.includes(item.id))
+			.map(({ id, name, reference, group }) => ({ id, name, reference, group })),
+		groups
+	};
 }
 
 export type EquipmentChoices = Awaited<ReturnType<typeof equipmentChoices>>;
@@ -219,7 +224,8 @@ export function actionForm(
 		others: others.sort(byDue).map((other) => ({
 			id: other.id,
 			title: other.title,
-			done: !isOpen(other),
+			/** Chosen before, and over since */
+			over: isOpen(other) ? '' : other.status === 'DONE' ? 'terminée' : 'annulée',
 			dueDate: other.dueDate,
 			eventId: other.eventId,
 			event: events.get(other.eventId ?? 0)?.name ?? '',
@@ -260,6 +266,7 @@ export function actionForm(
 					: 'useful',
 			repetition: choiceOf(action ?? repetitions.non),
 			afterIds: action?.afterIds ?? [],
+			groupKeys: action?.groupKeys ?? [],
 			equipmentIds: action?.equipmentIds ?? maintenance?.equipmentIds ?? []
 		}
 	};

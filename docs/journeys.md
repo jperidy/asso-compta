@@ -458,7 +458,7 @@ Module facultatif (`actions`), dans l’application **Équipe**, avec un droit d
 - **Reporter** : la fiche > « Reporter l’échéance », ou « Déplacer » le travail d’un jour, ou glisser un travail vers un autre jour. Si l’action a pu commencer : « déjà commencée ? » et le temps restant. Commencée, elle reste en retard.
 - **Placer** : « Agenda et temps » > glisser une action sur une journée, ou « Placer » puis « Placer ici ». Déposer donne le responsable et l’échéance à qui n’en a pas. Le temps libre vient des heures prévues au planning. « Réserver du temps » retire des heures à placer (cours, encadrement).
 - **Événement** : Événements > « Nouvel événement » (modèle ou édition précédente) > confier les actions > suivre l’état > « Clore l’événement ». Reporter propose de décaler les échéances.
-- **Maintenance** : Matériel > la maintenance > la confier. L’action et la maintenance partagent l’échéance et le « fait ».
+- **Maintenance** : Matériel > la maintenance > la confier ; ou « Nouvelle action », nature « Maintenance », puis cocher un matériel, un parc, un ensemble ou une famille (raccourci avec JavaScript, comme dans « Planifier une maintenance »). Un groupe coché en entier est suivi : l’action suivante d’une répétition prend le matériel ajouté depuis. Fait en plusieurs fois : noter chaque matériel dans Maintenances. L’action et la maintenance partagent l’échéance et le « fait ».
 - **Personne sans compte** : Pilotage > « Personnes » > « Ajouter une personne ». Son relais (responsable de l’événement, sinon la direction) note l’avancement.
 - **Résumé** : le lundi par e-mail ; Mon agenda > « Résumé de la semaine » le montre et le coupe.
 
