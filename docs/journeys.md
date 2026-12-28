@@ -473,7 +473,7 @@ Module facultatif (`actions`), dans l’application **Équipe**, avec un droit d
 - **Projet** : Projets > « Nouveau projet » (modèle ou édition précédente) > confier les actions > suivre l’état > « Clore le projet ». Reporter propose de décaler les échéances.
 - **Maintenance** : Matériel > la maintenance > la confier ; ou « Nouvelle action », nature « Maintenance », puis cocher un matériel, un parc, un ensemble ou une famille (raccourci avec JavaScript, comme dans « Planifier une maintenance »). Un groupe coché en entier est suivi : l’action suivante d’une répétition prend le matériel ajouté depuis. Fait en plusieurs fois : noter chaque matériel dans Maintenances. L’action et la maintenance partagent l’échéance et le « fait ».
 - **Partir d’un document** : la fiche > « Documents de départ » > télécharger la trame, ou « Ajouter un document ». La fiche montre aussi ceux des actions attendues et de l’action principale ; répétitions et prochaine édition les reprennent.
-- **Personne sans compte** : Personnes > « Ajouter un bénévole » (sans le temps de travail : Pilotage > « Personnes »). Son relais (responsable du projet, sinon la direction) note l’avancement.
+- **Personne sans compte** : Personnes > « Ajouter un bénévole » (sans le temps de travail : Pilotage > « Personnes »). Son relais (responsable du projet, sinon la direction) note l’avancement : Pilotage > « Personnes sans compte ». Rien de cela dans « Mon agenda », qui ne montre que ses propres actions et celles que l’on suit.
 - **Résumé** : le lundi par e-mail ; Mon agenda > « Résumé de la semaine » le montre et le coupe.
 
 « Agenda et temps » est, avec le calendrier du temps de travail et le graphe de l’inventaire, une exception à la règle « une page affiche ou modifie ».

@@ -406,6 +406,16 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	expect(wide).toBeLessThanOrEqual(0);
 	await page.setViewportSize({ width: 1500, height: 900 });
 
+	// Followed for someone without an account: apart from one's own agenda
+	const planning = page.url();
+	await page.goto('/actions');
+	await expect(page.getByRole('link', { name: 'Baliser le chenal' })).toHaveCount(0);
+	await page.goto('/actions/pilotage');
+	await page.getByRole('link', { name: 'Personnes sans compte' }).click();
+	await expect(page.getByRole('link', { name: 'Baliser le chenal', exact: true })).toBeVisible();
+	await accessible();
+	await page.goto(planning);
+
 	// Dropped on the list, the work leaves its day
 	await page.reload({ waitUntil: 'networkidle' });
 	const placed = page.locator('[data-cell] [data-drag]');

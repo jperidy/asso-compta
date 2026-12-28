@@ -122,6 +122,9 @@
 
 <PageHeader title="Pilotage" description="Toutes les actions, à filtrer et à trier.">
 	{#if data.contributes}<Button href={task('/actions/nouvelle')}>Nouvelle action</Button>{/if}
+	{#if data.relayed}
+		<Button href="/actions/sans-compte" variant="secondary">Personnes sans compte</Button>
+	{/if}
 	{#if data.director}
 		<Button href="/actions/personnes" variant="secondary">Personnes</Button>
 	{/if}

@@ -44,10 +44,6 @@ export const load = async ({ locals, url }) => {
 		today,
 		week: from,
 		pressing: views.filter((action) => action.pressing),
-		relayed: viewActions(
-			board,
-			all.filter((action) => isOpen(action) && isRelay(board, action))
-		),
 		toPlace: mine
 			.filter((action) => minutesLeft(action) > 0 && action.dueDate <= addDays(today, placeDays))
 			.sort(byDue)

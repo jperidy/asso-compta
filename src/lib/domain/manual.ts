@@ -789,10 +789,10 @@ export const manual: ManualChapter[] = [
 				title: 'L’idée',
 				text: 'Une action a une seule personne responsable, une échéance et une durée estimée. L’intitulé et la durée estimée sont obligatoires : le reste se complète plus tard. Une action peut avoir des sous-actions, et des personnes « informées » qui la suivent sans la faire.',
 				points: [
-					'« Mon agenda » : ce que je fais cette semaine, ce qui est en retard, ce dont je suis informé·e.',
+					'« Mon agenda » : ce que je fais cette semaine, ce qui est en retard, ce dont je suis informé·e. Rien des autres.',
 					'« Agenda » : le mois de toute l’équipe, avec les jours fériés et les vacances scolaires des zones choisies. « Montrer » n’affiche que les projets, ou une seule nature d’action ; « Tout » revient à l’ensemble.',
 					'« Agenda et temps » : placer les actions dans les journées.',
-					'« Pilotage » : toutes les actions, à filtrer par situation, personne ou période.',
+					'« Pilotage » : toutes les actions, à filtrer par situation, personne ou période. « Personnes sans compte » y montre à qui demander des nouvelles : le responsable du projet, ou la direction, note l’avancement à leur place.',
 					'« Projets » : un groupe d’actions liées qui visent une même date (fête, assemblée générale, mise en ligne des offres), et ce qu’il reste à faire.'
 				],
 				link: { href: '/actions', label: 'Mon agenda' }

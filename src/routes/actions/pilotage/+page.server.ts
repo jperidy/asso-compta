@@ -4,6 +4,7 @@ import {
 	formatEffort,
 	inPeriod,
 	inSituation,
+	isOpen,
 	isSituation,
 	periodBounds,
 	periodDates,
@@ -21,7 +22,13 @@ import { redirectWith } from '#lib/server/flash';
 import { action, cameFrom, id, parse } from '#lib/server/forms';
 import { overload } from '#lib/server/services/planning';
 import { assignActions } from '#lib/server/services/actions';
-import { choosable, seesTime, viewAction, type BoardAction } from '#lib/server/services/team-board';
+import {
+	choosable,
+	isRelay,
+	seesTime,
+	viewAction,
+	type BoardAction
+} from '#lib/server/services/team-board';
 import { board as boardFor, reader } from '#lib/server/team-pages';
 
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -95,6 +102,8 @@ export const load = async ({ locals, url }) => {
 	const { items, ...pages } = paginate(found, Number(param('page')));
 	return {
 		director: viewer.director,
+		/** Of people without an account, that this reader follows for them */
+		relayed: all.some((action) => isOpen(action) && isRelay(board, action)),
 		contributes: viewer.contributes,
 		filters,
 		sorts,

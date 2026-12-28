@@ -63,36 +63,6 @@
 	</Card>
 {/if}
 
-{#if data.relayed.length}
-	<Card
-		title="À suivre pour les personnes sans compte"
-		description="Demandez-leur où elles en sont, et notez l’avancement à leur place."
-	>
-		<ActionList
-			actions={data.relayed}
-			more={(action) => [action.responsible?.name, why(action)].filter(Boolean).join(', ')}
-		>
-			{#snippet buttons(action)}
-				{#if action.contact}
-					<a
-						href="mailto:{action.contact}?subject={encodeURIComponent(action.title)}"
-						aria-label="Écrire à {action.responsible?.name} : {action.title}"
-					>
-						Écrire
-					</a>
-				{/if}
-				<Button
-					href={task(`/actions/fiche/${action.id}/fait`)}
-					variant="secondary"
-					aria-label="C’est fait : {action.title}"
-				>
-					C’est fait
-				</Button>
-			{/snippet}
-		</ActionList>
-	</Card>
-{/if}
-
 <div class="grid items-start gap-6 xl:grid-cols-[3fr_2fr]">
 	<Card title="Ma semaine">
 		<WeekNav week={data.week} today={data.today} path="/actions" />
