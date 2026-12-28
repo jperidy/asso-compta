@@ -306,7 +306,7 @@ Une règle, pour savoir où l'on confirme :
 
 ## Saisie non enregistrée
 
-Tout formulaire du composant `Form` compare son contenu à celui de l'ouverture (`components/unsaved.ts`). Si la personne a saisi quelque chose et le quitte sans enregistrer, une boîte de dialogue demande « Rester sur la page » ou « Quitter sans enregistrer » (lien interne, retour arrière), et le navigateur pose sa propre question en cas de rechargement, de fermeture de l'onglet ou de changement de site. Retaper l'ancienne valeur annule l'alerte ; un refus du serveur garde la saisie, donc l'alerte. Un champ rempli par le code sans événement de saisie (ligne ajoutée par un bouton) ne déclenche l'alerte qu'à la saisie suivante. Les formulaires de recherche et de filtre (GET) n'ont rien à perdre et ne la déclenchent pas.
+Tout formulaire du composant `Form` compare son contenu à celui de l'ouverture (`components/unsaved.ts`). Si la personne a saisi quelque chose et le quitte sans enregistrer, une boîte de dialogue demande « Rester sur la page » ou « Quitter sans enregistrer » (lien interne, retour arrière), et le navigateur pose sa propre question en cas de rechargement, de fermeture de l'onglet ou de changement de site. Retaper l'ancienne valeur annule l'alerte ; un refus du serveur garde la saisie, donc l'alerte. Un champ rempli par le code sans projet de saisie (ligne ajoutée par un bouton) ne déclenche l'alerte qu'à la saisie suivante. Les formulaires de recherche et de filtre (GET) n'ont rien à perdre et ne la déclenchent pas.
 
 ## Valeurs proposées à la saisie
 
@@ -410,7 +410,7 @@ personnes connectées apparaissent en moins d’une minute.
 ## Droits des utilisateurs
 
 Réglages > Utilisateurs > choisir la personne : un tableau donne un niveau par application (Dépenses, Ventes,
-Ventes : caisse, Contacts : personnes et adhésions, Contacts : fournisseurs et partenaires, Trésorerie, Budget, Comptabilité, Matériel, Équipe : temps de travail, Équipe : actions et événements, Administration) : « Complet »,
+Ventes : caisse, Contacts : personnes et adhésions, Contacts : fournisseurs et partenaires, Trésorerie, Budget, Comptabilité, Matériel, Équipe : temps de travail, Équipe : actions et projets, Administration) : « Complet »,
 « Saisie limitée », « Lecture seule » ou « Aucun ». Des modèles (Accueil, Direction, Salarié, Cabinet comptable…)
 préremplissent le tableau et se combinent. Saisie limitée : l'accueil encaisse en caisse, propose des dépenses et des
 adhésions ; un salarié saisit ses heures et complète les fiches d'inventaire. Une application sans accès disparaît de
@@ -446,7 +446,7 @@ Sous la semaine, le reste de l’équipe : la direction y saisit, le bureau cons
 Si le fait et le prévu dépassent le forfait, « Ajuster le reste » réduit les journées à venir après
 avoir montré l’effet mois par mois. La direction et le bureau déclarent les heures supplémentaires.
 
-## Actions de l’équipe et événements
+## Actions de l’équipe et projets
 
 Module facultatif (`actions`), dans l’application **Équipe**, avec un droit distinct de celui des heures. Il arrive désactivé.
 
@@ -457,9 +457,9 @@ Module facultatif (`actions`), dans l’application **Équipe**, avec un droit d
 - **Filtrer l’agenda** : « Montrer » > une nature, ou « Tout ». Les mêmes pastilles servent de légende.
 - **Reporter** : la fiche > « Reporter l’échéance », ou « Déplacer » le travail d’un jour, ou glisser un travail vers un autre jour. Si l’action a pu commencer : « déjà commencée ? » et le temps restant. Commencée, elle reste en retard.
 - **Placer** : « Agenda et temps » > glisser une action sur une journée, ou « Placer » puis « Placer ici ». Déposer donne le responsable et l’échéance à qui n’en a pas. Le temps libre vient des heures prévues au planning. « Réserver du temps » retire des heures à placer (cours, encadrement).
-- **Événement** : Événements > « Nouvel événement » (modèle ou édition précédente) > confier les actions > suivre l’état > « Clore l’événement ». Reporter propose de décaler les échéances.
+- **Projet** : Projets > « Nouveau projet » (modèle ou édition précédente) > confier les actions > suivre l’état > « Clore le projet ». Reporter propose de décaler les échéances.
 - **Maintenance** : Matériel > la maintenance > la confier. L’action et la maintenance partagent l’échéance et le « fait ».
-- **Personne sans compte** : Pilotage > « Personnes » > « Ajouter une personne ». Son relais (responsable de l’événement, sinon la direction) note l’avancement.
+- **Personne sans compte** : Pilotage > « Personnes » > « Ajouter une personne ». Son relais (responsable du projet, sinon la direction) note l’avancement.
 - **Résumé** : le lundi par e-mail ; Mon agenda > « Résumé de la semaine » le montre et le coupe.
 
 « Agenda et temps » est, avec le calendrier du temps de travail et le graphe de l’inventaire, une exception à la règle « une page affiche ou modifie ».

@@ -17,7 +17,7 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Conventions (subventions, partenariats) : documents, échéancier, versements rattachés à la banque
 - Emprunts : échéancier calculé d’après le contrat, déblocages successifs, perspective à cinq ans
 - Adhérents par année (cotisations, licences, foyers, filtres par critères) avec reprise des exports OuiRésa, et courriels envoyés à plusieurs personnes (audiences, vérification des adresses, test, désinscription, cadence réglable)
-- Actions de l’équipe et événements (module facultatif) : responsables, échéances, maintenances confiées, préparation d’un événement, placement dans
+- Actions de l’équipe et projets (module facultatif) : responsables, échéances, maintenances confiées, préparation d’un projet, placement dans
   les heures prévues, résumé hebdomadaire par e-mail.
 - Temps de travail (module facultatif) : contrats, prévisionnel annuel, calendrier de saisie (année, mois, semaine) avec atterrissage en direct, heures
   supplémentaires, contrôles de la convention du sport

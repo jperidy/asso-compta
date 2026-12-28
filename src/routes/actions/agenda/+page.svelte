@@ -29,7 +29,7 @@
 
 <PageHeader
 	title="Agenda de l’équipe"
-	description="Événements et échéances de tout le monde. Choisir une personne montre ses actions et celles dont elle est informée."
+	description="Projets et échéances de tout le monde. Choisir une personne montre ses actions et celles dont elle est informée."
 >
 	{#if data.contributes}<Button href={task('/actions/nouvelle')}>Nouvelle action</Button>{/if}
 </PageHeader>
@@ -55,7 +55,7 @@
 			</label>
 			<!-- Also the key to the signs and colours of the calendar -->
 			{#each Object.entries(kindMarks) as [kind, { name, sign, colour }] (kind)}
-				{@const value = kind === 'EVENT' ? 'evenements' : kind}
+				{@const value = kind === 'EVENT' ? 'projets' : kind}
 				<label class={[kindChip, colour]}>
 					<input type="radio" name="montrer" {value} checked={filters.kind === value} />
 					<span aria-hidden="true">{sign}</span>

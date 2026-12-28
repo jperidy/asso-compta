@@ -17,7 +17,7 @@
 	const back = $derived(
 		backLink(
 			action.event
-				? [`/actions/evenements/${action.event.id}`, action.event.name]
+				? [`/actions/projets/${action.event.id}`, action.event.name]
 				: ['/actions/pilotage', 'Pilotage']
 		)
 	);
@@ -67,8 +67,8 @@
 		<p><strong>Annulée :</strong> {action.cancelReason}</p>
 		{#if action.canWaive}
 			<Form action="?/waive">
-				<p>Elle était indispensable à son événement, qui reste à surveiller.</p>
-				<div><Button variant="secondary">L’événement peut s’en passer</Button></div>
+				<p>Elle était indispensable à son projet, qui reste à surveiller.</p>
+				<div><Button variant="secondary">Le projet peut s’en passer</Button></div>
 			</Form>
 		{/if}
 	</div>
@@ -163,9 +163,9 @@
 		{@render row('Nature', actionNatures[action.nature])}
 		{#if action.event}
 			<div class="grid gap-x-4 py-2 sm:grid-cols-[11rem_1fr]">
-				<dt class="text-muted text-sm sm:text-base">Événement</dt>
+				<dt class="text-muted text-sm sm:text-base">Projet</dt>
 				<dd>
-					<a href="/actions/evenements/{action.event.id}">{action.event.name}</a>,
+					<a href="/actions/projets/{action.event.id}">{action.event.name}</a>,
 					{action.afterEvent
 						? 'à faire après'
 						: action.required

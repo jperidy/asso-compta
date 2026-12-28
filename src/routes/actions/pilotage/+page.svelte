@@ -55,7 +55,7 @@
 			filters.sort !== 'echeance'
 		)
 	);
-	const columns = ['Action', 'Responsable', 'Échéance', 'Durée', 'Statut', 'Événement'];
+	const columns = ['Action', 'Responsable', 'Échéance', 'Durée', 'Statut', 'Projet'];
 </script>
 
 {#snippet table()}
@@ -109,7 +109,7 @@
 			</td>
 			<td class="max-sm:hidden!">
 				{#if action.event}
-					<a href="/actions/evenements/{action.event.id}">{action.event.name}</a>
+					<a href="/actions/projets/{action.event.id}">{action.event.name}</a>
 				{/if}
 			</td>
 		{/snippet}
@@ -180,7 +180,7 @@
 		/>
 		<details class="basis-full" open={more}>
 			<summary class="text-primary-dark cursor-pointer py-2 font-medium underline">
-				Nature, événement, dates et tri
+				Nature, projet, dates et tri
 			</summary>
 			<div class="mt-1 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 				<FilterSelect
@@ -190,12 +190,12 @@
 					options={[['', 'Toutes'], ...Object.entries(actionNatures)]}
 				/>
 				<FilterSelect
-					label="Événement"
-					name="evenement"
+					label="Projet"
+					name="projet"
 					value={filters.event}
 					options={[
 						['', 'Tous'],
-						['aucun', 'Hors événement'],
+						['aucun', 'Hors projet'],
 						...data.events.map((e): [number, string] => [e.id, e.label])
 					]}
 				/>

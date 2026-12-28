@@ -7,12 +7,12 @@
 	import { plural } from '#lib/domain/actions';
 
 	let { data } = $props();
-	const back = $derived(`/actions/evenements/${data.id}`);
+	const back = $derived(`/actions/projets/${data.id}`);
 </script>
 
 <PageHeader
 	back={[back, data.name]}
-	title="Clore l’événement"
+	title="Clore le projet"
 	description="Vos notes seront relues au moment de préparer la prochaine édition."
 />
 
@@ -25,6 +25,6 @@
 				{plural(data.open, 'action non finie reste', 'actions non finies restent')} à faire dans Pilotage.
 			</p>
 		{/if}
-		<FormEnd submit="Clore l’événement" {back} />
+		<FormEnd submit="Clore le projet" {back} />
 	</Form>
 </Card>

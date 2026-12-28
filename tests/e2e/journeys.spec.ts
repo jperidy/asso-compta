@@ -369,7 +369,7 @@ test('moves between applications from the top bar', async () => {
 test('entrusts actions, prepares an event and places the work in the days', async () => {
 	test.setTimeout(120_000);
 	await page.goto('/reglages/modules');
-	await page.getByRole('checkbox', { name: /Actions et événements/ }).check();
+	await page.getByRole('checkbox', { name: /Actions et projets/ }).check();
 	await button('Enregistrer').click();
 	await expect(page.getByRole('status')).toBeVisible();
 
@@ -476,19 +476,24 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await expect(page.getByRole('link', { name: 'Réserver le camion' })).toBeVisible();
 	await expect(page.getByText('Tous les mois, le dernier mardi')).toBeVisible();
 
+	// The address of the messages sent before the renaming
 	await page.goto('/actions/evenements/nouveau');
+	await expect(page).toHaveURL(/\/actions\/projets\/nouveau$/);
 	await accessible();
 	await field(/^Partir de/).selectOption({ index: 1 });
-	await field(/^Nom de l’événement/).fill('Régate du printemps');
+	await field(/^Nom du projet/).fill('Régate du printemps');
 	await field(/^Date/).fill('2027-06-12');
-	await button('Créer l’événement').click();
-	await expect(page.getByRole('status').first()).toContainText('Événement créé avec');
+	await button('Créer le projet').click();
+	await expect(page.getByRole('status').first()).toContainText('Projet créé avec');
 	await accessible();
 
 	await inTabs(
-		['/actions', '/actions/pilotage', '/actions/agenda?mois=2027-06', '/actions/evenements'].concat(
-			['/actions/personnes', '/actions/resume', '/reglages/vacances', '/']
-		),
+		['/actions', '/actions/pilotage', '/actions/agenda?mois=2027-06', '/actions/projets'].concat([
+			'/actions/personnes',
+			'/actions/resume',
+			'/reglages/vacances',
+			'/'
+		]),
 		async (tab) => accessible(tab)
 	);
 
@@ -499,7 +504,7 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 	await page.getByRole('radio', { name: 'Maintenance' }).check();
 	await expect(page).toHaveURL(/montrer=MAINTENANCE/);
 	await expect(party).toHaveCount(0);
-	await page.getByRole('radio', { name: 'Événement' }).check();
+	await page.getByRole('radio', { name: 'Projet' }).check();
 	await expect(party).toHaveCount(1);
 
 	await page.goto('/actions/pilotage');
@@ -512,7 +517,7 @@ test('entrusts actions, prepares an event and places the work in the days', asyn
 
 	// The rest of the journeys do without
 	await page.goto('/reglages/modules');
-	await page.getByRole('checkbox', { name: /Actions et événements/ }).uncheck();
+	await page.getByRole('checkbox', { name: /Actions et projets/ }).uncheck();
 	await button('Enregistrer').click();
 	await expect(page.getByRole('status')).toBeVisible();
 });

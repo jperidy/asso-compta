@@ -33,7 +33,7 @@ export const mark = (action: ActionView): Mark =>
 
 /** What something is on a calendar: a sign as well as a colour */
 export const kindMarks = {
-	EVENT: { name: 'Événement', sign: '★', colour: 'bg-primary text-white' },
+	EVENT: { name: 'Projet', sign: '★', colour: 'bg-primary text-white' },
 	MAINTENANCE: { name: actionNatures.MAINTENANCE, sign: '■', colour: 'bg-sky-100 text-sky-950' },
 	ORGANISATION: {
 		name: actionNatures.ORGANISATION,

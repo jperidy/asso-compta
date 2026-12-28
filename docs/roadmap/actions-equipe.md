@@ -155,6 +155,12 @@ de conservation du temps passé (partie 7).
 10. Le temps disponible d'un salarié est celui **prévu dans son planning**.
 11. Jours fériés affichés et travaillables ; vacances scolaires importées automatiquement, zones **A, B et C** affichées au départ.
 
+**2026-12-28**
+
+12. « Événement » devient **« Projet »** dans l'application : le mot évoquait une fête. Sa date s'appelle « date visée ».
+    Les anciennes adresses `/actions/evenements` renvoient aux nouvelles ; `TeamEvent` garde son nom dans le code.
+    Le reste de ce document emploie encore l'ancien mot.
+
 ## 9 bis. Audit du 2026-12-27
 
 Regard extérieur demandé par le propriétaire, mené par un agent d'IA dans le rôle d'un consultant en gestion de projet et

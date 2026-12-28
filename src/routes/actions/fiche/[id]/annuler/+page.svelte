@@ -42,7 +42,7 @@
 			</p>
 		{/if}
 		{#if data.required}
-			<p>Cette action est indispensable : l’événement gardera la trace de son annulation.</p>
+			<p>Cette action est indispensable : le projet gardera la trace de son annulation.</p>
 		{/if}
 		<FormEnd submit="Annuler l’action" back={back[0]} danger />
 	</Form>

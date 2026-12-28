@@ -13,7 +13,7 @@
 
 <PageHeader
 	title="Vacances scolaires"
-	description="Affichées dans les agendas d’Équipe et au choix de la date d’un événement, pour les zones A, B et C."
+	description="Affichées dans les agendas d’Équipe et au choix de la date d’un projet, pour les zones A, B et C."
 />
 
 <Card title="Mise à jour">

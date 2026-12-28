@@ -21,16 +21,16 @@
 </script>
 
 <PageHeader
-	title="Événements"
-	description="Pour chaque événement : ce qui doit être fait avant est-il fait, et dans les temps ?"
+	title="Projets"
+	description="Pour chaque projet : ce qui doit être fait avant la date visée l’est-il, et dans les temps ?"
 >
-	{#if data.director}<Button href="/actions/evenements/nouveau">Nouvel événement</Button>{/if}
+	{#if data.director}<Button href="/actions/projets/nouveau">Nouveau projet</Button>{/if}
 </PageHeader>
 
 {#if !data.coming.length}
 	<Card>
 		<p>
-			Aucun événement à venir.{data.director
+			Aucun projet en cours.{data.director
 				? ' Créez-en un : un modèle ou une édition passée prépare la liste des actions.'
 				: ''}
 		</p>
@@ -41,14 +41,14 @@
 	{#each data.coming as event (event.id)}
 		<li class="border-line shadow-card flex flex-col gap-3 rounded-2xl border bg-white p-5">
 			<div class="flex flex-wrap items-start justify-between gap-2">
-				<h2><a href="/actions/evenements/{event.id}">{event.name}</a></h2>
+				<h2><a href="/actions/projets/{event.id}">{event.name}</a></h2>
 				<Badge tone={eventStates[event.state].tone} text={eventStates[event.state].label} />
 			</div>
 			<p class="text-muted text-sm">{eventDates(event)}, {away(event.startDate)}</p>
 			<Segments actions={event.actions} />
 			{#if event.total}
 				<p>
-					{plural(event.done, 'action faite', 'actions faites')} sur {event.total} avant l’événement
+					{plural(event.done, 'action faite', 'actions faites')} sur {event.total} avant la date visée
 				</p>
 			{/if}
 			{#if event.concerns.length}
@@ -56,7 +56,7 @@
 					{#each event.concerns.slice(0, 3) as concern, index (index)}<li>{concern}</li>{/each}
 					{#if event.concerns.length > 3}
 						<li>
-							<a href="/actions/evenements/{event.id}">Et {event.concerns.length - 3} de plus</a>
+							<a href="/actions/projets/{event.id}">Et {event.concerns.length - 3} de plus</a>
 						</li>
 					{/if}
 				</ul>
@@ -71,7 +71,7 @@
 			{#each data.past as event (event.id)}
 				<li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
 					<div>
-						<a href="/actions/evenements/{event.id}" class="font-medium">{event.name}</a>
+						<a href="/actions/projets/{event.id}" class="font-medium">{event.name}</a>
 						<p class="text-muted text-sm">{fullDay(event.startDate)}</p>
 					</div>
 					<Badge text={eventStates[event.state].label} />

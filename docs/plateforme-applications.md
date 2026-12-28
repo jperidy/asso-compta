@@ -59,9 +59,9 @@ interchangeables entre eux.
   doit se tester sur une copie de la vraie base avant publication.
 - **Le salarié et `/`** : aujourd'hui redirigé vers `/temps` ; avec l'accueil pour tous, il arrive sur l'accueil.
 
-## Équipe : actions et événements (2026-12-27)
+## Équipe : actions et projets (2026-12-27)
 
-Équipe a deux zones d'accès : `equipe` (temps de travail) et `actions` (actions et événements). Un bénévole peut ainsi voir
+Équipe a deux zones d'accès : `equipe` (temps de travail) et `actions` (actions et projets). Un bénévole peut ainsi voir
 les actions sans jamais voir les heures. Complet : tout créer et confier. Saisie limitée : ses propres actions. Lecture
 seule : consulter. Voir [journeys.md](journeys.md).
 

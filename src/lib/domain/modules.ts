@@ -54,9 +54,9 @@ export const modules: AppModule[] = [
 	},
 	{
 		id: 'actions',
-		label: 'Actions et événements',
+		label: 'Actions et projets',
 		description:
-			'Actions confiées à l’équipe et aux bénévoles, préparation des événements, agendas, résumé de la semaine.',
+			'Actions confiées à l’équipe et aux bénévoles, préparation des projets, agendas, résumé de la semaine.',
 		paths: ['/actions']
 	},
 	{

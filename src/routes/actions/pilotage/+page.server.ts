@@ -31,7 +31,7 @@ const sorts = {
 	action: 'Action',
 	responsable: 'Responsable',
 	duree: 'Durée, la plus longue d’abord',
-	evenement: 'Événement'
+	projet: 'Projet'
 } as const;
 
 const tiles: Situation[] = ['late', 'risk', 'week', 'WAIT', 'unassigned', 'undated'];
@@ -58,7 +58,7 @@ export const load = async ({ locals, url }) => {
 		person: param('responsable'),
 		situation,
 		nature: Object.hasOwn(actionNatures, param('nature')) ? param('nature') : '',
-		event: param('evenement'),
+		event: param('projet'),
 		period: chosen ?? '',
 		...bounds,
 		by,
@@ -74,7 +74,7 @@ export const load = async ({ locals, url }) => {
 		responsable: (a, b) =>
 			(nameOf(a.responsibleId) || '~').localeCompare(nameOf(b.responsibleId) || '~', 'fr'),
 		duree: (a, b) => b.estimatedMinutes - a.estimatedMinutes,
-		evenement: (a, b) => (eventOf(a) || '~').localeCompare(eventOf(b) || '~', 'fr')
+		projet: (a, b) => (eventOf(a) || '~').localeCompare(eventOf(b) || '~', 'fr')
 	};
 	const all = [...board.actions.values()];
 	const words = fold(filters.q).split(/\s+/).filter(Boolean);

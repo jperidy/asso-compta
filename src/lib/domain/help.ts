@@ -285,9 +285,9 @@ export const help: { section: string; items: { question: string; steps: string[]
 				]
 			},
 			{
-				question: 'Je veux savoir si un événement sera prêt',
+				question: 'Je veux savoir si un projet sera prêt',
 				steps: [
-					'« Équipe » > « Événements » : chaque événement dit s’il est dans les temps, à surveiller ou en danger.',
+					'« Équipe » > « Projets » : chaque projet dit s’il est dans les temps, à surveiller ou en danger.',
 					'Ouvrez-le : la raison est écrite, avec les actions en cause.'
 				]
 			}

@@ -114,7 +114,7 @@
 					</div>
 					<ul class="flex min-w-0 flex-1 flex-col gap-1.5">
 						{#each day.events as event (event.id)}
-							<li><a href="/actions/evenements/{event.id}">Événement : {event.name}</a></li>
+							<li><a href="/actions/projets/{event.id}">Projet : {event.name}</a></li>
 						{/each}
 						{#each day.blocks as block (block.id)}
 							<li><strong>{formatEffort(block.minutes)}</strong> {block.label}, réservé</li>

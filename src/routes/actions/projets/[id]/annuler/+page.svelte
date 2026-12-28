@@ -6,7 +6,7 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 
 	let { data } = $props();
-	const back = $derived(`/actions/evenements/${data.id}`);
+	const back = $derived(`/actions/projets/${data.id}`);
 </script>
 
 {#snippet list(title: string, items: string[])}
@@ -20,7 +20,7 @@
 	{/if}
 {/snippet}
 
-<PageHeader back={[back, data.name]} title="Annuler l’événement" description={data.name} />
+<PageHeader back={[back, data.name]} title="Annuler le projet" description={data.name} />
 
 <Card>
 	<Form>
@@ -30,6 +30,6 @@
 		{#if data.repeated}
 			<p>Pour celles qui se répètent, la suivante est créée quand même.</p>
 		{/if}
-		<FormEnd submit="Annuler l’événement" {back} danger />
+		<FormEnd submit="Annuler le projet" {back} danger />
 	</Form>
 </Card>

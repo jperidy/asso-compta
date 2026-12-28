@@ -7,7 +7,7 @@ import { firstSchoolHolidays } from '#lib/server/services/school-holidays';
 import { choosable, comesBack, seesTime } from '#lib/server/services/team-board';
 import { board as boardFor, calendarOf } from '#lib/server/team-pages';
 
-const kinds = ['evenements', ...Object.keys(actionNatures)];
+const kinds = ['projets', ...Object.keys(actionNatures)];
 
 export const load = async ({ locals, url }) => {
 	const board = await boardFor(locals.user);
@@ -39,12 +39,12 @@ export const load = async ({ locals, url }) => {
 		holiday: calendar.holidays[date] ?? '',
 		school: schoolText(schoolOn(calendar.school, date, zones)),
 		items: [
-			...(shown.includes('evenements')
+			...(shown.includes('projets')
 				? [...board.events.values()]
 						.filter((event) => !event.cancelReason && coversDay(event, date))
 						.map(({ id, name }) => ({
 							key: `e${id}`,
-							href: `/actions/evenements/${id}`,
+							href: `/actions/projets/${id}`,
 							text: name,
 							nature: 'EVENT' as const,
 							minutes: 0,

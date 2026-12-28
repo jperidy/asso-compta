@@ -66,10 +66,10 @@ export const actions = {
 		);
 		redirectWith(
 			cookies,
-			`/actions/evenements/${id}`,
+			`/actions/projets/${id}`,
 			count
-				? `Événement créé avec ${plural(count, 'action')}. Confiez-les ou ajustez-les.`
-				: 'Événement créé.'
+				? `Projet créé avec ${plural(count, 'action')}. Confiez-les ou ajustez-les.`
+				: 'Projet créé.'
 		);
 	})
 };

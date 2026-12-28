@@ -82,7 +82,7 @@
 			bind:this={search}
 			type="search"
 			class={fullControl}
-			placeholder="Titre, événement ou responsable…"
+			placeholder="Titre, projet ou responsable…"
 			aria-label="Chercher une action à attendre"
 			aria-describedby="{uid}-state"
 			autocomplete="off"

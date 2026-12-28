@@ -23,7 +23,7 @@ export interface EventInput {
 
 export function eventOf(board: Board, id: number): BoardEvent {
 	const event = board.events.get(id);
-	if (!event) throw new BusinessError('Cet événement n’existe plus.');
+	if (!event) throw new BusinessError('Ce projet n’existe plus.');
 	return event;
 }
 
@@ -34,7 +34,7 @@ export const healthOf = (board: Board, event: BoardEvent) =>
 	eventHealth(event, actionsOf(board, event.id), board.around);
 
 function check(board: Board, input: EventInput, current?: BoardEvent) {
-	if (!board.viewer.director) throw new BusinessError('Seule la direction gère les événements.');
+	if (!board.viewer.director) throw new BusinessError('Seule la direction gère les projets.');
 	if (!input.name.trim()) throw new BusinessError('Indiquez le nom.', 'name');
 	if (!isIsoDate(input.startDate)) throw new BusinessError('Indiquez la date.', 'startDate');
 	if (input.endDate && (!isIsoDate(input.endDate) || input.endDate < input.startDate)) {
@@ -155,7 +155,7 @@ export async function createEvent(
 					where: { id: one.existing.id },
 					data: { eventId: event.id, required: one.required, afterEvent: one.afterEvent }
 				});
-				await note(tx, one.existing.id, `Rattachée à l’événement « ${event.name} »`);
+				await note(tx, one.existing.id, `Rattachée au projet « ${event.name} »`);
 				continue;
 			}
 			const responsibleId = one.responsibleId ?? null;
@@ -260,7 +260,7 @@ export async function updateEvent(
 	const board = await loadBoard(user, today);
 	const event = eventOf(board, id);
 	check(board, input, event);
-	if (!isEventOpen(event)) throw new BusinessError('Cet événement est terminé ou annulé.');
+	if (!isEventOpen(event)) throw new BusinessError('Ce projet est terminé ou annulé.');
 	const days = daysBetween(event.startDate, input.startDate);
 	const { moving, redoable } = postponement(board, event);
 	await db().$transaction(async (tx) => {
@@ -273,7 +273,7 @@ export async function updateEvent(
 					action,
 					days,
 					today,
-					'Échéance décalée avec l’événement',
+					'Échéance décalée avec le projet',
 					today,
 					board.viewer.memberId
 				);
@@ -291,7 +291,7 @@ export async function updateEvent(
 				action,
 				days,
 				'',
-				'À refaire : événement déplacé',
+				'À refaire : la date du projet a changé',
 				today,
 				board.viewer.memberId
 			);
@@ -314,12 +314,12 @@ export async function closeEvent(
 ) {
 	const board = await loadBoard(user, today);
 	const event = eventOf(board, id);
-	if (!isEventOpen(event)) throw new BusinessError('Cet événement est terminé ou annulé.');
+	if (!isEventOpen(event)) throw new BusinessError('Ce projet est terminé ou annulé.');
 	if (!mayClose(board, event)) {
 		throw new BusinessError(
 			lastDay(event) >= today
-				? 'Cet événement n’est pas encore passé.'
-				: 'La direction ou le responsable de l’événement le clôt.'
+				? 'La date visée n’est pas encore passée.'
+				: 'La direction ou le responsable du projet le clôt.'
 		);
 	}
 	await db().$transaction((tx) => openEvent(tx, id, { closedOn: today, keepNote, changeNote }));
@@ -328,16 +328,16 @@ export async function closeEvent(
 /** Its unfinished actions go with it, except those about equipment, which remain to be done */
 export async function cancelEvent(user: Reader, id: number, reason: string, today = currentDay()) {
 	const board = await loadBoard(user, today);
-	if (!board.viewer.director) throw new BusinessError('Seule la direction gère les événements.');
+	if (!board.viewer.director) throw new BusinessError('Seule la direction gère les projets.');
 	const event = eventOf(board, id);
-	if (!isEventOpen(event)) throw new BusinessError('Cet événement est terminé ou annulé.');
+	if (!isEventOpen(event)) throw new BusinessError('Ce projet est terminé ou annulé.');
 	if (!reason.trim()) throw new BusinessError('Dites pourquoi.', 'reason');
 	const open = actionsOf(board, id).filter(isOpen);
 	const { kept, dropped } = splitOnCancel(open);
 	await db().$transaction(async (tx) => {
 		await openEvent(tx, id, { cancelReason: reason.trim() });
 		for (const action of dropped) {
-			await cancelOne(tx, action.id, 'événement annulé', today);
+			await cancelOne(tx, action.id, 'projet annulé', today);
 			// The yearly check goes on, with or without this event
 			await repeat(tx, board, action, today);
 		}
@@ -352,7 +352,7 @@ export async function cancelEvent(user: Reader, id: number, reason: string, toda
 					...(orphan && { parentId: null })
 				}
 			});
-			await note(tx, action.id, `Événement « ${event.name} » annulé : l’action reste à faire`);
+			await note(tx, action.id, `Projet « ${event.name} » annulé : l’action reste à faire`);
 		}
 	});
 	return { kept: kept.length, dropped: dropped.length };
