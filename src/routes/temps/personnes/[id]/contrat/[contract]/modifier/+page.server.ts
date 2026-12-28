@@ -20,6 +20,6 @@ export const actions = {
 	default: action(async (data, { locals, params, cookies }) => {
 		const { employee, contract } = await target(locals.user, params);
 		await updateContract(employee.id, contract.id, readContract(data));
-		redirectWith(cookies, `/temps/${employee.id}/contrat`, 'Contrat mis à jour.');
+		redirectWith(cookies, `/temps/personnes/${employee.id}`, 'Contrat mis à jour.');
 	})
 };

@@ -13,7 +13,7 @@
 </script>
 
 <PageHeader
-	back={['/actions/personnes', 'Personnes']}
+	back={[data.back, /\d$/.test(data.back) ? member.name : 'Personnes']}
 	title={member.name}
 	description={linked
 		? 'Le nom vient du compte ou de la fiche de temps : il se change là-bas.'
@@ -28,7 +28,7 @@
 			{linked}
 			hasAccount={member.hasAccount}
 		/>
-		<FormEnd submit="Enregistrer" back="/actions/personnes" />
+		<FormEnd submit="Enregistrer" back={data.back} />
 	</Form>
 </Card>
 

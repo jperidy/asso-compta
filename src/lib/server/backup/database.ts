@@ -18,6 +18,7 @@ export const models = [
 	'workContract',
 	'workDay',
 	'overtimeDeclaration',
+	'payrollSheet',
 	'session',
 	'loginAttempt',
 	'fiscalYear',

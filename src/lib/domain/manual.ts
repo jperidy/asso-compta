@@ -690,10 +690,10 @@ export const manual: ManualChapter[] = [
 				title: 'Démarrer',
 				steps: [
 					'Réglages > Modules : activez le temps de travail.',
-					'« Temps de travail » > « Ajouter une personne » : son nom, son compte s’il y en a un, et son contrat.',
-					'La « Période des congés » est celle de la convention (du 1er juin au 31 mai) ; choisissez l’année civile ou scolaire si le contrat le prévoit. Pour en changer : « Contrats », puis « Modifier » sur le contrat (un renouvellement est un nouveau contrat : donnez une fin à l’ancien).',
+					'« Équipe » > « Personnes » > « Ajouter avec un contrat » : son nom, son compte s’il y en a un, et son contrat.',
+					'La « Période des congés » est celle de la convention (du 1er juin au 31 mai) ; choisissez l’année civile ou scolaire si le contrat le prévoit. Pour en changer : « Personnes », la personne, puis « Modifier » sur le contrat (un renouvellement est un nouveau contrat : donnez une fin à l’ancien, puis « Ajouter un contrat »).',
 					'« Jours travaillés par semaine » : 5 (lundi au vendredi) ou 6 (jusqu’au samedi). Les congés se comptent dans les mêmes jours : 25 sur 5 jours, 30 sur 6, valeur proposée si le champ « Jours de congés » reste vide ; vous pouvez la modifier.',
-					'Les congés d’avant n’ont pas tous été saisis ? « Modifier la fiche » > « Solde de congés repris » : le solde du bulletin de paie et sa date, par exemple -9 au 31 décembre. Les congés pris jusqu’à cette date ne sont plus décomptés. Au dernier jour de la période des congés, ce solde s’ajoute aux jours de la période suivante. Il ne passe pas de lui-même d’une année à l’autre : reprenez-le à chaque fin de période.',
+					'Les congés d’avant n’ont pas tous été saisis ? « Personnes », la personne, « Modifier la fiche » > « Solde de congés repris » : le solde du bulletin de paie et sa date, par exemple -9 au 31 décembre. Les congés pris jusqu’à cette date ne sont plus décomptés. Au dernier jour de la période des congés, ce solde s’ajoute aux jours de la période suivante. Il ne passe pas de lui-même d’une année à l’autre : reprenez-le à chaque fin de période.',
 					'Pour un salarié qui ne doit rien voir d’autre, invitez-le avec le profil « Salarié ».',
 					'« Planifier » : une semaine type appliquée à une période. Recommencez pour chaque saison.'
 				],
@@ -743,6 +743,18 @@ export const manual: ManualChapter[] = [
 				]
 			},
 			{
+				title: 'Préparer les fiches navettes de paie',
+				text: 'L’onglet « Paie » (direction seule) prépare, pour chaque personne et chaque mois, les éléments à donner au cabinet comptable. L’application n’envoie rien : c’est vous qui transmettez le PDF.',
+				steps: [
+					'La dernière semaine du mois, vérifiez que les heures passées sont saisies.',
+					'Ouvrez la fiche : heures, dimanches et jours fériés travaillés, absences, heures supplémentaires et congés restants viennent du calendrier.',
+					'« Primes, acompte, frais, observations » : complétez ce que le calendrier ne sait pas. La page rappelle quoi préciser au cabinet pour une entrée, une sortie, un arrêt, une autre absence, un dimanche ou un férié travaillé.',
+					'« Valider la fiche » : elle est figée. « Télécharger la fiche (PDF) », ou « Télécharger toutes les fiches (PDF) » pour le mois, puis transmettez au cabinet. Avant la validation, le PDF porte la mention « Brouillon ».',
+					'Si une journée change ensuite, la fiche du mois suivant porte la ligne « À régulariser », même quand le contrat est terminé. « Reprendre la fiche » la rend de nouveau modifiable.'
+				],
+				link: { href: '/temps/paie', label: 'Paie', write: true }
+			},
+			{
 				title: 'Ajuster le reste de l’année',
 				text: 'Quand les heures faites et prévues dépassent le forfait, la fiche l’annonce. « Ajuster le reste » montre mois par mois comment raccourcir les journées à venir, puis « Appliquer au prévisionnel ». Le passé et les congés ne bougent pas.'
 			},
@@ -774,7 +786,7 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'Réglages > Modules : cochez « Actions et projets ». Sur une installation déjà en service, le module arrive désactivé.',
 					'Réglages > Utilisateurs : dans la ligne des actions, « Complet » pour la direction, « Saisie limitée » pour les salariés, « Lecture seule » pour qui consulte. Ce droit est distinct de celui des heures.',
-					'« Pilotage » > « Personnes » : ajoutez les bénévoles qui n’ont pas de compte. Leur nom suffit ; une adresse e-mail permet de leur envoyer le résumé.'
+					'« Personnes » > « Ajouter un bénévole », pour ceux qui n’ont pas de compte (sans le module Temps de travail : « Pilotage » > « Personnes »). Leur nom suffit ; une adresse e-mail permet de leur envoyer le résumé.'
 				],
 				link: { href: '/reglages/modules', label: 'Modules' }
 			},

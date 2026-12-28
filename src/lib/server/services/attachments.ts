@@ -33,11 +33,16 @@ const editable: Record<string, { mimeType: string; holds: string }> = {
 	'.odp': { mimeType: `${openDocument}.presentation`, holds: `${openDocument}.presentation` }
 };
 
+/** Names of the archive entries that hold macros: Office, then LibreOffice */
+const macros = ['vbaProject.bin', 'Basic/', 'Scripts/'];
+
 /** Never one with macros, whatever its extension says */
 export function detectEditable(name: string, content: Buffer) {
 	const type = editable[extname(name).toLowerCase()];
 	if (!type || content.subarray(0, 4).toString('latin1') !== 'PK\x03\x04') return undefined;
-	if (!content.includes(type.holds) || content.includes('vbaProject.bin')) return undefined;
+	if (!content.includes(type.holds) || macros.some((entry) => content.includes(entry))) {
+		return undefined;
+	}
 	return type.mimeType;
 }
 
@@ -96,9 +101,9 @@ export async function attach(
 }
 
 /** The same files on another action: nothing is stored twice, and a file never leaves the storage */
-export async function copyDocuments(tx: Tx, fromId: number, actionId: number) {
+export async function copyDocuments(tx: Tx, fromId: number, actionId: number, id?: number) {
 	const files = await tx.attachment.findMany({
-		where: { actionId: fromId },
+		where: { actionId: fromId, ...(id && { id }) },
 		select: { fileName: true, mimeType: true, size: true, sha256: true, storageKey: true },
 		orderBy: { id: 'asc' }
 	});

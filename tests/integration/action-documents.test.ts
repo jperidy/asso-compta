@@ -73,6 +73,9 @@ it('recognises the documents to fill in, and refuses macros and disguises', () =
 	expect(
 		detectEditable('trame.docx', office(['word/document.xml', 'word/vbaProject.bin']))
 	).toBeUndefined();
+	const sheet = 'application/vnd.oasis.opendocument.spreadsheet';
+	expect(detectEditable('trame.ods', office([sheet]))).toBe(sheet);
+	expect(detectEditable('trame.ods', office([sheet, 'Basic/script-lc.xml']))).toBeUndefined();
 	expect(detectEditable('trame.docx', Buffer.from('<html>word/</html>'))).toBeUndefined();
 });
 
@@ -111,6 +114,9 @@ it('keeps them for the next turn, the next edition and through a backup', async 
 	const { id } = await db().attachment.findFirstOrThrow({ where: { actionId: monthly.id } });
 	await removeDocument(director, monthly.id, id);
 	expect((await seen(next.id)).own).toEqual(['bilan.docx']);
+	// Added once it is over: the turn already waiting receives it too
+	await addDocuments(director, monthly.id, [file('exemple.docx')]);
+	expect((await seen(next.id)).own).toEqual(['bilan.docx', 'exemple.docx']);
 
 	const project = { name: 'Fête', startDate: '2027-05-22', endDate: '', responsibleId: directorId };
 	const first = await createEvent(director, project, null, false, today);

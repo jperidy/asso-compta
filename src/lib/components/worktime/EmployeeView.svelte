@@ -7,11 +7,11 @@
 	import Figure from '#lib/components/worktime/Figure.svelte';
 	import Quota from '#lib/components/worktime/Quota.svelte';
 	import { formatDate } from '#lib/domain/dates';
-	import { capitalize } from '#lib/domain/day-names';
 	import {
 		compensations,
 		contractKinds,
 		formatDays,
+		leaveText,
 		formatDuration,
 		formatGap,
 		gapText,
@@ -34,18 +34,6 @@
 	const base = $derived(own ? '/mes-heures/calendrier' : `/temps/${employee.id}`);
 	const director = $derived(data.access.director && !own);
 	const contract = $derived(employee.contracts[0]);
-	const leaveNote = $derived.by(() => {
-		const { leaveCarried: carried, leavePeriod: period, leaveTaken, leavePlanned } = report;
-		const used = `${leaveTaken} pris, ${leavePlanned} prévus`;
-		const until = `au ${formatDate(period.to)}`;
-		if (!carried) {
-			return `${used} sur ${report.leaveDays}, du ${formatDate(period.from)} ${until}`;
-		}
-		const base = `solde repris au ${formatDate(carried.date)} : ${formatDays(carried.days)}`;
-		return carried.earned
-			? `${used}, du ${formatDate(period.from)} ${until}. ${formatDays(carried.earned)} acquis, ${base}`
-			: `${used} depuis, jusqu’${until}. ${capitalize(base)}`;
-	});
 	const leaveLeft = $derived(report.leaveDays - report.leaveTaken - report.leavePlanned);
 </script>
 
@@ -63,8 +51,7 @@
 	{/if}
 	{#if director}
 		<Button href="{base}/ajuster?annee={data.year}" variant="secondary">Ajuster le reste</Button>
-		<Button href="{base}/contrat" variant="secondary">Contrats</Button>
-		<Button href="{base}/modifier" variant="secondary">Modifier la fiche</Button>
+		<Button href="/temps/personnes/{employee.id}" variant="secondary">Fiche et contrats</Button>
 	{/if}
 </PageHeader>
 
@@ -123,7 +110,7 @@
 			<Figure
 				label="Congés restants"
 				value={formatDays(leaveLeft)}
-				note={leaveNote}
+				note={leaveText(report)}
 				alert={leaveLeft < 0}
 			/>
 			<Figure

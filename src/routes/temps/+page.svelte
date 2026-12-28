@@ -25,7 +25,7 @@
 >
 	{#if data.access.director}
 		<Button href="/temps/planifier?annee={data.year}">Planifier</Button>
-		<Button href="/temps/nouveau" variant="secondary">Ajouter une personne</Button>
+		<Button href="/temps/personnes" variant="secondary">Fiches et contrats</Button>
 	{/if}
 </PageHeader>
 

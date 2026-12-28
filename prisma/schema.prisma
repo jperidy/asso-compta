@@ -1280,6 +1280,7 @@ model Employee {
   pushes    PushSubscription[]
   days      WorkDay[]
   overtime  OvertimeDeclaration[]
+  payroll   PayrollSheet[]
   member    TeamMember?
 }
 
@@ -1316,6 +1317,28 @@ model WorkDay {
   enteredAt      DateTime?
 
   @@unique([employeeId, date])
+}
+
+/// What the accountant needs to pay someone for a month, beside what the calendar already says
+model PayrollSheet {
+  id             Int      @id @default(autoincrement())
+  employeeId     Int
+  employee       Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// `YYYY-MM`
+  month          String
+  bonusCents     Int      @default(0)
+  bonusLabel     String   @default("")
+  advanceCents   Int      @default(0)
+  expensesCents  Int      @default(0)
+  transportCents Int      @default(0)
+  note           String   @default("")
+  /// Day the direction closed it to hand it over; empty while it is a draft
+  closedOn         String   @default("")
+  closedBy         String   @default("")
+  /// JSON of the lines as closed: what changes afterwards goes on the next sheet
+  closedLines      String   @default("")
+
+  @@unique([employeeId, month])
 }
 
 model OvertimeDeclaration {

@@ -211,10 +211,17 @@ export const platformApps: PlatformApp[] = [
 			{
 				href: '/actions/pilotage',
 				label: 'Pilotage',
-				also: ['/actions/fiche', '/actions/nouvelle', '/actions/personnes']
+				also: ['/actions/fiche', '/actions/nouvelle']
 			},
 			{ href: '/actions/projets', label: 'Projets' },
-			{ href: '/temps', label: 'Temps de travail' }
+			{ href: '/temps', label: 'Temps de travail' },
+			{ href: '/temps/paie', label: 'Paie', full: true },
+			{
+				href: '/temps/personnes',
+				label: 'Personnes',
+				full: true,
+				also: ['/actions/personnes']
+			}
 		]
 	},
 	{

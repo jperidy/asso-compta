@@ -3,17 +3,20 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import Form from '#lib/components/ui/Form.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
-	import EmployeeFields from '#lib/components/worktime/EmployeeFields.svelte';
+	import ContractFields from '#lib/components/worktime/ContractFields.svelte';
 
 	let { data, form } = $props();
 </script>
 
-<PageHeader back={[`/temps/${data.employee.id}`, data.employee.name]} title="Modifier la fiche" />
+<PageHeader
+	back={[`/temps/personnes/${data.employee.id}`, data.employee.name]}
+	title="Modifier le contrat"
+/>
 
 <Card>
 	<Form>
 		{#if form?.message}<p role="alert" class="text-red-800">{form.message}</p>{/if}
-		<EmployeeFields accounts={data.accounts} employee={data.employee} />
-		<div><Button>Enregistrer la fiche</Button></div>
+		<ContractFields contract={data.contract} />
+		<div><Button>Enregistrer le contrat</Button></div>
 	</Form>
 </Card>

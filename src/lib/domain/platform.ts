@@ -20,7 +20,7 @@ export function canOpen(user: PlatformUser | null, context: PlatformContext, hre
 	if (!isEnabled(path, context.disabledModules)) return false;
 	if (path === '/archives' && !context.hasArchives) return false;
 	if (
-		path === '/temps' &&
+		['/temps', '/temps/paie', '/temps/personnes'].includes(path) &&
 		(!context.worktime || (user && levelForPath(user.access, path) === 'limited'))
 	) {
 		return false;

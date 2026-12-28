@@ -10,7 +10,7 @@
 </script>
 
 <PageHeader
-	back={['/actions/personnes', 'Personnes']}
+	back={[data.back, 'Personnes']}
 	title="Ajouter une personne"
 	description="Une personne sans compte, par exemple bénévole. Le responsable du projet, ou la direction, notera l’avancement à sa place."
 />
@@ -18,6 +18,6 @@
 <Card>
 	<Form>
 		<MemberFields {values} contacts={data.contacts} />
-		<FormEnd submit="Ajouter" back="/actions/personnes" />
+		<FormEnd submit="Ajouter" back={data.back} />
 	</Form>
 </Card>

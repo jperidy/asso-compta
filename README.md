@@ -20,7 +20,7 @@ Gestion des factures, devis et écritures pour les associations non soumises à 
 - Actions de l’équipe et projets (module facultatif) : responsables, échéances, maintenances confiées, préparation d’un projet, placement dans
   les heures prévues, résumé hebdomadaire par e-mail.
 - Temps de travail (module facultatif) : contrats, prévisionnel annuel, calendrier de saisie (année, mois, semaine) avec atterrissage en direct, heures
-  supplémentaires, contrôles de la convention du sport
+  supplémentaires, contrôles de la convention du sport, fiches navettes de paie en PDF
 - Modules activables selon les besoins
 - Tableau de bord et liste « À faire »
 - Manuel d’utilisation intégré (menu « Aide ») et questions fréquentes

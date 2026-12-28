@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { today } from '#lib/domain/dates';
+import { isMonth } from '#lib/domain/payroll';
 import { parseHundredths } from '#lib/domain/money';
 import {
 	optionalCount,
@@ -47,6 +48,14 @@ export async function employeeFor(
 	// Not found and not allowed read alike: nothing tells who is employed
 	if (!allowed) error(403, 'Vous n’avez pas accès à cette fiche.');
 	return { access, employee };
+}
+
+/** The payroll sheet of an address: only the direction prepares them */
+export async function sheetFor(user: Reader | null, params: { id?: string; mois?: string }) {
+	const { employee } = await employeeFor(user, params.id ?? '', 'director');
+	const month = params.mois ?? '';
+	if (!isMonth(month)) error(404, 'Mois inconnu.');
+	return { employee, month, path: `/temps/paie/${employee.id}/${month}` };
 }
 
 export async function directorOnly(user: Reader | null) {

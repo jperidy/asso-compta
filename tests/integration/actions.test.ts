@@ -38,6 +38,7 @@ import {
 	waitingFor
 } from '#lib/server/services/team-board';
 import { createEmployee, saveDays, updateEmployee } from '#lib/server/services/worktime';
+import { listPeople, peoplePath } from '#lib/server/services/people';
 import { setDisabledModules } from '#lib/server/organization';
 import { freshDatabase } from './setup';
 
@@ -121,6 +122,31 @@ beforeEach(async () => {
 });
 
 describe('the people of the team', () => {
+	it('puts contracts and volunteers on one page, for whoever manages both', async () => {
+		await createAction(director, input({ personId: ids.noa }), null, today);
+		const { rows, volunteers } = await listPeople(director, today);
+		expect(volunteers).toBe(true);
+		const of = (name: string) => rows.filter((row) => row.name === name);
+		expect(of('Camille Dorvel')).toHaveLength(1);
+		expect(of('Camille Dorvel')[0]!.contract?.kind).toBe('CDI');
+		expect(of('Noa Farigol')).toMatchObject([
+			{ situation: 'Bénévole, sans compte', actions: 1, leaveLeft: null }
+		]);
+		expect(await peoplePath(director)).toBe('/temps/personnes');
+		// Without the contracts, or without that module, the page of the actions stays
+		const steering = { ...director, access: serializeAccess({ actions: 'write' }) };
+		expect(await peoplePath(steering)).toBe('/actions/personnes');
+		await setDisabledModules(['actions']);
+		const alone = await listPeople(director, today);
+		expect([alone.volunteers, alone.rows.map((row) => row.name)]).toEqual([
+			false,
+			['Camille Dorvel']
+		]);
+		await setDisabledModules(['temps']);
+		expect(await peoplePath(director)).toBe('/actions/personnes');
+		await setDisabledModules([]);
+	});
+
 	it('takes accounts and employees by themselves, once, and not those who only read', async () => {
 		const members = await listMembers();
 		const names = members.map((member) => member.name);

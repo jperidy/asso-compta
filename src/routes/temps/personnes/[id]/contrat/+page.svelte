@@ -9,15 +9,15 @@
 </script>
 
 <PageHeader
-	back={[`/temps/${data.employee.id}/contrat`, 'Contrats']}
-	title="Modifier le contrat"
-	description={data.employee.name}
+	back={[`/temps/personnes/${data.id}`, data.name]}
+	title="Ajouter un contrat"
+	description="Un renouvellement est un nouveau contrat : donnez d’abord une date de fin à l’ancien."
 />
 
 <Card>
 	<Form>
 		{#if form?.message}<p role="alert" class="text-red-800">{form.message}</p>{/if}
-		<ContractFields contract={data.contract} />
-		<div><Button>Enregistrer le contrat</Button></div>
+		<ContractFields />
+		<div><Button>Ajouter le contrat</Button></div>
 	</Form>
 </Card>

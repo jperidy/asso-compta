@@ -2140,7 +2140,9 @@ test('plans, records and checks the working time once the module is enabled', as
 	await expect(page.getByRole('status')).toBeVisible();
 
 	await page.goto('/temps');
-	await page.getByRole('link', { name: 'Ajouter une personne' }).click();
+	await page.getByRole('link', { name: 'Personnes', exact: true }).first().click();
+	await accessible();
+	await page.getByRole('link', { name: 'Ajouter avec un contrat' }).click();
 	await accessible();
 	await field(/^Prénom et nom/).fill('Camille');
 	await field(/^Début du contrat/).fill('2025-01-01');
@@ -2205,8 +2207,15 @@ test('plans, records and checks the working time once the module is enabled', as
 	await expect(page.getByRole('status')).toContainText('déclarées');
 	await accessible();
 
-	await page.goto(`${sheet}/contrat`);
+	// From the hours to the record, with the contracts on it
+	await page.goto(sheet);
+	await page.getByRole('link', { name: 'Fiche et contrats' }).click();
+	await expect(page).toHaveURL(/\/temps\/personnes\/\d+$/);
+	const record = new URL(page.url()).pathname;
 	await accessible();
+	await page.getByRole('link', { name: 'Ajouter un contrat' }).click();
+	await accessible();
+	await page.goto(record);
 	await page.getByRole('link', { name: /^Modifier le contrat du/ }).click();
 	await accessible();
 	await expect(field(/^Jours travaillés par semaine/)).toHaveValue('5');
@@ -2216,7 +2225,7 @@ test('plans, records and checks the working time once the module is enabled', as
 	await expect(page.getByRole('status')).toContainText('Contrat mis à jour');
 	await expect(page.getByText('6 jours par semaine, 30 jours de congés')).toBeVisible();
 
-	await page.goto(`${sheet}/modifier`);
+	await page.goto(`${record}/modifier`);
 	await accessible();
 	await field(/^Solde, en jours/).fill('neuf');
 	await button('Enregistrer la fiche').click();
@@ -2229,9 +2238,30 @@ test('plans, records and checks the working time once the module is enabled', as
 	await expect(page.getByText(/solde repris au 31\/05\/2027 : −9 jours/i)).toBeVisible();
 	await accessible();
 
+	await page.goto('/temps/paie?mois=2027-03');
+	await accessible();
+	await page.getByRole('link', { name: 'Camille', exact: true }).click();
+	await accessible();
+	await page.getByRole('link', { name: 'Primes, acompte, frais, observations' }).click();
+	await accessible();
+	await field(/^Prime brute/).fill('120');
+	await button('Enregistrer').click();
+	await expect(page.getByText('120,00 €')).toBeVisible();
+	await button('Valider la fiche').click();
+	await expect(page.getByText(/^Validée le/)).toBeVisible();
+	const payslip = page.getByRole('link', { name: /^Télécharger la fiche/ });
+	const pdf = await page.request.get((await payslip.getAttribute('href'))!);
+	expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
+	const payroll = new URL(page.url()).pathname;
+	await accessible();
+
 	await page.setViewportSize({ width: 320, height: 700 });
 	for (const path of [
 		'/temps?annee=2027',
+		'/temps/paie?mois=2027-03',
+		payroll,
+		'/temps/personnes',
+		record,
 		`${sheet}?annee=2027`,
 		`${sheet}?vue=semaine`,
 		`${sheet}?vue=mois`

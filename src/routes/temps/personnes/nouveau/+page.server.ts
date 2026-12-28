@@ -16,6 +16,6 @@ export const actions = {
 	default: action(async (data, { locals, cookies }) => {
 		await directorOnly(locals.user);
 		const employee = await createEmployee(readEmployee(data), readContract(data));
-		redirectWith(cookies, `/temps/${employee.id}`, 'Personne ajoutée à l’équipe.');
+		redirectWith(cookies, `/temps/personnes/${employee.id}`, 'Personne ajoutée à l’équipe.');
 	})
 };

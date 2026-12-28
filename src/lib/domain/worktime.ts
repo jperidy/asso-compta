@@ -1,4 +1,4 @@
-import { addDays } from './dates';
+import { addDays, formatDate } from './dates';
 
 /** Durations are integers, in minutes */
 export const conventions = {
@@ -238,6 +238,24 @@ export function leaveRights(contracts: Contract[], balance: LeaveBalance, period
 
 export const formatDays = (days: number) =>
 	`${days.toLocaleString('fr-FR', { maximumFractionDigits: 2 }).replace('-', '−')} ${Math.abs(days) < 2 ? 'jour' : 'jours'}`;
+
+/** Where the days left come from, in one or two sentences */
+export function leaveText(report: {
+	leaveDays: number;
+	leaveTaken: number;
+	leavePlanned: number;
+	leavePeriod: Period;
+	leaveCarried: { date: string; days: number; earned: number } | null;
+}) {
+	const { leaveCarried: carried, leavePeriod: period } = report;
+	const used = `${report.leaveTaken} pris, ${report.leavePlanned} prévus`;
+	const until = `au ${formatDate(period.to)}`;
+	if (!carried) return `${used} sur ${report.leaveDays}, du ${formatDate(period.from)} ${until}`;
+	const base = `olde repris au ${formatDate(carried.date)} : ${formatDays(carried.days)}`;
+	return carried.earned
+		? `${used}, du ${formatDate(period.from)} ${until}. ${formatDays(carried.earned)} acquis, s${base}`
+		: `${used} depuis, jusqu’${until}. S${base}`;
+}
 
 export const contractOn = (contracts: Contract[], date: string) =>
 	contracts.find(
