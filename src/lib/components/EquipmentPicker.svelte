@@ -68,7 +68,7 @@
 		/>
 		<!-- The list may be folded or scrolled: what was ticked is said here -->
 		<div class="flex flex-wrap items-center gap-3">
-			<p role="status">
+			<p aria-live="polite">
 				{checked.length
 					? `${checked.length} matériel${checked.length > 1 ? 's' : ''} coché${checked.length > 1 ? 's' : ''}`
 					: 'Aucun matériel coché'}
