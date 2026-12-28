@@ -132,8 +132,19 @@ export async function updateEmployee(id: number, input: EmployeeInput) {
 	return db().employee.update({ where: { id }, data: input });
 }
 
-export const addContract = (employeeId: number, input: ContractInput) =>
-	db().workContract.create({ data: { employeeId, ...contractData(input) } });
+/** Someone who had left is back in the team, unless the contract entered is already over */
+export async function addContract(employeeId: number, input: ContractInput, now = currentDay()) {
+	const contract = contractData(input);
+	return db().$transaction(async (tx) => {
+		await tx.workContract.create({ data: { employeeId, ...contract } });
+		if (contract.endDate && contract.endDate < now) return { isBack: false };
+		const { count } = await tx.employee.updateMany({
+			where: { id: employeeId, active: false },
+			data: { active: true }
+		});
+		return { isBack: count > 0 };
+	});
+}
 
 export async function updateContract(employeeId: number, id: number, input: ContractInput) {
 	const data = contractData(input);

@@ -16,9 +16,11 @@ import {
 	saveExtras
 } from '#lib/server/services/payroll';
 import {
+	addContract,
 	applyPattern,
 	createEmployee,
 	declareOvertime,
+	getEmployee,
 	saveDays,
 	updateEmployee
 } from '#lib/server/services/worktime';
@@ -226,4 +228,19 @@ it('does not call a change the leave that a later balance hides', () => {
 	const line = { label: 'Congés restants au 30/11/2026', value: '5 jours' };
 	expect(payrollChanges([line], [])).toEqual([]);
 	expect(payrollChanges([line], [{ ...line, value: '4 jours' }])).toHaveLength(1);
+});
+
+it('brings someone back in the team with a new contract, not with an old one', async () => {
+	const former = { name: 'Noa Kerlidec', userId: null, active: false };
+	const person = await createEmployee(former, { ...contract, endDate: '2026-11-28' });
+	const old = { ...contract, startDate: '2025-04-01', endDate: '2025-10-31' };
+	expect(await addContract(person.id, old, today)).toEqual({ isBack: false });
+	expect((await getEmployee(person.id))!.active).toBe(false);
+	const next = { ...contract, kind: 'APPRENTICE', startDate: '2027-06-01' };
+	expect(await addContract(person.id, next, today)).toEqual({ isBack: true });
+	const back = (await getEmployee(person.id))!;
+	expect([back.active, back.contracts.length]).toEqual([true, 3]);
+	expect(await addContract(person.id, { ...next, startDate: '2028-06-01' }, today)).toEqual({
+		isBack: false
+	});
 });

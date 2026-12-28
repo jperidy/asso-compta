@@ -11,7 +11,13 @@ export const load = async ({ locals, params }) => {
 export const actions = {
 	default: action(async (data, { locals, params, cookies }) => {
 		const { employee } = await employeeFor(locals.user, params.id!, 'director');
-		await addContract(employee.id, readContract(data));
-		redirectWith(cookies, `/temps/personnes/${employee.id}`, 'Contrat ajouté.');
+		const { isBack } = await addContract(employee.id, readContract(data));
+		redirectWith(
+			cookies,
+			`/temps/personnes/${employee.id}`,
+			isBack
+				? `Contrat ajouté : ${employee.name} fait de nouveau partie de l’équipe.`
+				: 'Contrat ajouté.'
+		);
 	})
 };

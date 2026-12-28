@@ -691,7 +691,7 @@ export const manual: ManualChapter[] = [
 				steps: [
 					'Réglages > Modules : activez le temps de travail.',
 					'« Équipe » > « Personnes » > « Ajouter avec un contrat » : son nom, son compte s’il y en a un, et son contrat.',
-					'La « Période des congés » est celle de la convention (du 1er juin au 31 mai) ; choisissez l’année civile ou scolaire si le contrat le prévoit. Pour en changer : « Personnes », la personne, puis « Modifier » sur le contrat (un renouvellement est un nouveau contrat : donnez une fin à l’ancien, puis « Ajouter un contrat »).',
+					'La « Période des congés » est celle de la convention (du 1er juin au 31 mai) ; choisissez l’année civile ou scolaire si le contrat le prévoit. Pour en changer : « Personnes », la personne, puis « Modifier » sur le contrat (un renouvellement est un nouveau contrat : donnez une fin à l’ancien, puis « Ajouter un contrat » ; une personne qui avait quitté l’équipe y revient alors).',
 					'« Jours travaillés par semaine » : 5 (lundi au vendredi) ou 6 (jusqu’au samedi). Les congés se comptent dans les mêmes jours : 25 sur 5 jours, 30 sur 6, valeur proposée si le champ « Jours de congés » reste vide ; vous pouvez la modifier.',
 					'Les congés d’avant n’ont pas tous été saisis ? « Personnes », la personne, « Modifier la fiche » > « Solde de congés repris » : le solde du bulletin de paie et sa date, par exemple -9 au 31 décembre. Les congés pris jusqu’à cette date ne sont plus décomptés. Au dernier jour de la période des congés, ce solde s’ajoute aux jours de la période suivante. Il ne passe pas de lui-même d’une année à l’autre : reprenez-le à chaque fin de période.',
 					'Pour un salarié qui ne doit rien voir d’autre, invitez-le avec le profil « Salarié ».',
