@@ -381,7 +381,14 @@ Banque > Importer un relevé accepte aussi un fichier CSV (colonnes Date, Libell
 
 ## Subventions d'investissement
 
-Comptabilité > Subventions d'investissement : on déclare chaque aide reçue pour du matériel (montant, début de la reprise, durée en années). La subvention elle-même s'enregistre au compte 131 quand elle est reçue (catégorie « Subvention d'investissement reçue »). Chaque année, la page propose la quote-part à reprendre en produit, répartie à parts égales sur les années puis au jour près à l'intérieur de chaque année, et la comptabilise en une écriture de fin d'exercice (débit 139, crédit 747). L'annulation contre-passe l'écriture.
+Comptabilité > Subventions (administrateurs) : une fiche par aide reçue pour du matériel. La fiche ne passe aucune écriture ; l'aide s'enregistre au compte 131 quand elle est reçue (catégorie « Subvention d'investissement reçue »).
+
+- **Créer la fiche** : depuis l'opération bancaire classée au 131 (« Rattacher à une subvention » > « Créer la fiche »), ou depuis la liste. Montant accordé, convention ou décision, et rien d'autre si le matériel est à l'inventaire.
+- **Versements reçus** : les écritures du 131, opérations bancaires ou écritures diverses ; plusieurs par fiche (acompte, solde). Si le traitement d'une opération est défait, son rattachement tombe.
+- **Matériel financé** : biens de l'inventaire et montant payé sur chacun (réparti selon les valeurs s'il est laissé vide), sans dépasser la valeur du bien toutes aides confondues. La reprise suit l'amortissement de chaque bien. Sans bien, on saisit la date de mise en service et la durée ; sans rien, l'aide attend et n'est pas reprise. Un bien financé ne se supprime pas de l'inventaire.
+- **Aide plus ancienne que le logiciel** : « Déjà repris » et « Fin du dernier exercice repris », d'après le tableau du cabinet.
+- **Reprise de l'exercice** : une écriture de fin d'exercice (débit 139, crédit 747), dont la part de chaque subvention est gardée. La liste signale l'écart entre le compte 131 ou 139 et les fiches. Pour changer un chiffre déjà compté dans un exercice ouvert, annuler la reprise puis la refaire ; après clôture, l'écart est repris sur l'exercice ouvert.
+- **Sortie d'un bien avant terme** : la fiche le signale ; l'écriture du reste à reprendre se passe à la main avec le cabinet.
 
 ## Soldes d'ouverture depuis la balance du cabinet
 

@@ -32,4 +32,8 @@ export const originLabel = (origin: string) =>
 							? 'Graphe'
 							: /^\/inventaire\/\d/.test(origin)
 								? 'Fiche'
-								: 'Liste';
+								: /^\/banque\/operations\/\d/.test(origin)
+									? 'Opération bancaire'
+									: /^\/exports\/subventions\/\d/.test(origin)
+										? 'Subvention'
+										: 'Liste';

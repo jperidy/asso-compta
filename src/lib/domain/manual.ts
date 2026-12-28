@@ -470,11 +470,27 @@ export const manual: ManualChapter[] = [
 				points: [
 					'Dotations : l’usure du matériel de l’inventaire.',
 					'Intérêts courus : les intérêts d’emprunt de l’année non encore prélevés.',
-					'Subventions d’investissement : la part d’une aide à compter en produit cette année.',
+					'Subventions d’investissement : la part d’une aide à compter en produit cette année (voir plus bas).',
 					'Régularisations : produits encaissés d’avance et bons cadeaux.',
 					'Opérations diverses : charge payée d’avance, facture pas encore reçue, affectation de l’excédent…'
 				],
 				link: { href: '/exports', label: 'Ouvrir la comptabilité' }
+			},
+			{
+				title: 'Suivre une subvention d’investissement',
+				text: 'Une aide reçue pour acheter du matériel n’est pas un produit de l’année : elle est reprise peu à peu, au rythme de l’usure du matériel. Une aide au fonctionnement, elle, se classe en « Subventions » et n’a pas de fiche. La décision du financeur dit laquelle c’est : gardez-la dans « Conventions ».',
+				steps: [
+					'Sur l’opération bancaire, classez l’aide en « Subvention d’investissement reçue ».',
+					'Puis « Rattacher à une subvention » > « Créer la fiche de cette subvention ». La fiche ne passe aucune écriture.',
+					'Sur la fiche, « Rattacher le matériel » : cochez les biens payés par cette aide. Leur date et leur durée donnent la reprise. S’ils ne sont pas à l’inventaire, « Modifier la subvention » : date de mise en service (pas celle du virement) et durée.',
+					'Aide plus ancienne que ce logiciel : indiquez ce qui est « Déjà repris » d’après le tableau du cabinet.',
+					'En fin d’année, « Comptabiliser la reprise », une fois toutes les subventions du compte 131 dans la liste.'
+				],
+				points: [
+					'Une erreur ? « Modifier la subvention », où se trouve aussi « Supprimer ». Si la reprise de l’année est déjà passée, annulez-la d’abord.',
+					'Le bien est vendu ou jeté avant la fin : voyez avec le cabinet l’écriture du reste à reprendre.'
+				],
+				link: { href: '/exports/subventions', label: 'Subventions d’investissement' }
 			},
 			{
 				title: 'Envoyer au cabinet comptable',

@@ -54,15 +54,11 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 	const ledger = ledgerChecks(lines.map(({ entry, ...line }) => ({ ...line, date: entry.date })));
 	const accountsList = (rows: { accountCode: string; netCents: number }[]) =>
 		rows.map((row) => `${row.accountCode} (${formatEuros(row.netCents)})`).join(', ');
-	const grantBalance = lines
-		.filter((line) => line.accountCode.startsWith('13'))
-		.reduce((sum, line) => sum + line.creditCents - line.debitCents, 0);
 	const interestLeft = interest.posted ? 0 : interest.rows.length;
 	const depreciationLeft = depreciation.posted ? 0 : depreciation.accounts.length;
 	const waitingCash = cash.entries.length + cash.exits.length + cash.unexplainedCounts.length;
 	const cutoffLeft = cutoff.posted ? 0 : cutoff.prepaid.length + cutoff.vouchers.length;
-	const releaseLeft = release.posted || release.totalCents === 0 ? 0 : release.rows.length;
-	const grantsUnlisted = !release.posted && release.rows.length === 0 && grantBalance !== 0;
+	const releaseLeft = release.posted ? 0 : release.rows.filter((row) => row.releaseCents).length;
 	// In the order a year is closed: what is entered, then what the year owes, then the checks, then the lock
 	return [
 		{
@@ -134,12 +130,14 @@ export async function closingChecklist(yearId: number): Promise<ChecklistItem[]>
 			id: 'grants',
 			label: 'La quote-part des subventions d’investissement est reprise',
 			kind: 'advisory',
-			ok: releaseLeft === 0 && !grantsUnlisted,
-			detail: release.posted
-				? 'Reprise passée.'
-				: grantsUnlisted
-					? `Aucune subvention enregistrée, alors que les comptes 13 portent ${formatEuros(grantBalance)} : saisissez-les pour calculer leur reprise.`
-					: plural(releaseLeft, 'subvention à reprendre', 'subventions à reprendre'),
+			ok: releaseLeft === 0 && !release.unlistedCents && !release.stale,
+			detail: release.unlistedCents
+				? `Écart de ${formatEuros(release.unlistedCents)} entre le compte 131 et les subventions suivies : complétez-les pour calculer leur reprise.`
+				: release.stale
+					? 'Une subvention a changé depuis la reprise : annulez-la et refaites-la.'
+					: release.posted
+						? 'Reprise passée.'
+						: plural(releaseLeft, 'subvention à reprendre', 'subventions à reprendre'),
 			href: `/exports/subventions?exercice=${yearId}`
 		},
 		{

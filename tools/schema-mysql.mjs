@@ -22,6 +22,7 @@ const long = {
 	User: { passwordHash: 'VarChar(500)', permissions: 'VarChar(500)', access: 'VarChar(500)' },
 	Category: { explanation: 'VarChar(2000)', keywords: 'VarChar(2000)' },
 	Contact: { address: 'VarChar(500)', notes: 'VarChar(2000)' },
+	InvestmentGrant: { notes: 'VarChar(2000)' },
 	PayrollSheet: { note: 'VarChar(2000)', closedLines: 'MediumText' },
 	Purchase: { label: 'VarChar(500)' },
 	ActivityLog: { detail: 'VarChar(1000)' },

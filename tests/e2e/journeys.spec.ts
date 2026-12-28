@@ -2124,12 +2124,42 @@ test('follows an investment grant and posts its yearly release', async () => {
 	await page.goto('/exports/subventions');
 	await page.getByRole('link', { name: 'Ajouter une subvention' }).click();
 	await field(/^Subvention/).fill('Région : voiles');
-	await field(/^Montant/).fill('5000');
-	await field(/^Début de la reprise/).fill('2027-01-01');
-	await field(/^Durée/).fill('5');
+	await field(/^Montant accordé/).fill('5000');
 	await button('Ajouter la subvention').click();
 	await expect(page.getByRole('status').first()).toContainText('Subvention ajoutée');
-	await expect(page.getByRole('cell', { name: 'Région : voiles' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Région : voiles' })).toBeVisible();
+	await expect(page.getByText('En attente du matériel')).toBeVisible();
+	await accessible();
+	const record = new URL(page.url()).pathname;
+
+	for (const name of ['Rattacher un versement', 'Rattacher le matériel']) {
+		await page.getByRole('link', { name }).click();
+		await expect(page.getByRole('heading', { level: 1 })).toContainText('la subvention');
+		await accessible();
+		await page.goto(record);
+	}
+
+	await page.getByRole('link', { name: 'Rattacher le matériel' }).click();
+	await page.getByRole('checkbox').first().check();
+	await button('Enregistrer le matériel').click();
+	await expect(page.getByRole('status').first()).toContainText('Matériel financé enregistré');
+	await expect(page.getByText('En attente du matériel')).toBeHidden();
+
+	await page.getByRole('link', { name: 'Modifier la subvention' }).click();
+	await accessible();
+	await field(/^Subvention/).fill('Région : voiles neuves');
+	await button('Enregistrer les modifications').click();
+	await expect(page.getByRole('status').first()).toContainText('mise à jour');
+
+	await page.goto('/exports/subventions');
+	await accessible();
+	await page.getByRole('link', { name: 'Région : voiles neuves' }).click();
+	await page.getByRole('link', { name: 'Modifier la subvention' }).click();
+	await page.getByRole('link', { name: 'Supprimer la subvention…' }).click();
+	await accessible();
+	await button('Supprimer la subvention').click();
+	await expect(page.getByRole('status').first()).toContainText('Subvention supprimée');
+	await expect(page.getByRole('link', { name: 'Région : voiles neuves' })).toHaveCount(0);
 });
 
 test('plans, records and checks the working time once the module is enabled', async () => {

@@ -12,7 +12,8 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { useMounted } from '#lib/components/ui/mounted.svelte';
 	import { suggestPattern, whyProposed } from '#lib/domain/bank';
-	import { carry } from '#lib/components/origin';
+	import { carry, here } from '#lib/components/origin';
+	import { withOrigin } from '#lib/domain/navigation';
 	import { formatDate } from '#lib/domain/dates';
 	import { isEnabled } from '#lib/domain/modules';
 	import { receiptMethods } from '#lib/domain/labels';
@@ -314,6 +315,33 @@
 				<div class="pb-1.5"><Button variant="secondary">Enregistrer le poste</Button></div>
 			</Form>
 		</details>
+	</Card>
+{/if}
+
+{#if data.grantBooking}
+	<Card
+		title="Subvention d’investissement"
+		description="La fiche qui calcule la part de cette aide à compter en produit chaque année."
+	>
+		{#if data.grantBooking.grantReceipt}
+			<p>
+				<a
+					href={withOrigin(
+						`/exports/subventions/${data.grantBooking.grantReceipt.grant.id}`,
+						here()
+					)}
+				>
+					{data.grantBooking.grantReceipt.grant.label}
+				</a>
+			</p>
+		{:else}
+			<p class="text-muted">Aucune fiche rattachée.</p>
+			<div>
+				<Button href={carry(`/banque/operations/${data.line.id}/subvention`)} variant="secondary">
+					Rattacher à une subvention
+				</Button>
+			</div>
+		{/if}
 	</Card>
 {/if}
 

@@ -897,6 +897,15 @@ export const splitLine = (id: number, amounts: Map<number, number> | null) =>
 	});
 
 export async function deleteLine(id: number) {
+	const grant = await db().grantAsset.findFirst({
+		where: { assetLineId: id },
+		include: { grant: true }
+	});
+	if (grant) {
+		throw new BusinessError(
+			`La subvention « ${grant.grant.label} » finance ce bien : détachez-la d’abord (Comptabilité > Subventions).`
+		);
+	}
 	await db().assetLine.delete({ where: { id } });
 }
 

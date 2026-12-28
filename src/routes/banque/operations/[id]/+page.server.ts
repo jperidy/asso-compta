@@ -10,8 +10,10 @@ import { action, checkbox, id, optionalId, parse, text } from '#lib/server/forms
 import * as bank from '#lib/server/services/bank';
 import { activityOf } from '#lib/server/services/activity';
 import { listBudgetLines } from '#lib/server/services/budget';
+import { bookingOfTransaction } from '#lib/server/services/grants';
+import { isAdmin } from '#lib/domain/permissions';
 
-export const load = async ({ params, cookies }) => {
+export const load = async ({ params, cookies, locals }) => {
 	const line = await bank.getTransaction(Number(params.id) || 0);
 	if (!line) error(404, 'Opération introuvable.');
 	const open = !line.posted && !line.ignored && !line.matches.length;
@@ -23,7 +25,11 @@ export const load = async ({ params, cookies }) => {
 	const history = (await activityOf('BANK', holder)).filter((item) =>
 		item.action.startsWith('BANK_')
 	);
+	// The grants are kept by the administrators, with the closing of the year
+	const grantBooking =
+		line.posted && isAdmin(locals.user) ? await bookingOfTransaction(line.id) : null;
 	return {
+		grantBooking,
 		line,
 		history,
 		open,

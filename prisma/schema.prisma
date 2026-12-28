@@ -266,6 +266,7 @@ model FiscalYear {
   closedAt  DateTime?
   entries   JournalEntry[]
   reviews   AccountantReview[]
+  grantReleases GrantRelease[]
 }
 
 /// The accountant's approval of a year, entered by hand: the closing waits for it
@@ -594,9 +595,54 @@ model InvestmentGrant {
   id          Int    @id @default(autoincrement())
   label       String
   amountCents Int
-  /// First day of the release, usually when the financed asset enters service
+  /// First day of the release when no asset gives it; empty while the asset is not known
   startDate   String
+  /// 0 while the asset is not known
   years       Int
+  /// Released before the books started here, up to the end of the fiscal year `releasedUntil`
+  releasedBeforeCents Int            @default(0)
+  releasedUntil       String         @default("")
+  notes               String         @default("")
+  /// Holds the decision of the funder and its documents
+  agreementId         Int?
+  agreement           Agreement?     @relation(fields: [agreementId], references: [id], onDelete: SetNull)
+  receipts            GrantReceipt[]
+  assets              GrantAsset[]
+  releases            GrantRelease[]
+}
+
+/// The entry which books the grant, or a part of it, to account 131: a bank operation or a manual entry
+model GrantReceipt {
+  entryId Int             @id
+  entry   JournalEntry    @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  grantId Int
+  grant   InvestmentGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+}
+
+/// What the grant pays of an asset: released at the pace this asset is written off
+model GrantAsset {
+  grantId     Int
+  grant       InvestmentGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  assetLineId Int
+  assetLine   AssetLine       @relation(fields: [assetLineId], references: [id], onDelete: Cascade)
+  amountCents Int
+
+  @@id([grantId, assetLineId])
+  @@index([assetLineId])
+}
+
+/// Share of each grant in the release posted for a year, kept as booked whatever changes afterwards
+model GrantRelease {
+  grantId      Int
+  grant        InvestmentGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  fiscalYearId Int
+  fiscalYear   FiscalYear      @relation(fields: [fiscalYearId], references: [id])
+  amountCents  Int
+
+  @@id([grantId, fiscalYearId])
+  @@index([fiscalYearId])
 }
 
 /// An expense kept aside with the least known, to be completed later; it counts for nothing in the books
@@ -629,6 +675,7 @@ model JournalEntry {
   attachments  Attachment[]
   createdAt    DateTime      @default(now())
   lines        JournalLine[]
+  grantReceipt GrantReceipt?
 
   @@unique([fiscalYearId, number])
   @@index([sourceType, sourceId])
@@ -1066,6 +1113,7 @@ model AssetLine {
   notes            String           @default("")
   shares           AssetShare[]
   externals        ExternalAsset[]
+  grants           GrantAsset[]
 }
 
 model AssetShare {
@@ -1202,6 +1250,7 @@ model Agreement {
   instalments    AgreementInstalment[]
   attachments    Attachment[]
   transactions   BankTransaction[]
+  grants         InvestmentGrant[]
 }
 
 /// A payment the agreement plans, to compare with what the bank received

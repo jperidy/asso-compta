@@ -287,7 +287,17 @@ None of the following has been validated by a professional.
 - Cash accounting of pay: the application records no payslip, so net salaries and withholding tax
   paid are booked as salaries (6411) and contributions as 645 when they leave the bank. 421, 431 and
   4421 remain for an accountant who books the payroll.
-- Investment grants received are booked to 131. The yearly release to the result (debit 139, credit 747, accounts of the chart derived from the official plan) is proposed by `/exports/subventions`, straight line over the duration chosen by the user; the duration and the start date have to be confirmed by the accountant (the former account 777 is no longer in the chart).
+- Investment grants received are booked to 131 and released to the result by `/exports/subventions` (debit 139,
+  credit 747). The release follows the depreciation of the asset financed (PCG art. 312-1); an asset that is not
+  depreciated is released over the years it may not be sold, a tenth a year otherwise. The entry into service starts
+  the depreciation (PCG art. 214-12), so the date of the payment is never proposed. Account 747 replaces the former 777
+  (PCG art. 1222-74). Source: PCG as of 1 January 2026, anc.gouv.fr. An operating grant is income as soon as it is
+  awarded (741, ANC 2018-06 art. 142-8): only the decision of the funder tells one from the other.
+- The release of a year is the total due at its end less what was released before, so that the years add up to the
+  cent. The share of each grant is kept in `GrantRelease`: a later correction never changes what was booked.
+  When several assets are financed without a split in the decision, the grant is spread by value (by analogy with the
+  tax rule, BOI-BIC-PDSTK-10-30-10-20). No accounting rule was found for an asset sold before the end or one already
+  worn when the grant is awarded: the application warns about the first and catches up the second; ask the accountant.
 - Bank fees (627) and lease payments (612) are external costs, above EBE; only interest (66) is a
   financial cost.
 - Splitting loan instalments between 164 and 6611, entered by hand from the loan schedule.
